@@ -1065,11 +1065,6 @@
       "percent": 73.73,
       "statements": 118
     },
-    "app/api/endpoints/discover.py": {
-      "covered_lines": 26,
-      "percent": 57.78,
-      "statements": 45
-    },
     "app/api/endpoints/douban.py": {
       "covered_lines": 41,
       "percent": 82.0,
@@ -1174,11 +1169,6 @@
       "covered_lines": 39,
       "percent": 100.0,
       "statements": 39
-    },
-    "app/api/endpoints/recommend.py": {
-      "covered_lines": 69,
-      "percent": 46.94,
-      "statements": 147
     },
     "app/api/endpoints/rule.py": {
       "covered_lines": 40,
@@ -2324,11 +2314,6 @@
       "covered_lines": 6,
       "percent": 100.0,
       "statements": 6
-    },
-    "app/chain/recommend.py": {
-      "covered_lines": 229,
-      "percent": 82.08,
-      "statements": 279
     },
     "app/chain/scraping.py": {
       "covered_lines": 708,
@@ -4005,11 +3990,6 @@
       "percent": 71.43,
       "statements": 7
     },
-    "app/modules/themoviedb/tmdbv3api/objs/discover.py": {
-      "covered_lines": 17,
-      "percent": 73.91,
-      "statements": 23
-    },
     "app/modules/themoviedb/tmdbv3api/objs/episode.py": {
       "covered_lines": 23,
       "percent": 38.98,
@@ -4895,11 +4875,6 @@
       "percent": 100.0,
       "statements": 269
     },
-    "app/schemas/recommend.py": {
-      "covered_lines": 36,
-      "percent": 100.0,
-      "statements": 36
-    },
     "app/schemas/response.py": {
       "covered_lines": 21,
       "percent": 95.45,
@@ -5365,11 +5340,6 @@
       "percent": 87.8,
       "statements": 41
     },
-    "app/workflow/actions/fetch_medias.py": {
-      "covered_lines": 57,
-      "percent": 72.15,
-      "statements": 79
-    },
     "app/workflow/actions/fetch_rss.py": {
       "covered_lines": 56,
       "percent": 81.16,
@@ -5443,9 +5413,9 @@
       "statements": 20152
     },
     "api": {
-      "covered_lines": 5144,
-      "percent": 73.96,
-      "statements": 6955
+      "covered_lines": 5049,
+      "percent": 74.66,
+      "statements": 6763
     },
     "application": {
       "covered_lines": 19763,
@@ -5453,9 +5423,9 @@
       "statements": 23308
     },
     "chain": {
-      "covered_lines": 14384,
-      "percent": 79.9,
-      "statements": 18002
+      "covered_lines": 14155,
+      "percent": 79.87,
+      "statements": 17723
     },
     "db": {
       "covered_lines": 8361,
@@ -5478,9 +5448,9 @@
       "statements": 984
     },
     "modules": {
-      "covered_lines": 19740,
-      "percent": 58.11,
-      "statements": 33968
+      "covered_lines": 19723,
+      "percent": 58.1,
+      "statements": 33945
     },
     "monitor": {
       "covered_lines": 1241,
@@ -5498,9 +5468,9 @@
       "statements": 1272
     },
     "schemas": {
-      "covered_lines": 4644,
-      "percent": 96.59,
-      "statements": 4808
+      "covered_lines": 4608,
+      "percent": 96.56,
+      "statements": 4772
     },
     "sdk": {
       "covered_lines": 472,
@@ -5518,9 +5488,9 @@
       "statements": 187
     },
     "workflow": {
-      "covered_lines": 1017,
-      "percent": 77.63,
-      "statements": 1310
+      "covered_lines": 960,
+      "percent": 77.99,
+      "statements": 1231
     }
   },
   "schema_version": 2,
@@ -5531,8 +5501,8 @@
     "root": "app"
   },
   "total": {
-    "covered_lines": 119007,
-    "percent": 77.0,
-    "statements": 154546
+    "covered_lines": 118573,
+    "percent": 77.03,
+    "statements": 153937
   }
 }
