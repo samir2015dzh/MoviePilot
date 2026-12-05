@@ -17,7 +17,7 @@ from app.application.configuration import RuntimeSettingsService, SystemConfigSe
 from app.runtime.scheduling import TimerUtils
 from app.schemas.common import JsonData
 from app.schemas.exception import PluginMutationRejectedError
-from app.schemas.system import SystemUpdateStatus, SystemUpdateTarget
+from app.schemas.system import SiteResourceUpdateStatus
 from app.schemas.types import SystemConfigKey
 
 if TYPE_CHECKING:
@@ -204,7 +204,7 @@ class RuntimeFeaturePort(Protocol):
 
 class SystemControlPort(Protocol):
     """
-    主进程更新和重启控制端口。
+    主进程重启控制端口。
     """
 
     def can_restart(self) -> bool:
@@ -223,51 +223,41 @@ class SystemControlPort(Protocol):
         """
         ...
 
-    def upgrade_dev(self) -> tuple[bool, str]:
-        """
-        执行开发分支更新。
 
-        :return: 开发分支更新是否成功及结果说明
-        """
-        ...
-
-
-class SystemUpdatePort(Protocol):
+class SiteResourceUpdatePort(Protocol):
     """
-    后台 Release 更新状态机端口。
+    站点资源包后台更新状态机端口。
     """
 
-    def status(self) -> SystemUpdateStatus:
+    def status(self) -> SiteResourceUpdateStatus:
         """
         读取当前后台更新状态。
 
-        :return: 主程序和资源更新项的当前阶段、版本与下载进度
+        :return: 提醒开关及站点资源条目的当前阶段、版本与下载进度
         """
         ...
 
-    def check(self) -> SystemUpdateStatus:
+    def check(self) -> SiteResourceUpdateStatus:
         """
-        立即检查正式版本更新。
+        立即检查站点资源包更新。
 
-        :return: 主程序和资源更新项的当前阶段、版本与下载进度
+        :return: 站点资源包的当前阶段、版本与下载进度
         """
         ...
 
-    def download(self, target: SystemUpdateTarget = "application") -> SystemUpdateStatus:
+    def download(self) -> SiteResourceUpdateStatus:
         """
-        启动指定升级类型的后台下载并返回当前状态。
+        启动资源包后台下载并返回当前状态。
 
-        :param target: 更新目标：application 为主程序，resources 为资源，all 为全部，默认主程序
         :return: 启动下载后立即可见的更新状态，后续进度需继续查询
         """
         ...
 
-    def prepare_install(self, target: SystemUpdateTarget = "application") -> tuple[bool, str]:
+    def prepare_install(self) -> tuple[bool, str]:
         """
-        确认消费指定升级类型的已校验制品。
+        确认消费已校验的资源包。
 
-        :param target: 更新目标：application 为主程序，resources 为资源，all 为全部，默认主程序
-        :return: 是否成功准备安装及说明；实际应用制品由后续重启流程完成
+        :return: 是否成功准备安装及说明；实际替换资源由后续重启流程完成
         """
         ...
 
@@ -313,7 +303,7 @@ class SystemService:
         releases: ReleaseCatalogPort,
         features: RuntimeFeaturePort,
         control: SystemControlPort,
-        updates: SystemUpdatePort,
+        resource_updates: SiteResourceUpdatePort,
         llm: LlmCapabilityPort,
         plugin_mutation: Callable[[str], AbstractContextManager[None]],
         rule_group_mutation: Callable[[], AbstractAsyncContextManager[AsyncRuleGroupMutationService]],
@@ -331,7 +321,7 @@ class SystemService:
         self._releases = releases
         self._features = features
         self._control = control
-        self._updates = updates
+        self._resource_updates = resource_updates
         self._llm = llm
         self._plugin_mutation = plugin_mutation
         self._rule_group_mutation = rule_group_mutation
@@ -532,53 +522,40 @@ class SystemService:
         success, message = self._control.restart()
         return SystemOperationResult(success, message)
 
-    def upgrade(self, mode: str | None) -> SystemOperationResult:
+    def resource_update_status(self) -> SiteResourceUpdateStatus:
         """
-        仅保留兼容的开发分支更新入口。
+        读取站点资源包的后台更新状态。
         """
-        if str(mode or "").strip().lower() != "dev":
-            return SystemOperationResult(False, "Release 更新请使用 /system/update/check、download 和 install 接口")
-        if not self._control.can_restart():
-            return SystemOperationResult(False, "当前运行环境不支持升级操作！")
-        success, message = self._control.upgrade_dev()
-        return SystemOperationResult(success, message)
+        return self._resource_updates.status()
 
-    def update_status(self) -> SystemUpdateStatus:
+    def check_resource_update(self) -> SiteResourceUpdateStatus:
         """
-        读取后台更新状态。
+        立即检查站点资源包更新。
         """
-        return self._updates.status()
+        return self._resource_updates.check()
 
-    def check_update(self) -> SystemUpdateStatus:
+    def download_resource_update(self) -> SystemOperationResult:
         """
-        立即检查正式版本更新。
-        """
-        return self._updates.check()
-
-    def download_update(self, target: SystemUpdateTarget = "application") -> SystemOperationResult:
-        """
-        校验环境并启动指定升级类型的后台下载。
+        校验环境并启动站点资源包的后台下载。
         """
         if not self._control.can_restart():
             return SystemOperationResult(False, "当前运行环境不支持升级操作！")
-        status = self._updates.download(target)
-        if status.updates:
-            errors = [item.error for item in status.updates if (target == "all" or item.type == target) and item.error]
-            return SystemOperationResult(not errors, "；".join(errors) if errors else None, status)
-        return SystemOperationResult(status.state != "failed", status.error, status)
+        status = self._resource_updates.download()
+        error = next((item.error for item in status.updates if item.error), None)
+        return SystemOperationResult(not error, error, status)
 
-    def install_update(self, target: SystemUpdateTarget = "application") -> SystemOperationResult:
+    def install_resource_update(self) -> SystemOperationResult:
         """
-        确认指定制品并安排 Docker worker 在受管重启前完成替换。
+        确认已校验的资源包，并安排在受管重启时替换站点资源。
         """
         if not self._control.can_restart():
             return SystemOperationResult(False, "当前运行环境不支持升级操作！")
-        prepared, message = self._updates.prepare_install(target)
+        prepared, message = self._resource_updates.prepare_install()
         if not prepared:
             return SystemOperationResult(False, message)
         success, restart_message = self._control.restart()
         if not success:
-            self._updates.cancel_install(restart_message)
+            self._resource_updates.cancel_install(restart_message)
             return SystemOperationResult(False, restart_message)
         return SystemOperationResult(True, message)
 

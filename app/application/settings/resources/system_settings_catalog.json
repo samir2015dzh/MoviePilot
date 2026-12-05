@@ -891,19 +891,9 @@
       "group": "directory_monitor",
       "source_file": "app/runtime/config.py"
     },
-    "MOVIEPILOT_AUTO_UPDATE": {
-      "description": "自动检查稳定版本并提示升级，不自动下载或安装。",
-      "group": "system_update",
-      "source_file": "app/runtime/config.py"
-    },
     "MOVIEPILOT_SAFE_MODE": {
       "description": "安全模式，仅保留核心 API，跳过插件、调度器、监控和命令等扩展启动项",
       "group": "application",
-      "source_file": "app/runtime/config.py"
-    },
-    "MOVIEPILOT_UPDATE_DEV": {
-      "description": "Docker 启动时跟踪开发分支；本地 CLI 仅在手动 update 时默认使用 DEV 模式。",
-      "group": "system_update",
       "source_file": "app/runtime/config.py"
     },
     "MOVIE_RENAME_FORMAT": {

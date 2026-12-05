@@ -605,3 +605,22 @@ def test_session_registry_does_not_retain_unused_account_state():
     gc.collect()
     assert reference() is None
     assert get_storage_session("storage-session-gc-fixture").authorization_revision == 0
+
+
+def test_existing_instances_skip_schemas_without_owner_hooks_and_empty_slots():
+    """
+    缺少单例查询或释放钩子的存储类型不参与关停，空单例槽位被跳过。
+    """
+    instance = object()
+    legacy = SimpleNamespace(
+        get_existing_instance=Mock(return_value=instance),
+        release_existing_instance=Mock(),
+    )
+    empty = SimpleNamespace(
+        get_existing_instance=Mock(return_value=None),
+        release_existing_instance=Mock(),
+    )
+    module = object.__new__(FileManagerModule)
+    module._storage_schemas = [SimpleNamespace(get_existing_instance=Mock()), empty, legacy]
+
+    assert list(module._existing_storage_instances()) == [(legacy, instance)]

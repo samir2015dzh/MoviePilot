@@ -175,3 +175,17 @@ def test_resource_without_stable_identity_does_not_share_cache(boundary):
         boundary.chain.download_torrent(torrent)
     assert boundary.port.request.call_count == 2
     assert boundary.chain._indirect_torrent_cache_key(torrent) is None
+
+
+def test_clear_torrent_cache_deletes_site_and_rss_snapshots():
+    """
+    迁移使用的缓存清理只删除站点首页与 RSS 资源快照键。
+    """
+    backend = Mock()
+
+    torrent_download.clear_torrent_cache(backend)
+
+    assert [call.args[0] for call in backend.delete.call_args_list] == [
+        "__torrents_cache__",
+        "__rss_cache__",
+    ]

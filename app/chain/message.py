@@ -43,7 +43,6 @@ from app.chain.base import ChainBase
 from app.chain.interaction import MediaInteractionChain as _MediaInteractionChain
 from app.chain.site import SiteChain
 from app.chain.subscribe.facade import SubscribeChain
-from app.chain.system import SystemChain
 from app.chain.transfer.facade import TransferChain
 from app.runtime.log import logger
 from app.runtime.loop import main_loop_registry
@@ -1175,8 +1174,6 @@ class MessageChain(ChainBase):
         """
         构造交互路由器，文本会话按创建时间选择，回调路由注册顺序即优先级。
         """
-        from app.application.messaging.update import update_interaction_manager
-
         session_routes = [
             interaction_router.SessionRoute(
                 name="sites",
@@ -1205,11 +1202,6 @@ class MessageChain(ChainBase):
                 handle_text=interaction_router.adapt_session_text_handler(
                     lambda **kw: _MediaInteractionChain().handle_text_interaction(**kw)
                 ),
-            ),
-            interaction_router.SessionRoute(
-                name="update",
-                get_pending=update_interaction_manager.get_by_user,
-                handle_text=interaction_router.adapt_session_text_handler(lambda **kw: SystemChain().handle_update_text_interaction(**kw)),
             ),
         ]
 
@@ -1287,11 +1279,6 @@ class MessageChain(ChainBase):
                 dispatch=interaction_router.adapt_callback_handler(
                     lambda **kw: _MediaInteractionChain().handle_callback_interaction(**kw)
                 ),
-            ),
-            interaction_router.CallbackRoute(
-                name="update",
-                matches=lambda data: data.startswith("update:"),
-                dispatch=interaction_router.adapt_callback_handler(lambda **kw: SystemChain().handle_update_callback_interaction(**kw)),
             ),
             interaction_router.CallbackRoute(
                 name="agent_choice",

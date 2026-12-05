@@ -55,20 +55,16 @@ function apply_package_cache_env() {
 # 优先级：系统环境变量、app.env 文件中的值（包括空字符串）、预设默认值。
 # 兼容 Python 端 set_key 的单引号包裹与转义格式（quote_mode="always"）。
 function load_config_from_app_env() {
-    # 保留未配置的新 Dev 开关为空，交由更新器兼容旧模式、Python 持久化迁移。
-
     local env_file="${CONFIG_DIR}/app.env"
 
     # 禁止填入 CONFIG_DIR 变量，ACME_ENV_ 开头的变量不设默认值，仅透传 app.env 中已有配置。
     declare -A vars_and_default_values=(
-        # 更新与运行环境参数
+        # 依赖源与运行环境参数
         ["PIP_PROXY"]=""
         ["PACKAGE_CACHE_ROOT"]=""
         ["GITHUB_PROXY"]=""
         ["PROXY_HOST"]=""
         ["GITHUB_TOKEN"]=""
-        ["MOVIEPILOT_AUTO_UPDATE"]="false"
-        ["MOVIEPILOT_UPDATE_DEV"]=""
         ["MOVIEPILOT_FORCE_CHOWN"]="false"
         ["MOVIEPILOT_SAFE_MODE"]="false"
         ["BROWSER_EMULATION"]="cloakbrowser"
@@ -234,7 +230,6 @@ function ensure_backend_runtime_dependencies() {
         ERROR "→ 无法选择可用的主程序依赖源，后端无法启动。"
         exit 1
     fi
-    PACKAGE_ROUTE_READY="true"
     INFO "依赖源：${PACKAGE_LOG}"
     if ! sync_project_dependencies_for "/app" > /dev/stdout 2> /dev/stderr; then
         ERROR "→ 自动恢复主程序依赖失败，后端无法启动。"
@@ -278,78 +273,19 @@ function force_chown_image_paths_if_requested() {
     done
 }
 
-function control_bundle_reexec_decision() {
-    local update_result="${1:-noop}"
-    local current_generation="${2:-}"
-    local next_generation="${3:-}"
-    local already_reexecuted="${4:-0}"
-
-    [ "${update_result}" = "updated" ] || return 1
-    [ "${next_generation}" != "${current_generation}" ] || return 1
-    [ "${already_reexecuted}" != "1" ] || return 2
-    return 0
-}
-
-function source_control_generation() {
-    /entrypoint.sh --source-generation 2>/dev/null
-}
-
-# 更新会原子替换 /app；重入前切到稳定目录，避免新 Bash 进程继承已删除的工作目录。
+# 站点资源更新后重新执行入口；先切到稳定目录，避免新 Bash 进程继承失效的工作目录。
 function reexec_entrypoint() {
     cd / || exit 1
-    exec /entrypoint.sh --post-update-reexec
+    exec /entrypoint.sh
 }
 
-function maybe_reexec_control_bundle() {
-    [ "${MOVIEPILOT_UPDATE_RESULT:-noop}" = "updated" ] || return 0
-
-    local next_control_generation
-    if ! next_control_generation="$(source_control_generation)"; then
-        WARN "→ 更新后的容器控制脚本不可用，本次继续使用当前控制脚本快照启动。"
-        return 0
+function apply_pending_resource_update_at_startup() {
+    # worker 尚未启动就发生容器重启时，由 root 入口在后端启动前兜底安装站点资源。
+    [ -f "${RESOURCE_INSTALL_MANIFEST}" ] || return 0
+    INFO "检测到未完成的站点资源安装请求，启动前由 root 安装器安装"
+    if ! "${VENV_PATH}/bin/python3" -m app.cli apply-resource-update; then
+        WARN "→ 启动前站点资源安装失败，继续使用当前站点资源启动。"
     fi
-
-    if control_bundle_reexec_decision \
-        "${MOVIEPILOT_UPDATE_RESULT}" \
-        "${MP_CONTROL_GENERATION:-}" \
-        "${next_control_generation}" \
-        "${MOVIEPILOT_BOOTSTRAP_REEXECUTED:-0}"; then
-        INFO "→ 检测到容器控制脚本更新，使用新版本继续本次启动。"
-        reexec_entrypoint
-    elif [ "$?" -eq 2 ]; then
-        ERROR "→ 容器控制脚本在单次启动中重复变化，已终止以避免重启循环。"
-        exit 1
-    fi
-}
-
-function run_pending_dev_update_after_supervisor_shutdown() {
-    # 消费由受管重启请求留下的一次性 Dev 更新标记。
-    [ -f "${ONE_SHOT_DEV_UPDATE_FLAG}" ] || return 1
-    if ! rm -f "${ONE_SHOT_DEV_UPDATE_FLAG}"; then
-        ERROR "→ 无法消费一次性 Dev 更新标记，停止启动。"
-        return 1
-    fi
-
-    local update_exit_code=0
-    MOVIEPILOT_UPDATE_DEV="true"
-    INFO "检测到受管重启的 Dev 更新请求"
-    run_moviepilot_update || update_exit_code=$?
-    MOVIEPILOT_UPDATE_DEV="${MOVIEPILOT_UPDATE_DEV_ORIGINAL}"
-
-    [ "${update_exit_code}" -eq 0 ] \
-        && [ "${MOVIEPILOT_UPDATE_RESULT:-noop}" = "updated" ]
-}
-
-function apply_pending_release_update_at_startup() {
-    # worker 尚未启动就发生容器重启时，由 root 入口兜底消费安装清单。
-    local install_manifest="${CONFIG_DIR}/temp/moviepilot-update/install.json"
-    [ -f "${install_manifest}" ] || return 1
-    INFO "检测到未完成的 Release 安装请求，启动前由 root 安装器恢复"
-    if ! "${VENV_PATH}/bin/python3" -m app.cli apply-prepared-update; then
-        WARN "→ 启动前 Release 更新恢复失败，继续使用当前程序启动。"
-        return 1
-    fi
-    return 0
 }
 
 function correct_home_permissions() {
@@ -464,55 +400,18 @@ function correct_file_permissions() {
 load_config_from_app_env
 apply_package_cache_env
 
-# Dev 手动更新仍沿用一次性标记；Release 安装由 root 更新 worker 在重启前完成。
-ONE_SHOT_DEV_UPDATE_FLAG="${CONFIG_DIR}/temp/moviepilot.pending_dev_update"
+# 站点资源包由 root 更新 worker 安装后写入重启请求，入口重新执行以校正资源权限并重启服务。
 SUPERVISOR_RESTART_REQUEST_FILE="${CONFIG_DIR}/temp/moviepilot.pending_supervisor_restart"
-ONE_SHOT_DEV_UPDATE="false"
-MOVIEPILOT_UPDATE_DEV_ORIGINAL="${MOVIEPILOT_UPDATE_DEV}"
-if [ -f "${ONE_SHOT_DEV_UPDATE_FLAG}" ]; then
-    rm -f "${ONE_SHOT_DEV_UPDATE_FLAG}"
-    MOVIEPILOT_UPDATE_DEV="true"
-    ONE_SHOT_DEV_UPDATE="true"
-    INFO "检测到一次性 Dev 更新标记，本次启动将更新开发分支"
-fi
+RESOURCE_INSTALL_MANIFEST="${CONFIG_DIR}/temp/site-resource-update/install.json"
 
 # 按本次生效的环境变量渲染 nginx 配置
 render_nginx_config
 
-# 自动更新，控制脚本由 launcher 固化到同一代运行目录，源码替换不会改变本轮执行内容。
-cd /
+# 依赖自愈函数由 launcher 固化到同一代运行目录的控制脚本提供。
 source "${MP_CONTROL_DIR:-/usr/local/lib/moviepilot/control}/update.sh"
-if [ "${MOVIEPILOT_BOOTSTRAP_UPDATE_DONE:-0}" != "1" ]; then
-    if ! recover_pending_update; then
-        ERROR "→ 上一次容器更新未能恢复，停止启动。"
-        exit 1
-    fi
-    if [ "${UPDATE_RECOVERY_COMPLETED:-false}" = "true" ]; then
-        INFO "→ 已恢复到更新前版本，本次启动跳过自动更新。"
-    else
-        run_moviepilot_update
-    fi
-    export MOVIEPILOT_BOOTSTRAP_UPDATE_DONE=1
-else
-    MOVIEPILOT_UPDATE_RESULT="noop"
-fi
-if [ "${ONE_SHOT_DEV_UPDATE}" = "true" ]; then
-    MOVIEPILOT_UPDATE_DEV="${MOVIEPILOT_UPDATE_DEV_ORIGINAL}"
-fi
-if [ "${UPDATE_RECOVERY_REQUIRED:-false}" = "true" ]; then
-    ERROR "→ 容器更新回滚未完成，停止启动。"
-    exit 1
-fi
-
-maybe_reexec_control_bundle
 cd /app || exit
 
-if [ -f "${CONFIG_DIR}/temp/moviepilot-update/install.json" ]; then
-    if apply_pending_release_update_at_startup; then
-        INFO "→ 未完成的 Release 更新已安装，重新执行入口加载新代码。"
-        reexec_entrypoint
-    fi
-fi
+apply_pending_resource_update_at_startup
 
 source "${MP_CONTROL_DIR:-/usr/local/lib/moviepilot/control}/browser.sh"
 
@@ -522,15 +421,6 @@ usermod -o -u "${PUID}" moviepilot
 
 # 启动前优先确认主运行环境仍然健康，避免插件依赖污染导致服务直接起不来。
 ensure_backend_runtime_dependencies || exit 1
-
-# 依赖阶段恢复会保留当前程序，待自愈成功后再清理旧代际备份和事务标记。
-if [ "${UPDATE_RECOVERY_BLOCKED:-false}" = "true" ]; then
-    if finalize_update_transaction; then
-        INFO "→ 当前程序依赖已恢复，已清理保留当前程序的更新事务"
-    else
-        WARN "→ 当前程序依赖已恢复，但旧代际备份清理失败，将保留事务标记重试"
-    fi
-fi
 
 # 缓存路径解析必须晚于依赖自愈，确保有效性探针使用当前运行版本。
 if ! resolve_browser_cache_dir; then
@@ -548,11 +438,10 @@ ensure_browser_kernel
 # 证书管理
 source "${MP_CONTROL_DIR:-/usr/local/lib/moviepilot/control}/cert.sh"
 
-# /app 会被 Release worker 原子替换；常驻入口必须留在稳定目录，避免 worker 关闭 supervisor 后
-# 当前 shell 继承已删除的旧工作目录，导致重入时 Bash 连续报告 getcwd 错误。
+# 常驻入口留在稳定目录，资源更新 worker 关闭 supervisor 后由本入口重新执行。
 cd / || exit 1
 
-# supervisord 常驻前台并统一托管 Nginx 与后端；带更新标记的 shutdown 会回到本入口消费更新包。
+# supervisord 常驻前台并统一托管 Nginx 与后端；带重启请求的 shutdown 会回到本入口重新启动。
 install -d -m 0755 /run/moviepilot
 # Supervisor 的控制面只在容器内使用；未显式传入时生成本次容器启动专用的随机凭据，避免固定密码进入镜像。
 if [ -z "${MOVIEPILOT_SUPERVISOR_PASSWORD:-}" ]; then
@@ -595,24 +484,11 @@ while true; do
 
     if [ -f "${SUPERVISOR_RESTART_REQUEST_FILE}" ]; then
         if ! rm -f "${SUPERVISOR_RESTART_REQUEST_FILE}"; then
-            ERROR "→ 无法消费更新后的重启请求，停止启动。"
+            ERROR "→ 无法消费资源更新后的重启请求，停止启动。"
             exit 1
         fi
-        INFO "→ 更新代码已落盘，重新执行容器入口以加载新版本。"
+        INFO "→ 站点资源已更新，重新执行容器入口以加载新资源。"
         reexec_entrypoint
-    fi
-
-    if [ -f "${ONE_SHOT_DEV_UPDATE_FLAG}" ]; then
-        if run_pending_dev_update_after_supervisor_shutdown; then
-            INFO "→ 更新包已安装，重新执行容器入口以加载新版本。"
-            reexec_entrypoint
-        fi
-        if [ -f "${ONE_SHOT_DEV_UPDATE_FLAG}" ]; then
-            ERROR "→ 更新请求未能完成且标记仍存在，停止启动。"
-            exit 1
-        fi
-        WARN "→ Dev 更新失败，继续启动当前版本。"
-        continue
     fi
 
     exit 0

@@ -58,8 +58,7 @@ def test_detached_process_flags_match_platform(
     """
     for attribute, name in (
         ("_SystemHelper__local_restart_log_file", "restart.log"),
-        ("_SystemHelper__prepared_update_manifest", "install.json"),
-        ("_SystemHelper__one_shot_dev_update_flag_file", "pending-update"),
+        ("_SystemHelper__resource_install_manifest", "install.json"),
     ):
         monkeypatch.setattr(SystemHelper, attribute, tmp_path / name)
     spawn = Mock(return_value=SimpleNamespace(pid=123))

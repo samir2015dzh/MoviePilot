@@ -90,7 +90,6 @@ LAB_ENVIRONMENT = {
     "DEV": "false",
     "DEBUG": "false",
     "MOVIEPILOT_SAFE_MODE": "false",
-    "MOVIEPILOT_AUTO_UPDATE": "false",
     "AUTO_UPDATE_RESOURCE": "false",
     "PLUGIN_MARKET": "",
     "PLUGIN_AUTO_RELOAD": "false",

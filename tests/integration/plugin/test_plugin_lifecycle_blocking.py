@@ -237,3 +237,27 @@ async def test_runtime_summary_exposes_real_hook_and_does_not_report_ready(
     summary = await endpoint.runtime_status(None)
     assert summary.ready is True
     assert summary.active_operation is None
+
+
+@pytest.mark.asyncio
+async def test_completed_service_quiesce_reports_result_and_releases_owner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    旧停机 hook 正常收敛后返回其结果，并释放已完成的单飞 Future。
+    """
+    manager = _manager()
+    manager._plugin_runtime_closed = True
+    manager._plugin_lifecycle = SimpleNamespace(
+        activity=lambda: None,
+        quiesce_services=MagicMock(return_value=True),
+    )
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        monkeypatch.setattr(
+            "app.runtime.extensions.plugin.manager.ThreadHelper",
+            lambda: SimpleNamespace(submit=executor.submit),
+        )
+        assert await manager.quiesce_plugin_services(timeout=1) is True
+
+    manager._plugin_lifecycle.quiesce_services.assert_called_once_with()
+    assert manager._plugin_service_quiesce_future is None

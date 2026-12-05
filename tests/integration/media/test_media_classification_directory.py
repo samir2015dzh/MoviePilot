@@ -290,6 +290,15 @@ def test_directory_normalizer_leaves_other_system_config_unchanged() -> None:
     assert normalize_directory_system_config_value(SystemConfigKey.Downloaders, value) is value
 
 
+def test_directory_system_config_value_is_normalized_by_key() -> None:
+    """
+    以字符串键写入目录配置时同样经过目录规范化，非法值被拒绝。
+    """
+    assert normalize_directory_system_config_value(SystemConfigKey.Directories.value, None) is None
+    with pytest.raises(ValueError, match="目录配置必须是数组或 null"):
+        normalize_directory_system_config_value(SystemConfigKey.Directories.value, {"name": "x"})
+
+
 def test_invalid_stable_id_is_excluded_from_automatic_directory_selection() -> None:
     """
     已删除分类 ID 不得在自动选择时静默按旧路径抢占目录。

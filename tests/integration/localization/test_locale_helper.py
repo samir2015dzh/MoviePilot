@@ -234,7 +234,6 @@ def test_locale_helper_translates_common_backend_response_messages():
             "The plugin requires MoviePilot version >=2.14.0, but current version 2.13.0 "
             "does not satisfy it. Installation was rejected"
         ),
-        "已安排一次性 release 升级并重启": "Scheduled one-shot release upgrade and restart",
         "已将微信 ClawBot 登录缓存从 old 迁移到 new": (
             "Migrated WeChat ClawBot login cache from old to new"
         ),

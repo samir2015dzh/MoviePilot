@@ -371,3 +371,63 @@ def test_chain_composition_registers_lazy_wallpaper_providers(monkeypatch) -> No
     query = MediaServerQueryOptions(fields={MediaServerField.IMAGES})
     media_instance.get_latest_wallpaper.assert_called_once_with(query=query)
     media_instance.get_latest_wallpapers.assert_called_once_with(count=4, query=query)
+
+
+def test_build_chain_runtime_context_wires_dependencies(monkeypatch) -> None:
+    """
+    构造器把运行时依赖、配置快照和系统端口原样装入 Chain 上下文。
+    """
+    from app.startup.composition import chain as chain_composition
+
+    for name in (
+        "ModuleManager",
+        "PluginManager",
+        "MessageOper",
+        "FileCache",
+        "AsyncFileCache",
+        "SubscriptionActivityService",
+        "TransactionalSubscriptionActivityRepository",
+        "TransactionalTransferAdmissionRepository",
+        "TransactionalMediaServerRepository",
+        "TransactionalDownloadFailureRepository",
+        "TransactionalDownloadPendingRepository",
+        "TransactionalChainDurableEventWriter",
+        "build_transactional_user_repository",
+        "_event_manager_factory",
+    ):
+        monkeypatch.setattr(chain_composition, name, Mock(name=name))
+    captured = Mock(name="ChainRuntimeContext")
+    monkeypatch.setattr(chain_composition, "ChainRuntimeContext", captured)
+    dependencies = RuntimeDependencies(
+        download_history=Mock(),
+        transfer_history=Mock(),
+        site=Mock(),
+        subscription=Mock(),
+        subscription_history=Mock(),
+        transfer_execution=Mock(),
+        message_helper=Mock(),
+        message_queue=Mock(),
+    )
+    snapshot = Mock()
+    configuration = Mock(return_value=snapshot)
+    system_service = Mock()
+    classification_service = Mock()
+
+    result = chain_composition.build_chain_runtime_context(
+        dependencies=dependencies,
+        system_config=Mock(),
+        configuration=configuration,
+        classification_service=classification_service,
+        system_service=system_service,
+    )
+
+    assert result is captured.return_value
+    kwargs = captured.call_args.kwargs
+    assert kwargs["site_repository"] is dependencies.site
+    assert kwargs["message_queue"] is dependencies.message_queue
+    assert kwargs["transfer_execution_repository"] is dependencies.transfer_execution
+    assert kwargs["configuration"] is snapshot
+    assert kwargs["configuration_provider"] is configuration
+    assert kwargs["classification_service"] is classification_service
+    assert kwargs["system_service"] is system_service
+    assert kwargs["legacy_transfer_command"] is chain_composition.execute_legacy_transfer_command

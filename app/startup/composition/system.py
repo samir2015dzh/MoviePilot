@@ -19,7 +19,7 @@ from app.adapters.external.plugin.client import extract_plugin_market_repos_from
 from app.adapters.external.server import MoviePilotServerHelper
 from app.adapters.network.http import AsyncRequestUtils
 from app.adapters.system import rust as rust_accel
-from app.adapters.system.update import system_update_manager
+from app.adapters.system.update import site_resource_update_manager
 from app.application.configuration import RuntimeSettingsService, SystemConfigService
 from app.application.github_auth import GithubAuthService
 from app.application.plugin.runtime import plugin_system_config_mutation
@@ -34,17 +34,17 @@ from app.application.system import (
     ReleaseCatalogPort,
     RuntimeFeaturePort,
     ServerInfoPort,
+    SiteResourceUpdatePort,
     SystemControlPort,
     SystemLogPort,
     SystemService,
-    SystemUpdatePort,
 )
 from app.domain.metainfo import clear_rust_parse_options_cache
 from app.runtime.events import eventmanager
 from app.runtime.state import SystemHelper
 from app.runtime.stop import runtime_stop_state
 from app.schemas.event import ConfigChangeEventData
-from app.schemas.system import SystemUpdateStatus, SystemUpdateTarget
+from app.schemas.system import SiteResourceUpdateStatus
 from app.schemas.types import EventType, SystemConfigKey
 
 _LOG_DOWNLOAD_LIMIT = 10
@@ -339,7 +339,7 @@ class _RuntimeFeatureAdapter(RuntimeFeaturePort):
 
 class _SystemControlAdapter(SystemControlPort):
     """
-    适配宿主进程的重启与开发分支更新控制。
+    适配宿主进程的重启控制。
     """
 
     def can_restart(self) -> bool:
@@ -354,47 +354,41 @@ class _SystemControlAdapter(SystemControlPort):
         """
         return SystemHelper.restart()
 
-    def upgrade_dev(self) -> tuple[bool, str]:
-        """
-        执行开发分支更新。
-        """
-        return SystemHelper.upgrade_dev()
 
-
-class _SystemUpdateAdapter(SystemUpdatePort):
+class _SiteResourceUpdateAdapter(SiteResourceUpdatePort):
     """
-    适配后台 Release 更新状态机。
+    适配站点资源包后台更新状态机。
     """
 
-    def status(self) -> SystemUpdateStatus:
+    def status(self) -> SiteResourceUpdateStatus:
         """
-        读取当前更新状态。
+        读取后台更新状态。
         """
-        return system_update_manager.get_status()
+        return site_resource_update_manager.to_status(site_resource_update_manager.get_status())
 
-    def check(self) -> SystemUpdateStatus:
+    def check(self) -> SiteResourceUpdateStatus:
         """
-        管理员主动检查可用更高版本替换旧待安装目标，失败时保留原包。
+        手动检查可刷新已下载但尚未安装的旧资源包。
         """
-        return system_update_manager.check(refresh_ready=True)
+        return site_resource_update_manager.to_status(site_resource_update_manager.check(refresh_ready=True))
 
-    def download(self, target: SystemUpdateTarget = "application") -> SystemUpdateStatus:
+    def download(self) -> SiteResourceUpdateStatus:
         """
-        启动指定升级类型的后台下载。
+        启动资源包后台下载。
         """
-        return system_update_manager.start_download(target)
+        return site_resource_update_manager.to_status(site_resource_update_manager.start_download())
 
-    def prepare_install(self, target: SystemUpdateTarget = "application") -> tuple[bool, str]:
+    def prepare_install(self) -> tuple[bool, str]:
         """
-        确认指定升级类型的安装准备。
+        写入重启时消费的安装意图。
         """
-        return system_update_manager.request_install(target)
+        return site_resource_update_manager.request_install()
 
     def cancel_install(self, message: str) -> None:
         """
         撤销失败的安装请求。
         """
-        system_update_manager.cancel_install(message)
+        site_resource_update_manager.cancel_install(message)
 
 
 class _LlmCapabilityAdapter(LlmCapabilityPort):
@@ -451,7 +445,7 @@ def compose_system_service(
         releases=_ReleaseCatalogAdapter(settings),
         features=_RuntimeFeatureAdapter(),
         control=_SystemControlAdapter(),
-        updates=_SystemUpdateAdapter(),
+        resource_updates=_SiteResourceUpdateAdapter(),
         llm=_LlmCapabilityAdapter(),
         plugin_mutation=plugin_system_config_mutation,
         rule_group_mutation=rule_group_mutation,

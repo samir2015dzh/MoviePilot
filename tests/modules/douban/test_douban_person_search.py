@@ -68,3 +68,19 @@ def test_person_search_normalizes_images_in_sync_and_async_entries(
     assert response == original
     module.doubanapi.person_search.assert_called_once_with(keyword="赵露思")
     module.doubanapi.async_person_search.assert_awaited_once_with(keyword="赵露思")
+
+
+def test_douban_module_stop_closes_sync_http_client() -> None:
+    """
+    豆瓣模块停止时关闭客户端持有的同步 HTTP 会话。
+    """
+    from app.modules.douban.apiv2 import DoubanApi
+
+    api = object.__new__(DoubanApi)
+    api._request = Mock()
+    module = DoubanModule()
+    module.doubanapi = api
+
+    module.stop()
+
+    api._request.close.assert_called_once_with()

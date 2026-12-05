@@ -60,9 +60,7 @@ from app.runtime.webpush import WebPushRegistry, webpush_registry
 from app.schemas.types import MediaType
 
 SettingConverter = Callable[[Any, Any], Tuple[Any, bool]]
-SettingMigration = Callable[[Dict[str, Any]], Dict[str, Tuple[Any, Any]]]
 SettingValidator = Callable[[Any], Optional[str]]
-SettingSerializer = Callable[[Any], str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,19 +68,13 @@ class SettingPolicy:
     """
     部署配置字段的专属处理策略，供通用更新流程按字段声明执行。
 
-    :param before_convert: 通用类型转换前的值归一化函数；为 None 时不预处理
     :param converter: 替代通用转换的专用函数，返回转换值及是否需要更新；为 None 时使用通用规则
-    :param migrate: 旧配置迁移函数，可修改输入字典并返回字段变更；为 None 时不迁移
     :param validate: 字段校验函数，返回错误说明或 None；为 None 时不额外校验
-    :param serialize: 写入环境文件前的序列化函数；为 None 时使用通用格式
     :param sensitive: 是否在变更日志中隐藏字段原值
     """
 
-    before_convert: Optional[Callable[[Any], Any]] = None
     converter: Optional[SettingConverter] = None
-    migrate: Optional[SettingMigration] = None
     validate: Optional[SettingValidator] = None
-    serialize: Optional[SettingSerializer] = None
     sensitive: bool = False
 
 
@@ -98,31 +90,6 @@ def _get_setting_policy(field_info: Any) -> Optional[SettingPolicy]:
         ),
         None,
     )
-
-
-def _normalize_legacy_update_mode(value: Any) -> Any:
-    """
-    将旧自动更新模式转换为布尔开关。
-    """
-    if isinstance(value, str) and value.strip().lower() in {"dev", "release"}:
-        return True
-    return value
-
-
-def _migrate_legacy_update_mode(
-    data: Dict[str, Any],
-) -> Dict[str, Tuple[Any, Any]]:
-    """
-    迁移旧自动更新配置中的开发分支跟踪偏好。
-    """
-    if (
-        str(data.get("MOVIEPILOT_AUTO_UPDATE", "")).strip().lower() != "dev"
-        or "MOVIEPILOT_UPDATE_DEV" in data
-    ):
-        return {}
-
-    data["MOVIEPILOT_UPDATE_DEV"] = True
-    return {"MOVIEPILOT_UPDATE_DEV": (None, True)}
 
 
 def _normalize_api_token(value: Any, original_value: Any) -> Tuple[Any, bool]:
@@ -172,13 +139,6 @@ def _validate_site_user_agent(value: Any) -> Optional[str]:
     except UnicodeEncodeError:
         return "站点默认浏览器标识(UA)包含非法字符，请检查配置"
     return None
-
-
-def _serialize_bool(value: Any) -> str:
-    """
-    将布尔配置按启动脚本兼容的形式持久化。
-    """
-    return str(value).lower()
 
 
 class SystemConfModel(BaseModel):
@@ -398,18 +358,7 @@ class ConfigModel(BaseModel):
     U115_AUTH_SERVER: str = Field(default="https://movie-pilot.org", description='115 OAuth2 Server 地址')
     ALIPAN_APP_ID: str = Field(default="ac1bf04dc9fd4d9aaabb65b4a668d403", description='阿里云盘开放平台应用标识')
 
-    # 系统升级配置
-    MOVIEPILOT_AUTO_UPDATE: Annotated[
-        bool,
-        SettingPolicy(
-            before_convert=_normalize_legacy_update_mode,
-            migrate=_migrate_legacy_update_mode,
-            serialize=_serialize_bool,
-        ),
-    ] = Field(default=False, description='自动检查稳定版本并提示升级，不自动下载或安装。')
-    MOVIEPILOT_UPDATE_DEV: Annotated[
-        bool, SettingPolicy(serialize=_serialize_bool)
-    ] = Field(default=False, description='Docker 启动时跟踪开发分支；本地 CLI 仅在手动 update 时默认使用 DEV 模式。')
+    # 站点资源更新配置
     AUTO_UPDATE_RESOURCE: bool = Field(default=True, description='后台检查站点资源包，确认后由启动器在进程拉起前应用')
 
     # 媒体文件格式配置
@@ -1003,11 +952,8 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
 
         field = Settings.model_fields.get(field_name)
         policy = _get_setting_policy(field)
-        if policy:
-            if policy.before_convert:
-                value = policy.before_convert(value)
-            if policy.converter:
-                return policy.converter(value, original_value)
+        if policy and policy.converter:
+            return policy.converter(value, original_value)
 
         # 如果 value 是 None，仍需要检查与 original_value 是否不一致
         if value is None:
@@ -1097,19 +1043,10 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
     @classmethod
     def generic_type_validator(cls, data: Any) -> object:  # noqa
         """
-        通用校验器，迁移旧 Dev 跟踪偏好后将配置值转换为期望的类型。
+        通用校验器，将配置值转换为期望的类型。
         """
         if not isinstance(data, dict):
             return data
-
-        # 字段策略负责兼容迁移，公共校验器只负责执行并持久化迁移结果。
-        for field_info in cls.model_fields.values():
-            policy = _get_setting_policy(field_info)
-            if not policy or not policy.migrate:
-                continue
-            updates = policy.migrate(data)
-            for field_name, (original_value, converted_value) in updates.items():
-                cls.update_env_config(field_name, original_value, converted_value)
 
         for field_name, field in cls.model_fields.items():
             if field_name not in data:
@@ -1166,9 +1103,7 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
                 )
                 logger.info(f"配置项 '{field_name}' 已清空，从 'app.env' 中移除")
                 return True, message
-            if policy and policy.serialize:
-                value_to_write = policy.serialize(converted_value)
-            elif isinstance(converted_value, (list, dict, set)):
+            if isinstance(converted_value, (list, dict, set)):
                 value_to_write = json.dumps(converted_value)
             else:
                 value_to_write = str(converted_value)

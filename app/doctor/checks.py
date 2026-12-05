@@ -819,7 +819,7 @@ def _check_dependencies(runner: DoctorRunnerProtocol) -> None:
             status=DoctorFindingStatus.Failed,
             title="核心 Python 依赖缺失",
             detail=f"无法导入：{', '.join(missing)}。",
-            recommendation="本地环境执行 `moviepilot install deps`；Docker 环境建议重新拉取或重建镜像。",
+            recommendation="本地环境执行 `uv sync --locked` 同步依赖；Docker 环境建议重新拉取或重建镜像。",
             context={"missing": missing},
         )
         return
@@ -1087,7 +1087,7 @@ def _check_frontend_assets(runner: DoctorRunnerProtocol) -> None:
             status=DoctorFindingStatus.Failed,
             title="前端资源缺失",
             detail=f"缺少文件：{', '.join(str(path) for path in missing)}。",
-            recommendation="本地环境执行 `moviepilot install frontend`；Docker 环境建议重新拉取或重建镜像。",
+            recommendation="本地环境需把前端发布包放回 public 目录；Docker 环境建议重新拉取或重建镜像。",
             context={"frontend_dir": str(frontend_dir), "missing": [str(path) for path in missing]},
         )
         return

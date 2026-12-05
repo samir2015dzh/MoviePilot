@@ -82,9 +82,9 @@ from app.schemas.system import NetTestTarget as _SchemaNetTestTarget
 from app.schemas.system import PluginMarketSyncData as _SchemaPluginMarketSyncData
 from app.schemas.system import PluginMarketSyncRequest as _SchemaPluginMarketSyncRequest
 from app.schemas.system import RuleTestData as _SchemaRuleTestData
+from app.schemas.system import SiteResourceUpdateRequest as _SchemaSiteResourceUpdateRequest
+from app.schemas.system import SiteResourceUpdateStatus as _SchemaSiteResourceUpdateStatus
 from app.schemas.system import SystemEnvironmentUpdateData as _SchemaSystemEnvironmentUpdateData
-from app.schemas.system import SystemUpdateRequest as _SchemaSystemUpdateRequest
-from app.schemas.system import SystemUpdateStatus as _SchemaSystemUpdateStatus
 from app.schemas.token import TokenPayload as _SchemaTokenPayload
 from app.schemas.types import SystemConfigKey
 from app.startup.composition.context import HostRuntime
@@ -1092,80 +1092,71 @@ def restart_system(
     return _SchemaResponse(success=result.success, message=result.message or "")
 
 
-@router.post("/upgrade", summary="Dev 更新并重启系统", response_model=_SchemaResponse[None])
-def upgrade_system(
-    mode: Annotated[str | None, Body()] = None,
-    _: ApiPrincipal = Depends(get_current_active_superuser),
-    runtime: HostRuntime = Depends(get_host_runtime),
-) -> _SchemaResponse[None]:
-    """
-    保留 Dev 更新入口；Release 更新必须使用后台下载与确认安装流程。
-    """
-    result = runtime.system.upgrade(mode)
-    return _SchemaResponse(success=result.success, message=result.message or "")
-
-
 @router.get(
     "/update/status",
-    summary="查询系统更新状态",
-    response_model=_SchemaResponse[_SchemaSystemUpdateStatus],
+    summary="查询站点资源更新状态",
+    response_model=_SchemaResponse[_SchemaSiteResourceUpdateStatus],
 )
-def system_update_status(
+def site_resource_update_status(
     _: ApiPrincipal = Depends(get_current_active_superuser),
     runtime: HostRuntime = Depends(get_host_runtime),
-) -> _SchemaResponse[_SchemaSystemUpdateStatus]:
+) -> _SchemaResponse[_SchemaSiteResourceUpdateStatus]:
     """
-    返回后台检查、下载或待安装状态（仅管理员）。
+    返回站点资源包的后台检查、下载或待安装状态（仅管理员）。
     """
-    return _SchemaResponse(success=True, data=runtime.system.update_status())
+    return _SchemaResponse(success=True, data=runtime.system.resource_update_status())
 
 
 @router.post(
     "/update/check",
-    summary="立即检查系统更新",
-    response_model=_SchemaResponse[_SchemaSystemUpdateStatus],
+    summary="立即检查站点资源更新",
+    response_model=_SchemaResponse[_SchemaSiteResourceUpdateStatus],
 )
-def check_system_update(
+def check_site_resource_update(
     _: ApiPrincipal = Depends(get_current_active_superuser),
     runtime: HostRuntime = Depends(get_host_runtime),
-) -> _SchemaResponse[_SchemaSystemUpdateStatus]:
+) -> _SchemaResponse[_SchemaSiteResourceUpdateStatus]:
     """
-    查询最高正式 V3 版本和站点资源，可刷新旧待安装目标（仅管理员）。
+    查询最新站点资源包，可刷新已下载但尚未安装的旧资源包（仅管理员）。
     """
-    return _SchemaResponse(success=True, data=runtime.system.check_update())
+    return _SchemaResponse(success=True, data=runtime.system.check_resource_update())
 
 
 @router.post(
     "/update/download",
-    summary="后台下载系统更新",
-    response_model=_SchemaResponse[_SchemaSystemUpdateStatus],
+    summary="后台下载站点资源更新",
+    response_model=_SchemaResponse[_SchemaSiteResourceUpdateStatus],
 )
-def download_system_update(
+def download_site_resource_update(
     _: ApiPrincipal = Depends(get_current_active_superuser),
     runtime: HostRuntime = Depends(get_host_runtime),
-    request: Annotated[_SchemaSystemUpdateRequest | None, Body()] = None,
-) -> _SchemaResponse[_SchemaSystemUpdateStatus]:
+    request: Annotated[_SchemaSiteResourceUpdateRequest | None, Body()] = None,
+) -> _SchemaResponse[_SchemaSiteResourceUpdateStatus]:
     """
-    单类或合并下载更新并立即返回状态；all 准备全部最新制品（仅管理员）。
+    后台下载并校验最新站点资源包，立即返回状态（仅管理员）。
+
+    请求体可省略；提供时 target 只能是 resources。
     """
-    result = runtime.system.download_update(request.target if request else "application")
+    result = runtime.system.download_resource_update()
     return _SchemaResponse(success=result.success, data=result.data, message=result.message or "")
 
 
 @router.post(
     "/update/install",
-    summary="确认重启安装系统更新",
+    summary="确认重启安装站点资源更新",
     response_model=_SchemaResponse[None],
 )
-def install_system_update(
+def install_site_resource_update(
     _: ApiPrincipal = Depends(get_current_active_superuser),
     runtime: HostRuntime = Depends(get_host_runtime),
-    request: Annotated[_SchemaSystemUpdateRequest | None, Body()] = None,
+    request: Annotated[_SchemaSiteResourceUpdateRequest | None, Body()] = None,
 ) -> _SchemaResponse[None]:
     """
-    校验所选制品后重启安装；all 要求全部更新就绪并只重启一次（仅管理员）。
+    校验已下载的资源包后重启，在服务拉起前替换站点资源（仅管理员）。
+
+    请求体可省略；提供时 target 只能是 resources。
     """
-    result = runtime.system.install_update(request.target if request else "application")
+    result = runtime.system.install_resource_update()
     return _SchemaResponse(success=result.success, message=result.message or "")
 
 

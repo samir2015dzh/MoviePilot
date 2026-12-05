@@ -960,3 +960,26 @@ def test_startup_composition_configures_external_helper_gateway(monkeypatch) -> 
         call(gateway, **online_expected),
         call(gateway, **local_expected),
     ]
+
+
+def test_plugin_runtime_graph_uses_host_entry_and_lazy_ports(monkeypatch):
+    """
+    插件 Runtime 依赖图使用宿主远程入口，存储与数据库端口延迟到首次调用时解析。
+    """
+    build = Mock(return_value="runtime")
+    storage = Mock(return_value="storage")
+    monkeypatch.setattr(plugins_initializer, "build_plugin_runtime", build)
+    monkeypatch.setattr(plugins_initializer, "get_plugin_storage", storage)
+    host = Mock()
+
+    assert plugins_initializer.build_plugin_runtime_graph(host) == "runtime"
+
+    passed_host, environment = build.call_args.args
+    assert passed_host is host
+    assert environment.remote_entry is host.get_plugin_remote_entry
+    assert environment.plugins_root.parts[-2:] == ("app", "plugins")
+    storage.assert_not_called()
+    assert environment.storage() == "storage"
+    assert build.call_args.kwargs["tool_build_max_attempts"] == (
+        plugins_initializer.PluginManager.AGENT_TOOLS_BUILD_MAX_ATTEMPTS
+    )

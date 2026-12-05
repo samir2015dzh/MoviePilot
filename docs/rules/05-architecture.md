@@ -308,7 +308,7 @@ Event producer and consumer facts are collected solely by
 | `app/application/history/` & `db/adapters/history/` | Frozen download/transfer history snapshots and query/write/staging ports |
 | `app/application/search/session.py` & `chain/search/` | Page-checkpoint search session ports, `SearchChain` facade and shared media execution |
 | `app/application/agent.py` & `app/agent/` | Agent facade, `AgentManager`, `graph.py` resource cache, session/task/lifecycle/shell/terminal owners and `llm/` (`provider.py`, `helper.py`) |
-| `app/application/system.py` & `network.py` | System settings/update/log/Wiki use cases and SSRF-guarded network-test catalog |
+| `app/application/system.py` & `network.py` | System settings/site-resource-update/log/Wiki use cases and SSRF-guarded network-test catalog |
 
 Run `tests/contracts/architecture/test_architecture_dependencies.py` after any ownership, package-root
 or import change.

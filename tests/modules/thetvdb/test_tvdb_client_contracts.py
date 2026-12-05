@@ -194,3 +194,17 @@ def test_auth_keeps_token_and_login_body(transport, token):
     assert auth.get_token() == token
     assert json.loads(transport.post_res.call_args.kwargs["data"]) == {"apikey": "apikey", "pin": "pin"}
     assert transport.post_res.call_args.kwargs["headers"] == {"Content-Type": "application/json"}
+
+
+def test_tvdb_module_stop_releases_session() -> None:
+    """
+    TVDB 模块停止后释放登录会话，下次请求重新登录。
+    """
+    from app.modules.thetvdb import TheTvDbModule
+
+    module = TheTvDbModule()
+    module.tvdb = Mock()
+
+    module.stop()
+
+    assert module.tvdb is None

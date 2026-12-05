@@ -421,3 +421,32 @@ def test_admin_title_generation_preserves_cross_channel_session_owner(monkeypatc
         "session_id": "foreign", "user_id": "1", "title": "新的标题", "username": "victim",
         "channel": "Telegram", "source": "bot", "original_chat_id": "chat",
     }
+
+
+@pytest.mark.parametrize(
+    "users, username, expected",
+    [
+        (SimpleNamespace(async_get_by_id=AsyncMock(return_value=None)), "renamed", None),
+        (
+            SimpleNamespace(
+                async_get_by_id=AsyncMock(return_value=None),
+                async_get_by_name=AsyncMock(return_value="legacy-user"),
+            ),
+            "legacy",
+            "legacy-user",
+        ),
+        (SimpleNamespace(async_get_by_id=AsyncMock(side_effect=RuntimeError("db down"))), None, None),
+    ],
+)
+def test_web_user_lookup_falls_back_by_name_and_hides_lookup_errors(users, username, expected):
+    """
+    数字 ID 查不到时仅在支持时按旧用户名补查，查询异常视为无用户而不是授权成功。
+    """
+    agent = MoviePilotAgent(
+        session_id="lookup",
+        user_id="7",
+        username=username,
+        data=SimpleNamespace(users=users),
+    )
+
+    assert asyncio.run(agent._resolve_web_user()) == expected

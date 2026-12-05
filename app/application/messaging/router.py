@@ -184,8 +184,6 @@ def has_pending_interaction(user_id: Union[str, int]) -> bool:
     """
     供 WebAgent 判断用户是否处于传统交互会话。
     """
-    from app.application.messaging.update import update_interaction_manager
-
     return any(
         manager.get_by_user(user_id) is not None
         for manager in (
@@ -193,6 +191,5 @@ def has_pending_interaction(user_id: Union[str, int]) -> bool:
             subscribe_interaction_manager,
             skill_interaction_manager,
             media_interaction_manager,
-            update_interaction_manager,
         )
     )

@@ -74,11 +74,10 @@ def test_health_routes_are_public_but_hidden_from_business_openapi() -> None:
 
 def test_operational_consumers_use_readiness_probe() -> None:
     """
-    容器、本地前端和性能工具不得再借业务接口判断启动完成。
+    容器和性能工具不得再借业务接口判断启动完成。
     """
     paths = (
         "docker/Dockerfile",
-        "scripts/local_setup.py",
         "scripts/perf/moviepilot_docker_ab.py",
     )
     contents = [

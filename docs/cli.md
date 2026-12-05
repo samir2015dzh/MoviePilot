@@ -1,39 +1,8 @@
 # MoviePilot CLI
 
-`moviepilot` 是 MoviePilot 本地源码模式的一体化入口，负责本地安装、初始化、更新，以及前后端服务管理。
+`moviepilot` 是 MoviePilot 本地源码模式的运行入口，负责前后端服务管理、离线诊断、配置查看、数据库备份、工具和定时服务调用。
 
-## 一键安装
-
-```shell
-curl -fsSL https://raw.githubusercontent.com/jxxghp/MoviePilot/v3/scripts/bootstrap-local.sh | bash
-```
-
-脚本会自动：
-
-- 检测操作系统
-- 自动检查并尽量安装 `git`、`curl`、`uv 0.12.5+` 和 `Python 3.14+`
-- 克隆 `MoviePilot`
-- 安装后端依赖
-- 编译并验证 Agent 中文全文索引扩展；缺少编译器或 SQLite 扩展能力时明确告警并保留检索回退
-- 按当前仓库 `version.py` 中的 `FRONTEND_VERSION` 下载对应前端 release 的 `dist.zip`
-- 下载 `MoviePilot-Resources` 主分支资源
-- 将 `resources.v3/*` 同步到后端 `app/application/site/`
-- 下载本地 Node 运行时并安装前端运行依赖
-- 执行初始化向导
-- 创建全局 `moviepilot` 命令
-- 默认启动前后端服务
-
-说明：
-
-- 如果系统里已经有可用的 `Python 3.14+`，脚本会优先直接复用本地解释器
-- 如果系统里没有可用解释器，脚本会通过最新稳定版 uv 安装 Python 3.14
-- Linux 下安装系统依赖时通常需要 `sudo`
-- 复用已有仓库时，如果检测到已跟踪源码改动，脚本会先询问是否清空本地改动；确认后才会继续更新，拒绝或非交互模式会取消更新，不会删除被 Git 忽略的配置和运行时文件
-
-如果安装完成后当前终端仍提示找不到 `moviepilot`：
-
-- 重新打开终端
-- 如果脚本提示使用了 `~/.local/bin`，执行 `source ~/.zshrc` 或 `source ~/.bashrc`
+MoviePilot 不提供程序内的安装、初始化、更新或卸载命令。源码模式请按 [development-setup.md](development-setup.md) 准备 `venv`、前端发布包和站点资源；升级程序请更新源码检出或改用新的 Docker 镜像。站点资源包仍可在 Web 设置中检查、下载并在重启时安装。
 
 ## 配置目录
 
@@ -42,16 +11,7 @@ curl -fsSL https://raw.githubusercontent.com/jxxghp/MoviePilot/v3/scripts/bootst
 - macOS：`~/Library/Application Support/MoviePilot`
 - Linux：`${XDG_CONFIG_HOME:-~/.config}/moviepilot`
 
-从程序目录内的旧 `config/` 迁移配置时，仅复制目标目录中缺失的文件或目录，不覆盖已有内容。只有实际复制了内容才显示“已将现有本地配置迁移到”提示；重复执行且无需复制时不再提示。
-
-如果在交互式终端中执行一键安装脚本，或直接执行 `moviepilot setup` / `moviepilot init` 且未传入 `--config-dir`，程序会先询问配置目录，并把上面的默认路径作为默认值展示出来。
-
-可以在安装或初始化时手动指定：
-
-```shell
-moviepilot setup --config-dir /path/to/moviepilot-config
-moviepilot init --config-dir /path/to/moviepilot-config
-```
+程序目录内仍存在旧 `config/`（含 `app.env`、`user.db` 等）时继续使用该目录；也可通过 `CONFIG_DIR` 环境变量或程序目录中的 `.moviepilot.env` 显式指定。
 
 查看当前实际配置目录：
 
@@ -83,12 +43,6 @@ moviepilot commands
 分级帮助：
 
 ```shell
-moviepilot help install
-moviepilot help init
-moviepilot help setup
-moviepilot help uninstall
-moviepilot help update
-moviepilot help agent
 moviepilot help config
 moviepilot help config set
 moviepilot help database
@@ -127,20 +81,6 @@ moviepilot tool run moviepilot_api operation_id=scheduler.run 'query={"job_id":"
 ## 完整命令清单
 
 ```text
-moviepilot install deps
-moviepilot install cjk
-moviepilot install frontend
-moviepilot install resources
-moviepilot init
-moviepilot setup
-moviepilot uninstall
-moviepilot update backend
-moviepilot update frontend
-moviepilot update all
-moviepilot startup enable
-moviepilot startup disable
-moviepilot startup status
-moviepilot agent
 moviepilot start
 moviepilot stop
 moviepilot restart
@@ -167,269 +107,6 @@ moviepilot help
 moviepilot commands
 ```
 
-## 安装命令
-
-Agent 中文全文索引扩展会随 `install deps`、`setup` 和后端更新安装到所选 venv 的
-`lib/moviepilot/libfts5_cjk.so`。重复安装先校验源码、架构和实际加载能力，无变化时不重复编译。
-一键安装会尝试准备 Linux C 编译器；手动安装需要预先准备 `build-essential`（Debian/Ubuntu）、
-Xcode Command Line Tools（macOS）或 MSVC/MinGW（Windows），且 Python 的 SQLite 支持扩展加载。
-
-已有环境可以单独补装或检查，不必重新安装所有依赖：
-
-```shell
-moviepilot install cjk
-moviepilot install cjk --venv /path/to/venv
-moviepilot install cjk --venv /path/to/venv --check
-```
-
-检查会在内存库中验证“订阅”两字搜索。失败返回非零退出码并显示原因；自动依赖安装中的
-扩展失败只告警，保留 trigram/LIKE 回退。扩展就绪后历史消息在后台分批建索引，
-实际 `session_search` 的 `search_path="cjk"` 表示该次查询已使用中文索引。
-
-安装后端依赖：
-
-```shell
-moviepilot install deps
-moviepilot install deps --python python3.14
-moviepilot install deps --venv /path/to/venv
-moviepilot install deps --recreate
-moviepilot install deps --config-dir /path/to/moviepilot-config
-```
-
-说明：
-
-- 默认会自动选择本地已安装的 `Python 3.14+` 解释器
-- 安装器要求 `uv 0.12.5+`，并按仓库提交的 `uv.lock` 同步依赖；不会在本地重新解析一套未锁定结果
-- `moviepilot_rust` 加速扩展通过 `moviepilot-rust` PyPI 依赖安装，主项目本地安装不需要 Rust toolchain
-- 安装完成后可在前端“高级设置 - 实验室”中关闭或重新开启 Rust 加速；如果后端未加载扩展，该开关会保持关闭且不可操作
-
-安装前端 release：
-
-```shell
-moviepilot install frontend
-moviepilot install frontend --version latest
-moviepilot install frontend --version v3.0.0
-moviepilot install frontend --node-version 20.12.1
-moviepilot install frontend --config-dir /path/to/moviepilot-config
-```
-
-说明：
-
-- 默认按当前仓库 `version.py` 中的 `FRONTEND_VERSION` 下载对应前端 release 的 `dist.zip`
-- 如需覆盖默认行为，仍可显式传入 `--version latest` 或指定具体 tag
-- 会自动安装本地 Node 运行时
-- 会自动安装 `service.js` 所需的运行依赖
-- 新版前端及其依赖全部准备成功后才替换当前版本；依赖安装失败时保留已有页面和依赖
-
-安装资源文件：
-
-```shell
-moviepilot install resources
-moviepilot install resources --resources-repo /path/to/MoviePilot-Resources
-moviepilot install resources --resource-dir /path/to/resources.v3
-moviepilot install resources --config-dir /path/to/moviepilot-config
-```
-
-说明：
-
-- 默认直接从 GitHub 下载 `MoviePilot-Resources` 主分支压缩包
-- 会将 `resources.v3/*` 整体复制到 `app/application/site/`
-- 这一步和 Docker 构建流程保持一致
-
-## 初始化命令
-
-初始化本地配置：
-
-```shell
-moviepilot init
-moviepilot init --wizard
-moviepilot init --skip-resources
-moviepilot init --force-token
-moviepilot init --superuser admin --superuser-password 'ChangeMe123!'
-moviepilot init --config-dir /path/to/moviepilot-config
-```
-
-一体化安装：
-
-```shell
-moviepilot setup
-moviepilot setup --wizard
-moviepilot setup --frontend-version latest
-moviepilot setup --node-version 20.12.1
-moviepilot setup --skip-resources
-moviepilot setup --recreate
-moviepilot setup --superuser admin --superuser-password 'ChangeMe123!'
-moviepilot setup --config-dir /path/to/moviepilot-config
-```
-
-`moviepilot setup` 会串行执行：
-
-1. 安装后端依赖，包括 `moviepilot-rust` 加速扩展
-2. 下载并安装前端 release
-3. 下载并同步资源文件
-4. 初始化本地配置
-
-`--wizard` 会进入交互式初始化向导，支持配置：
-
-- `API_TOKEN`
-- 超级管理员用户名与密码
-- 数据库类型
-  默认 `SQLite`
-  可切换为 `PostgreSQL`，并填写主机、端口、数据库名、用户名、密码
-- 默认下载目录与媒体库目录
-- AI Agent
-  可按需启用，并配置 `LLM_PROVIDER`、`LLM_MODEL`、`LLM_API_KEY`、`LLM_BASE_URL`
-  与 `LLM_WEB_SEARCH_MODE`。联网搜索支持 MoviePilot 本地搜索、模型服务端搜索、
-  服务端优先自动回退与完全关闭；服务端模式仅在当前模型目录声明支持时生效。
-  向导会尝试读取当前提供商的模型目录；目录服务不可用时仍可手动输入模型 ID。
-  Google 新配置默认使用 `gemini-3.8-flash`，已有的 `LLM_MODEL` 配置继续保留。
-  当前可识别 OpenAI、Anthropic Claude、Google Gemini、xAI Grok 与 DeepSeek
-  官方端点已公布的服务端联网搜索能力，第三方兼容端点不会被自动误判。
-- 下载目录按下载器内部路径原样保存，可用于远程下载器和路径映射；向导不会在本机解析或创建它。
-  媒体库目录是 MoviePilot 本地路径，向导会确保其存在。
-  V3 的保存路径需位于已配置的下载目录内。Windows 下载目录可填写 `F:\downloads\qb`
-  或 `F:/downloads/qb`，提交时统一使用正斜杠；不能填写盘符相对路径或 `..`。
-  两端路径不同时，可在下载器路径映射中把 MoviePilot 的目录（如 `/downloads/nuc`）映射到
-  Windows 下载器目录 `F:\downloads\qb`，订阅选择 MoviePilot 一侧的目录。
-  仅提交远程下载任务不需要 SMB；如需 MoviePilot 整理下载文件，存储路径还需能够实际访问文件，
-  可使用已挂载目录或配置对应的 SMB 存储。
-- 用户站点认证
-  可按需选择认证站点，并按站点要求填写用户名、UID、Passkey 等参数
-- 开机自启
-  可按需启用，MoviePilot 会根据当前操作系统注册登录自启动
-- 下载器
-- 媒体服务器
-- 消息通知渠道
-
-内置目录保留官方模型服务、云平台，以及 OpenRouter、OpenCode 等知名聚合服务。
-Fireworks AI、Hugging Face、Meta Llama、Amazon Nova、Poe 等平台均作为正式提供商，
-可在设置页和安装向导中直接选择。
-需要接入自建网关或其他兼容服务时，按协议选择「OpenAI 兼容」
-（`LLM_PROVIDER=openai`）或「Anthropic 兼容」（`LLM_PROVIDER=anthropic-compatible`），
-填写模型 ID、API Key 和 Base URL。models.dev 只提供模型元数据，
-不会自动向提供商目录添加站点。
-
-`LLM_TEMPERATURE` 为可选配置，默认留空。设置页留空或清空配置后，LLM 请求不发送
-`temperature`，使用模型服务默认值；Google 原生运行时使用 SDK 的模型默认温度。
-显式填写 `0`、`1` 等数值仍按填写值发送。
-清空后保存、重新进入设置页及重启均保留这一语义。
-
-Gemini 3.8 Flash 不支持完全关闭思考，也不接受 `minimal`。选择“关闭思考”或“最小”时，
-使用该模型支持的最低级别 `low`；自动及其他思考级别按原设置处理。
-
-如果希望在自动化安装时直接预设超级管理员，也可以在一键安装脚本中透传：
-
-```shell
-curl -fsSL https://raw.githubusercontent.com/jxxghp/MoviePilot/v3/scripts/bootstrap-local.sh | \
-  bash -s -- --superuser admin --superuser-password 'ChangeMe123!'
-```
-
-说明：
-
-- `--superuser-password` 更适合自动化场景，命令可能会出现在 shell 历史中
-- 交互式 `--wizard` 会在初始化过程中提示输入超级管理员用户名和密码
-- 重复初始化会更新已有账号的权限和显式指定的密码；向导留空保留原密码中的引号与反斜杠
-- 引导脚本的 `--non-interactive` 即使连接终端也跳过向导，`--link-path` 保留显式指定的命令路径
-
-## 开机自启命令
-
-管理当前本地安装的开机自启：
-
-```shell
-moviepilot startup status
-moviepilot startup enable
-moviepilot startup disable
-moviepilot startup enable --venv /path/to/venv
-moviepilot startup enable --config-dir /path/to/moviepilot-config
-```
-
-说明：
-
-- macOS 使用 `LaunchAgent`
-- Linux 优先使用 `systemd --user`，当前环境不可用时自动回退到 `XDG autostart`
-- Windows 使用当前用户的 Startup 启动目录
-- 注册的启动项会调用本地 CLI 的统一启动入口，因此会同时拉起后端与前端
-
-## 卸载命令
-
-卸载本地安装产物：
-
-```shell
-moviepilot uninstall
-moviepilot uninstall --venv /path/to/venv
-moviepilot uninstall --config-dir /path/to/moviepilot-config
-```
-
-说明：
-
-- 卸载时会先停止当前 CLI 管理的前后端服务
-- 会删除本地虚拟环境、前端运行时、本地 Node 运行时、全局 `moviepilot` 软链接，以及同步到 `app/application/site` 的资源文件
-- 如果之前注册过开机自启，卸载时也会一并取消
-- 会询问是否同时删除配置目录，默认不删除
-- 如果当前使用的是仓库内 legacy `config/` 目录，确认删除后其中的 `category.yaml` 等配置文件也会一起删除
-- 整个卸载流程包含两次确认
-- 源码目录会保留，如需彻底移除仓库请在确认后手动删除项目目录
-
-## 更新命令
-
-更新后端：
-
-```shell
-moviepilot update backend
-moviepilot update backend --ref latest
-moviepilot update backend --ref v3
-moviepilot update backend --ref v3.0.0
-```
-
-更新前端：
-
-```shell
-moviepilot update frontend
-moviepilot update frontend --frontend-version latest
-moviepilot update frontend --frontend-version v3.0.0
-```
-
-整体更新：
-
-```shell
-moviepilot update
-moviepilot update all --dev
-moviepilot update all --no-dev
-moviepilot update all --ref latest --frontend-version latest
-moviepilot update all --skip-resources
-```
-
-说明：
-
-- `update backend` 会更新 Git 仓库并重新安装后端依赖，包括 `moviepilot-rust` 加速扩展
-- 在线更新后端时会强制同步 `origin` 的全部标签，覆盖同名本地标签，以支持 Release 重建；仅存在于本地的标签会保留。分支仍仅允许快进更新，离线更新不同步标签
-- 后端更新前如果检测到已跟踪源码改动，CLI 会列出部分文件并询问是否清空；确认后执行清理并继续更新，拒绝或非交互模式会取消更新
-- `MOVIEPILOT_UPDATE_DEV=true` 时，`moviepilot update` 默认使用 DEV 模式；`--dev` / `--no-dev` 可临时覆盖，省略目标时更新全部组件。进程环境变量优先于配置目录中的 `app.env`
-- DEV 模式后端跟踪当前开发分支，处于 Release 的 detached HEAD 时回到 `v3`；前端下载最新 Release 的 `dist.zip`。显式 `--ref` / `--frontend-version` 优先于默认选择
-- DEV 模式每次更新前端都会重新下载并替换发布包，即使版本号相同或显式指定了 `--frontend-version`，以获取同版本重新打包的内容
-- 非 DEV 模式下，`update frontend` 会按当前仓库 `version.py` 中的 `FRONTEND_VERSION` 下载并替换前端 release
-- `update all` 会先更新后端，再按所选模式更新前端，默认也会同步资源文件
-- 更新前请先执行 `moviepilot stop`
-
-## Agent 命令
-
-直接给智能体发送一次请求：
-
-```shell
-moviepilot agent 帮我分析最近一次搜索失败的原因
-moviepilot agent --user-id admin 帮我检查当前下载器配置
-moviepilot agent --session cli-debug-1 帮我看看为什么没有自动整理
-moviepilot agent --new-session 帮我总结当前系统配置有什么明显问题
-```
-
-说明：
-
-- `moviepilot agent` 直接在本地环境里发起一次智能体请求
-- 请在独立 CLI 进程中执行；入口会装配正式数据、配置及 Agent/Chain 能力，完成后按依赖顺序关闭资源
-- 默认每次可自动创建新会话，也可以通过 `--session` 指定会话 ID
-- 使用相同用户和 `--session` 可在下一次 CLI 调用恢复持久化历史；模型异常或取消也会执行资源关闭
-- 使用前需要先正确配置 LLM 相关参数，并打开 `AI_AGENT_ENABLE`
-
 ## 服务管理命令
 
 `moviepilot start/stop/restart/status` 统一管理前后端。本地状态文件必须是 JSON 对象；无法解析或包含数组、字符串等非对象值时，按无有效状态记录处理，再按既有流程探测服务。
@@ -450,12 +127,12 @@ moviepilot version
 
 说明：
 
-- `start` 会先启动后端，再启动前端；普通 `start` / `restart` 不检查、不下载、不安装更新，DEV 模式也不例外
-- 本地 CLI 会优先使用项目根目录 `venv/bin/moviepilot-python`；该入口不存在时回退到同一目录的 `venv/bin/python`，手工启动、更新和开机自启保持一致
+- `start` 会先启动后端，再启动前端；普通 `start` / `restart` 不检查、不下载站点资源更新
+- 本地 CLI 会优先使用项目根目录 `venv/bin/moviepilot-python`；该入口不存在时回退到同一目录的 `venv/bin/python`
 - `start --safe` 会以安全模式启动后端，本次启动跳过插件、调度器、监控和命令等后台扩展能力，不修改用户配置
-- `MOVIEPILOT_AUTO_UPDATE` 为布尔开关，默认 `false`；只有 `true` 启用后台 Release 检查和版本提醒，保存后定时服务热更新。`AUTO_UPDATE_RESOURCE` 独立控制站点资源检查和提醒；任一开关开启即启用检测服务，且只检查对应目标，两者均关闭才移除服务。`MOVIEPILOT_UPDATE_DEV` 为独立布尔开关，默认 `false`；设为 `true` 时手动 `moviepilot update` 默认使用 DEV 更新模式。旧 `dev/release` 值统一转换为 `MOVIEPILOT_AUTO_UPDATE=true`；旧 `dev` 在未显式配置新开关时迁移为 `MOVIEPILOT_UPDATE_DEV=true`
-- Release 更新由后台每 6 小时检查 GitHub Release；管理员确认后先静默下载安装包并显示进度，下载完成后再次确认重启，通过专门的内部更新入口安装已下载且通过 SHA-256 校验的包后再启动服务
-- Web 更新提示沿用“升级 / 立即重启”入口：同时发现主程序和站点资源更新时，依次准备主程序、后端声明的配套前端和最新站点资源，全部就绪后只重启一次；只有一类更新时保持对应卡片，底部只显示一个升级或重启按钮。重启前主动检查最新版本，可将旧待安装目标替换为更高版本并继续下载；API 仍支持指定单类更新。定时检查、检查失败及无更高版本时仍保留已下载包，下载和安装中不会更换目标。正式 V3 更新按版本号选择最高版本，支持跨多个 V3 小版本直接安装完整包；V2 到 V3 不属于此流程。站点原生扩展随重启加载，普通启动/重启不会检查或下载更新。
+- MoviePilot 没有程序内在线更新，也不检查主程序 Release。`AUTO_UPDATE_RESOURCE` 控制站点资源包的后台检查和提醒（默认开启，每 6 小时一次），关闭后移除检测服务。旧配置中的 `MOVIEPILOT_AUTO_UPDATE`、`MOVIEPILOT_UPDATE_DEV` 已不再读取，保留在 `app.env` 中也不会生效
+- 站点资源包更新：管理员确认后先在后台下载并显示进度，逐个文件做 SHA-256 校验；下载完成后再次确认重启，重启时先替换 `app/application/site/` 下的资源文件再启动服务。安装失败时保留原资源
+- 手动检查会在发现更高版本时替换已下载但尚未安装的旧资源包；定时检查、检查失败及无更高版本时保留已下载包，下载和安装中不会更换目标。站点原生扩展随重启加载
 - `GITHUB_PROXY` 镜像前缀可省略尾斜杠，允许带路径；修改配置仍遵循设置项的重启提示。站点资源清单、目录和文件遇到连接失败、超时或暂时性 HTTP 错误时最多尝试三次，间隔一秒、两秒；文件重试从头下载，失败内容不会进入安装清单。下载动作刷新一次清单并在后台复用，避免重复请求或沿用旧检查结果。错误摘要包含检查或下载阶段及具体网络原因；`state=failed` 表示操作失败，`can_update=true` 表示允许重试，只有 `can_install=true` 才能安装。
 - 页面中的“稍后”会在当前浏览器暂停提醒 24 小时，“忽略此版本”只屏蔽当前版本；出现更高版本时会重新提示
 - 通过系统内置的重启入口触发重启时，本地 CLI 安装模式也会复用同一套前后端进程管理完成重启
