@@ -248,6 +248,8 @@ RUN rm -rf /app/frontend-dist
 # 准备前端制品
 FROM prepare_payload AS prepare_frontend
 
+# 自用版前端取自 fork 仓的 Release（已删除音乐等裁剪功能），不使用上游前端制品。
+ARG MOVIEPILOT_FRONTEND_REPO="samir2015dzh/MoviePilot-Frontend"
 ARG MOVIEPILOT_FRONTEND_VERSION=""
 ARG MOVIEPILOT_FRONTEND_SHA256=""
 
@@ -262,7 +264,7 @@ RUN set -eu; \
     else \
         frontend_version="${MOVIEPILOT_FRONTEND_VERSION:-$(sed -n "s/^FRONTEND_VERSION[[:space:]]*=[[:space:]]*'\([^']*\)'/\1/p" /tmp/moviepilot-version.py)}"; \
         test -n "${frontend_version}"; \
-        curl -fsSL "https://github.com/jxxghp/MoviePilot-Frontend/releases/download/${frontend_version}/dist.zip" -o /tmp/frontend.zip; \
+        curl -fsSL "https://github.com/${MOVIEPILOT_FRONTEND_REPO}/releases/download/${frontend_version}/dist.zip" -o /tmp/frontend.zip; \
         if [ -n "${MOVIEPILOT_FRONTEND_SHA256}" ]; then \
             printf '%s  %s\n' "${MOVIEPILOT_FRONTEND_SHA256}" /tmp/frontend.zip | sha256sum -c -; \
         fi; \

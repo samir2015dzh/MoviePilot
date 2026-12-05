@@ -157,62 +157,6 @@ def test_scheduled_check_respects_independent_switches(
     assert checked == ["application", "resources"]
 
 
-def test_check_exposes_new_stable_release(monkeypatch, tmp_path):
-    """
-    主程序更新应跳过最新采集器独立 Release 和后端预发布版本。
-    """
-    manager = _manager(monkeypatch, tmp_path)
-    logs = []
-    releases = [
-        {"tag_name": "site-adapter-collector-v1.0.1", "prerelease": False, "draft": False},
-        {"tag_name": "v3.2.0-beta", "prerelease": True, "draft": False},
-        {
-            "tag_name": "v3.1.0",
-            "name": "MoviePilot v3.1.0",
-            "body": "changes",
-            "published_at": "2026-08-24T00:00:00Z",
-            "prerelease": False,
-            "draft": False,
-        },
-    ]
-    monkeypatch.setattr(manager, "_request", lambda: SimpleNamespace(get_res=lambda _url: _response(releases)))
-    monkeypatch.setattr(update_module, "get_app_version", lambda: "v3.0.0")
-    monkeypatch.setattr(update_module.logger, "info", logs.append)
-
-    status = manager.check("application")
-
-    assert status.state == "available"
-    assert status.version == "v3.1.0"
-    assert status.release_notes == "changes"
-    assert status.can_update is True
-    assert logs == ["发现 MoviePilot 主程序更新：v3.0.0 -> v3.1.0"]
-
-
-def test_check_logs_when_application_is_current(monkeypatch, tmp_path):
-    """
-    手动检查确认已是最新版时记录结果，并保持不可更新的空闲状态。
-    """
-    manager = _manager(monkeypatch, tmp_path)
-    logs = []
-    releases = [
-        {
-            "tag_name": "v3.0.0",
-            "name": "MoviePilot v3.0.0",
-            "prerelease": False,
-            "draft": False,
-        }
-    ]
-    monkeypatch.setattr(manager, "_request", lambda: SimpleNamespace(get_res=lambda _url: _response(releases)))
-    monkeypatch.setattr(update_module, "get_app_version", lambda: "v3.0.0")
-    monkeypatch.setattr(update_module.logger, "info", logs.append)
-
-    status = manager.check("application")
-
-    assert status.state == "idle"
-    assert status.can_update is False
-    assert logs == ["MoviePilot 主程序已是最新版本：v3.0.0"]
-
-
 def test_status_refreshes_stale_application_version(monkeypatch, tmp_path):
     """
     旧状态文件中的主程序版本应在读取时更新为当前运行版本。
@@ -269,23 +213,6 @@ def test_public_download_request_omits_github_authorization(monkeypatch, tmp_pat
     ]
     assert downloaded == content_length == 7
     assert destination.read_bytes() == b"archive"
-
-
-def test_scheduled_check_failure_stays_silent(monkeypatch, tmp_path):
-    """
-    定时检查失败时保留错误状态信息，但不输出主动通知日志。
-    """
-    manager = _manager(monkeypatch, tmp_path)
-    monkeypatch.setattr(
-        manager,
-        "_request",
-        lambda: SimpleNamespace(get_res=lambda _url: _response({}, status_code=503)),
-    )
-
-    status = manager.check("application")
-
-    assert status.state == "idle"
-    assert status.error
 
 
 def test_interrupted_download_becomes_retryable_failure(monkeypatch, tmp_path):
@@ -916,26 +843,3 @@ def test_apply_prepared_resources_replaces_complete_docker_resource_package(
     assert not manager._install_file.exists()
     assert not (manager._root / "prepared.json").exists()
 
-
-@pytest.mark.parametrize(
-    ("current", "expected_state"),
-    [("v3.0.10", "available"), ("v3.0.10-1", "idle")],
-)
-def test_check_accepts_hotfix_release_suffix(monkeypatch, tmp_path, current, expected_state):
-    """
-    -N 后缀的临时修复版本视为稳定版，并按数字大于同号正式版。
-    """
-    manager = _manager(monkeypatch, tmp_path)
-    releases = [
-        {"tag_name": "v3.0.11-beta", "prerelease": True, "draft": False},
-        {"tag_name": "v3.0.10-1", "name": "v3.0.10-1", "prerelease": False, "draft": False},
-        {"tag_name": "v3.0.10", "name": "v3.0.10", "prerelease": False, "draft": False},
-    ]
-    monkeypatch.setattr(manager, "_request", lambda: SimpleNamespace(get_res=lambda _url: _response(releases)))
-    monkeypatch.setattr(update_module, "get_app_version", lambda: current)
-
-    status = manager.check("application")
-
-    assert status.state == expected_state
-    if expected_state == "available":
-        assert status.version == "v3.0.10-1"

@@ -30,7 +30,8 @@ def manager(monkeypatch, tmp_path):
     return instance
 
 
-@pytest.mark.parametrize("target", ["resources", "application"])
+# 主程序在线更新已关闭、检查不再发请求，交错写入的保护由 test_application_check_never_queries_releases 覆盖。
+@pytest.mark.parametrize("target", ["resources"])
 @pytest.mark.parametrize("state", ["downloading", "ready", "installing"])
 @pytest.mark.parametrize("result", ["update", "current", "error"])
 def test_check_cannot_overwrite_concurrent_download_or_install(

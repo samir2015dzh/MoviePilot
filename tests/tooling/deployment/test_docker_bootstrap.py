@@ -893,9 +893,9 @@ def test_updater_package_proxy_stays_command_scoped(tmp_path: Path) -> None:
     (
         ("false", "false", "unused", "noop"),
         ("true", "false", "unused", "noop"),
-        ("false", "true", "success", "updated"),
-        ("true", "True", "failure", "failed"),
-        ("dev", "", "success", "updated"),
+        ("false", "true", "success", "noop"),
+        ("true", "True", "failure", "noop"),
+        ("dev", "", "success", "noop"),
         ("dev", "false", "unused", "noop"),
         ("release", "", "unused", "noop"),
     ),
@@ -904,7 +904,7 @@ def test_updater_exposes_explicit_result(
     tmp_path: Path, mode: str, dev_update: str, install_result: str, expected: str
 ) -> None:
     """
-    Docker 由独立 Dev 开关决定启动更新，并兼容首次迁移的旧模式。
+    自用版关闭主程序在线更新：任何 Dev 开关与旧模式组合下启动都不安装更新。
     """
     script = textwrap.dedent(
         f"""\

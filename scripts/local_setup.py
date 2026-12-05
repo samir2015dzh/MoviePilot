@@ -57,10 +57,10 @@ ENV_FILE = CONFIG_DIR / "app.env"
 
 DEFAULT_NODE_VERSION = "20.12.1"
 FRONTEND_LATEST_API = (
-    "https://api.github.com/repos/jxxghp/MoviePilot-Frontend/releases/latest"
+    "https://api.github.com/repos/samir2015dzh/MoviePilot-Frontend/releases/latest"
 )
 FRONTEND_TAG_API = (
-    "https://api.github.com/repos/jxxghp/MoviePilot-Frontend/releases/tags/{tag}"
+    "https://api.github.com/repos/samir2015dzh/MoviePilot-Frontend/releases/tags/{tag}"
 )
 RESOURCES_MAIN_ZIP = (
     "https://github.com/jxxghp/MoviePilot-Resources/archive/refs/heads/main.zip"

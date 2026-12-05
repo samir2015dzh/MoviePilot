@@ -64,9 +64,8 @@ class SystemUpdateManager(metaclass=SingletonClass):
     持久化两类升级状态，并保证同一时刻只有一个后台下载任务。
     """
 
-    _BACKEND_RELEASES_API = "https://api.github.com/repos/jxxghp/MoviePilot/releases"
     _FRONTEND_RELEASE_API = (
-        "https://api.github.com/repos/jxxghp/MoviePilot-Frontend/releases/tags/{tag}"
+        "https://api.github.com/repos/samir2015dzh/MoviePilot-Frontend/releases/tags/{tag}"
     )
     _BACKEND_ARCHIVE_URL = (
         "https://github.com/jxxghp/MoviePilot/archive/refs/tags/{tag}.zip"
@@ -78,8 +77,6 @@ class SystemUpdateManager(metaclass=SingletonClass):
     # MIN_SYSTEM_BASELINE 提高到该日期之后才会拦截旧镜像。
     _LEGACY_SYSTEM_BASELINE = "2026-01-01"
     _SYSTEM_BASELINE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-    # 稳定版允许 -N 后缀，用于不升小版本的临时修复（如 v3.0.10-1）
-    _STABLE_VERSION_PATTERN = re.compile(r"^v3\.\d+\.\d+(?:-\d+)?$", re.I)
 
     def __init__(self) -> None:
         """
@@ -539,62 +536,30 @@ class SystemUpdateManager(metaclass=SingletonClass):
                 )
         return self.get_status()
 
-    def _latest_application_release(self) -> dict[str, Any] | None:
-        """
-        分页读取正式 V3 发布并按版本号选取最高版本，不依赖发布时间排序。
-        """
-        release: dict[str, Any] | None = None
-        page = 1
-        while True:
-            response = self._request().get_res(f"{self._BACKEND_RELEASES_API}?per_page=100&page={page}")
-            if response is None or response.status_code != 200:
-                raise RuntimeError("GitHub Release 请求失败")
-            releases = response.json()
-            if not isinstance(releases, list):
-                raise RuntimeError("GitHub Release 列表格式无效")
-            for item in releases:
-                if (
-                    isinstance(item, dict)
-                    and not item.get("draft")
-                    and not item.get("prerelease")
-                    and self._STABLE_VERSION_PATTERN.fullmatch(str(item.get("tag_name") or ""))
-                    and (release is None or compare_version(item["tag_name"], ">", release["tag_name"]) is True)
-                ):
-                    release = item
-            if not getattr(response, "links", {}).get("next"):
-                return release
-            page += 1
-
     def _check_application(self, *, ready_version: str | None = None) -> None:
         """
-        查询最高稳定版本，可直接跨多个 V3 小版本准备完整更新包。
+        自用版不从上游发布在线更新主程序，检查时直接记录为无可用更新。
+
+        上游发布不含本仓的裁剪改动，安装后会覆盖自用版；主程序升级改为重新构建镜像。
+
+        :param ready_version: 已就绪的待安装版本，自用版不会产生该状态，仅为兼容检查入口保留
         """
-        release = self._latest_application_release()
-        if not release:
-            raise RuntimeError("未找到可用的 v3 稳定版本")
-        version = str(release["tag_name"])
-        current_version = get_app_version()
-        has_update = compare_version(version, "gt", current_version) is True
+        del ready_version
         self._write_check_result(
             _APPLICATION,
-            ready_version=ready_version,
-            state="available" if has_update else "idle",
-            version=version if has_update else None,
+            state="idle",
+            version=None,
             frontend_version=None,
-            release_name=str(release.get("name") or version) if has_update else None,
-            release_notes=str(release.get("body") or "") if has_update else None,
-            published_at=release.get("published_at") if has_update else None,
+            release_name=None,
+            release_notes=None,
+            published_at=None,
             checked_at=self._now(),
             downloaded_bytes=0,
             total_bytes=0,
             error=None,
-            can_update=has_update,
+            can_update=False,
             can_install=False,
         )
-        if has_update:
-            logger.info(f"发现 MoviePilot 主程序更新：{current_version} -> {version}")
-        else:
-            logger.info(f"MoviePilot 主程序已是最新版本：{current_version}")
 
     def _check_resources(self, *, ready_version: str | None = None) -> None:
         """

@@ -104,50 +104,17 @@ def load_cli_module():
         return module
 
 
-def test_resolve_dev_update_target_keeps_dev_branch_tracking():
+@pytest.mark.parametrize("one_shot", [True, False])
+def test_start_never_runs_online_dev_update(one_shot):
     """
-    确认的 DEV 更新继续跟踪当前开发分支。
-    """
-    module = load_cli_module()
-    with patch.object(module, "_git_current_branch", return_value="v3"):
-        assert module._resolve_dev_update_target("dev") == "latest"
-    assert module._resolve_dev_update_target("release") is None
-
-
-def test_one_shot_dev_update_overrides_disabled_default():
-    """
-    一次性手动更新不受两个自动开关关闭的影响。
+    自用版关闭主程序在线更新：一次性 DEV 请求只被消费丢弃，不执行任何更新命令。
     """
     module = load_cli_module()
-    module.settings.MOVIEPILOT_AUTO_UPDATE = False
-
-    with patch.object(
-        module.SystemHelper, "consume_one_shot_dev_update", return_value=True
-    ):
-        assert module._requested_update_mode() == "dev"
-
-
-@pytest.mark.parametrize("auto_update", [True, False])
-@pytest.mark.parametrize("update_dev", [True, False])
-def test_dev_tracking_is_independent_of_automatic_checks(auto_update, update_dev):
-    """
-    配置开关不能替代用户明确发起的更新请求。
-    """
-    module = load_cli_module()
-    module.settings.MOVIEPILOT_AUTO_UPDATE = auto_update
-    module.settings.MOVIEPILOT_UPDATE_DEV = update_dev
-    assert module._requested_update_mode() == "false"
-
-
-def test_release_mode_does_not_update_during_start():
-    """
-    没有一次性 DEV 请求时不执行在线更新。
-    """
-    module = load_cli_module()
-    with patch.object(module, "_requested_update_mode", return_value="release"), patch.object(
-        module.subprocess, "run"
-    ) as run_mock:
+    with patch.object(module, "_apply_prepared_release_update", return_value=False), patch.object(
+        module.SystemHelper, "consume_one_shot_dev_update", return_value=one_shot
+    ) as consume_mock, patch.object(module.subprocess, "run") as run_mock, patch.object(module.click, "echo"):
         module._apply_requested_update()
+    consume_mock.assert_called_once_with()
     run_mock.assert_not_called()
 
 
@@ -176,7 +143,7 @@ def test_prepared_release_uses_downloaded_package_before_dev_mode():
     )
     run_result = SimpleNamespace(returncode=0, stdout="ok")
 
-    with patch.object(module, "_requested_update_mode", return_value="dev") as mode, patch.object(
+    with patch.object(module.SystemHelper, "consume_one_shot_dev_update", return_value=True) as mode, patch.object(
         module.subprocess, "run", return_value=run_result
     ) as run_mock, patch.object(module.click, "echo"):
         module._apply_requested_update()
@@ -229,79 +196,6 @@ def test_prepared_release_passes_package_env_and_overrides_proxy():
     assert env["PIP_PROXY"] == "https://mirror.example/simple"
     assert env["PACKAGE_CACHE_ROOT"] == str(module.settings.PACKAGE_CACHE_PATH)
     assert env["UV_CACHE_DIR"] == str(module.settings.PACKAGE_CACHE_PATH / "uv")
-
-
-def test_apply_requested_update_does_not_pass_frontend_version_override():
-    """
-    明确 DEV 模式由安装器解析最新前端 Release。
-    """
-    module = load_cli_module()
-    run_result = SimpleNamespace(returncode=0, stdout="ok")
-
-    with patch.object(module, "_requested_update_mode", return_value="dev"), patch.object(
-        module, "_resolve_dev_update_target", return_value="latest"
-    ), patch.object(module.subprocess, "run", return_value=run_result) as run_mock, patch.object(
-        module.click, "echo"
-    ):
-        module._apply_requested_update()
-
-    command = run_mock.call_args.args[0]
-    assert command[1:6] == [
-        str(module._repo_root() / "scripts" / "local_setup.py"),
-        "update",
-        "all",
-        "--dev",
-        "--ref",
-    ]
-    assert "--frontend-version" not in command
-    assert "--dev" in command
-
-
-def test_apply_requested_update_passes_package_env_and_overrides_proxy():
-    """
-    DEV 更新使用配置中的包缓存和代理。
-    """
-    module = load_cli_module()
-    module.settings.PROXY_HOST = "http://proxy.example:7890"
-    module.settings.PIP_PROXY = "https://mirror.example/simple"
-    run_result = SimpleNamespace(returncode=0, stdout="ok")
-
-    with patch.dict(module.os.environ, {"HTTPS_PROXY": "http://old.example:8080"}, clear=True), patch.object(
-        module, "_requested_update_mode", return_value="dev"
-    ), patch.object(module, "_resolve_dev_update_target", return_value="latest"), patch.object(
-        module.subprocess, "run", return_value=run_result
-    ) as run_mock, patch.object(module.click, "echo"):
-        module._apply_requested_update()
-
-    env = run_mock.call_args.kwargs["env"]
-    assert env["HTTPS_PROXY"] == "http://proxy.example:7890"
-    assert env["PIP_PROXY"] == "https://mirror.example/simple"
-    assert env["PACKAGE_CACHE_ROOT"] == str(module.settings.PACKAGE_CACHE_PATH)
-    assert env["UV_CACHE_DIR"] == str(module.settings.PACKAGE_CACHE_PATH / "uv")
-
-
-def test_apply_requested_update_derives_tool_cache_from_existing_root():
-    """
-    已有包缓存根目录优先于配置默认值。
-    """
-    module = load_cli_module()
-    run_result = SimpleNamespace(returncode=0, stdout="ok")
-    package_cache_root = Path("/custom/package-cache-root")
-
-    with patch.dict(
-        module.os.environ,
-        {"PACKAGE_CACHE_ROOT": str(package_cache_root)},
-        clear=True,
-    ), patch.object(module, "_requested_update_mode", return_value="dev"), patch.object(
-        module, "_resolve_dev_update_target", return_value="latest"
-    ), patch.object(module.subprocess, "run", return_value=run_result) as run_mock, patch.object(
-        module.click, "echo"
-    ):
-        module._apply_requested_update()
-
-    env = run_mock.call_args.kwargs["env"]
-    assert env["PACKAGE_CACHE_ROOT"] == str(package_cache_root)
-    assert env["UV_CACHE_DIR"] == str(package_cache_root / "uv")
 
 
 def _prepared_resource_files(module):

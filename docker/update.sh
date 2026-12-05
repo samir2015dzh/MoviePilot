@@ -655,38 +655,9 @@ function configure_package_route() {
 }
 
 function run_moviepilot_update() {
-    # 新 Dev 开关独立于自动检查；仅在未配置新开关时兼容首次启动的旧 dev 值。
+    # 自用版关闭主程序在线更新：上游开发分支不含本仓的裁剪改动，拉取后会覆盖自用版，升级改为重新构建镜像。
     MOVIEPILOT_UPDATE_RESULT="noop"
-    local dev_update="${MOVIEPILOT_UPDATE_DEV:-}"
-    if [ -z "${dev_update}" ] && [[ "${MOVIEPILOT_AUTO_UPDATE:-}" == [Dd][Ee][Vv] ]]; then
-        dev_update="true"
-    fi
-    if [[ "${dev_update}" == [Tt][Rr][Uu][Ee] ]]; then
-        TMP_PATH=$(mktemp -d)
-        if [ ! -d "${TMP_PATH}" ]; then
-            TMP_PATH=/tmp/mp_update_path
-            rm -rf "${TMP_PATH}"
-            mkdir -p "${TMP_PATH}"
-        fi
-        retries=0
-        while true; do
-            if test_connectivity_github "${retries}"; then
-                break
-            fi
-            retries=$((retries + 1))
-        done
-        INFO "Github：${GITHUB_LOG}"
-        if [ -n "${GITHUB_TOKEN}" ]; then
-            CURL_HEADERS="--oauth2-bearer ${GITHUB_TOKEN}"
-        else
-            CURL_HEADERS=""
-        fi
-        INFO "Dev 更新模式"
-        if ! install_backend_and_download_resources "heads/v3.zip"; then
-            MOVIEPILOT_UPDATE_RESULT="failed"
-        fi
-        rm -rf "${TMP_PATH}"
-    else
-        INFO "没有待安装 Dev 更新，按当前版本启动"
+    if [[ "${MOVIEPILOT_UPDATE_DEV:-}" == [Tt][Rr][Uu][Ee] ]] || [[ "${MOVIEPILOT_AUTO_UPDATE:-}" == [Dd][Ee][Vv] ]]; then
+        WARN "自用版已关闭主程序在线更新，忽略 Dev 更新设置，按当前版本启动"
     fi
 }

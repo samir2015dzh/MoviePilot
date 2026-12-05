@@ -5,7 +5,6 @@
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -275,38 +274,6 @@ def _warn(message: str) -> None:
     click.secho(message, fg="yellow")
 
 
-def _release_prefix(version: Optional[str]) -> str:
-    """
-    从版本号中提取主版本前缀，用于把本地自动更新限制在当前主版本线上。
-    """
-    matched = re.match(r"^(v\d+)", str(version or "").strip())
-    return matched.group(1) if matched else "v2"
-
-
-def _git_current_branch() -> Optional[str]:
-    """
-    读取仓库当前分支，读取失败时返回空值。
-    """
-    try:
-        branch = subprocess.check_output(
-            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
-            cwd=str(_repo_root()),
-            text=True,
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return branch or None
-
-
-def _requested_update_mode() -> str:
-    """
-    仅消费用户明确发起的一次性 Dev 更新请求。
-    """
-    if SystemHelper.consume_one_shot_dev_update():
-        return "dev"
-    return "false"
-
-
 def _file_sha256(path: Path) -> str:
     """
     分块计算文件内容的 SHA256 摘要。
@@ -552,76 +519,14 @@ def _apply_prepared_release_update() -> bool:
     return True
 
 
-def _resolve_dev_update_target(mode: str) -> Optional[str]:
-    """
-    跟踪当前开发分支，并为 Release 检出的 detached HEAD 选择主版本分支。
-    """
-    if mode != "dev":
-        return None
-    backend_prefix = _release_prefix(get_app_version())
-    current_branch = _git_current_branch()
-    backend_ref = "latest"
-    if not current_branch or current_branch == "HEAD":
-        # 从 release 模式切回 dev 时，detached HEAD 需要一个明确分支。
-        backend_ref = backend_prefix
-    return backend_ref
-
-
 def _apply_requested_update() -> None:
     """
-    应用用户已确认的安装包或一次性 Dev 更新，失败后恢复当前服务。
+    应用用户已确认的安装包，并丢弃一次性 Dev 更新请求：自用版不从上游开发分支更新主程序。
     """
     if _apply_prepared_release_update():
         return
-
-    mode = _requested_update_mode()
-    # Release 更新先在后台下载并经用户确认；这里只保留开发版分支跟踪。
-    if mode != "dev":
-        return
-
-    try:
-        backend_ref = _resolve_dev_update_target(mode)
-    except RuntimeError as exc:
-        _warn(f"自动更新准备失败，继续使用当前版本启动：{exc}")
-        return
-
-    if not backend_ref:
-        _warn("自动更新准备失败，未能解析当前主版本对应的远端版本，继续使用当前版本启动")
-        return
-
-    update_command = [
-        sys.executable,
-        str(_repo_root() / "scripts" / "local_setup.py"),
-        "update",
-        "all",
-        "--dev",
-        "--ref",
-        backend_ref,
-        "--venv",
-        str(_repo_root() / "venv"),
-        "--config-dir",
-        str(get_runtime_setting("CONFIG_PATH")),
-    ]
-
-    click.echo("执行已确认的本地开发版更新")
-    result = subprocess.run(
-        update_command,
-        cwd=str(_repo_root()),
-        env=_local_update_env(),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    if result.returncode == 0:
-        click.echo("本地自动更新完成")
-        return
-
-    output_lines = [line for line in (result.stdout or "").splitlines() if line.strip()]
-    tail = output_lines[-1] if output_lines else "未知错误"
-    _warn(f"本地自动更新失败，继续使用当前版本启动：{tail}")
+    if SystemHelper.consume_one_shot_dev_update():
+        _warn("自用版已关闭主程序在线更新，忽略 Dev 更新请求")
 
 
 def _ensure_frontend_not_running_alone(timeout: int) -> None:

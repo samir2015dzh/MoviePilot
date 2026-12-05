@@ -92,61 +92,27 @@ def _ready(manager, monkeypatch):
     return files
 
 
-def test_check_selects_highest_stable_version_across_pages(monkeypatch, manager):
+@pytest.mark.parametrize("pending", [None, "downloading", "ready", "installing"])
+def test_application_check_never_queries_releases(monkeypatch, manager, pending):
     """
-    旧版本重发、采集器发布和预发布都不能阻止跨小版本选择最高正式版本。
+    自用版关闭主程序在线更新：检查不请求任何发布列表、不提示可更新，且不覆盖已有的下载、就绪或安装状态。
     """
-    responses = [
-        SimpleNamespace(status_code=200, links={"next": {}}, json=lambda: [
-            {"tag_name": "v3.0.10-1"}, {"tag_name": "v3.1.5"},
-            {"tag_name": "v3.9.0", "draft": True}, {"tag_name": "site-adapter-collector-v1.9.0"},
-            {"tag_name": "v3.2.0-beta", "prerelease": True},
-        ]),
-        _release("v3.1.7"),
-    ]
-    # GitHub next 条目只提供存在性；请求始终发往固定仓库，不能携带认证头跟随外部地址。
-    responses[0].links = {"next": {"url": "https://untrusted.invalid"}}
-    request = Mock(side_effect=responses)
-    monkeypatch.setattr(manager, "_request", lambda: SimpleNamespace(get_res=request))
-    status = manager.check("application")
-    assert status.version == "v3.1.7"
-    assert request.call_args_list[0].args[0].endswith("?per_page=100&page=1")
-    assert request.call_args_list[1].args[0].endswith("?per_page=100&page=2")
-
-
-@pytest.mark.parametrize("remote", ["v3.1.7", "v3.1.5", "v3.1.4", "error"])
-def test_manual_refresh_only_replaces_ready_package_with_newer_version(monkeypatch, manager, remote):
-    """
-    手动检查只丢弃被新版本取代的主程序清单，失败或较旧响应保留原包及资源。
-    """
-    manager._merge_prepared_manifest({"version": "v3.1.5", "resource_package_version": "2"})
-    manager._write_item("application", state="ready", version="v3.1.5", can_install=True)
-    request = Mock(side_effect=RuntimeError("offline")) if remote == "error" else Mock(return_value=_release(remote))
+    if pending:
+        manager._download_active = pending == "downloading"
+        manager._write_item(
+            "application", state=pending, version="v3.1.5", downloaded_bytes=64, total_bytes=64,
+            can_update=False, can_install=pending == "ready",
+        )
+    request = Mock(side_effect=AssertionError("不得请求发布列表"))
     monkeypatch.setattr(manager, "_request", lambda: SimpleNamespace(get_res=request))
     status = manager.check("application", refresh_ready=True)
-    assert status.state == ("available" if remote == "v3.1.7" else "ready")
-    assert status.version == ("v3.1.7" if remote == "v3.1.7" else "v3.1.5")
-    prepared = manager._read_prepared_manifest()
-    assert prepared["resource_package_version"] == "2"
-    assert ("version" in prepared) is (remote != "v3.1.7")
-
-
-@pytest.mark.parametrize("state", ["downloading", "installing", "ready"])
-def test_manual_refresh_preserves_a_concurrent_new_target(monkeypatch, manager, state):
-    """
-    主动刷新等待网络时开始的新下载、安装或新完成制品不得被旧请求覆盖。
-    """
-    manager._write_item("application", state="ready", version="v3.1.5", can_install=True)
-    def response(_url):
-        """
-        模拟并发写入更高目标后，返回本次过时检查结果。
-        """
-        manager._download_active = state == "downloading"
-        manager._write_item("application", state=state, version="v3.1.8")
-        return _release("v3.1.7")
-    monkeypatch.setattr(manager, "_request", lambda: SimpleNamespace(get_res=response))
-    status = manager.check("application", refresh_ready=True)
-    assert (status.state, status.version) == (state, "v3.1.8")
+    request.assert_not_called()
+    assert status.can_update is False
+    if pending:
+        assert (status.state, status.version, status.downloaded_bytes) == (pending, "v3.1.5", 64)
+        assert status.can_install is (pending == "ready")
+    else:
+        assert (status.state, status.version) == ("idle", None)
 
 
 def test_manual_refresh_replaces_resource_target_and_preserves_application(monkeypatch, manager):

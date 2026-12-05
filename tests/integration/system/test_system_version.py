@@ -97,7 +97,7 @@ def test_remote_version_selects_v3(release_http, getter, repository, tags, expec
 
     assert getter() == expected
     release_http.get.assert_called_once_with(
-        f"https://api.github.com/repos/jxxghp/{repository}/releases",
+        f"https://api.github.com/repos/samir2015dzh/{repository}/releases",
         proxies=None,
         headers={},
     )

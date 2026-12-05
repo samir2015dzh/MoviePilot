@@ -63,7 +63,7 @@ jobs:
         run: |
           plugins_revision=$(git ls-remote https://github.com/jxxghp/MoviePilot-Plugins.git refs/heads/main | awk '{print $1}')
           resources_revision=$(git ls-remote https://github.com/jxxghp/MoviePilot-Resources.git refs/heads/main | awk '{print $1}')
-          frontend_digest=$(gh api "repos/jxxghp/MoviePilot-Frontend/releases/tags/${FRONTEND_VERSION}" \
+          frontend_digest=$(gh api "repos/samir2015dzh/MoviePilot-Frontend/releases/tags/${FRONTEND_VERSION}" \
             --jq '.assets[] | select(.name == "dist.zip") | .digest')
 
           [[ "$plugins_revision" =~ ^[0-9a-f]{40}$ ]]
