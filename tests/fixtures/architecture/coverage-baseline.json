@@ -1385,16 +1385,6 @@
       "percent": 100.0,
       "statements": 34
     },
-    "app/application/community/__init__.py": {
-      "covered_lines": 0,
-      "percent": 0.0,
-      "statements": 0
-    },
-    "app/application/community/medals.py": {
-      "covered_lines": 52,
-      "percent": 98.11,
-      "statements": 53
-    },
     "app/application/configuration.py": {
       "covered_lines": 306,
       "percent": 92.17,
@@ -5288,9 +5278,9 @@
       "statements": 6645
     },
     "application": {
-      "covered_lines": 19451,
-      "percent": 84.88,
-      "statements": 22915
+      "covered_lines": 19399,
+      "percent": 84.85,
+      "statements": 22862
     },
     "chain": {
       "covered_lines": 13423,
@@ -5366,8 +5356,8 @@
     "root": "app"
   },
   "total": {
-    "covered_lines": 116071,
-    "percent": 76.99,
-    "statements": 150767
+    "covered_lines": 116019,
+    "percent": 76.98,
+    "statements": 150714
   }
 }
