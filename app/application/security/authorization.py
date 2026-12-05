@@ -322,7 +322,7 @@ class ChannelAuthorizationService:
             if capability and not admin and capability not in scopes:
                 raise PermissionError(f"当前渠道成员未获授权使用此能力：{capability}")
             permissions: dict[str, Any] = {scope: scope in scopes for scope in AUTHORIZATION_SCOPES}
-            permissions.update(discovery=True, manage=False)
+            permissions["manage"] = False
             return replace(
                 user, is_superuser=admin, permissions=MappingProxyType(permissions), authorization_id=member.id
             )

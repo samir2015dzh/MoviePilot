@@ -6869,7 +6869,7 @@
                 }
               ],
               "default": 7,
-              "description": "推荐时间窗口，单位为天。",
+              "description": "统计时间窗口，单位为天。",
               "title": "Days"
             },
             "page": {
@@ -10503,53 +10503,6 @@
     },
     {
       "additionalProperties": false,
-      "description": "读取公开的媒体榜单与推荐。请求方法：GET；路径：/api/v1/recommend/agent。操作效果：safe_read；身份范围：public。所需角色：user。集合响应：data 保持列表形式，网关成功响应会增加 collection.result_count。端点或其上游来源未提供总数时，省略 collection.total_count。",
-      "properties": {
-        "operation_id": {
-          "const": "recommendation.list",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "recommendation.list 的筛选和控制参数。读取公开的媒体榜单与推荐。仅使用下列已声明字段。",
-          "properties": {
-            "media_type": {
-              "default": "all",
-              "description": "筛选推荐或规则组使用的媒体类型。",
-              "title": "Media Type",
-              "type": "string"
-            },
-            "page": {
-              "default": 1,
-              "description": "从 1 开始的结果页码。",
-              "title": "Page",
-              "type": "integer"
-            },
-            "source": {
-              "default": "tmdb_trending",
-              "description": "操作选定的精确元数据或推荐来源。",
-              "title": "Source",
-              "type": "string"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id"
-      ],
-      "title": "recommendation.list",
-      "type": "object",
-      "x-moviepilot-collection": {
-        "body_shape": "list",
-        "default_pagination": "endpoint-defined",
-        "result_count_field": "collection.result_count",
-        "total_count_field": null
-      }
-    },
-    {
-      "additionalProperties": false,
       "description": "列出已登记调度任务及当前状态。请求方法：GET；路径：/api/v1/dashboard/schedule。操作效果：safe_read；身份范围：admin。所需角色：system_admin。集合响应：data 保持列表形式；同时省略 page 和 count 可保留原有完整结果。网关成功响应会增加 collection.result_count 和精确的 collection.total_count。查询数量或摘要时，请传入 page=1 和 count=1，再读取 collection.total_count；不要仅因条目数据被截断就查询数据库。",
       "properties": {
         "operation_id": {
@@ -11463,7 +11416,7 @@
           "description": "site.searchable 的资源标识参数。列出已启用且支持精确媒体类型的站点。仅使用下列已声明字段。",
           "properties": {
             "media_type": {
-              "description": "筛选推荐或规则组使用的媒体类型。",
+              "description": "筛选站点或规则组使用的媒体类型。",
               "title": "Media Type",
               "type": "string"
             }
@@ -15811,7 +15764,6 @@
         "plugin.source.options",
         "plugin.statistics",
         "plugin.uninstall",
-        "recommendation.list",
         "scheduler.list",
         "scheduler.progress",
         "scheduler.run",

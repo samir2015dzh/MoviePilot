@@ -23,7 +23,6 @@ RETIRED_TOOL_COVERAGE: dict[str, tuple[str, ...]] = {
     "delete_rule_group": ("api:filter.group.delete",),
     "delete_subscribe": ("api:subscription.delete",),
     "delete_transfer_history": ("api:transfer.history.delete",),
-    "get_recommendations": ("api:recommendation.list",),
     "get_search_results": ("api:search.results",),
     "install_plugin": ("api:plugin.install", "api:plugin.source.install"),
     "list_directory": ("api:storage.list",),
@@ -130,12 +129,12 @@ def test_modified_builtin_skills_have_incremented_versions() -> None:
         "database-operation": "22",
         "feedback-issue": "12",
         "anysearch": "3",
-        "moviepilot-api": "83",
+        "moviepilot-api": "84",
         "moviepilot-update": "7",
         "organize-files": "7",
         "transfer-failed-retry": "8",
         "generate-identifiers": "4",
-        "create-moviepilot-plugin": "7",
+        "create-moviepilot-plugin": "8",
         "create-moviepilot-skill": "3",
         "publish-moviepilot-plugin": "6",
         "downloader-operation": "3",
@@ -197,7 +196,7 @@ def test_api_collection_counts_must_use_gateway_metadata_before_database() -> No
 
 def test_every_retired_business_tool_has_a_live_precise_owner() -> None:
     """
-    全部 72 个退出业务工具必须由 API、provider Skill 或统一原生工具承接。
+    全部 71 个退出业务工具必须由 API、provider Skill 或统一原生工具承接。
     """
     from app.agent.policy.api import API_OPERATION_ROUTES
     from app.agent.tools.factory import MoviePilotToolFactory
@@ -213,7 +212,7 @@ def test_every_retired_business_tool_has_a_live_precise_owner() -> None:
         for tool_class in MoviePilotToolFactory.BUILTIN_TOOL_CLASSES
     }
 
-    assert len(RETIRED_TOOL_COVERAGE) == 72
+    assert len(RETIRED_TOOL_COVERAGE) == 71
     for retired_name, owners in RETIRED_TOOL_COVERAGE.items():
         assert not (PROJECT_ROOT / f"app/agent/tools/impl/{retired_name}.py").exists()
         assert owners, retired_name

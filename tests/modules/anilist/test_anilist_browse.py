@@ -1,16 +1,14 @@
 """
-验证 AniList 浏览筛选、官方查询的中文合并及季节参数映射。
+验证 AniList 官方查询的中文合并、关联查询与详情浏览路由。
 """
 
 import asyncio
-from datetime import date
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 
 from app.api.endpoints import anilist as anilist_endpoint
-from app.domain.context import MediaInfo
 from app.modules.anilist import AniListModule
 from app.modules.anilist import anilist as anilist_client
 from app.modules.anilist.anilist import AniListApi
@@ -28,7 +26,7 @@ def isolated_translations(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
 
 def _media_info(anilist_id: int = 154587) -> dict:
     """
-    构造 AniList 榜单测试媒体。
+    构造 AniList 测试媒体。
 
     :param anilist_id: AniList 媒体 ID
     :return: AniList 媒体信息
@@ -49,44 +47,6 @@ def _media_info(anilist_id: int = 154587) -> dict:
         "averageScore": 91,
         "isAdult": False,
     }
-
-
-def test_anilist_client_forwards_discover_filters() -> None:
-    """
-    AniList 探索应原样传递组合过滤条件。
-    """
-    client = AniListApi()
-    client._invoke = Mock(return_value={"Page": {"media": [_media_info()]}})
-
-    medias = client.discover(
-        page=2,
-        count=24,
-        search="Frieren",
-        genre="Fantasy",
-        media_format="TV",
-        season="FALL",
-        season_year=2023,
-        status="FINISHED",
-        country="JP",
-        sort="SCORE_DESC",
-    )
-
-    assert medias[0]["id"] == 154587
-    variables = client._invoke.call_args.args[1]
-    assert variables == {
-        "page": 2,
-        "count": 24,
-        "search": "Frieren",
-        "genre": "Fantasy",
-        "format": "TV",
-        "season": "FALL",
-        "seasonYear": 2023,
-        "status": "FINISHED",
-        "country": "JP",
-        "sort": ["SCORE_DESC"],
-    }
-    assert "id" in client._page_query
-    assert "synonyms" in client._page_query
 
 
 def test_anilist_client_queries_official_and_merges_chinese_dataset() -> None:
@@ -152,16 +112,6 @@ def test_anilist_async_client_queries_official_without_real_network() -> None:
         client._official_url,
     ]
     client._async_request.get_json.assert_awaited_once_with(client._translations_url)
-
-
-def test_anilist_current_season_maps_calendar_quarters() -> None:
-    """
-    AniList 本季榜应按自然季度映射四季枚举。
-    """
-    assert AniListApi._current_season(date(2026, 1, 15)) == ("WINTER", 2026)
-    assert AniListApi._current_season(date(2026, 4, 15)) == ("SPRING", 2026)
-    assert AniListApi._current_season(date(2026, 7, 15)) == ("SUMMER", 2026)
-    assert AniListApi._current_season(date(2026, 10, 15)) == ("FALL", 2026)
 
 
 def test_anilist_nested_media_relations_are_requeried_through_page() -> None:
@@ -309,59 +259,13 @@ def test_anilist_module_normalizes_voice_actor_and_person_detail() -> None:
     assert person.career == ["Voice Actor"]
 
 
-def test_anilist_discover_endpoint_forwards_all_filters(monkeypatch) -> None:
+def test_anilist_router_exposes_deep_navigation_paths() -> None:
     """
-    AniList 独立探索端点应把全部过滤条件交给处理链。
-    """
-    captured = {}
-    chain = Mock()
-    chain.async_discover = AsyncMock(
-        return_value=[MediaInfo(anilist_info=_media_info())]
-    )
-    monkeypatch.setattr(anilist_endpoint, "AniListChain", lambda: chain)
-
-    result = asyncio.run(
-        anilist_endpoint.anilist_discover(
-            page=3,
-            count=16,
-            search="Frieren",
-            genre="Fantasy",
-            media_format="TV",
-            season="FALL",
-            season_year=2023,
-            status="FINISHED",
-            country="JP",
-            sort="TRENDING_DESC",
-            _=None,
-        )
-    )
-    captured.update(chain.async_discover.await_args.kwargs)
-
-    assert captured == {
-        "page": 3,
-        "count": 16,
-        "search": "Frieren",
-        "genre": "Fantasy",
-        "media_format": "TV",
-        "season": "FALL",
-        "season_year": 2023,
-        "status": "FINISHED",
-        "country": "JP",
-        "sort": "TRENDING_DESC",
-    }
-    assert result[0].anilist_id == 154587
-
-
-def test_anilist_router_exposes_browse_and_deep_navigation_paths() -> None:
-    """
-    AniList 独立路由应覆盖榜单、探索、作品、演员和相关推荐。
+    AniList 独立路由应覆盖详情、作品、演员和相关推荐。
     """
     paths = {route.path for route in anilist_endpoint.router.routes}
 
     assert paths == {
-        "/trending",
-        "/popular-this-season",
-        "/discover",
         "/credits/{anilist_id}",
         "/recommend/{anilist_id}",
         "/person/{person_id}",

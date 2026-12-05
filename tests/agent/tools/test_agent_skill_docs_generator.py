@@ -43,9 +43,8 @@ def test_agent_media_keys_are_scoped_to_supported_operations(
 
 def test_distinct_media_type_contracts_are_preserved(api_categories: dict[str, str]) -> None:
     """
-    推荐的 all、订阅枚举和数据库过滤字段不得被同名字段覆盖。
+    订阅枚举和数据库过滤字段不得被同名字段覆盖。
     """
-    assert "`media_type` (string(all,movie,tv); default `all`)" in api_categories["recommendation"]
     assert "`mtype` (MediaType|null)" in api_categories["subscription"]
     assert "`mtype*` (string):" in api_categories["subscription"]
     assert "`mtype` (string|null):" in api_categories["library"]

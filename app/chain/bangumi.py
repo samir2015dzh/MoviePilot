@@ -1,5 +1,5 @@
 """
-Bangumi 媒体搜索、详情与日历能力的模块调度入口。
+Bangumi 媒体详情、推荐与人物能力的模块调度入口。
 """
 
 from typing import Any, List, Optional, cast
@@ -13,18 +13,6 @@ class BangumiChain(ChainBase):
     """
     Bangumi处理链
     """
-
-    def calendar(self) -> Optional[List[MediaInfo]]:
-        """
-        获取Bangumi每日放送
-        """
-        return cast(Optional[List[MediaInfo]], self.run_module("bangumi_calendar"))
-
-    def discover(self, **kwargs: Any) -> Optional[List[MediaInfo]]:
-        """
-        发现Bangumi番剧
-        """
-        return cast(Optional[List[MediaInfo]], self.run_module("bangumi_discover", **kwargs))
 
     def bangumi_info(self, bangumiid: int) -> Optional[dict[str, Any]]:
         """
@@ -66,18 +54,6 @@ class BangumiChain(ChainBase):
         :param person_id:  人物ID
         """
         return cast(Optional[List[MediaInfo]], self.run_module("bangumi_person_credits", person_id=person_id))
-
-    async def async_calendar(self) -> Optional[List[MediaInfo]]:
-        """
-        获取Bangumi每日放送（异步版本）
-        """
-        return cast(Optional[List[MediaInfo]], await self.async_run_module("async_bangumi_calendar"))
-
-    async def async_discover(self, **kwargs: Any) -> Optional[List[MediaInfo]]:
-        """
-        发现Bangumi番剧（异步版本）
-        """
-        return cast(Optional[List[MediaInfo]], await self.async_run_module("async_bangumi_discover", **kwargs))
 
     async def async_bangumi_info(self, bangumiid: int) -> Optional[dict[str, Any]]:
         """

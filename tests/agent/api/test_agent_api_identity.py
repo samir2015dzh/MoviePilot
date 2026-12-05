@@ -36,7 +36,6 @@ PUBLIC_CASES = {
     "media.episode_groups": {"path_params": {"tmdbid": 1}},
     "media.episode_group.seasons": {"path_params": {"episode_group": "group"}},
     "media.seasons": {},
-    "recommendation.list": {},
     "subscription.shares": {},
     "subscription.popular": {"query": {"stype": "movie"}},
     "subscription.share.statistics": {},
@@ -174,7 +173,7 @@ def test_public_identity_cannot_be_declared_for_privileged_operations(changes):
     错误公共身份声明应在注册时失败，不能带着管理员或私密能力进入运行时。
     """
     with pytest.raises(ValueError, match="公共 API 身份"):
-        replace(resolve_api_operation("recommendation.list"), **changes)
+        replace(resolve_api_operation("media.search"), **changes)
 
 
 @pytest.mark.parametrize("channel", [NotificationChannel.Telegram, NotificationChannel.WechatClawBot])
@@ -337,7 +336,7 @@ def test_identity_scopes_cover_every_operation_and_match_rest_dependencies():
             path = re.sub(r"\{[^}]+\}", "{}", "/api/v1" + router_spec.prefix + route.path)
             for method in route.methods:
                 endpoints[method, path] = route
-    assert len(API_OPERATION_SPECS) == len(API_OPERATION_ROUTES) == 222
+    assert len(API_OPERATION_SPECS) == len(API_OPERATION_ROUTES) == 221
     for spec in API_OPERATION_SPECS:
         assert isinstance(spec.identity_scope, ApiIdentityScope)
         if spec.identity_scope is not ApiIdentityScope.PUBLIC:

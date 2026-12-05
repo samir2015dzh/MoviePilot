@@ -125,7 +125,7 @@ Identity scope: `admin`; required role: `system_admin`.
 Purpose: 列出已启用且支持精确媒体类型的站点。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
-- `path_params`: `media_type*` (string(movie,tv)): 筛选推荐或规则组使用的媒体类型。 Agent-facing values: movie,tv. Use this exact field name in its documented bucket.
+- `path_params`: `media_type*` (string(movie,tv)): 筛选站点或规则组使用的媒体类型。 Agent-facing values: movie,tv. Use this exact field name in its documented bucket.
 - `query`: `count` (integer|null): 旧版完整列表接口的可选每页条数；提供 page 或 count 即启用分页，此时省略 count 使用 50 条。; `page` (integer|null): 旧版完整列表接口的可选页码，从 1 开始；同时省略 page 和 count 时保留原有完整结果。
 - `body`: none
 - **Agent note:** `media_type` is a **path** parameter and MUST be nested under `path_params`. Never flatten it to the top level or place it inside `query`, otherwise the gateway rejects with `invalid_input`.

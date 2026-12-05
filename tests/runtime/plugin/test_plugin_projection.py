@@ -428,7 +428,7 @@ def test_projection_normalizes_sidebar_and_dashboard_metadata():
 
 def test_projection_preserves_plugin_sidebar_permissions():
     """
-    侧栏入口保留插件声明的权限，未声明权限时仅超级管理员可见。
+    侧栏入口保留插件声明的权限，未声明权限时仅超级管理员可见，旧发现取值映射到现有分组与权限。
     """
     plugin = _Plugin(
         get_render_mode=lambda: ("vue", "dist"),
@@ -436,15 +436,20 @@ def test_projection_preserves_plugin_sidebar_permissions():
             {"nav_key": "admin", "permission": "admin"},
             {"nav_key": "manage", "permission": "manage"},
             {"nav_key": "open"},
+            {"nav_key": "legacy", "section": "Discovery", "permission": "discovery"},
         ],
     )
     projection = PluginProjection({"Demo": plugin})
+    sidebar = {item["nav_key"]: item for item in projection.sidebar()}
 
-    assert [item["permission"] for item in projection.sidebar()] == [
-        "admin",
-        "manage",
-        "admin",
-    ]
+    assert {key: item["permission"] for key, item in sidebar.items()} == {
+        "admin": "admin",
+        "manage": "manage",
+        "open": "admin",
+        "legacy": "search",
+    }
+    # 已删除的发现分组与权限分类映射到「开始」分组与搜索权限，旧插件入口不降为管理员专属
+    assert sidebar["legacy"]["section"] == "start"
 
 
 def test_projection_widget_metadata_merges_declared_and_dashboard_fallbacks():

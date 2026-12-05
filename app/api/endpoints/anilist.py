@@ -1,5 +1,5 @@
 """
-提供 AniList 动漫搜索、发现和详情查询接口。
+提供 AniList 动漫搜索和详情查询接口。
 """
 
 from typing import Annotated, Optional
@@ -28,76 +28,6 @@ def _serialize_medias(medias: list[MediaInfo]) -> list[_SchemaMediaInfo]:
     :return: REST 媒体响应列表
     """
     return [_SchemaMediaInfo(**media.to_dict()) for media in medias]
-
-
-@router.get(
-    "/trending",
-    summary="查询 AniList 当前趋势榜",
-    response_model=list[_SchemaMediaInfo],
-)
-async def anilist_trending(
-    page: PageParam = 1,
-    count: CountParam = 20,
-    _: _SchemaTokenPayload = Depends(verify_token),
-) -> list[_SchemaMediaInfo]:
-    """
-    查询 AniList 当前趋势榜单。
-    """
-    medias = await AniListChain().async_trending(page=page, count=count)
-    return _serialize_medias(medias)
-
-
-@router.get(
-    "/popular-this-season",
-    summary="查询 AniList 本季热门榜",
-    response_model=list[_SchemaMediaInfo],
-)
-async def anilist_popular_this_season(
-    page: PageParam = 1,
-    count: CountParam = 20,
-    _: _SchemaTokenPayload = Depends(verify_token),
-) -> list[_SchemaMediaInfo]:
-    """
-    查询 AniList 本季热门榜单。
-    """
-    medias = await AniListChain().async_popular_this_season(page=page, count=count)
-    return _serialize_medias(medias)
-
-
-@router.get(
-    "/discover",
-    summary="探索 AniList 动画",
-    response_model=list[_SchemaMediaInfo],
-)
-async def anilist_discover(
-    page: PageParam = 1,
-    count: CountParam = 20,
-    search: Optional[str] = None,
-    genre: Optional[str] = None,
-    media_format: Optional[str] = Query(None, alias="format"),
-    season: Optional[str] = None,
-    season_year: Optional[int] = None,
-    status: Optional[str] = None,
-    country: Optional[str] = None,
-    sort: Optional[str] = None,
-    _: _SchemaTokenPayload = Depends(verify_token),
-) -> list[_SchemaMediaInfo]:
-    """
-    按标题、类型、风格、季度、年份、状态、地区和排序探索 AniList 动画
-    """
-    medias = await AniListChain().async_discover(
-        page=page,
-        count=count,
-        search=search,
-        genre=genre,
-        media_format=media_format,
-        season=season,
-        season_year=season_year,
-        status=status,
-        country=country,
-        sort=sort,
-    )
-    return _serialize_medias(medias)
 
 
 @router.get(

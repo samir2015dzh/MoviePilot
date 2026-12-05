@@ -66,8 +66,6 @@ class ToolTag(str, Enum):
     Persona = "persona"
     # 斜杠命令发现与执行
     SlashCommand = "slash_command"
-    # 媒体推荐查询
-    Recommendation = "recommendation"
     # 媒体元数据读取与维护
     Metadata = "metadata"
     # 技能发现、加载和管理

@@ -386,7 +386,7 @@ def test_login_sets_resource_token_cookie(monkeypatch):
                 name=username,
                 is_superuser=False,
                 avatar="",
-                permissions={"discovery": True, "features": {}},
+                permissions={"search": True, "features": {}},
             )
 
     form_data = SimpleNamespace(username="user", password="password")
@@ -401,7 +401,7 @@ def test_login_sets_resource_token_cookie(monkeypatch):
     )
 
     assert token.user_id == 1
-    assert token.permissions == {"discovery": True, "features": {}}
+    assert token.permissions == {"search": True, "features": {}}
     assert "set-cookie" in response.headers
 
     resource_cookie = response.headers["set-cookie"].split("=", 1)[1].split(";", 1)[0]

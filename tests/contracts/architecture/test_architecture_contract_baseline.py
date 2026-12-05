@@ -120,31 +120,6 @@ def test_architecture_overview_matches_generated_quality_metrics() -> None:
     ) in overview
 
 
-def test_official_discovery_plugins_explicitly_keep_host_page_envelope():
-    """
-    宿主探索页消费的官方插件 API 不得依赖动态路由隐式包装。
-    """
-    baseline_path = BASELINE_ROOT / "official-plugin-baseline.json"
-    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-    routes = {
-        (path, route["path"]): route
-        for path, file_routes in baseline["api_routes"].items()
-        for route in file_routes
-    }
-
-    expected_paths = {
-        ("plugins.v3/imdbsource/__init__.py", "/imdb-discover"),
-        ("plugins.v3/imdbsource/__init__.py", "/imdb-top-250"),
-        ("plugins.v3/imdbsource/__init__.py", "/imdb-trending"),
-        ("plugins.v3/imdbsource/__init__.py", "/trending"),
-        ("plugins.v3/tvdbdiscover/__init__.py", "/tvdb_discover"),
-    }
-    for route_key in expected_paths:
-        route = routes[route_key]
-        assert route["response_model"] == "schemas.Response[List[schemas.MediaInfo]]"
-        assert route["endpoint_return"] == "schemas.Response[List[schemas.MediaInfo]]"
-
-
 def test_startup_performance_baseline_records_all_cold_import_targets():
     """
     启动性能基线必须包含关键入口的可比较冷导入采样。
@@ -452,17 +427,17 @@ def test_event_contract_baseline_covers_every_public_event_enum() -> None:
 
     assert set(events["event_index"]) == expected
     assert events["event_count"] == len(expected)
-    assert events["producer_call_count"] == 74
-    assert events["static_producer_call_count"] == 72
+    assert events["producer_call_count"] == 71
+    assert events["static_producer_call_count"] == 69
     assert events["dynamic_producer_count"] == 2
     assert events["invalid_producer_count"] == 0
-    assert events["producer_event_reference_count"] == 72
+    assert events["producer_event_reference_count"] == 69
     assert events["consumer_registration_count"] == 20
     assert events["static_consumer_count"] == 19
     assert events["dynamic_consumer_count"] == 1
     assert events["invalid_consumer_count"] == 0
     assert events["consumer_event_reference_count"] == 19
-    assert events["fact_count"] == 94
+    assert events["fact_count"] == 91
     assert len({fact["fingerprint"] for fact in events["consumers"]}) == 20
     assert all(
         not fact["caller"].startswith("app.plugins")

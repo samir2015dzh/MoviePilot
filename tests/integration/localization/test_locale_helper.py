@@ -475,7 +475,6 @@ def test_scheduler_progress_texts_have_english_translations():
         Path("app/chain/torrents.py"),
         Path("app/chain/mediaserver.py"),
         Path("app/chain/site.py"),
-        Path("app/chain/recommend.py"),
         *sorted(Path("app/chain/transfer").glob("*.py")),
         *sorted(Path("app/chain/subscribe").glob("*.py")),
         Path("app/chain/workflow.py"),

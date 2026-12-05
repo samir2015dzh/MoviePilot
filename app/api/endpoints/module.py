@@ -29,7 +29,7 @@ router = ResponseAPIRouter()
 _MODULE_DESCRIPTION_FALLBACKS = {
     "downloader": "下载器适配器，负责创建和管理下载任务。",
     "indexer": "站点索引模块，负责搜索站点资源并解析结果。",
-    "mediarecognize": "媒体数据源，负责媒体识别、搜索或探索数据。",
+    "mediarecognize": "媒体数据源，负责媒体识别、搜索与详情资料。",
     "mediaserver": "媒体服务器适配器，负责同步媒体库并执行媒体操作。",
     "notification": "消息通知通道，负责发送系统事件和任务结果。",
     "other": "媒体处理或运行基础模块。",

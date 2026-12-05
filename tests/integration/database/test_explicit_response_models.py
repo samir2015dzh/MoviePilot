@@ -2,7 +2,6 @@
 API 响应中稳定集合与动态 JSON 字段的模型契约测试。
 """
 
-from app.schemas.event import DiscoverMediaSource
 from app.schemas.file import FileItem, StorageTransType
 from app.schemas.history import TransferHistory
 from app.schemas.mediaserver import MediaServerLibrary, MediaServerPlayItem, NotExistMediaInfo
@@ -11,7 +10,6 @@ from app.schemas.site import SiteStatistic, SiteUserData
 from app.schemas.subscribe import Subscribe
 from app.schemas.tmdb import TmdbEpisode
 from app.schemas.token import Token
-from app.schemas.types import MediaSource
 from app.schemas.user import User, UserCreate, UserUpdate
 
 
@@ -168,36 +166,3 @@ def test_collection_json_schemas_define_items_or_tuple_members():
         for branch in messages_schema["items"]["anyOf"]
     )
     assert crew_schema["items"]["$ref"].endswith("/TmdbEpisodeCrew")
-
-
-def test_discover_media_source_preserves_plugin_identifiers():
-    """
-    发现源按插件标识补齐身份字段，不转换插件特定前缀。
-    """
-    legacy = DiscoverMediaSource(
-        name="哔哩哔哩",
-        mediaid_prefix="bilibili",
-        api_path="plugin/BilibiliDiscover/discover",
-    )
-    current = DiscoverMediaSource(
-        name="腾讯视频",
-        media_source=MediaSource("tencentvideodiscover"),
-        api_path="plugin/TencentVideoDiscover/discover",
-    )
-    historical_alias = DiscoverMediaSource(
-        name="芒果 TV",
-        mediaid_prefix="mangguo",
-        api_path="plugin/MangoTVDiscover/discover",
-    )
-    plugin_source = DiscoverMediaSource(
-        name="Acme Video",
-        media_source=MediaSource("acme.video"),
-        api_path="plugin/AcmeVideo/discover",
-    )
-
-    assert legacy.media_source == MediaSource("bilibili")
-    assert legacy.model_dump(mode="json")["mediaid_prefix"] == "bilibili"
-    assert current.mediaid_prefix == "tencentvideodiscover"
-    assert historical_alias.media_source == MediaSource("mangguo")
-    assert plugin_source.media_source == MediaSource("acme.video")
-    assert plugin_source.mediaid_prefix == "acme.video"

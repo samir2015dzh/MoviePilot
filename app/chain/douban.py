@@ -13,7 +13,6 @@ from app.schemas.comment import (
     MediaReviewPage as _SchemaMediaReviewPage,
 )
 from app.schemas.context import MediaPerson as _SchemaMediaPerson
-from app.schemas.types import MediaType
 
 
 class DoubanChain(ChainBase):
@@ -37,66 +36,6 @@ class DoubanChain(ChainBase):
         :param page:  页码
         """
         return cast(List[MediaInfo], (self.run_module("douban_person_credits", person_id=person_id, page=page)) or [])
-
-    def movie_top250(self, page: Optional[int] = 1, count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取豆瓣电影TOP250
-
-        :param page:  页码
-        :param count:  每页数量
-        """
-        return cast(Optional[List[MediaInfo]], self.run_module("movie_top250", page=page, count=count))
-
-    def movie_showing(self, page: Optional[int] = 1, count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取正在上映的电影
-        """
-        return cast(Optional[List[MediaInfo]], self.run_module("movie_showing", page=page, count=count))
-
-    def tv_weekly_chinese(self, page: Optional[int] = 1, count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取本周中国剧集榜
-        """
-        return cast(Optional[List[MediaInfo]], self.run_module("tv_weekly_chinese", page=page, count=count))
-
-    def tv_weekly_global(self, page: Optional[int] = 1, count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取本周全球剧集榜
-        """
-        return cast(Optional[List[MediaInfo]], self.run_module("tv_weekly_global", page=page, count=count))
-
-    def douban_discover(self, mtype: MediaType, sort: str, tags: str,
-                        page: Optional[int] = 0, count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        发现豆瓣电影、剧集
-
-        :param mtype:  媒体类型
-        :param sort:  排序方式
-        :param tags:  标签
-        :param page:  页码
-        :param count:  数量
-        :return: 媒体信息列表
-        """
-        return cast(Optional[List[MediaInfo]], self.run_module("douban_discover", mtype=mtype, sort=sort, tags=tags,
-                               page=page, count=count))
-
-    def tv_animation(self, page: Optional[int] = 1, count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取动画剧集
-        """
-        return cast(Optional[List[MediaInfo]], self.run_module("tv_animation", page=page, count=count))
-
-    def movie_hot(self, page: Optional[int] = 1, count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取热门电影
-        """
-        return cast(Optional[List[MediaInfo]], self.run_module("movie_hot", page=page, count=count))
-
-    def tv_hot(self, page: Optional[int] = 1, count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取热门剧集
-        """
-        return cast(Optional[List[MediaInfo]], self.run_module("tv_hot", page=page, count=count))
 
     def movie_credits(self, doubanid: str) -> Optional[List[_SchemaMediaPerson]]:
         """
@@ -146,73 +85,6 @@ class DoubanChain(ChainBase):
         :param page:  页码
         """
         return cast(List[MediaInfo], (await self.async_run_module("async_douban_person_credits", person_id=person_id, page=page)) or [])
-
-    async def async_movie_top250(self, page: Optional[int] = 1,
-                                 count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取豆瓣电影TOP250（异步版本）
-
-        :param page:  页码
-        :param count:  每页数量
-        """
-        return cast(Optional[List[MediaInfo]], await self.async_run_module("async_movie_top250", page=page, count=count))
-
-    async def async_movie_showing(self, page: Optional[int] = 1,
-                                  count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取正在上映的电影（异步版本）
-        """
-        return cast(Optional[List[MediaInfo]], await self.async_run_module("async_movie_showing", page=page, count=count))
-
-    async def async_tv_weekly_chinese(self, page: Optional[int] = 1,
-                                      count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取本周中国剧集榜（异步版本）
-        """
-        return cast(Optional[List[MediaInfo]], await self.async_run_module("async_tv_weekly_chinese", page=page, count=count))
-
-    async def async_tv_weekly_global(self, page: Optional[int] = 1,
-                                     count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取本周全球剧集榜（异步版本）
-        """
-        return cast(Optional[List[MediaInfo]], await self.async_run_module("async_tv_weekly_global", page=page, count=count))
-
-    async def async_douban_discover(self, mtype: MediaType, sort: str, tags: str,
-                                    page: Optional[int] = 0, count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        发现豆瓣电影、剧集（异步版本）
-
-        :param mtype:  媒体类型
-        :param sort:  排序方式
-        :param tags:  标签
-        :param page:  页码
-        :param count:  数量
-        :return: 媒体信息列表
-        """
-        return cast(Optional[List[MediaInfo]], await self.async_run_module("async_douban_discover", mtype=mtype, sort=sort, tags=tags,
-                                           page=page, count=count))
-
-    async def async_tv_animation(self, page: Optional[int] = 1,
-                                 count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取动画剧集（异步版本）
-        """
-        return cast(Optional[List[MediaInfo]], await self.async_run_module("async_tv_animation", page=page, count=count))
-
-    async def async_movie_hot(self, page: Optional[int] = 1,
-                              count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取热门电影（异步版本）
-        """
-        return cast(Optional[List[MediaInfo]], await self.async_run_module("async_movie_hot", page=page, count=count))
-
-    async def async_tv_hot(self, page: Optional[int] = 1,
-                           count: Optional[int] = 30) -> Optional[List[MediaInfo]]:
-        """
-        获取热门剧集（异步版本）
-        """
-        return cast(Optional[List[MediaInfo]], await self.async_run_module("async_tv_hot", page=page, count=count))
 
     async def async_movie_credits(self, doubanid: str) -> Optional[List[_SchemaMediaPerson]]:
         """

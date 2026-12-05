@@ -16,15 +16,13 @@ class UserPermissions(TypedDict, total=False):
 
     所有键均可省略，由授权策略按缺失权限处理。
 
-    :ivar discovery: 是否允许访问发现功能
-    :ivar search: 是否允许搜索资源
+    :ivar search: 是否允许搜索资源及查看媒体详情、人物与媒体库资料
     :ivar subscribe: 是否允许管理订阅
     :ivar manage: 是否允许系统管理
     :ivar admin: 管理员入口标识，实际授权仍取决于超级用户身份
     :ivar features: 功能键到启用状态的映射
     """
 
-    discovery: bool
     search: bool
     subscribe: bool
     manage: bool

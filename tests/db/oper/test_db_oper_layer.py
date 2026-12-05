@@ -474,10 +474,10 @@ def test_user_oper_reads_permissions_and_settings(db):
     权限返回 {} 而设置返回 None——上层据此区分「没有权限」和「没有这个用户」。
     """
     oper = UserOper(db=db.session)
-    oper.add(name="op-user", hashed_password="x", permissions={"discovery": True}, settings={"theme": "dark"})
+    oper.add(name="op-user", hashed_password="x", permissions={"search": True}, settings={"theme": "dark"})
 
     assert oper.get_by_name("op-user").name == "op-user"
-    assert oper.get_permissions("op-user") == {"discovery": True}
+    assert oper.get_permissions("op-user") == {"search": True}
     assert oper.get_settings("op-user") == {"theme": "dark"}
     assert oper.get_setting("op-user", "theme") == "dark"
     assert oper.get_setting("op-user", "missing") is None

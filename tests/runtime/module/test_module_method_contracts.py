@@ -40,11 +40,11 @@ def test_all_scanned_host_module_methods_have_explicit_v2_contracts() -> None:
 
 def test_high_frequency_capability_families_are_explicit() -> None:
     """
-    媒体发现、识别、存储和消息族不能退回未分类 legacy 契约。
+    媒体资料、识别、存储和消息族不能退回未分类 legacy 契约。
     """
     expected_families = {
-        "async_tmdb_discover": "tmdb",
-        "async_douban_discover": "douban",
+        "async_tmdb_trending": "tmdb",
+        "async_douban_info": "douban",
         "bangumi_info": "bangumi",
         "anilist_info": "anilist",
         "recognize_media": "media-recognition",
@@ -76,7 +76,7 @@ def test_contract_v2_freezes_every_observed_host_method() -> None:
     """
     contracts = list_explicit_module_contracts()
 
-    assert len(contracts) >= 211
+    assert len(contracts) >= 207
     host_internal_methods = {"plan_transfer", "execute_transfer_plan", "restore_search_torrent", "link_file",
                              "test_site", "parse_torrent_download_response", "get_site_domain", "torrent_resource_identity",
                              "is_expiring_download_url", "is_torrent_download_confirmation", "parse_torrent_download_confirmation",
@@ -476,22 +476,15 @@ def test_sync_and_async_media_capabilities_share_contracts() -> None:
     assert get_module_method_contract("obtain_images").aggregation is ModuleResultAggregation.PIPELINE_RELAY
 
 
-def test_sync_and_async_discovery_lists_share_contracts() -> None:
+def test_sync_and_async_search_lists_share_contracts() -> None:
     """
-    媒体榜单与搜索的同步、异步入口必须共享有序列表契约。
+    媒体搜索的同步、异步入口必须共享有序列表契约。
     """
     sync_methods = (
-        "movie_hot",
-        "movie_showing",
-        "movie_top250",
         "search_collections",
         "search_persons",
         "search_subtitles",
         "search_torrents",
-        "tv_animation",
-        "tv_hot",
-        "tv_weekly_chinese",
-        "tv_weekly_global",
     )
 
     for sync_method in sync_methods:
@@ -508,7 +501,6 @@ def test_sync_and_async_douban_capabilities_share_contracts() -> None:
     Douban 同步与异步 provider 应共享参数和结果聚合契约。
     """
     list_methods = {
-        "douban_discover",
         "douban_movie_credits",
         "douban_movie_recommend",
         "douban_person_credits",
@@ -534,9 +526,7 @@ def test_sync_and_async_bangumi_capabilities_share_contracts() -> None:
     Bangumi 同步与异步 provider 应共享列表或首值契约。
     """
     list_methods = {
-        "bangumi_calendar",
         "bangumi_credits",
-        "bangumi_discover",
         "bangumi_person_credits",
         "bangumi_recommend",
     }
@@ -559,11 +549,8 @@ def test_sync_and_async_anilist_capabilities_share_contracts() -> None:
     """
     list_methods = {
         "anilist_credits",
-        "anilist_discover",
         "anilist_person_credits",
-        "anilist_popular_this_season",
         "anilist_recommendations",
-        "anilist_trending",
     }
     value_methods = {"anilist_info", "anilist_person_detail"}
 
@@ -584,7 +571,6 @@ def test_sync_and_async_tmdb_capabilities_share_contracts() -> None:
     """
     list_methods = {
         "tmdb_collection",
-        "tmdb_discover",
         "tmdb_episodes",
         "tmdb_group_seasons",
         "tmdb_movie_credits",

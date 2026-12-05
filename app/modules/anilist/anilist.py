@@ -4,7 +4,6 @@ AniList GraphQL 客户端，统一查询计划、中文标题补充及同步异�
 
 import json
 from dataclasses import dataclass
-from datetime import date
 from math import isfinite
 from time import time
 from typing import Any, Callable, Optional, Protocol, TypeVar, cast
@@ -149,35 +148,6 @@ class AniListApi:
           }}
         }}
         externalLinks {{ site url type }}
-    """
-    _page_query = f"""
-        query (
-          $page: Int!,
-          $count: Int!,
-          $search: String,
-          $genre: String,
-          $format: MediaFormat,
-          $season: MediaSeason,
-          $seasonYear: Int,
-          $status: MediaStatus,
-          $country: CountryCode,
-          $sort: [MediaSort]
-        ) {{
-          Page(page: $page, perPage: $count) {{
-            media(
-              search: $search,
-              type: ANIME,
-              genre: $genre,
-              format: $format,
-              season: $season,
-              seasonYear: $seasonYear,
-              status: $status,
-              countryOfOrigin: $country,
-              isAdult: false,
-              sort: $sort
-            ) {{ {_media_summary_fields} }}
-          }}
-        }}
     """
     _media_by_ids_query = f"""
         query ($ids: [Int!]!, $count: Int!) {{
@@ -515,38 +485,6 @@ class AniListApi:
         return value
 
     @staticmethod
-    def _page_variables(
-        page: int,
-        count: int,
-        search: Optional[str] = None,
-        genre: Optional[str] = None,
-        media_format: Optional[str] = None,
-        season: Optional[str] = None,
-        season_year: Optional[int] = None,
-        status: Optional[str] = None,
-        country: Optional[str] = None,
-        sort: Optional[str] = None,
-    ) -> dict[str, Any]:
-        """
-        构造 AniList 分页媒体查询变量。
-
-        :return: 去除空值后的 GraphQL 变量
-        """
-        variables = {
-            "page": page,
-            "count": count,
-            "search": search,
-            "genre": genre,
-            "format": media_format,
-            "season": season,
-            "seasonYear": season_year,
-            "status": status,
-            "country": country,
-            "sort": [sort] if sort else ["POPULARITY_DESC"],
-        }
-        return {key: value for key, value in variables.items() if value is not None}
-
-    @staticmethod
     def _page_medias(result: Optional[dict[str, Any]]) -> list[dict[str, Any]]:
         """
         从分页响应中提取媒体列表。
@@ -635,27 +573,6 @@ class AniListApi:
             if isinstance((media_id := node.get("id")), int)
         ]
 
-    @staticmethod
-    def _trend_filters(page: int, count: int) -> dict[str, Any]:
-        """
-        构造当前趋势榜共同使用的探索参数。
-        """
-        return {"page": page, "count": count, "sort": "TRENDING_DESC"}
-
-    @classmethod
-    def _season_filters(cls, page: int, count: int) -> dict[str, Any]:
-        """
-        构造当前季度热门榜共同使用的探索参数。
-        """
-        season, season_year = cls._current_season()
-        return {
-            "page": page,
-            "count": count,
-            "season": season,
-            "season_year": season_year,
-            "sort": "POPULARITY_DESC",
-        }
-
     def _medias_by_ids(self, media_ids: list[int]) -> list[dict[str, Any]]:
         """
         通过根级 Page.media 批量查询媒体并补充中文标题。
@@ -687,18 +604,6 @@ class AniListApi:
             variables,
         )
         return self._ordered_medias(media_ids, self._page_medias(result))
-
-    @staticmethod
-    def _current_season(today: Optional[date] = None) -> tuple[str, int]:
-        """
-        根据当前日期计算 AniList 季度与年份。
-
-        :param today: 用于测试或指定季度的日期
-        :return: AniList 季度枚举和年份
-        """
-        current = today or date.today()
-        seasons = ("WINTER", "SPRING", "SUMMER", "FALL")
-        return seasons[(current.month - 1) // 3], current.year
 
     @_cached_request("detail")
     def detail(self, anilist_id: int) -> Optional[dict[str, Any]]:
@@ -750,133 +655,6 @@ class AniListApi:
             self._search_query, {"search": name, "count": count}
         )
         return self._page_medias(result)
-
-    @_cached_request("discover")
-    def discover(
-        self,
-        page: int = 1,
-        count: int = 20,
-        search: Optional[str] = None,
-        genre: Optional[str] = None,
-        media_format: Optional[str] = None,
-        season: Optional[str] = None,
-        season_year: Optional[int] = None,
-        status: Optional[str] = None,
-        country: Optional[str] = None,
-        sort: Optional[str] = None,
-    ) -> list[dict[str, Any]]:
-        """
-        按组合条件探索非成人动画。
-
-        :param page: 从 1 开始的页码，原样传入服务端
-        :param count: 每页条数，原样传入服务端，不在本地截断范围
-        :param search: 可选标题关键词
-        :param genre: 可选题材名称，按 AniList 取值传入
-        :param media_format: 可选发布格式，如 TV 或 MOVIE
-        :param season: 可选季度枚举，如 WINTER 或 FALL
-        :param season_year: 可选季度所属年份
-        :param status: 可选播出状态
-        :param country: 可选来源国家或地区代码
-        :param sort: 可选排序枚举，空值使用 POPULARITY_DESC
-        :return: 原始媒体列表；无匹配或请求失败时为空列表
-        """
-        variables = self._page_variables(
-            page=page,
-            count=count,
-            search=search,
-            genre=genre,
-            media_format=media_format,
-            season=season,
-            season_year=season_year,
-            status=status,
-            country=country,
-            sort=sort,
-        )
-        return self._page_medias(self._invoke(self._page_query, variables))
-
-    @_cached_request("discover")
-    async def async_discover(
-        self,
-        page: int = 1,
-        count: int = 20,
-        search: Optional[str] = None,
-        genre: Optional[str] = None,
-        media_format: Optional[str] = None,
-        season: Optional[str] = None,
-        season_year: Optional[int] = None,
-        status: Optional[str] = None,
-        country: Optional[str] = None,
-        sort: Optional[str] = None,
-    ) -> list[dict[str, Any]]:
-        """
-        异步按组合条件探索非成人动画。
-
-        :param page: 从 1 开始的页码，原样传入服务端
-        :param count: 每页条数，原样传入服务端，不在本地截断范围
-        :param search: 可选标题关键词
-        :param genre: 可选题材名称，按 AniList 取值传入
-        :param media_format: 可选发布格式，如 TV 或 MOVIE
-        :param season: 可选季度枚举，如 WINTER 或 FALL
-        :param season_year: 可选季度所属年份
-        :param status: 可选播出状态
-        :param country: 可选来源国家或地区代码
-        :param sort: 可选排序枚举，空值使用 POPULARITY_DESC
-        :return: 原始媒体列表；无匹配或请求失败时为空列表
-        """
-        variables = self._page_variables(
-            page=page,
-            count=count,
-            search=search,
-            genre=genre,
-            media_format=media_format,
-            season=season,
-            season_year=season_year,
-            status=status,
-            country=country,
-            sort=sort,
-        )
-        result = await self._async_invoke(self._page_query, variables)
-        return self._page_medias(result)
-
-    def trending(self, page: int = 1, count: int = 20) -> list[dict[str, Any]]:
-        """
-        按趋势热度降序读取动画榜单。
-
-        :param page: 从 1 开始的页码，原样传入服务端
-        :param count: 每页条数，原样传入服务端，不在本地截断范围
-        :return: 原始媒体列表；请求失败时为空列表
-        """
-        return self.discover(**self._trend_filters(page, count))
-
-    async def async_trending(self, page: int = 1, count: int = 20) -> list[dict[str, Any]]:
-        """
-        异步按趋势热度降序读取动画榜单。
-
-        :param page: 从 1 开始的页码，原样传入服务端
-        :param count: 每页条数，原样传入服务端，不在本地截断范围
-        :return: 原始媒体列表；请求失败时为空列表
-        """
-        return await self.async_discover(**self._trend_filters(page, count))
-
-    def popular_this_season(self, page: int = 1, count: int = 20) -> list[dict[str, Any]]:
-        """
-        按本地当前日期确定季度，查询该季度人气榜。
-
-        :param page: 从 1 开始的页码，原样传入服务端
-        :param count: 每页条数，原样传入服务端，不在本地截断范围
-        :return: 原始媒体列表；请求失败时为空列表
-        """
-        return self.discover(**self._season_filters(page, count))
-
-    async def async_popular_this_season(self, page: int = 1, count: int = 20) -> list[dict[str, Any]]:
-        """
-        异步按本地当前日期确定季度，查询该季度人气榜。
-
-        :param page: 从 1 开始的页码，原样传入服务端
-        :param count: 每页条数，原样传入服务端，不在本地截断范围
-        :return: 原始媒体列表；请求失败时为空列表
-        """
-        return await self.async_discover(**self._season_filters(page, count))
 
     @_cached_request("credits")
     def credits(self, anilist_id: int, page: int = 1, count: int = 20) -> list[dict[str, Any]]:
@@ -1007,7 +785,6 @@ class AniListApi:
         for method in (
             self.detail,
             self.search,
-            self.discover,
             self.credits,
             self.recommendations,
             self.person_detail,

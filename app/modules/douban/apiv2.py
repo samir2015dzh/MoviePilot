@@ -82,11 +82,6 @@ class DoubanApi(metaclass=WeakSingleton):
         "search_subject": "/search/subjects",
         "imdbid": "/movie/imdb/%s",
 
-        # 电影探索
-        # sort=U:综合排序 T:近期热度 S:高分优先 R:首播时间
-        "movie_recommend": "/movie/recommend",
-        # 电视剧探索
-        "tv_recommend": "/tv/recommend",
         # 搜索
         "movie_tag": "/movie/tag",
         "tv_tag": "/tv/tag",
@@ -94,50 +89,6 @@ class DoubanApi(metaclass=WeakSingleton):
         "tv_search": "/search/movie",
         "book_search": "/search/book",
         "group_search": "/search/group",
-
-        # 各类主题合集
-        # 正在上映
-        "movie_showing": "/subject_collection/movie_showing/items",
-        # 热门电影
-        "movie_hot_gaia": "/subject_collection/movie_hot_gaia/items",
-        # 即将上映
-        "movie_soon": "/subject_collection/movie_soon/items",
-        # 电影高分前 250 名。
-        "movie_top250": "/subject_collection/movie_top250/items",
-        # 高分经典科幻片榜
-        "movie_scifi": "/subject_collection/movie_scifi/items",
-        # 高分经典喜剧片榜
-        "movie_comedy": "/subject_collection/movie_comedy/items",
-        # 高分经典动作片榜
-        "movie_action": "/subject_collection/movie_action/items",
-        # 高分经典爱情片榜
-        "movie_love": "/subject_collection/movie_love/items",
-
-        # 热门剧集
-        "tv_hot": "/subject_collection/tv_hot/items",
-        # 国产剧
-        "tv_domestic": "/subject_collection/tv_domestic/items",
-        # 美剧
-        "tv_american": "/subject_collection/tv_american/items",
-        # 日剧。
-        "tv_japanese": "/subject_collection/tv_japanese/items",
-        # 韩剧
-        "tv_korean": "/subject_collection/tv_korean/items",
-        # 动画
-        "tv_animation": "/subject_collection/tv_animation/items",
-        # 综艺
-        "tv_variety_show": "/subject_collection/tv_variety_show/items",
-        # 华语口碑周榜
-        "tv_chinese_best_weekly": "/subject_collection/tv_chinese_best_weekly/items",
-        # 全球口碑周榜
-        "tv_global_best_weekly": "/subject_collection/tv_global_best_weekly/items",
-
-        # 热门综艺。
-        "show_hot": "/subject_collection/show_hot/items",
-        # 国内综艺
-        "show_domestic": "/subject_collection/show_domestic/items",
-        # 国外综艺
-        "show_foreign": "/subject_collection/show_foreign/items",
 
         "book_bestseller": "/subject_collection/book_bestseller/items",
         "book_top250": "/subject_collection/book_top250/items",
@@ -147,10 +98,7 @@ class DoubanApi(metaclass=WeakSingleton):
         "book_nonfiction_hot_weekly": "/subject_collection/book_nonfiction_hot_weekly/items",
 
         # 分类排行榜。
-        "movie_rank_list": "/movie/rank_list",
-        "movie_year_ranks": "/movie/year_ranks",
         "book_rank_list": "/book/rank_list",
-        "tv_rank_list": "/tv/rank_list",
 
         # 电影详情与辅助信息。
         "movie_detail": "/movie/",
@@ -229,13 +177,13 @@ class DoubanApi(metaclass=WeakSingleton):
 
     def __invoke_recommend(self, url: str, **kwargs: _QueryValue) -> Optional[dict[str, Any]]:
         """
-        推荐/发现类API。
+        相关推荐类API。
         """
         return self.__invoke(url, **kwargs)
 
     async def __async_invoke_recommend(self, url: str, **kwargs: _QueryValue) -> Optional[dict[str, Any]]:
         """
-        推荐/发现类API（异步版本）。
+        相关推荐类API（异步版本）。
         """
         return await self.__async_invoke(url, **kwargs)
 
@@ -543,214 +491,6 @@ class DoubanApi(metaclass=WeakSingleton):
         return await self.__async_invoke_search(self._urls["search_subject"], type="person", q=keyword,
                                                 start=start, count=count, _ts=ts)
 
-    def movie_showing(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                      ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        正在热映。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(self._urls["movie_showing"],
-                                       start=start, count=count, _ts=ts)
-
-    async def async_movie_showing(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                                  ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        正在热映（异步版本）。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(self._urls["movie_showing"],
-                                                   start=start, count=count, _ts=ts)
-
-    def movie_soon(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                   ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        即将上映。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(self._urls["movie_soon"],
-                                       start=start, count=count, _ts=ts)
-
-    async def async_movie_soon(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                               ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        即将上映（异步版本）。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(self._urls["movie_soon"],
-                                                   start=start, count=count, _ts=ts)
-
-    def movie_hot_gaia(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                       ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        热门电影。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(self._urls["movie_hot_gaia"],
-                                       start=start, count=count, _ts=ts)
-
-    async def async_movie_hot_gaia(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                                   ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        热门电影（异步版本）。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(self._urls["movie_hot_gaia"],
-                                                   start=start, count=count, _ts=ts)
-
-    def tv_hot(self, start: Optional[int] = 0, count: Optional[int] = 20,
-               ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        热门剧集。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(self._urls["tv_hot"],
-                                       start=start, count=count, _ts=ts)
-
-    async def async_tv_hot(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                           ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        热门剧集（异步版本）。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(self._urls["tv_hot"],
-                                                   start=start, count=count, _ts=ts)
-
-    def tv_animation(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                     ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        动画。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(self._urls["tv_animation"],
-                                       start=start, count=count, _ts=ts)
-
-    async def async_tv_animation(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                                 ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        动画（异步版本）。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(self._urls["tv_animation"],
-                                                   start=start, count=count, _ts=ts)
-
-    def tv_variety_show(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                        ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        综艺。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(self._urls["tv_variety_show"],
-                                       start=start, count=count, _ts=ts)
-
-    async def async_tv_variety_show(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                                    ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        综艺（异步版本）。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(self._urls["tv_variety_show"],
-                                                   start=start, count=count, _ts=ts)
-
-    def tv_rank_list(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                     ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电视剧排行榜。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(self._urls["tv_rank_list"],
-                                       start=start, count=count, _ts=ts)
-
-    async def async_tv_rank_list(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                                 ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电视剧排行榜（异步版本）。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(self._urls["tv_rank_list"],
-                                                   start=start, count=count, _ts=ts)
-
-    def show_hot(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                 ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        综艺热门。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(self._urls["show_hot"],
-                                       start=start, count=count, _ts=ts)
-
-    async def async_show_hot(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                             ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        综艺热门（异步版本）。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(self._urls["show_hot"],
-                                                   start=start, count=count, _ts=ts)
-
     def movie_detail(self, subject_id: str) -> Optional[dict[str, Any]]:
         """
         电影详情。
@@ -840,144 +580,6 @@ class DoubanApi(metaclass=WeakSingleton):
         :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
         """
         return await self.__async_invoke_search(self._urls["book_detail"] + subject_id)
-
-    def movie_top250(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                     ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电影TOP250。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(self._urls["movie_top250"],
-                                       start=start, count=count, _ts=ts)
-
-    async def async_movie_top250(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                                 ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电影TOP250（异步版本）。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(self._urls["movie_top250"],
-                                                   start=start, count=count, _ts=ts)
-
-    def movie_recommend(self, tags: str = '', sort: str = 'R', start: Optional[int] = 0, count: Optional[int] = 20,
-                        ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电影探索。
-
-        :param tags: 标签筛选字符串，分隔语义由对应豆瓣接口处理
-        :param sort: 豆瓣排序代码，按接口支持值传递；默认值依各入口而定
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(self._urls["movie_recommend"], tags=tags, sort=sort,
-                                       start=start, count=count, _ts=ts)
-
-    async def async_movie_recommend(self, tags: str = '', sort: str = 'R', start: Optional[int] = 0, count: Optional[int] = 20,
-                                    ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电影探索（异步版本）。
-
-        :param tags: 标签筛选字符串，分隔语义由对应豆瓣接口处理
-        :param sort: 豆瓣排序代码，按接口支持值传递；默认值依各入口而定
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(self._urls["movie_recommend"], tags=tags, sort=sort,
-                                                   start=start, count=count, _ts=ts)
-
-    def tv_recommend(self, tags: str = '', sort: str = 'R', start: Optional[int] = 0, count: Optional[int] = 20,
-                     ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电视剧探索。
-
-        :param tags: 标签筛选字符串，分隔语义由对应豆瓣接口处理
-        :param sort: 豆瓣排序代码，按接口支持值传递；默认值依各入口而定
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(self._urls["tv_recommend"], tags=tags, sort=sort,
-                                       start=start, count=count, _ts=ts)
-
-    async def async_tv_recommend(self, tags: str = '', sort: str = 'R', start: Optional[int] = 0, count: Optional[int] = 20,
-                                 ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电视剧探索（异步版本）。
-
-        :param tags: 标签筛选字符串，分隔语义由对应豆瓣接口处理
-        :param sort: 豆瓣排序代码，按接口支持值传递；默认值依各入口而定
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(self._urls["tv_recommend"], tags=tags, sort=sort,
-                                                   start=start, count=count, _ts=ts)
-
-    def tv_chinese_best_weekly(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                               ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        华语口碑周榜。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(self._urls["tv_chinese_best_weekly"],
-                                       start=start, count=count, _ts=ts)
-
-    async def async_tv_chinese_best_weekly(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                                           ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        华语口碑周榜（异步版本）。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(self._urls["tv_chinese_best_weekly"],
-                                                   start=start, count=count, _ts=ts)
-
-    def tv_global_best_weekly(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                              ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        全球口碑周榜。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(self._urls["tv_global_best_weekly"],
-                                       start=start, count=count, _ts=ts)
-
-    async def async_tv_global_best_weekly(self, start: Optional[int] = 0, count: Optional[int] = 20,
-                                          ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        全球口碑周榜（异步版本）。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(self._urls["tv_global_best_weekly"],
-                                                   start=start, count=count, _ts=ts)
 
     def doulist_detail(self, subject_id: str) -> Optional[dict[str, Any]]:
         """

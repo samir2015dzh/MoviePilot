@@ -10,12 +10,10 @@ from app.schemas.context import MediaInfo
 from app.schemas.types import MediaType
 from app.schemas.workflow import ActionContext
 from app.workflow.actions import add_subscribe as add_subscribe_module
-from app.workflow.actions import fetch_medias as fetch_medias_module
 from app.workflow.actions import fetch_rss as fetch_rss_module
 from app.workflow.actions import scan_file as scan_file_module
 from app.workflow.actions import send_message as send_message_module
 from app.workflow.actions.add_subscribe import AddSubscribeAction
-from app.workflow.actions.fetch_medias import FetchMediasAction
 from app.workflow.actions.fetch_rss import FetchRssAction
 from app.workflow.actions.scan_file import ScanFileAction
 from app.workflow.actions.send_message import SendMessageAction
@@ -171,48 +169,6 @@ def test_add_subscribe_uses_superuser_from_chain_snapshot(monkeypatch):
     )
 
     assert captured["username"] == "snapshot-owner"
-
-
-def test_fetch_medias_internal_api_uses_chain_snapshot(monkeypatch):
-    """
-    获取媒体动作构造内部 API 地址时应读取 Chain 快照。
-    """
-    captured = {}
-
-    class FakeRequest:
-        """
-        记录内部 API 请求地址的测试替身。
-        """
-
-        def __init__(self, **_kwargs):
-            pass
-
-        def post_res(self, url):
-            """
-            记录内部媒体接口地址并返回空列表，隔离真实 HTTP 请求。
-            """
-            captured["url"] = url
-            return SimpleNamespace(json=lambda: [])
-
-    monkeypatch.setattr(fetch_medias_module, "RequestUtils", FakeRequest)
-    monkeypatch.setattr(
-        fetch_medias_module,
-        "get_chain_runtime_config_snapshot",
-        lambda: _runtime_config(),
-    )
-    monkeypatch.setattr(fetch_medias_module.runtime_stop_state, "is_workflow_stopped", lambda _: False)
-
-    action = FetchMediasAction("medias")
-    action._FetchMediasAction__inner_sources = [
-        {"api_path": "recommend/custom", "name": "自定义", "func": None}
-    ]
-    action.execute(
-        workflow_id=1,
-        params={"source_type": "ranking", "sources": ["recommend/custom"]},
-        context=ActionContext(),
-    )
-
-    assert captured["url"] == "http://127.0.0.1:18080/api/v1/recommend/custom?token=snapshot-api-token"
 
 
 def test_send_message_uses_workflow_url_from_chain_snapshot(monkeypatch):

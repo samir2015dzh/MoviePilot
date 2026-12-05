@@ -71,11 +71,10 @@ def test_chain_base_does_not_import_concrete_chains() -> None:
 
 def test_source_chains_do_not_depend_on_public_orchestration_chains() -> None:
     """
-    数据源链不得反向依赖识别、刮削、搜索或推荐编排链。
+    数据源链不得反向依赖识别、刮削或搜索编排链。
     """
     forbidden = {
         "app.chain.media",
-        "app.chain.recommend",
         "app.chain.scraping",
         "app.chain.search",
     }

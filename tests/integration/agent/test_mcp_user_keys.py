@@ -137,7 +137,6 @@ def mcpkey_case(tmp_path):
                     is_active=True,
                     is_superuser=False,
                     permissions={
-                        "discovery": True,
                         "search": True,
                         "subscribe": True,
                         "manage": False,
@@ -154,7 +153,7 @@ def mcpkey_case(tmp_path):
                     notification_identity=owners["bob"],
                     is_active=True,
                     is_superuser=False,
-                    permissions={"discovery": False, "search": False, "subscribe": False, "manage": False},
+                    permissions={"search": False, "subscribe": False, "manage": False},
                 ),
                 User(
                     id=1,
@@ -162,7 +161,7 @@ def mcpkey_case(tmp_path):
                     notification_identity=owners["admin"],
                     is_active=True,
                     is_superuser=True,
-                    permissions={"discovery": True, "search": True, "subscribe": True, "manage": True},
+                    permissions={"search": True, "subscribe": True, "manage": True},
                 ),
             ]
         )
@@ -642,7 +641,7 @@ def test_mcp_per_user_tool_filtering_schema_and_execution_isolation(mcpkey_case,
         assert captured_calls[-1]["public_read_only"] is False
 
         # 7. 管理员实时收回 alice 的 subscribe 权限后，下一次请求立刻被拒绝。
-        _update_user(case, 101, permissions={"discovery": True, "search": False, "subscribe": False, "manage": False})
+        _update_user(case, 101, permissions={"search": False, "subscribe": False, "manage": False})
         after_revoke_perm = client.post(
             "/api/v1/mcp",
             headers={"X-API-KEY": alice_key},
@@ -704,7 +703,7 @@ def test_filter_api_schema_for_user_preserves_original_schema() -> None:
 
     raw = MoviePilotApiTool(session_id="s", user_id="u").get_mcp_input_schema()
     original_count = len(raw["oneOf"])
-    empty_perms = {"discovery": False, "search": False, "subscribe": False, "manage": False}
+    empty_perms = {"search": False, "subscribe": False, "manage": False}
 
     filtered = filter_api_schema_for_user(
         raw,
@@ -746,7 +745,7 @@ def test_per_key_read_only_scopes_annotations_origin_and_rate_limit(mcpkey_case,
         1,
         case.owners["admin"],
         name="Admin Search Only",
-        scopes=["discovery", "search"],
+        scopes=["search"],
     )
     alice_narrow = case.service.create_key(
         101,
@@ -755,12 +754,12 @@ def test_per_key_read_only_scopes_annotations_origin_and_rate_limit(mcpkey_case,
         scopes=["subscribe", "manage"],
     )
     assert admin_ro.read_only is True
-    assert admin_search.scopes == ["discovery", "search"]
+    assert admin_search.scopes == ["search"]
     assert alice_narrow.scopes == ["subscribe", "manage"]
 
     eff_super, eff_perms = effective_mcp_permissions(
         False,
-        {"discovery": True, "search": True, "subscribe": True, "manage": False},
+        {"search": True, "subscribe": True, "manage": False},
         read_only=False,
         scopes=alice_narrow.scopes,
     )
@@ -859,7 +858,7 @@ def test_per_key_read_only_scopes_annotations_origin_and_rate_limit(mcpkey_case,
         assert json.loads(ro_read.json()["result"]["content"][0]["text"])["success"] is True
         assert captured[-1] == {"operation_id": "subscription.list", "user_id": "1", "is_admin": False}
 
-        # 3. 超管分类子集密钥（仅 discovery/search）：禁止订阅写与系统管理。
+        # 3. 超管分类子集密钥（仅 search）：禁止订阅写与系统管理。
         scoped_sub = client.post(
             "/api/v1/mcp",
             headers={"X-API-KEY": admin_search.secret},

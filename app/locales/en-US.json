@@ -3,11 +3,11 @@
     "modules": {
       "BangumiModule": {
         "name": "Bangumi",
-        "description": "Bangumi anime data source for media identification, search, and discovery."
+        "description": "Bangumi anime data source for media identification, search, and details."
       },
       "AniListModule": {
         "name": "AniList",
-        "description": "AniList anime data source for media identification, search, and discovery."
+        "description": "AniList anime data source for media identification, search, and details."
       },
       "DiscordModule": {
         "name": "Discord",
@@ -15,7 +15,7 @@
       },
       "DoubanModule": {
         "name": "Douban",
-        "description": "Douban data source for movie and TV identification, search, and discovery lists."
+        "description": "Douban data source for movie and TV identification, search, and details."
       },
       "EmbyModule": {
         "name": "Emby",
@@ -95,7 +95,7 @@
       },
       "TheMovieDbModule": {
         "name": "TheMovieDb",
-        "description": "Core movie and TV data source for identification, search, discovery, recommendations, people, and collections."
+        "description": "Core movie and TV data source for identification, search, related titles, people, and collections."
       },
       "TheTvDbModule": {
         "name": "TheTvDb",
@@ -165,8 +165,6 @@
     "模块不支持测试": "Module does not support testing",
     "模块无需探测": "Module does not require probing",
     "网络请求失败": "Network request failed",
-    "TMDB请求失败": "TMDB request failed",
-    "无效的媒体类型": "Invalid media type",
     "directory_type 无效": "Invalid directory_type",
     "存储配置项必须是对象": "Each storage configuration must be an object",
     "存储实例 ID 必须是 1 至 48 位字母、数字、点、下划线或连字符": "A storage instance ID must contain 1 to 48 letters, numbers, dots, underscores, or hyphens",
@@ -585,7 +583,6 @@
     "公共定时服务": "Common Scheduled Service",
     "壁纸缓存": "Wallpaper Cache",
     "站点数据刷新": "Refresh Site Data",
-    "推荐缓存": "Recommendation Cache",
     "插件市场缓存": "Plugin Market Cache",
     "订阅日历缓存": "Subscription Calendar Cache",
     "主动内存回收": "Manual Memory Reclamation",
@@ -598,8 +595,6 @@
     "媒体服务器同步完成": "Media server sync completed",
     "站点数据刷新完成": "Site data refresh completed",
     "开始下载 CookieCloud 数据 ...": "Starting CookieCloud data download ...",
-    "推荐数据刷新完成，正在缓存海报 ...": "Recommendation data refresh completed, caching posters ...",
-    "推荐缓存刷新完成": "Recommendation cache refresh completed",
     "未配置下载器监控目录，跳过整理": "No downloader watch directory configured, skipping organization",
     "正在查询已完成下载任务 ...": "Querying completed download tasks ...",
     "没有已完成下载但未整理的任务": "No completed but unorganized download tasks",
@@ -732,10 +727,6 @@
     {
       "source": "订阅媒体类型无效：{type}",
       "target": "Invalid subscription media type: {type}"
-    },
-    {
-      "source": "不支持的推荐来源: {source}",
-      "target": "Unsupported recommendation source: {source}"
     },
     {
       "source": "工具 '{tool}' 未找到",
@@ -1548,18 +1539,6 @@
     {
       "source": "CookieCloud同步成功：{message}",
       "target": "CookieCloud sync succeeded: {message}"
-    },
-    {
-      "source": "开始刷新推荐缓存，共 {count} 个数据分页 ...",
-      "target": "Starting recommendation cache refresh, {count} data pages ..."
-    },
-    {
-      "source": "正在刷新推荐缓存（{finished}/{total}）...",
-      "target": "Refreshing recommendation cache ({finished}/{total}) ..."
-    },
-    {
-      "source": "正在缓存推荐海报（{index}/{total}）...",
-      "target": "Caching recommendation posters ({index}/{total}) ..."
     },
     {
       "source": "获取到 {count} 个已完成下载任务",

@@ -4,7 +4,7 @@
 
 MoviePilot is a self-hosted media automation platform targeting Chinese-language users. It automates the full lifecycle of media acquisition and organization:
 
-1. **Discovery** — monitors RSS feeds, subscription lists, and recommendation sources for new media releases.
+1. **Discovery** — monitors RSS feeds and subscription lists for new media releases.
 2. **Search** — queries configured torrent indexers to locate suitable torrents for subscribed media.
 3. **Download** — sends torrent tasks to a configured download client (qBittorrent, Transmission, rTorrent).
 4. **Transfer** — moves or hard-links completed downloads into a structured media library.

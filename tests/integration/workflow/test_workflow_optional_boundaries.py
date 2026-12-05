@@ -11,11 +11,9 @@ from pydantic import BaseModel
 
 from app.chain.workflow import WorkflowChain, WorkflowExecutor
 from app.schemas.download import DownloadTask
-from app.schemas.event import RecommendSourceEventData
 from app.schemas.workflow import Action, ActionContext
 from app.workflow import WorkflowManager
 from app.workflow.actions.fetch_downloads import FetchDownloadsAction
-from app.workflow.actions.fetch_medias import FetchMediasAction
 from app.workflow.actions.fetch_rss import FetchRssAction
 
 
@@ -107,21 +105,3 @@ def test_rss_action_initializes_nullable_torrent_collection(monkeypatch):
     assert result is context
     assert len(context.torrents) == 1
     assert context.torrents[0].torrent_info.size == 0
-
-
-def test_media_action_initializes_nullable_media_collection(monkeypatch):
-    """
-    旧上下文媒体列表为空时仍接收榜单结果，结构化推荐事件维持兼容。
-    """
-    chain = Mock()
-    chain.tmdb_trending.return_value = [{"title": "Demo"}]
-    monkeypatch.setattr("app.workflow.actions.fetch_medias.RecommendChain", Mock(return_value=chain))
-    monkeypatch.setattr("app.workflow.actions.fetch_medias.eventmanager.send_event", Mock(return_value=SimpleNamespace(
-        event_data=RecommendSourceEventData(extra_sources=[]),
-    )))
-    monkeypatch.setattr("app.workflow.actions.fetch_medias.runtime_stop_state.is_workflow_stopped", Mock(return_value=False))
-    context = ActionContext(medias=None)
-    action = FetchMediasAction("medias")
-    assert action.execute(1, {"sources": ["recommend/tmdb_trending"]}, context) is context
-    assert [media.title for media in context.medias] == ["Demo"]
-    assert action.success is True

@@ -1176,7 +1176,7 @@ def run_scheduler(jobid: str, _: ApiPrincipal = Depends(get_current_active_super
     """
     if not jobid:
         return _SchemaResponse(success=False, message="命令不能为空！")
-    if jobid in {"recommend_refresh", "cookiecloud"}:
+    if jobid == "cookiecloud":
         get_scheduler().start(jobid, manual=True)
     else:
         get_scheduler().start(jobid)
@@ -1191,7 +1191,7 @@ def run_scheduler2(jobid: str, _: Annotated[str, Depends(verify_apitoken)]) -> _
     if not jobid:
         return _SchemaResponse(success=False, message="命令不能为空！")
 
-    if jobid in {"recommend_refresh", "cookiecloud"}:
+    if jobid == "cookiecloud":
         get_scheduler().start(jobid, manual=True)
     else:
         get_scheduler().start(jobid)

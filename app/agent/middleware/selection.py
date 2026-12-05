@@ -74,7 +74,6 @@ TOOL_DISCOVERY_ALIASES = {
     ToolTag.Command.value: ("command", "shell", "命令", "终端"),
     ToolTag.FilterRule.value: ("filter", "过滤", "筛选规则"),
     ToolTag.Persona.value: ("persona", "人格"),
-    ToolTag.Recommendation.value: ("recommendation", "recommend", "推荐"),
     ToolTag.Metadata.value: ("metadata", "scrape", "元数据", "刮削"),
     ToolTag.Skill.value: ("skill", "skills", "技能"),
 }

@@ -14,7 +14,6 @@ from app.application.scheduling import (
     reset_scheduler_class,
 )
 from app.chain.mediaserver import MediaServerChain
-from app.chain.recommend import RecommendChain
 from app.chain.site import SiteChain
 from app.chain.subscribe.facade import SubscribeChain
 from app.chain.transfer.facade import TransferChain
@@ -67,7 +66,6 @@ def configure_scheduler_services() -> None:
     mediaserver_chain = MediaServerChain()
     subscribe_chain = SubscribeChain()
     transfer_chain = TransferChain()
-    recommend_chain = RecommendChain()
     workflow_chain = WorkflowChain()
     Scheduler().configure_services(
         SchedulerServices(
@@ -85,7 +83,6 @@ def configure_scheduler_services() -> None:
             get_wallpapers=WallpaperHelper().get_wallpapers,
             clear_wallpaper_cache=WallpaperHelper().clear_cache,
             refresh_site_data=site_chain.refresh_userdatas,
-            refresh_recommend=recommend_chain.refresh_recommend,
             cache_subscribe_calendar=subscribe_chain.cache_calendar,
             list_workflows=workflow_chain.get_timer_workflows,
             process_workflow=workflow_chain.process,

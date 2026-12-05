@@ -3,11 +3,11 @@
     "modules": {
       "BangumiModule": {
         "name": "Bangumi",
-        "description": "媒体识别、搜索和探索页使用的 Bangumi 动画数据源。"
+        "description": "媒体识别、搜索和详情页使用的 Bangumi 动画数据源。"
       },
       "AniListModule": {
         "name": "AniList",
-        "description": "媒体识别、搜索和探索页使用的 AniList 动画数据源。"
+        "description": "媒体识别、搜索和详情页使用的 AniList 动画数据源。"
       },
       "DiscordModule": {
         "name": "Discord",
@@ -15,7 +15,7 @@
       },
       "DoubanModule": {
         "name": "豆瓣",
-        "description": "电影和电视剧识别、搜索及探索榜单使用的豆瓣数据源。"
+        "description": "电影和电视剧识别、搜索及详情页使用的豆瓣数据源。"
       },
       "EmbyModule": {
         "name": "Emby",
@@ -95,7 +95,7 @@
       },
       "TheMovieDbModule": {
         "name": "TheMovieDb",
-        "description": "影视核心识别数据源：负责电影、电视剧搜索识别，以及探索、推荐、人物和合集数据。"
+        "description": "影视核心识别数据源：负责电影、电视剧搜索识别，以及相关推荐、人物和合集数据。"
       },
       "TheTvDbModule": {
         "name": "TheTvDb",
@@ -157,8 +157,6 @@
     "模块不支持测试": "模块不支持测试",
     "模块无需探测": "模块无需探测",
     "网络请求失败": "网络请求失败",
-    "TMDB请求失败": "TMDB请求失败",
-    "无效的媒体类型": "无效的媒体类型",
     "directory_type 无效": "directory_type 无效",
     "存储配置项必须是对象": "存储配置项必须是对象",
     "存储实例 ID 必须是 1 至 48 位字母、数字、点、下划线或连字符": "存储实例 ID 必须是 1 至 48 位字母、数字、点、下划线或连字符",
@@ -214,10 +212,6 @@
     "整理存储身份快照的首项或提供方关系无效": "整理存储身份快照的首项或提供方关系无效"
   },
   "message_patterns": [
-    {
-      "source": "不支持的推荐来源: {source}",
-      "target": "不支持的推荐来源: {source}"
-    },
     {
       "source": "无法连接Qbittorrent下载器：{name}",
       "target": "无法连接Qbittorrent下载器：{name}"

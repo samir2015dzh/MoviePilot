@@ -622,11 +622,11 @@ class PluginSidebarNavItem(BaseModel):
     title: str = Field(description="侧栏标题")
     icon: str = Field(default="mdi-puzzle", description="MDI 图标名")
     section: str = Field(
-        description="分组：start / discovery / subscribe / organize / system",
+        description="分组：start / subscribe / organize / system",
     )
     permission: str = Field(
         default="admin",
-        description="权限：subscribe / discovery / search / manage / admin，未声明时仅超级管理员可见",
+        description="权限：subscribe / search / manage / admin，未声明时仅超级管理员可见",
     )
     order: int = Field(default=0, description="同组内排序，越小越靠前")
 

@@ -10,7 +10,6 @@ from .objs.collection import Collection
 from .objs.company import Company
 from .objs.configuration import Configuration
 from .objs.credit import Credit
-from .objs.discover import Discover
 from .objs.episode import Episode
 from .objs.find import Find
 from .objs.genre import Genre
@@ -37,7 +36,6 @@ __all__ = [
     "Company",
     "Configuration",
     "Credit",
-    "Discover",
     "Episode",
     "Find",
     "Genre",

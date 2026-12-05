@@ -879,45 +879,6 @@ class TransferOverwriteCheckEventData(ChainEventData):
     reason: str = Field(default="", description="处理原因，描述插件做出决策或修改的原因")
 
 
-class DiscoverMediaSource(BaseModel):
-    """
-    探索媒体数据源的基类。
-
-    ``mediaid_prefix`` 是既有插件与前端标签使用的稳定标识；
-    ``media_source`` 是新的规范媒体来源，可以是内置常量或插件扩展成员。模型同时
-    输出两者，并在输入时互相补齐，以兼容尚未升级的已安装插件。
-    """
-
-    name: str = Field(..., description="数据源名称")
-    media_source: MediaSource = Field(..., description="内置或插件扩展媒体来源")
-    mediaid_prefix: str = Field(..., description="兼容插件使用的媒体ID前缀")
-    api_path: str = Field(..., description="媒体数据源API地址")
-    filter_params: Optional[Dict[str, JsonData]] = Field(
-        default=None, description="过滤参数"
-    )
-    filter_ui: Optional[List[Dict[str, JsonData]]] = Field(default=[], description="过滤参数UI配置")
-    depends: Optional[Dict[str, list[str]]] = Field(
-        default=None, description="UI依赖关系字典"
-    )
-
-    @model_validator(mode="before")
-    @classmethod
-    def normalize_media_identity(cls, value: Any) -> Any:
-        """
-        在旧前缀与规范媒体来源之间双向补齐发现源身份。
-        """
-        if not isinstance(value, dict):
-            return value
-        normalized = dict(value)
-        media_source = normalized.get("media_source")
-        mediaid_prefix = normalized.get("mediaid_prefix")
-        if media_source and not mediaid_prefix:
-            normalized["mediaid_prefix"] = str(media_source)
-        elif mediaid_prefix and not media_source:
-            normalized["media_source"] = MediaSource(str(mediaid_prefix))
-        return normalized
-
-
 class MediaSourceInfo(BaseModel):
     """
     媒体数据源注册描述。
@@ -935,38 +896,6 @@ class MediaSourceInfo(BaseModel):
     classification_fields: List[ClassificationFieldDefinition] = Field(
         default_factory=list,
         description="来源声明的受控扩展分类字段；旧插件省略时保持无扩展字段",
-    )
-
-
-class DiscoverSourceEventData(ChainEventData):
-    """
-    DiscoverSource 事件的数据模型。
-    """
-
-    # 输出参数
-    extra_sources: List[DiscoverMediaSource] = Field(
-        default_factory=list, description="额外媒体数据源"
-    )
-
-
-class RecommendMediaSource(BaseModel):
-    """
-    推荐媒体数据源的基类。
-    """
-
-    name: str = Field(..., description="数据源名称")
-    api_path: str = Field(..., description="媒体数据源API地址")
-    type: str = Field(..., description="类型")
-
-
-class RecommendSourceEventData(ChainEventData):
-    """
-    RecommendSource 事件的数据模型。
-    """
-
-    # 输出参数
-    extra_sources: List[RecommendMediaSource] = Field(
-        default_factory=list, description="额外媒体数据源"
     )
 
 

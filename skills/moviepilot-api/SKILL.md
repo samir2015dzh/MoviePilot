@@ -1,6 +1,6 @@
 ---
 name: moviepilot-api
-version: 83
+version: 84
 description: >-
   Use this skill for MoviePilot product operations such as media search, torrent
   search, downloads, subscriptions, library checks, sites, storage, workflows,
@@ -15,16 +15,16 @@ allowed-api-operations: >-
   subscription.list subscription.shares subscription.popular subscription.history
   subscription.delete download.add download.tasks.active download.clients download.paths
   download.history.list download.history.delete transfer.history.delete site.update site.list
-  site.userdata site.test site.cookie.update recommendation.list library.exists library.latest
-  storage.settings storage.list transfer.history transfer.history.register transfer.file
-  scheduler.list scheduler.run workflow.list workflow.run plugin.installed plugin.market
-  plugin.capabilities plugin.config.get plugin.config.update plugin.source.options
-  plugin.source.install plugin.source.change plugin.reload plugin.install plugin.uninstall
-  slash.list config.identifiers.get config.identifiers.update search.torrents search.results
-  filter.builtin filter.custom filter.groups filter.custom.add filter.custom.update
-  filter.custom.delete filter.group.add filter.group.update filter.group.delete plugin.data
-  config.system.list config.system.describe config.system.get config.system.update slash.run
-  system.versions system.update.status system.update.check system.update.download system.restart
+  site.userdata site.test site.cookie.update library.exists library.latest storage.settings
+  storage.list transfer.history transfer.history.register transfer.file scheduler.list
+  scheduler.run workflow.list workflow.run plugin.installed plugin.market plugin.capabilities
+  plugin.config.get plugin.config.update plugin.source.options plugin.source.install
+  plugin.source.change plugin.reload plugin.install plugin.uninstall slash.list
+  config.identifiers.get config.identifiers.update search.torrents search.results filter.builtin
+  filter.custom filter.groups filter.custom.add filter.custom.update filter.custom.delete
+  filter.group.add filter.group.update filter.group.delete plugin.data config.system.list
+  config.system.describe config.system.get config.system.update slash.run system.versions
+  system.update.status system.update.check system.update.download system.restart
   system.update.install system.upgrade.dev dashboard.media.statistics dashboard.storage
   dashboard.processes dashboard.system dashboard.downloader scheduler.progress
   dashboard.transfer.statistics dashboard.cpu dashboard.memory dashboard.network media.sources
@@ -241,7 +241,6 @@ Use the category contracts and frontmatter allowlist as the operation source of 
 | Library | [api/library.md](api/library.md) | `library.*` | existence and latest-media checks |
 | Media | [api/media.md](api/media.md) | `media.*` | media search/detail, recognition, scraping, schedules, sources, people, seasons, and classification |
 | Plugin | [api/plugin.md](api/plugin.md) | `plugin.*` | plugin market, install/runtime, configuration, source, folders, ratings, releases, and statistics |
-| Recommendation | [api/recommendation.md](api/recommendation.md) | `recommendation.*` | recommendation listings |
 | Scheduler | [api/scheduler.md](api/scheduler.md) | `scheduler.*` | scheduler listing, progress, and execution |
 | Search | [api/search.md](api/search.md) | `search.*` | title, torrent, result, and recommendation search |
 | Site | [api/site.md](api/site.md) | `site.*` | site discovery, authentication, cookies, user data, resources, RSS, priorities, and statistics |

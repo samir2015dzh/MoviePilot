@@ -258,7 +258,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                 JobSpec("scheduler_job", "公共定时服务", services.run_modules, "module"),
                 *_wallpaper_job_specs(services, config.wallpaper),
                 JobSpec("sitedata_refresh", "站点数据刷新", services.refresh_site_data, "site"),
-                JobSpec("recommend_refresh", "推荐缓存", services.refresh_recommend, "recommend"),
                 JobSpec(
                     "plugin_market_refresh",
                     "插件市场缓存",
@@ -479,17 +478,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                 minutes=config.sitedata_refresh_interval * 60,
                 kwargs={"job_id": "sitedata_refresh"},
             )
-
-        # 推荐缓存
-        self._scheduler.add_job(
-            self.start,
-            "interval",
-            id="recommend_refresh",
-            name="推荐缓存",
-            hours=24,
-            next_run_time=datetime.now(pytz.timezone(config.timezone)) + timedelta(seconds=5),
-            kwargs={"job_id": "recommend_refresh"},
-        )
 
         # 插件市场缓存
         self._scheduler.add_job(

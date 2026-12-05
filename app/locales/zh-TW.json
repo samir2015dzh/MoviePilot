@@ -3,11 +3,11 @@
     "modules": {
       "BangumiModule": {
         "name": "Bangumi",
-        "description": "媒體識別、搜尋和探索頁使用的 Bangumi 動畫資料源。"
+        "description": "媒體識別、搜尋和詳情頁使用的 Bangumi 動畫資料源。"
       },
       "AniListModule": {
         "name": "AniList",
-        "description": "媒體識別、搜尋和探索頁使用的 AniList 動畫資料源。"
+        "description": "媒體識別、搜尋和詳情頁使用的 AniList 動畫資料源。"
       },
       "DiscordModule": {
         "name": "Discord",
@@ -15,7 +15,7 @@
       },
       "DoubanModule": {
         "name": "豆瓣",
-        "description": "電影和電視劇識別、搜尋及探索榜單使用的豆瓣資料源。"
+        "description": "電影和電視劇識別、搜尋及詳情頁使用的豆瓣資料源。"
       },
       "EmbyModule": {
         "name": "Emby",
@@ -95,7 +95,7 @@
       },
       "TheMovieDbModule": {
         "name": "TheMovieDb",
-        "description": "影視核心識別資料源：負責電影、電視劇搜尋識別，以及探索、推薦、人物和合集資料。"
+        "description": "影視核心識別資料源：負責電影、電視劇搜尋識別，以及相關推薦、人物和合集資料。"
       },
       "TheTvDbModule": {
         "name": "TheTvDb",
@@ -157,8 +157,6 @@
     "模块不支持测试": "模組不支援測試",
     "模块无需探测": "模組無需探測",
     "网络请求失败": "網路請求失敗",
-    "TMDB请求失败": "TMDB 請求失敗",
-    "无效的媒体类型": "無效的媒體類型",
     "directory_type 无效": "directory_type 無效",
     "存储配置项必须是对象": "每個儲存設定項目必須是物件",
     "存储实例 ID 必须是 1 至 48 位字母、数字、点、下划线或连字符": "儲存實例 ID 必須是 1 至 48 位字母、數字、點、底線或連字號",
@@ -537,7 +535,6 @@
     "公共定时服务": "公共定時服務",
     "壁纸缓存": "桌布快取",
     "站点数据刷新": "站點資料重新整理",
-    "推荐缓存": "推薦快取",
     "插件市场缓存": "插件市場快取",
     "订阅日历缓存": "訂閱日曆快取",
     "主动内存回收": "主動記憶體回收",
@@ -550,8 +547,6 @@
     "媒体服务器同步完成": "媒體伺服器同步完成",
     "站点数据刷新完成": "站點資料重新整理完成",
     "开始下载 CookieCloud 数据 ...": "開始下載 CookieCloud 資料 ...",
-    "推荐数据刷新完成，正在缓存海报 ...": "推薦資料重新整理完成，正在快取海報 ...",
-    "推荐缓存刷新完成": "推薦快取重新整理完成",
     "未配置下载器监控目录，跳过整理": "未設定下載器監控目錄，跳過整理",
     "正在查询已完成下载任务 ...": "正在查詢已完成下載任務 ...",
     "没有已完成下载但未整理的任务": "沒有已完成下載但未整理的任務",
@@ -664,10 +659,6 @@
     {
       "source": "消息已发送到 {success_count} 个设备，{failure_count} 个设备发送失败",
       "target": "訊息已傳送至 {success_count} 部裝置，{failure_count} 部裝置傳送失敗"
-    },
-    {
-      "source": "不支持的推荐来源: {source}",
-      "target": "不支援的推薦來源: {source}"
     },
     {
       "source": "工具 '{tool}' 未找到",
@@ -1480,18 +1471,6 @@
     {
       "source": "CookieCloud同步成功：{message}",
       "target": "CookieCloud 同步成功：{message}"
-    },
-    {
-      "source": "开始刷新推荐缓存，共 {count} 个数据分页 ...",
-      "target": "開始重新整理推薦快取，共 {count} 個資料分頁 ..."
-    },
-    {
-      "source": "正在刷新推荐缓存（{finished}/{total}）...",
-      "target": "正在重新整理推薦快取（{finished}/{total}）..."
-    },
-    {
-      "source": "正在缓存推荐海报（{index}/{total}）...",
-      "target": "正在快取推薦海報（{index}/{total}）..."
     },
     {
       "source": "获取到 {count} 个已完成下载任务",

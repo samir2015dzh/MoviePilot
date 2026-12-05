@@ -2319,7 +2319,7 @@ def test_complete_host_sccs_match_reviewed_policy() -> None:
     vendor = next(entry for entry in entries if entry["classification"] == "contained_vendor")
     assert vendor["id"] == "themoviedb-vendored-package"
     assert vendor["tracking"] == "replace-or-upgrade-vendored-package"
-    assert len(vendor["modules"]) == 29
+    assert len(vendor["modules"]) == 28
     assert all(member.startswith("app.modules.themoviedb") for member in vendor["modules"])
 
     unreviewed, stale = _scc_policy_violations(_build_module_graph(), entries)

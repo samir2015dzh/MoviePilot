@@ -1,6 +1,6 @@
 ---
 name: create-moviepilot-plugin
-version: 7
+version: 8
 description: >-
   Use this skill when the user asks to create, modify, debug, validate, or
   scaffold a MoviePilot local plugin. Covers version-aware V3/V2 plugin development,
@@ -460,10 +460,13 @@ Sidebar rules:
 
 - Sidebar entries are only aggregated for enabled plugins whose
   `get_render_mode()` returns `"vue"`.
-- `section` must be one of `start`, `discovery`, `subscribe`, `organize`,
-  `system`; invalid values fall back to `system`.
-- `permission` may be `subscribe`, `discovery`, `search`, `manage`, or `admin`;
-  invalid values are ignored.
+- `section` must be one of `start`, `subscribe`, `organize`, `system`;
+  invalid values fall back to `system`. The retired `discovery` section is
+  still accepted from older plugins and is shown under `start`.
+- `permission` may be `subscribe`, `search`, `manage`, or `admin`; invalid or
+  missing values fall back to `admin` (superusers only). The retired
+  `discovery` permission is still accepted from older plugins and is treated
+  as `search`.
 - `nav_key` defaults to `main` and must not contain `/`, `?`, `#`, or spaces.
 - Multiple sidebar entries are allowed; each entry needs a stable `nav_key`.
 

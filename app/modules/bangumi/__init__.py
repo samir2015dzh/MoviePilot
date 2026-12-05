@@ -1,5 +1,5 @@
 """
-Bangumi 模块，提供番剧识别、搜索、每日放送、人物和刮削接口。
+Bangumi 模块，提供番剧识别、搜索、人物和刮削接口。
 """
 
 from dataclasses import dataclass
@@ -523,23 +523,6 @@ class BangumiModule(MediaAuxiliaryProviderMixin, _ModuleBase):
             return None
         return self._require_scraper().get_metadata_img(mediainfo, season=season, episode=episode)
 
-    def bangumi_calendar(self) -> Optional[List[MediaInfo]]:
-        """
-        读取每日放送的统一媒体列表。
-
-        :return: 媒体列表；没有放送内容或请求失败时为空列表
-        """
-        return self._project_media_list(self._require_api().calendar())
-
-    async def async_bangumi_calendar(self) -> Optional[List[MediaInfo]]:
-        """
-        异步读取每日放送的统一媒体列表。
-
-        :return: 媒体列表；没有放送内容或请求失败时为空列表
-        """
-        infos = await self._require_api().async_calendar()
-        return self._project_media_list(infos)
-
     def bangumi_credits(self, bangumiid: int) -> List[_SchemaMediaPerson]:
         """
         按 Bangumi 条目标识查询角色配音人物。
@@ -657,25 +640,6 @@ class BangumiModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         """
         credits_info = await self._require_api().async_person_credits(person_id=person_id)
         return self._project_media_list(credits_info)
-
-    def bangumi_discover(self, **kwargs: Any) -> Optional[List[MediaInfo]]:
-        """
-        按筛选条件发现 Bangumi 番剧。
-
-        :param kwargs: 原样传入 API 的筛选和分页参数
-        :return: 统一媒体列表；无结果或请求失败时为空列表
-        """
-        return self._project_media_list(self._require_api().discover(**kwargs))
-
-    async def async_bangumi_discover(self, **kwargs: Any) -> Optional[List[MediaInfo]]:
-        """
-        异步按筛选条件发现 Bangumi 番剧。
-
-        :param kwargs: 原样传入 API 的筛选和分页参数
-        :return: 统一媒体列表；无结果或请求失败时为空列表
-        """
-        infos = await self._require_api().async_discover(**kwargs)
-        return self._project_media_list(infos)
 
     def clear_cache(self) -> None:
         """

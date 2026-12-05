@@ -1,5 +1,5 @@
 """
-验证媒体发现接口的分页范围、数据来源和结果合并。
+验证媒体详情相关推荐与类似列表接口的分页范围、数据来源和结果合并。
 """
 
 from types import SimpleNamespace
@@ -13,7 +13,7 @@ from app.api.endpoints.tmdb import tmdb_recommend, tmdb_similar
 
 def _media(index: int) -> SimpleNamespace:
     """
-    构造只满足发现端点序列化边界的媒体替身。
+    构造只满足相关列表端点序列化边界的媒体替身。
     """
     return SimpleNamespace(to_dict=lambda: {"title": f"媒体 {index}"})
 

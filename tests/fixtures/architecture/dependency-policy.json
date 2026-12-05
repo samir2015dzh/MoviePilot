@@ -25,7 +25,6 @@
         "app.modules.themoviedb.tmdbv3api.objs.company",
         "app.modules.themoviedb.tmdbv3api.objs.configuration",
         "app.modules.themoviedb.tmdbv3api.objs.credit",
-        "app.modules.themoviedb.tmdbv3api.objs.discover",
         "app.modules.themoviedb.tmdbv3api.objs.episode",
         "app.modules.themoviedb.tmdbv3api.objs.find",
         "app.modules.themoviedb.tmdbv3api.objs.genre",

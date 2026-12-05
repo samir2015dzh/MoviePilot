@@ -341,12 +341,8 @@ class ChainEventType(Enum):
     ResourceDownload = "resource.download"
     # 资源提交下载器前
     ResourceSubmit = "resource.submit"
-    # 探索数据源
-    DiscoverSource = "discover.source"
     # 媒体识别转换
     MediaRecognizeConvert = "media.recognize.convert"
-    # 推荐数据源
-    RecommendSource = "recommend.source"
     # 工作流执行
     WorkflowExecution = "workflow.execution"
     # 存储操作选择
