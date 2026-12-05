@@ -166,6 +166,18 @@ def test_scraping_config_does_not_share_policy_state_between_instances(path_cont
     assert ScrapingPolicy.MISSINGONLY == second_config.option(ScrapingTarget.MOVIE, ScrapingMetadata.NFO).policy
 
 
+def test_scraping_policy_accepts_values_and_case_insensitive_names_only() -> None:
+    """
+    刮削策略按值或忽略大小写的成员名解析，未知字符串和非字符串值仍被拒绝。
+    """
+    assert ScrapingPolicy("跳过") is ScrapingPolicy.SKIP
+    assert ScrapingPolicy("MissingOnly") is ScrapingPolicy.MISSINGONLY
+    with pytest.raises(ValueError):
+        ScrapingPolicy("sometimes")
+    with pytest.raises(ValueError):
+        ScrapingPolicy(1)
+
+
 def test_movie_dir_nfo_path(path_context) -> None:
     """
     电影目录的元数据使用目录名称。

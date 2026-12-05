@@ -788,3 +788,26 @@ def test_report_ignores_non_finite_retry_after_and_uses_default_backoff(monkeypa
     clock["now"] = 2301.0
     assert MoviePilotServerHelper.report_recognize_share(meta, media) is True
     assert report_mock.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("raw_type", "expected"),
+    [
+        ("movie", MediaType.MOVIE),
+        ("电视剧", MediaType.TV),
+        ("短剧", None),
+        (3, None),
+    ],
+)
+def test_shared_result_type_accepts_agent_keys_and_stored_values(raw_type, expected):
+    """
+    共享识别结果的类型兼容 Agent 键与中文枚举值，未知字符串或非字符串类型不推断媒体类型。
+    """
+    params = MoviePilotServerHelper.to_recognize_params(
+        {"type": raw_type, "media_source": "themoviedb", "media_id": "200", "season": 1}
+    )
+
+    assert params is not None
+    assert params["mtype"] is expected
+    assert params["media_id"] == "200"
+    assert params["season"] == 1
