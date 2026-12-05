@@ -1568,11 +1568,6 @@
       "enum_name": "UgreenSessionCache",
       "source_file": "app/schemas/types.py"
     },
-    "UserCustomCSS": {
-      "description": "用户自定义CSS",
-      "enum_name": "UserCustomCSS",
-      "source_file": "app/schemas/types.py"
-    },
     "UserFilterRuleGroups": {
       "description": "用户规则组",
       "enum_name": "UserFilterRuleGroups",

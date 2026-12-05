@@ -419,8 +419,6 @@ class SystemConfigKey(Enum):
     BestVersionFilterRuleGroups = "BestVersionFilterRuleGroups"
     # 订阅统计
     SubscribeReport = "SubscribeReport"
-    # 用户自定义CSS
-    UserCustomCSS = "UserCustomCSS"
     # 用户已安装的插件
     UserInstalledPlugins = "UserInstalledPlugins"
     # 共享源码插件的虚拟运行实例（已迁移到独立表，本键保留作回滚依据）

@@ -418,7 +418,6 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
     SystemConfigKey.SubscribeReport: _internal_contract(
         "telemetry", Optional[dict[str, JsonData]]
     ),
-    SystemConfigKey.UserCustomCSS: _contract("personalization", Optional[str]),
     SystemConfigKey.UserInstalledPlugins: _managed_contract(
         "plugins",
         Optional[list[str]],
