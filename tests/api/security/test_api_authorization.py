@@ -253,6 +253,32 @@ def test_manage_page_endpoints_accept_manage_permission():
         assert _dependency_of(endpoint, "_") is get_current_active_manage_user_async
 
 
+@pytest.mark.parametrize(
+    "dependency",
+    [get_current_active_manage_user, get_current_active_manage_user_async],
+)
+def test_manage_user_dependencies_admit_superuser_and_manage_permission_only(dependency):
+    """
+    同步与异步管理权限依赖对超级用户、manage 用户放行，对缺少 manage 权限的用户返回 403。
+    """
+    def resolve(user):
+        """
+        直接调用依赖函数并在异步版本时等待结果。
+        """
+        result = dependency(user)
+        return asyncio.run(result) if inspect.isawaitable(result) else result
+
+    superuser = SimpleNamespace(is_superuser=True, permissions=None)
+    manager = SimpleNamespace(is_superuser=False, permissions={"manage": True})
+    searcher = SimpleNamespace(is_superuser=False, permissions={"search": True, "manage": False})
+
+    assert resolve(superuser) is superuser
+    assert resolve(manager) is manager
+    with pytest.raises(HTTPException) as denied:
+        resolve(searcher)
+    assert denied.value.status_code == 403
+
+
 def test_system_public_setting_allows_only_non_sensitive_keys(monkeypatch):
     """
     公开系统设置接口只能读取明确列入白名单的非敏感配置。

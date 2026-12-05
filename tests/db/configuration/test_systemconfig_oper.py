@@ -206,6 +206,24 @@ def test_update_atomically_commits_related_records_and_snapshot() -> None:
     assert _stored_config(related_key).value == {"phase": "committed"}
 
 
+def test_update_atomically_creates_missing_record_from_empty_current() -> None:
+    """
+    键尚无记录时变更函数收到 None，返回值作为新记录写入并发布到快照。
+    """
+    key = _unique_key()
+    oper = _fresh_oper()
+    seen = []
+
+    def mutation(_session, current):
+        seen.append(current)
+        return "created", {"items": ["first"]}
+
+    assert oper.update_atomically(key, mutation) == "created"
+    assert seen == [None]
+    assert oper.get(key) == {"items": ["first"]}
+    assert _stored_config(key).value == {"items": ["first"]}
+
+
 def test_update_atomically_keeps_snapshot_when_related_write_fails() -> None:
     """
     关联写失败时配置数据库值和内存快照都保持最近提交状态。
