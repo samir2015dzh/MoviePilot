@@ -792,3 +792,72 @@ def test_title_search_resolution_owns_filter_short_circuit_and_save_order():
             )
         )
     assert completed.value.value.contexts == []
+
+
+def test_media_process_recognition_failure_stops_before_provider_io(monkeypatch):
+    """
+    缺少别名的媒体需要先补全详情，识别失败时三入口均不得发起站点搜索并统一报告失败。
+    """
+    chain = _chain()
+    target = _media()
+    target.names = []
+    recognized: list[dict[str, Any]] = []
+
+    class FakeMediaChain:
+        """
+        为三入口提供始终识别失败的详情补全边界。
+        """
+
+        def recognize_media(self, **kwargs):
+            """
+            记录同步识别参数并返回识别失败。
+            """
+            recognized.append(kwargs)
+
+        async def async_recognize_media(self, **kwargs):
+            """
+            记录异步识别参数并返回识别失败。
+            """
+            recognized.append(kwargs)
+
+    def unexpected_provider(**_kwargs):
+        """
+        标记识别失败后错误触发了站点搜索。
+        """
+        raise AssertionError("识别失败后不应触发站点搜索")
+
+    async def unexpected_async_provider(**_kwargs):
+        """
+        标记识别失败后错误触发了异步站点搜索。
+        """
+        raise AssertionError("识别失败后不应触发异步站点搜索")
+
+    async def unexpected_stream_provider(**_kwargs):
+        """
+        标记识别失败后错误触发了流式站点搜索。
+        """
+        yield {"items": []}
+        raise AssertionError("识别失败后不应触发流式站点搜索")
+
+    async def collect_events():
+        """
+        完整消费识别失败的媒体搜索流。
+        """
+        return [event async for event in chain.async_process_stream(mediainfo=target)]
+
+    monkeypatch.setattr(media_module, "MediaChain", FakeMediaChain)
+    chain.runtime_config = SimpleNamespace(search_multiple_name=False)
+    chain._copy_media_input = deepcopy
+    chain._SearchChain__search_all_sites = unexpected_provider
+    chain._SearchChain__async_search_all_sites = unexpected_async_provider
+    chain._SearchChain__async_search_all_sites_stream = unexpected_stream_provider
+
+    assert chain.process(target) == []
+    assert asyncio.run(chain.async_process(target)) == []
+    events = asyncio.run(collect_events())
+
+    assert recognized == [
+        {"mtype": MediaType.MOVIE, "media_source": MediaSource.TMDB, "media_id": "100"},
+    ] * 3
+    assert events[-1] == {"type": "error", "success": False, "message": "媒体信息识别失败"}
+    assert all(event["type"] != "done" for event in events)

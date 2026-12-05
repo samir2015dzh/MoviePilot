@@ -2,12 +2,14 @@
 验证绿联媒体服务器的目录查询、登录和会话管理。
 """
 
+import importlib
 from unittest.mock import patch
 
 import pytest
 
 from app import schemas
 from app.application.history import TransferHistoryMonthlyStatistics
+from app.modules.ugreen.module import UgreenModule
 from app.modules.ugreen.ugreen import Ugreen
 from app.schemas.types import MediaSource
 
@@ -748,3 +750,38 @@ def test_statistic_mixed_episode_count():
     assert ret.tv_count == 22
     assert ret.user_count == 3
     assert ret.episode_count == 6
+
+
+@pytest.fixture
+def ugreen_package():
+    """
+    提供清空惰性导出缓存的绿联包，并在用例结束后恢复类的反射路径与缓存。
+
+    :return: 尚未缓存模块类导出的绿联包对象
+    """
+    package = importlib.import_module("app.modules.ugreen")
+    original_module = UgreenModule.__module__
+    cached = vars(package).pop("UgreenModule", None)
+    yield package
+    UgreenModule.__module__ = original_module
+    vars(package).pop("UgreenModule", None)
+    if cached is not None:
+        vars(package)["UgreenModule"] = cached
+
+
+def test_package_lazy_export_resolves_module_class(ugreen_package):
+    """
+    包级惰性导出返回实现类，改写为历史反射路径并缓存，未知名称仍报 AttributeError。
+
+    :param ugreen_package: 已清空导出缓存的绿联包
+    """
+    assert "UgreenModule" in dir(ugreen_package)
+    assert "UgreenModule" not in vars(ugreen_package)
+
+    exported = ugreen_package.UgreenModule
+
+    assert exported is UgreenModule
+    assert exported.__module__ == "app.modules.ugreen"
+    assert vars(ugreen_package)["UgreenModule"] is UgreenModule
+    with pytest.raises(AttributeError, match="MissingModule"):
+        getattr(ugreen_package, "MissingModule")

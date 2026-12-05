@@ -16,6 +16,7 @@ from app.application.subscription.sitebudget import (
     SiteBudgetClaim,
     SubscriptionSearchCancelled,
     SubscriptionSiteBudget,
+    SubscriptionSiteBudgetDeferral,
     SubscriptionSiteBudgetMetrics,
     SubscriptionSiteBudgetUnavailable,
 )
@@ -1001,3 +1002,19 @@ def test_failing_site_is_skipped_without_deferring_subscription(monkeypatch):
     assert chain.consume_subscription_site_budget_deferrals() == ()
     assert len(warnings) == 1
     assert "我堡" in warnings[0] and "连续 30 次" in warnings[0] and "返回登录或权限提示页" in warnings[0]
+
+
+def test_unconfigured_search_chain_ignores_site_budget_facts():
+    """
+    未配置订阅站点预算的普通搜索链不得累积失败或延后事实，读取时始终为空。
+    """
+    chain = object.__new__(SearchChain)
+
+    chain.record_subscription_site_budget_failure("站点超时")
+    chain.record_subscription_site_budget_deferred(
+        SubscriptionSiteBudgetDeferral(site_id=1, retry_at="2026-01-01T00:00:00+00:00")
+    )
+
+    assert chain.consume_subscription_site_budget_failures() == ()
+    assert chain.consume_subscription_site_budget_deferrals() == ()
+    assert not hasattr(chain, "_subscription_site_budget_failures")

@@ -405,6 +405,10 @@ def test_keyword_support_follows_entry_point_signature():
     assert download_batch._accepts_keyword(detailed, "return_detail") is True
     assert download_batch._accepts_keyword(flexible, "return_detail") is True
     assert download_batch._accepts_keyword(Unreadable(), "return_detail") is False
+    assert download_selection._accepts_return_detail(legacy) is False
+    assert download_selection._accepts_return_detail(detailed) is True
+    assert download_selection._accepts_return_detail(flexible) is True
+    assert download_selection._accepts_return_detail(Unreadable()) is False
 
 
 @pytest.mark.parametrize("missing", [None, {}])
@@ -674,3 +678,50 @@ def test_labelled_pack_magnet_only_selects_subscribed_episodes(batch):
     assert remaining == {}
     assert batch.chain.download_single.call_args.kwargs["episodes"] == {5, 6}
     assert labelled.confirmed_full_coverage is True
+
+
+def test_batch_preparation_excludes_pending_confirmation_candidates(batch):
+    """
+    待人工确认的候选不得参与自动批量下载；全部待确认时不发送资源选择事件，
+    插件替换回的待确认候选同样被排除。
+    """
+    pending = _context("Pending")
+    pending.match_status = "pending"
+    exact = _context("Exact", media_id="2")
+    exact.match_status = "exact"
+    replaced_pending = _context("Replaced", media_id="3")
+    replaced_pending.match_status = "pending"
+    send_event = batch.chain.eventmanager.send_event
+
+    assert batch.chain._prepare_batch_download_contexts([pending], "qb", "Subscribe") == ([], {})
+    send_event.assert_not_called()
+
+    send_event.return_value = SimpleNamespace(
+        event_data=SimpleNamespace(
+            updated=True,
+            updated_contexts=[replaced_pending, exact],
+            source="plugin",
+        )
+    )
+    contexts, failures = batch.chain._prepare_batch_download_contexts(
+        [pending, exact], "qb", "Subscribe",
+    )
+
+    assert contexts == [exact]
+    assert failures == {}
+    assert send_event.call_args.args[1].contexts == [exact]
+
+
+def test_media_identity_match_rejects_missing_media_or_key():
+    """
+    缺少媒体或身份键时不得视为同一目标。
+    """
+    media = _context("Movie", media_id="9").media_info
+
+    keys = DownloadChain._media_identity_keys(media)
+
+    assert keys
+    assert all(DownloadChain._matches_media_identity(media, key) for key in keys)
+    assert DownloadChain._matches_media_identity(None, next(iter(keys))) is False
+    assert DownloadChain._matches_media_identity(media, None) is False
+    assert DownloadChain._media_identity_keys(None) == set()

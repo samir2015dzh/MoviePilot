@@ -1091,20 +1091,6 @@ class TransferAdmissionRepository(Protocol):
         """
         ...
 
-    def defer_planning(self, *, task_id: str, lease_token: str, error: str,
-                       retry_after: int, max_retries: int) -> bool:
-        """
-        仅将无计划、无步骤的接纳任务退避；预算用尽返回 False，租约或状态冲突抛错。
-
-        :param task_id: 目标持久整理任务的稳定标识
-        :param lease_token: 当前认领获得的有效租约令牌，用于拒绝过期执行者
-        :param error: 需要持久记录的可读失败原因
-        :param retry_after: 规划重试前的等待时长，单位为秒
-        :param max_retries: 本轮规划允许的最大重试次数
-        :return: 成功安排退避时为 True；重试预算用尽时为 False
-        """
-        ...
-
     def admit(
             self,
             *,

@@ -279,3 +279,55 @@ async def test_unclaimed_committed_intent_stays_pending_without_second_publish()
         "commit",
         "outbox_claim",
     ]
+
+
+@pytest.mark.asyncio
+async def test_update_and_reset_of_foreign_subscription_write_nothing():
+    """
+    普通用户不能修改或重置他人订阅，即使调用方传入已读取的快照也不得暂存更新或事件。
+    """
+    calls = []
+    service = _service(calls)
+    bob = SubscriptionActor(name="bob", is_superuser=False)
+    foreign = SubscriptionSnapshot(id=7, username="alice", name="旧标题")
+
+    assert await service.update(7, {"name": "新标题"}, bob, existing=foreign) is None
+    assert await service.update(7, {"name": "新标题"}, bob) is None
+    assert await service.reset(7, bob) is None
+    assert [call[0] for call in calls] == ["get", "get"]
+
+
+@pytest.mark.asyncio
+async def test_update_of_vanished_subscription_rolls_back_without_event():
+    """
+    暂存时订阅已被并发删除则回滚事务，不暂存修改事件也不报告变更。
+    """
+    calls = []
+    service = _service(calls)
+
+    async def vanished(subscribe_id, payload):
+        """
+        模拟暂存时目标行已不存在。
+        """
+        calls.append(("stage_update", subscribe_id, payload))
+        return None
+
+    service._repository.async_stage_update = vanished
+
+    change = await service.update(7, {"name": "新标题"}, SubscriptionActor(name="alice", is_superuser=False))
+
+    assert change is None
+    assert [call[0] for call in calls] == ["get", "stage_update", "rollback"]
+
+
+@pytest.mark.asyncio
+async def test_history_deletion_requires_configured_history_port():
+    """
+    未注入订阅历史端口的服务拒绝删除历史，且不触碰事务。
+    """
+    calls = []
+    service = _service(calls)
+
+    with pytest.raises(RuntimeError, match="订阅历史数据端口未配置"):
+        await service.delete_history(1, SubscriptionActor(name="admin", is_superuser=True))
+    assert calls == []

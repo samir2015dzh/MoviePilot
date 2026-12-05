@@ -449,3 +449,34 @@ def test_transactional_repository_rolls_back_failed_write(monkeypatch):
 
     assert session.rollbacks == 1
     assert session.commits == 0
+
+
+def test_identity_and_claim_queries_reject_missing_keys_without_matching(db) -> None:
+    """
+    缺少存储、路径、任务标识或租约字段的查询与 claim 不得命中任何已有登记。
+    """
+    task_id = "guarded-task"
+    db.add(_leased_pending(task_id=task_id, execution_state="not_started"))
+    db.session.flush()
+
+    assert TransferPending.get_by_identity(db.session, storage="", src_path=f"/mnt/{task_id}.mkv") is None
+    assert TransferPending.get_by_identity(db.session, storage="local", src_path="") is None
+    assert TransferPending.get_by_task_id(db.session, task_id="") is None
+    assert TransferPending.list_claimable_candidates(
+        db.session, states=("accepted",), now_time="2100-01-01 00:00:00.000000", limit=0,
+    ) == []
+    assert TransferPending.claim_task(
+        db.session,
+        task_id=task_id,
+        states=("accepted",),
+        owner_id="worker-2",
+        lease_token="",
+        now_time="2100-01-01 00:00:00.000000",
+        lease_expires_at="2100-01-01 00:01:00.000000",
+        updated_at="2026-08-27 10:01:00",
+    ) == 0
+    db.session.flush()
+    stored = TransferPending.get_by_identity(db.session, storage="local", src_path=f"/mnt/{task_id}.mkv")
+    assert stored is not None
+    assert stored.lease_owner == "worker"
+    assert stored.lease_token == f"lease-{task_id}"

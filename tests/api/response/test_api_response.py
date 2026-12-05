@@ -4,6 +4,7 @@
 
 import asyncio
 import inspect
+import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -1596,3 +1597,78 @@ def test_dynamic_bare_response_uses_recursive_json_without_double_wrapping():
     assert generic_args == (JsonData,)
     assert isinstance(result, Response)
     assert result.data == {"ok": True}
+
+
+def test_explicit_any_response_model_uses_recursive_json_model():
+    """
+    端点显式声明 Any 模型时应收敛为递归 JSON 类型，并照常封装统一响应。
+    """
+    router = ResponseAPIRouter()
+
+    @router.get("/any", response_model=Any)
+    def any_endpoint() -> Any:
+        """
+        模拟以 Any 声明返回值的动态接口。
+        """
+        return {"ok": True}
+
+    route = router.routes[0]
+    generic_args = route.response_model.__pydantic_generic_metadata__["args"]
+    result = route.endpoint()
+
+    assert generic_args == (JsonData,)
+    assert isinstance(result, Response)
+    assert result.data == {"ok": True}
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        JSONResponse(status_code=404, content={"success": False, "data": [1, 2]}),
+        StarletteResponse(content=b"not-json", media_type="application/json"),
+        StarletteResponse(content=b'{"data": {"id": 1}}', media_type="application/json"),
+        StarletteResponse(content=b"[1, 2]", media_type="text/plain"),
+    ],
+    ids=["error-status", "invalid-json", "non-list-data", "non-json-type"],
+)
+def test_collection_contract_leaves_non_collection_payloads_untouched(response: StarletteResponse):
+    """
+    错误状态、非 JSON 或数据不是列表的响应不得被切片或附加集合数量头。
+
+    :param response: 端点序列化后交给集合契约的原始响应
+    """
+    router = ResponseAPIRouter()
+
+    @router.get("/collection", response_model=list[Item])
+    def collection_endpoint(
+        page: CompatiblePageParam = None,
+        count: CompatibleCountParam = None,
+    ) -> list[Item]:
+        """
+        提供带兼容分页参数的集合路由。
+        """
+        del page, count
+        return []
+
+    route = router.routes[0]
+    body = response.body
+    request = Request({
+        "type": "http",
+        "method": "GET",
+        "path": "/collection",
+        "query_string": b"page=1&count=1",
+        "headers": [],
+    })
+
+    result = route._apply_collection_contract(request, response)
+
+    assert result is response
+    assert result.body == body
+    assert "x-result-count" not in result.headers
+    assert "x-total-count" not in result.headers
+    paged = route._apply_collection_contract(
+        request,
+        StarletteResponse(content=b'{"data": [1, 2]}', media_type="application/json"),
+    )
+    assert json.loads(paged.body) == {"data": [1]}
+    assert paged.headers["x-total-count"] == "2"

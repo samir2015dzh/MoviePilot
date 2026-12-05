@@ -313,3 +313,23 @@ def test_anilist_title_uses_injected_chinese_synonym_for_latin_title(
     media = MediaInfo(anilist_info=anilist_info)
 
     assert media.title == "葬送的芙莉莲"
+
+
+@pytest.mark.parametrize(("search_result", "expected"), [
+    ([{"id": 1}], (True, "")),
+    ([], (False, "AniList网络连接失败")),
+])
+def test_anilist_module_test_reports_search_connectivity(search_result, expected) -> None:
+    """
+    模块连通性测试以单条搜索是否返回结果判定，未初始化时明确拒绝调用。
+    """
+    module = AniListModule()
+    with pytest.raises(RuntimeError, match="尚未初始化"):
+        module.test()
+
+    module.anilist_api = Mock(spec=AniListApi)
+    module.anilist_api.search.return_value = search_result
+
+    assert module.test() == expected
+    module.anilist_api.search.assert_called_once_with("Cowboy Bebop", count=1)
+    assert module.init_setting() is None

@@ -2,9 +2,10 @@
 验证TMDB 辅助查询的参数和响应处理。
 """
 
+import asyncio
 from copy import deepcopy
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from app.chain.media import MediaChain
 from app.domain.classification.facts import build_classification_facts
@@ -373,3 +374,95 @@ def test_supplement_media_info_forces_classification_refresh() -> None:
     assert refresh is True
     assert supplemented.tmdb_id == 42
     assert supplemented.genre_ids == [16]
+
+
+def test_async_supplement_media_info_filters_sources_and_merges_tmdb_fields() -> None:
+    """
+    异步补充应只采信所选来源的别名，并仅从 TMDB 结果合并兼容字段。
+    """
+    primary = MediaInfo(
+        media_source=MediaSource.Bangumi,
+        media_id="7",
+        type=MediaType.TV,
+        title="测试番剧",
+    )
+    tmdb = MediaInfo(
+        media_source=MediaSource.TMDB,
+        media_id="70",
+        tmdb_id=70,
+        type=MediaType.TV,
+        title="Test Anime",
+        imdb_id="tt0000070",
+    )
+    douban = MediaInfo(
+        media_source=MediaSource.Douban,
+        media_id="700",
+        type=MediaType.TV,
+        title="未选来源别名",
+    )
+    chain = object.__new__(MediaChain)
+    chain.async_run_module = AsyncMock(return_value=[tmdb, douban])
+    selection = (MediaSource.Bangumi, MediaSource.TMDB)
+
+    result = asyncio.run(chain.async_supplement_media_info(primary, media_source=selection))
+
+    assert result.names == ["测试番剧", "Test Anime"]
+    assert result.media_source == MediaSource.Bangumi
+    assert result.tmdb_id == 70
+    assert result.imdb_id == "tt0000070"
+    chain.async_run_module.assert_awaited_once_with(
+        "async_get_media_auxiliary_info",
+        mediainfo=primary,
+        media_source=selection,
+        metainfo=None,
+    )
+
+
+def test_supplement_media_info_sync_async_keep_primary_on_provider_error() -> None:
+    """
+    附加来源失败时双入口都应返回原结果，不得中断主识别流程。
+    """
+    primary = MediaInfo(
+        media_source=MediaSource.TMDB,
+        media_id="1",
+        type=MediaType.MOVIE,
+        title="测试电影",
+        names=["原始别名"],
+    )
+    chain = object.__new__(MediaChain)
+    chain.run_module = Mock(side_effect=RuntimeError("sync failed"))
+    chain.async_run_module = AsyncMock(side_effect=RuntimeError("async failed"))
+
+    assert chain.supplement_media_info(primary, media_source=MediaSource.TMDB) is primary
+    assert asyncio.run(
+        chain.async_supplement_media_info(primary, media_source=MediaSource.TMDB)
+    ) is primary
+    assert primary.names == ["原始别名"]
+    assert chain.supplement_media_info(None) is None
+    assert asyncio.run(chain.async_supplement_media_info(None)) is None
+
+
+def test_invalid_configured_search_source_resolves_to_empty_selection() -> None:
+    """
+    用户配置的搜索来源格式非法时应解析为显式空选择，而不是抛出异常。
+    """
+    with patch(
+        "app.chain.media.auxiliary.get_chain_runtime_config_snapshot",
+        return_value=SimpleNamespace(search_source="themoviedb,invalid source!"),
+    ):
+        assert MediaChain._resolve_auxiliary_sources(None) == ()
+    assert MediaChain._resolve_auxiliary_sources((MediaSource.TMDB,)) == (MediaSource.TMDB,)
+
+
+def test_merge_tmdb_auxiliary_ignores_non_tmdb_or_unidentified_results() -> None:
+    """
+    非 TMDB 或缺少 TMDB 编号的辅助结果不得改写主结果的兼容字段。
+    """
+    primary = MediaInfo(media_source=MediaSource.Douban, media_id="1", title="测试剧")
+    douban = MediaInfo(media_source=MediaSource.Douban, media_id="2", tmdb_id=99, imdb_id="tt99")
+    unidentified = MediaInfo(media_source=MediaSource.TMDB, imdb_id="tt98")
+
+    assert MediaChain._merge_tmdb_auxiliary(primary, douban) is primary
+    assert MediaChain._merge_tmdb_auxiliary(primary, unidentified) is primary
+    assert primary.tmdb_id is None
+    assert primary.imdb_id is None

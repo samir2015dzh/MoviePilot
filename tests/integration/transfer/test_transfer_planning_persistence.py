@@ -26,6 +26,7 @@ from app.application.transfer.workflow import (
 from app.db.adapters.transfer.admission import TransactionalTransferAdmissionRepository
 from app.db.models.transferhistory import TransferHistory
 from app.db.models.transferpending import TransferPending
+from app.db.oper.transferpending import TransferPendingOper
 
 
 @pytest.fixture
@@ -743,3 +744,200 @@ def test_projection_rejects_checkpoint_version_corruption(tmp_path) -> None:
         lease_seconds=3600,
     ) == []
     engine.dispose()
+
+
+def _corrupt_state(planning_input: TransferPlanningInput, case: str) -> dict[str, object]:
+    """
+    按损坏场景生成与准入身份不自洽的状态及检查点列值。
+
+    :param planning_input: 已准入任务冻结的规划输入
+    :param case: 损坏场景名称
+    :return: 需要直接写回持久登记的列值
+    """
+    host = _checkpoint(planning_input)
+    provider = _provider_checkpoint(planning_input)
+    foreign = _checkpoint(_planning_input(target_path="/other-library"))
+    return {
+        "foreign_checkpoint": {
+            "state": TRANSFER_ADMISSION_PLANNED,
+            "checkpoint_version": foreign.schema_version,
+            "checkpoint_payload": foreign.to_payload(),
+        },
+        "planned_without_checkpoint": {
+            "state": TRANSFER_ADMISSION_PLANNED,
+            "checkpoint_version": None,
+            "checkpoint_payload": None,
+        },
+        "accepted_with_checkpoint": {
+            "state": TRANSFER_ADMISSION_ACCEPTED,
+            "checkpoint_version": host.schema_version,
+            "checkpoint_payload": host.to_payload(),
+        },
+        "provider_pending_with_host_plan": {
+            "state": TRANSFER_ADMISSION_PROVIDER_PENDING,
+            "checkpoint_version": host.schema_version,
+            "checkpoint_payload": host.to_payload(),
+        },
+        "planned_with_provider_snapshot": {
+            "state": TRANSFER_ADMISSION_PLANNED,
+            "checkpoint_version": provider.schema_version,
+            "checkpoint_payload": provider.to_payload(),
+        },
+    }[case]
+
+
+@pytest.mark.parametrize(
+    "case,message",
+    [
+        ("foreign_checkpoint", "内嵌输入"),
+        ("planned_without_checkpoint", "缺少完整检查点"),
+        ("accepted_with_checkpoint", "接纳态任务不能携带"),
+        ("provider_pending_with_host_plan", "缺少 provider 调用快照"),
+        ("planned_with_provider_snapshot", "provider-only"),
+    ],
+)
+def test_projection_rejects_state_and_checkpoint_inconsistency(repository, case, message) -> None:
+    """
+    业务状态与检查点种类或内嵌输入不一致时，claim 报告投影损坏且不返回伪 DTO。
+
+    :param repository: 单测试 SQLite 整理计划仓储
+    :param case: 损坏场景名称
+    :param message: 期望诊断中包含的损坏原因
+    """
+    planning_input = _planning_input()
+    admitted = repository.admit(
+        storage="local",
+        src_path="/downloads/Movie.2026.mkv",
+        planning_input=planning_input,
+    )
+    with repository._session_factory() as session:  # noqa: SLF001
+        row = session.execute(
+            select(TransferPending).where(TransferPending.task_id == admitted.task_id)
+        ).scalar_one()
+        for field, value in _corrupt_state(planning_input, case).items():
+            setattr(row, field, value)
+        session.commit()
+
+    with pytest.raises(TransferAdmissionProjectionError, match=message):
+        repository.claim_task(
+            task_id=admitted.task_id,
+            owner_id="consistency-worker",
+            lease_seconds=3600,
+        )
+
+
+def _race_concurrent_winner(monkeypatch, repository, winner_input: TransferPlanningInput) -> None:
+    """
+    在落败方查询之后、flush 之前由独立 Session 提交同一源文件的胜出准入。
+
+    :param monkeypatch: 恢复 Oper 替换的测试夹具
+    :param repository: 落败方使用的准入仓储
+    :param winner_input: 胜出方冻结的规划输入
+    """
+    original = TransferPendingOper.stage_admit
+
+    def stage_then_lose_race(self, **kwargs):
+        """
+        先按落败方视角暂存新行，再让并发胜出方抢先提交唯一身份。
+        """
+        pending = original(self, **kwargs)
+        with repository._session_factory() as winner_session:  # noqa: SLF001
+            TransferPending.stage_admit(
+                winner_session,
+                task_id="winner-task",
+                storage=kwargs["storage"],
+                src_path=kwargs["src_path"],
+                state=TRANSFER_ADMISSION_ACCEPTED,
+                now_time="2026-08-27 10:00:00",
+                input_version=winner_input.schema_version,
+                planning_input=winner_input.to_payload(),
+                input_fingerprint=winner_input.fingerprint,
+            )
+            winner_session.commit()
+        return pending
+
+    monkeypatch.setattr(TransferPendingOper, "stage_admit", stage_then_lose_race)
+
+
+def test_concurrent_admission_loser_reuses_committed_identical_task(repository, monkeypatch) -> None:
+    """
+    并发准入由唯一约束决定赢家，输入一致的落败方回读并复用赢家任务身份。
+
+    :param repository: 单测试 SQLite 整理计划仓储
+    :param monkeypatch: 注入并发胜出方的测试夹具
+    """
+    planning_input = _planning_input()
+    _race_concurrent_winner(monkeypatch, repository, planning_input)
+
+    admitted = repository.admit(
+        storage="local",
+        src_path="/downloads/Movie.2026.mkv",
+        planning_input=planning_input,
+    )
+
+    assert admitted.task_id == "winner-task"
+    assert admitted.state == TRANSFER_ADMISSION_ACCEPTED
+    assert admitted.planning_input == planning_input
+    with repository._session_factory() as session:  # noqa: SLF001
+        assert session.execute(select(TransferPending.task_id)).scalars().all() == ["winner-task"]
+
+
+@pytest.mark.parametrize(
+    "winner_target,replace_inactive,message",
+    [
+        ("/other-library", False, "已按不同输入准入"),
+        ("/library/Movies", True, "活动整理任务"),
+    ],
+)
+def test_concurrent_admission_loser_rejects_conflict_or_replacement(
+        repository, monkeypatch, winner_target, replace_inactive, message,
+) -> None:
+    """
+    落败方输入与赢家不同，或显式重做被并发准入抢先时，均拒绝复用赢家身份。
+
+    :param repository: 单测试 SQLite 整理计划仓储
+    :param monkeypatch: 注入并发胜出方的测试夹具
+    :param winner_target: 胜出方规划输入的目标路径
+    :param replace_inactive: 落败方是否为显式重做
+    :param message: 期望冲突诊断
+    """
+    _race_concurrent_winner(monkeypatch, repository, _planning_input(target_path=winner_target))
+
+    with pytest.raises(TransferAdmissionConflictError, match=message):
+        repository.admit(
+            storage="local",
+            src_path="/downloads/Movie.2026.mkv",
+            planning_input=_planning_input(),
+            replace_inactive=replace_inactive,
+        )
+
+    with repository._session_factory() as session:  # noqa: SLF001
+        assert session.execute(select(TransferPending.task_id)).scalars().all() == ["winner-task"]
+
+
+def test_repository_rejects_invalid_identity_and_lease_arguments(repository) -> None:
+    """
+    缺少任务、租约或源文件身份及非正租期的调用在访问数据库前被拒绝或视为无操作。
+
+    :param repository: 单测试 SQLite 整理计划仓储
+    """
+    planning_input = _planning_input()
+    with pytest.raises(ValueError, match="不能为空"):
+        repository.admit(storage="", src_path="/downloads/Movie.2026.mkv", planning_input=planning_input)
+    with pytest.raises(ValueError, match="源文件身份"):
+        repository.admit(storage="local", src_path="/downloads/Other.mkv", planning_input=planning_input)
+    with pytest.raises(ValueError, match="owner_id"):
+        repository.claim_task(task_id="task", owner_id="", lease_seconds=60)
+    with pytest.raises(ValueError, match="lease_seconds"):
+        repository.claim_task(task_id="task", owner_id="worker", lease_seconds=0)
+    with pytest.raises(ValueError, match="task_id"):
+        repository.claim_task(task_id="", owner_id="worker", lease_seconds=60)
+    with pytest.raises(ValueError, match="租约身份"):
+        repository.heartbeat(task_id="task", lease_token="", lease_seconds=60)
+    with pytest.raises(ValueError, match="lease_seconds"):
+        repository.heartbeat(task_id="task", lease_token="token", lease_seconds=0)
+    assert repository.claim_recoverable(owner_id="worker", limit=0, lease_seconds=60) == []
+    assert repository.release_claim(task_id="task", lease_token="") is False
+    assert repository.abandon_unstarted(task_id="", lease_token="token") == 0
+    with repository._session_factory() as session:  # noqa: SLF001
+        assert session.execute(select(TransferPending)).scalars().all() == []

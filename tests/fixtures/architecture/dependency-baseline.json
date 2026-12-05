@@ -944,8 +944,8 @@
       "runtime_only": true
     }
   },
-  "edge_count": 10273,
-  "edge_sha256": "f1b88209151280e59e138810e2a3914e2f18cd09ce059c31f4b9d16763b1a13f",
+  "edge_count": 10272,
+  "edge_sha256": "7c9ba6848a92036ecf811533c40e5cea845409ed1c5f0d5057b016910e1f1524",
   "edges": [
     "app -> app.foundation",
     "app -> app.foundation.environment",
@@ -6732,7 +6732,6 @@
     "app.db.adapters.transfer.admission -> app.db.models.transferpending",
     "app.db.adapters.transfer.admission -> app.db.oper",
     "app.db.adapters.transfer.admission -> app.db.oper.transferexecutionstep",
-    "app.db.adapters.transfer.admission -> app.db.oper.transferhistory",
     "app.db.adapters.transfer.admission -> app.db.oper.transferpending",
     "app.db.adapters.transfer.admission -> app.db.uow",
     "app.db.adapters.transfer.execution -> app.application",

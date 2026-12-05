@@ -383,6 +383,25 @@ def test_downloader_polling_coverage_follows_monitor_directories(monkeypatch):
     assert TransferChain._covered_by_downloader_polling(SimpleNamespace(path=None)) is False
 
 
+def test_downloader_polling_coverage_is_conservative_when_directories_unreadable(monkeypatch):
+    """
+    下载目录配置读取失败时按在轮询范围内处理，推迟打标签而不是误判任务已脱离监控。
+    """
+    from pathlib import Path
+
+    from app.chain.transfer import workflow as workflow_module
+
+    def broken_dirs():
+        """
+        模拟目录配置读取失败。
+        """
+        raise RuntimeError("config unavailable")
+
+    monkeypatch.setattr(workflow_module, "DirectoryHelper", lambda: SimpleNamespace(get_download_dirs=broken_dirs))
+
+    assert TransferChain._covered_by_downloader_polling(SimpleNamespace(path=Path("/anywhere/Show"))) is True
+
+
 def test_mark_uses_selected_completion_when_downloader_reports_it():
     """
     rTorrent 的完成百分比按全部数据计算：只选了部分文件的任务，选中部分下完后进度不到 100，由 ``selected_completed``

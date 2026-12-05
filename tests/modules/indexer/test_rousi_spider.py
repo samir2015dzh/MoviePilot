@@ -365,3 +365,54 @@ def test_site_connectivity_rejects_missing_personal_api_key():
 
     assert not state
     assert message == "未配置个人 API Key"
+
+
+def test_search_page_size_is_fixed_for_keyword_and_browse():
+    """
+    关键词搜索与浏览共用接口的固定单页容量。
+    """
+    assert RousiSpider.get_search_page_size("流浪地球") == RousiSpider._size
+    assert RousiSpider.get_search_page_size(None) == RousiSpider._size
+
+
+@pytest.mark.parametrize(
+    ("mtype", "cat", "expected"),
+    [
+        (MediaType.TV, None, "tv"),
+        (MediaType.COLLECTION, None, None),
+        (MediaType.MOVIE, "99, ", None),
+    ],
+)
+def test_get_params_infers_category_only_from_mapped_inputs(rousi_spider, mtype, cat, expected):
+    """
+    未选分类时按影视类型推断，无法映射的分类 ID 不回退媒体类型也不附加分类。
+    """
+    params = rousi_spider._RousiSpider__get_params("", mtype, cat, 2)
+
+    assert params["page"] == 3
+    assert "keyword" not in params
+    assert params.get("category") == expected
+
+
+def test_process_response_rejects_non_mapping_payload(rousi_spider):
+    """
+    接口返回非对象 JSON 时按搜索错误处理，不尝试解析种子。
+    """
+    error, torrents = rousi_spider._RousiSpider__process_response(_FakeResponse(["unexpected"]))
+
+    assert (error, torrents) == (True, [])
+
+
+def test_parse_result_marks_other_categories_unknown(rousi_spider):
+    """
+    非影视分类和缺失分类的种子均标记为未知类型。
+    """
+    torrents = rousi_spider._RousiSpider__parse_result([
+        {"id": 4, "uuid": "u4", "title": "纪录片", "category": {"name": "Documentary"}},
+        {"id": 5, "uuid": "u5", "title": "无分类", "category": None},
+    ])
+
+    assert [torrent["category"] for torrent in torrents] == [
+        MediaType.UNKNOWN.value,
+        MediaType.UNKNOWN.value,
+    ]

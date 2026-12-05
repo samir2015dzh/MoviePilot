@@ -238,3 +238,36 @@ def test_unmapped_remote_directory_reports_actionable_warning(monitored_source, 
     assert "remote-qb" in warning.call_args.args[0]
     state.storage.get_file_item_strict.assert_not_called()
     state.chain.do_transfer.assert_not_called()
+
+
+def test_downloader_task_without_path_never_reads_storage(monitored_source):
+    """
+    下载器未报告映射路径的任务不构建源文件，也不访问任何存储。
+    """
+    state = monitored_source
+    state.torrent.path = None
+
+    assert workflow_module.TransferWorkflowOwner._build_transfer_fileitem(state.torrent, [state.directory]) is None
+    state.storage.get_file_item_strict.assert_not_called()
+
+
+def test_recovery_request_keeps_frozen_storage_references():
+    """
+    恢复既有持久任务时不捕获当前存储快照，原样返回冻结的请求引用。
+    """
+    source = FileItem(storage="smb", path="/incoming/Movie/movie.mkv", name="movie.mkv", type="file")
+    cleanup = FileItem(storage="smb", path="/media/Movie/movie.mkv", name="movie.mkv", type="file")
+    directory = TransferDirectoryConf(storage="smb", download_path="/incoming", library_path="/media")
+
+    with patch.object(workflow_module.StorageSnapshot, "capture", side_effect=AssertionError("恢复不应读取当前配置")):
+        result = workflow_module._bind_transfer_request_storage(
+            fileitem=source, target_directory=directory, target_storage="smb",
+            cleanup_dest_fileitem=cleanup, selected_fileitems=[source], recovery=True,
+        )
+
+    assert result[0] is None
+    assert result[1] is source
+    assert result[2] is directory
+    assert result[3] == "smb"
+    assert result[4] is cleanup
+    assert result[5] == [source]
