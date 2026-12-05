@@ -81,22 +81,21 @@ def test_repeated_install_validates_without_recompiling(monkeypatch, installed_e
     assert installed_extension.stat().st_mtime_ns == previous
 
 
-def test_cli_installs_into_selected_venv_and_check_is_readonly(tmp_path, installed_extension):
+def test_installer_targets_selected_venv_and_check_is_readonly(tmp_path, installed_extension):
     """
-    真实 CLI 在独立 venv 中安装、检查，运行时可从该解释器前缀加载。
+    用目标 venv 的解释器运行安装脚本即安装到该前缀，检查只读，运行时可从该前缀加载。
     """
     assert installed_extension.is_file()
     venv = tmp_path / "selected-venv"
     subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(venv)], check=True, capture_output=True)
-    setup = ROOT / "scripts/local_setup.py"
-    command = [sys.executable, str(setup), "install-cjk", "--venv", str(venv)]
+    python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    command = [str(python), str(INSTALLER)]
     result = subprocess.run(command, check=True, capture_output=True, text=True)
     extension = venv / "lib/moviepilot/libfts5_cjk.so"
     assert extension.is_file() and "两字中文索引验证" in result.stdout
     previous = extension.stat().st_mtime_ns
     subprocess.run([*command, "--check"], check=True, capture_output=True)
     assert extension.stat().st_mtime_ns == previous
-    python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
     probe = (
         "import sqlite3; from pathlib import Path; from app.agent.history.schema import load_cjk; "
         "assert load_cjk(sqlite3.connect(':memory:'), Path('missing-legacy-extension'))"
@@ -140,49 +139,8 @@ def test_missing_compiler_reports_repair_command(monkeypatch):
     installer = load_script(INSTALLER)
     monkeypatch.delenv("CC", raising=False)
     monkeypatch.setattr(installer.shutil, "which", lambda _name: None)
-    with pytest.raises(RuntimeError, match="moviepilot install cjk"):
+    with pytest.raises(RuntimeError, match="目标虚拟环境的 Python 运行本脚本"):
         installer.compiler_command(Path("unused"))
-
-
-def test_cli_uses_selected_interpreter_and_distinguishes_optional_failure(tmp_path, monkeypatch, capsys):
-    """
-    自动安装告警降级，显式补装失败返回错误；两者都使用指定 venv。
-    """
-    setup = load_script(ROOT / "scripts/local_setup.py")
-    python = tmp_path / "custom-venv/bin/python"
-    calls = []
-
-    def fail(command, **_kwargs):
-        """
-        模拟目标解释器缺少扩展加载能力。
-        """
-        calls.append(command)
-        raise subprocess.CalledProcessError(1, command, stderr="SQLite extension loading unavailable")
-
-    monkeypatch.setattr(setup.subprocess, "run", fail)
-    setup.install_cjk(python, required=False)
-    assert "回退" in capsys.readouterr().out
-    with pytest.raises(RuntimeError, match="SQLite extension loading unavailable"):
-        setup.install_cjk(python, check=True)
-    assert calls == [[str(python), str(INSTALLER)], [str(python), str(INSTALLER), "--check"]]
-
-
-def test_dependency_install_includes_cjk_and_parser_supports_repair(tmp_path, monkeypatch):
-    """
-    deps 是 setup 和后端升级的共用入口，每次同步后都检查 CJK 扩展。
-    """
-    setup = load_script(ROOT / "scripts/local_setup.py")
-    calls = []
-    monkeypatch.setattr(setup, "ensure_supported_python", lambda _python: None)
-    monkeypatch.setattr(setup, "require_uv", lambda: tmp_path / "uv")
-    monkeypatch.setattr(setup, "expose_uv_to_venv", lambda *_args: None)
-    monkeypatch.setattr(setup, "run", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(setup, "install_browser_runtime", lambda _python: None)
-    monkeypatch.setattr(setup, "install_cjk", lambda python, **kwargs: calls.append((python, kwargs)))
-    python = setup.install_deps(python_bin=sys.executable, venv_dir=tmp_path / "venv", recreate=False)
-    assert calls == [(python, {"required": False})]
-    args = setup.build_parser().parse_args(["install-cjk", "--venv", str(tmp_path), "--check"])
-    assert args.venv == str(tmp_path) and args.check
 
 
 def test_docker_packages_extension_outside_config_and_verifies_selected_python():

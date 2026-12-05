@@ -1615,11 +1615,6 @@
       "percent": 44.36,
       "statements": 257
     },
-    "app/application/messaging/update.py": {
-      "covered_lines": 249,
-      "percent": 69.36,
-      "statements": 359
-    },
     "app/application/messaging/webagent/__init__.py": {
       "covered_lines": 0,
       "percent": 0.0,
@@ -5418,9 +5413,9 @@
       "statements": 6763
     },
     "application": {
-      "covered_lines": 19763,
-      "percent": 84.79,
-      "statements": 23308
+      "covered_lines": 19514,
+      "percent": 85.03,
+      "statements": 22949
     },
     "chain": {
       "covered_lines": 14155,
@@ -5501,8 +5496,8 @@
     "root": "app"
   },
   "total": {
-    "covered_lines": 118573,
-    "percent": 77.03,
-    "statements": 153937
+    "covered_lines": 118324,
+    "percent": 77.04,
+    "statements": 153578
   }
 }

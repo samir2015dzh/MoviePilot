@@ -48,9 +48,9 @@ def test_api_operation_registry_matches_migration_batches() -> None:
     """
     assert len(API_FIRST_BATCH_OPERATION_SPECS) == 52
     assert len(API_PARITY_OPERATION_SPECS) == 17
-    assert len(API_SYSTEM_OPERATION_SPECS) == 7
+    assert len(API_SYSTEM_OPERATION_SPECS) == 6
     assert len(API_EXTENDED_OPERATION_SPECS) == 145
-    assert len(API_OPERATION_SPECS) == 221
+    assert len(API_OPERATION_SPECS) == 220
     assert {spec.operation_id for spec in API_OPERATION_SPECS} == set(API_OPERATION_ROUTES)
     assert {
         "download.list",
@@ -73,7 +73,6 @@ def test_api_operation_registry_matches_migration_batches() -> None:
         "system.update.download",
         "system.restart",
         "system.update.install",
-        "system.upgrade.dev",
         "dashboard.system",
         "media.sources",
         "search.title",
@@ -198,12 +197,7 @@ def test_local_agent_tool_restores_json_encoded_object_bodies() -> None:
     body_branches = body_schema["anyOf"]
     body_types = {branch.get("type") for branch in body_branches}
 
-    assert {"object", "array", "string", "null"}.issubset(body_types)
-    assert any(branch.get("const") == "dev" for branch in body_branches)
-    assert all(
-        branch.get("type") != "string" or branch.get("const") == "dev"
-        for branch in body_branches
-    )
+    assert body_types == {"object", "array", "null"}
 
     body = {
         "torrent_in": {
@@ -234,11 +228,9 @@ def test_local_agent_tool_restores_json_encoded_object_bodies() -> None:
     assert isinstance(restored_model.body, dict)
     assert restored_model.body["torrent_in"]["enclosure"] == body["torrent_in"]["enclosure"]
 
-    # 固定的 system.upgrade.dev 字面量继续作为唯一合法字符串请求体。
-    dev_model = MoviePilotApiInput.model_validate(
-        {"operation_id": "system.upgrade.dev", "body": "dev"}
-    )
-    assert dev_model.body == "dev"
+    # 不再存在任何合法的顶层字符串请求体。
+    with pytest.raises(ValueError):
+        MoviePilotApiInput.model_validate({"operation_id": "system.update.download", "body": "dev"})
 
     # 无法还原为对象/数组的非法字符串仍按合同报错。
     with pytest.raises(ValueError):
@@ -276,7 +268,7 @@ def test_operation_body_shapes_fit_local_agent_input_schema() -> None:
             else:
                 assert variant.get("type") in {"object", "array", "null"}
 
-    assert string_bodies == {("system.upgrade.dev", "dev")}
+    assert string_bodies == set()
 
 
 def test_local_api_schema_forbids_flattened_arguments_and_examples_match_contracts() -> None:
@@ -432,54 +424,6 @@ def test_plugin_operations_expose_discovery_before_precise_writes() -> None:
     )
     assert branches["plugin.source.change"]["properties"]["body"]["$ref"].endswith(
         "/PluginSourceChangeRequest"
-    )
-
-
-def test_dev_upgrade_mcp_schema_requires_exact_scalar_body() -> None:
-    """
-    Dev 更新必须暴露精确字符串 body，不能回退为任意 JSON。
-    """
-    schema = MoviePilotApiTool(
-        session_id="session",
-        user_id="api_user",
-    ).get_mcp_input_schema()
-    branch = next(
-        item
-        for item in schema["oneOf"]
-        if item["properties"]["operation_id"].get("const") == "system.upgrade.dev"
-    )
-
-    assert branch["properties"]["body"]["const"] == "dev"
-    assert branch["properties"]["body"]["type"] == "string"
-    assert "body" in branch["required"]
-
-
-def test_gateway_forwards_exact_scalar_body() -> None:
-    """
-    网关必须原样传递少数固定 operation 声明的 JSON 标量请求体。
-    """
-    executor = AsyncMock()
-    executor.execute.return_value = json.dumps({"success": True})
-    gateway = MoviePilotApiTool(
-        session_id="session",
-        user_id="api_user",
-        executor=executor,
-    )
-    gateway.set_agent_context({"is_admin": True})
-
-    result = asyncio.run(
-        gateway.run(
-            operation_id="system.upgrade.dev",
-            body="dev",
-        )
-    )
-
-    assert json.loads(result)["success"] is True
-    executor.execute.assert_awaited_once_with(
-        "system.upgrade.dev",
-        path_params=None,
-        query=None,
-        body="dev",
     )
 
 

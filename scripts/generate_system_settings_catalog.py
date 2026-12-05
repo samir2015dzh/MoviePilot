@@ -45,7 +45,7 @@ SECTION_GROUPS = {
     "TVDB配置": "tvdb",
     "Fanart配置": "fanart",
     "云盘配置": "cloud_storage",
-    "系统升级配置": "system_update",
+    "站点资源更新配置": "system_update",
     "媒体文件格式配置": "media_formats",
     "媒体服务器配置": "media_servers",
     "订阅配置": "subscriptions",

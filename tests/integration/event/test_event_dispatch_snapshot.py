@@ -197,6 +197,16 @@ def test_broadcast_dispatch_uses_subscription_snapshot(isolated_eventmanager):
     assert calls == ["mutating", "late"]
 
 
+def test_broadcast_without_subscribers_is_dropped(isolated_eventmanager):
+    """
+    没有订阅者的广播事件直接丢弃。
+    """
+    isolated_eventmanager._EventManager__lifecycle_state = "running"
+
+    dispatch = isolated_eventmanager._EventManager__dispatch_broadcast_event
+    assert dispatch(Event(EventType.ConfigChanged, {})) is None
+
+
 def test_strict_broadcast_waits_and_propagates_handler_failure(
     isolated_eventmanager,
     monkeypatch,
@@ -1264,3 +1274,41 @@ async def test_async_system_error_handler_suppresses_rebroadcast_from_worker_thr
     assert calls == ["原始错误"]
     assert isolated_eventmanager._EventManager__event_queue.empty()
     assert not is_handling_system_error()
+
+
+def test_idle_broadcast_consumer_backs_off_until_stop(isolated_eventmanager, monkeypatch):
+    """
+    广播队列空闲时按抖动退避延长等待，收到停止哨兵后退出且不派发事件。
+    """
+    from queue import Empty
+
+    timeouts = []
+
+    class _Queue:
+        """
+        先报告一次空闲，再返回停止哨兵的最小队列。
+        """
+
+        def get(self, timeout):
+            timeouts.append(timeout)
+            if len(timeouts) == 1:
+                raise Empty
+            return 0, events_module._EVENT_STOP_SENTINEL
+
+        def task_done(self):
+            return None
+
+    dispatch = MagicMock()
+    running = threading.Event()
+    running.set()
+    monkeypatch.setattr(isolated_eventmanager, "_EventManager__event_queue", _Queue())
+    monkeypatch.setattr(isolated_eventmanager, "_EventManager__event", running)
+    monkeypatch.setattr(isolated_eventmanager, "_EventManager__dispatch_broadcast_event", dispatch)
+    monkeypatch.setattr(events_module.random, "uniform", lambda low, high: high)
+
+    isolated_eventmanager._EventManager__broadcast_consumer_loop()
+
+    initial = events_module.INITIAL_EVENT_QUEUE_IDLE_TIMEOUT_SECONDS
+    assert timeouts[0] == initial
+    assert timeouts[1] == pytest.approx(min(initial * 1.1 * 2, events_module.MAX_EVENT_QUEUE_IDLE_TIMEOUT_SECONDS))
+    dispatch.assert_not_called()

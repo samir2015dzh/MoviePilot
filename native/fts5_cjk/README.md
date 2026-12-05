@@ -10,22 +10,22 @@ The tokenizer wraps unicode61 and emits overlapping CJK bigrams. Without
 it, queries use trigram or a timed LIKE fallback. The C source is unchanged;
 `install.py` is MoviePilot's installation and verification entrypoint.
 
-## Automatic installation
+## Installation
 
 - Docker builds compile for the image's target architecture in `prepare_cjk`.
   The selected runtime Python (standard or free-threaded) verifies the extension
   before it is included at `/opt/venv/lib/moviepilot/libfts5_cjk.so`. No compiler
   is added to the final image, and `/config` mounts do not hide the library.
-- CLI `setup`, `install deps`, and backend updates compile and verify it using
-  the selected virtual environment. An unchanged, working build is reused.
-  Bootstrap installs the Linux C toolchain when necessary. Missing compilers or
-  incompatible SQLite builds produce an explicit warning and retain search fallback.
+- Source checkouts compile and verify it by running the installer with the
+  target virtual environment's Python. An unchanged, working build is reused.
+  Missing compilers or incompatible SQLite builds fail with an explicit reason,
+  and the Agent search keeps its fallback.
 
-To install or check an existing CLI environment:
+To install or check a source environment:
 
 ```bash
-moviepilot install cjk --venv /path/to/venv
-moviepilot install cjk --venv /path/to/venv --check
+/path/to/venv/bin/python native/fts5_cjk/install.py
+/path/to/venv/bin/python native/fts5_cjk/install.py --check
 ```
 
 Debian/Ubuntu needs `build-essential`; macOS needs Xcode Command Line Tools

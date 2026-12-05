@@ -199,12 +199,7 @@ def test_true_unions_keep_their_semantics_for_non_gemini_models() -> None:
 
     body = _parameters(tools, "moviepilot_api")["properties"]["body"]
     assert body == _parameters(bound_tools, "moviepilot_api")["properties"]["body"]
-    assert {variant.get("type") for variant in body["anyOf"]} == {
-        "object",
-        "array",
-        "string",
-        "null",
-    }
+    assert {variant.get("type") for variant in body["anyOf"]} == {"object", "array", "null"}
 
 
 @pytest.mark.parametrize("model_name", ["gemini-2.5-flash", "google/Gemini-2.5-Pro"])

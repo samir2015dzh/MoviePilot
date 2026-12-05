@@ -353,7 +353,7 @@ def test_missing_browser_cache_runs_startup_install(tmp_path: Path) -> None:
 
 def test_browser_install_is_centralized_in_startup() -> None:
     """
-    浏览器安装集中在启动流程，并在更新流程之后执行。
+    浏览器安装集中在启动流程，并在启动前站点资源安装之后执行。
     """
     entrypoint = (ROOT / "docker" / "entrypoint.sh").read_text(encoding="utf-8")
     browser = (ROOT / "docker" / "browser.sh").read_text(encoding="utf-8")
@@ -366,7 +366,7 @@ def test_browser_install_is_centralized_in_startup() -> None:
     assert "-m cloakbrowser install" not in updater
     assert startup.count(updater_source) == 1
     assert startup.index(updater_source) < startup.index(
-        'if [ "${MOVIEPILOT_BOOTSTRAP_UPDATE_DONE:-0}" != "1" ]'
+        "\napply_pending_resource_update_at_startup\n"
     ) < startup.index(
         'source "${MP_CONTROL_DIR:-/usr/local/lib/moviepilot/control}/browser.sh"'
     ) < startup.index("resolve_browser_cache_dir") < startup.index("ensure_browser_kernel")
@@ -654,7 +654,6 @@ def test_backend_dependency_recovery_uses_runtime_profile_sync(tmp_path: Path) -
           touch "${RECOVERY_MARKER}"
         }
         ensure_backend_runtime_dependencies
-        printf 'route-ready:%s\\n' "${PACKAGE_ROUTE_READY}"
         """,
         env={
             "VENV_PATH": str(tmp_path / "venv"),
@@ -664,7 +663,6 @@ def test_backend_dependency_recovery_uses_runtime_profile_sync(tmp_path: Path) -
 
     assert "configured" in output
     assert "sync:/app" in output
-    assert "route-ready:true" in output
     assert marker.exists()
 
 

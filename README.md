@@ -33,13 +33,7 @@
 - V2 到 V3 版本变化总览：[docs/v2-to-v3-overview.md](docs/v2-to-v3-overview.md)
 - PostgreSQL 部署说明：[docs/postgresql-setup.md](docs/postgresql-setup.md)
 
-也可以使用本地 CLI 以源码模式安装和管理 MoviePilot：
-
-```shell
-curl -fsSL https://raw.githubusercontent.com/jxxghp/MoviePilot/v3/scripts/bootstrap-local.sh | bash
-```
-
-安装完成后使用 `moviepilot` 命令完成初始化、启动、停止、更新和配置查看。完整命令见 [docs/cli.md](docs/cli.md)。
+也可以按 [docs/development-setup.md](docs/development-setup.md) 准备源码运行环境，再使用 `moviepilot` 命令启动、停止和查看配置。完整命令见 [docs/cli.md](docs/cli.md)。MoviePilot 不提供程序内在线更新，升级请更新镜像或源码。
 
 ## Agent
 

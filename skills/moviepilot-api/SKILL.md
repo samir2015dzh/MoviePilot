@@ -1,6 +1,6 @@
 ---
 name: moviepilot-api
-version: 84
+version: 85
 description: >-
   Use this skill for MoviePilot product operations such as media search, torrent
   search, downloads, subscriptions, library checks, sites, storage, workflows,
@@ -25,11 +25,11 @@ allowed-api-operations: >-
   filter.group.add filter.group.update filter.group.delete plugin.data config.system.list
   config.system.describe config.system.get config.system.update slash.run system.versions
   system.update.status system.update.check system.update.download system.restart
-  system.update.install system.upgrade.dev dashboard.media.statistics dashboard.storage
-  dashboard.processes dashboard.system dashboard.downloader scheduler.progress
-  dashboard.transfer.statistics dashboard.cpu dashboard.memory dashboard.network media.sources
-  media.recognize_file media.cache.get media.cache.delete media.cache.clear
-  media.classification.fields media.classification.policy.get media.classification.policy.validate
+  system.update.install dashboard.media.statistics dashboard.storage dashboard.processes
+  dashboard.system dashboard.downloader scheduler.progress dashboard.transfer.statistics
+  dashboard.cpu dashboard.memory dashboard.network media.sources media.recognize_file
+  media.cache.get media.cache.delete media.cache.clear media.classification.fields
+  media.classification.policy.get media.classification.policy.validate
   media.classification.policy.preview media.classification.policy.impact
   media.classification.policy.history media.classification.policy.update
   media.classification.policy.rollback media.episode_groups media.episode_group.seasons
@@ -189,7 +189,7 @@ not construct extra HTTP requests.
 4. Build one gateway call with only declared fields. Preserve source-native
    identifiers and use the documented pagination fields. Pass object and array
    bodies as native JSON values, and pass null only when the selected operation
-   allows it. The only string body is the literal `"dev"` for `system.upgrade.dev`.
+   allows it. String bodies are never accepted.
    If a model JSON-encodes the whole body, every gateway entrypoint restores one
    layer of object, array, or null before validation and dispatch. Nested string
    values stay unchanged, and the selected operation's contract still applies.

@@ -63,7 +63,7 @@ Identity scope: `admin`; required role: `system_admin`.
 
 ### `system.update.check`
 `POST /api/v1/system/update/check`; policy effect: `external_side_effect`.
-Purpose: 检查 MoviePilot v3 最高稳定版本和站点资源，发现新版本时刷新较旧的已准备目标。
+Purpose: 检查最新站点资源包，发现更新版本时刷新已下载但尚未安装的旧资源包。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
 - `query`: none
@@ -71,35 +71,27 @@ Identity scope: `admin`; required role: `system_admin`.
 
 ### `system.update.download`
 `POST /api/v1/system/update/download`; policy effect: `external_side_effect`.
-Purpose: 后台下载并校验主程序或站点资源更新；target=all 表示一起准备所有最新更新。
+Purpose: 后台下载并校验最新站点资源包。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
 - `query`: none
-- `body` (SystemUpdateRequest|null): system.update.download 的请求内容。后台下载并校验主程序或站点资源更新；target=all 表示一起准备所有最新更新。严格使用下列类型和字段。
+- `body` (SiteResourceUpdateRequest|null): system.update.download 的请求内容。后台下载并校验最新站点资源包。严格使用下列类型和字段。
 
 ### `system.update.install`
 `POST /api/v1/system/update/install`; policy effect: `external_side_effect`.
-Purpose: 安装已下载且通过校验的更新并重启；target=all 要求所有更新就绪后统一安装并只重启一次。
+Purpose: 安装已下载且通过校验的站点资源包并重启。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
 - `query`: none
-- `body` (SystemUpdateRequest|null): system.update.install 的请求内容。安装已下载且通过校验的更新并重启；target=all 要求所有更新就绪后统一安装并只重启一次。严格使用下列类型和字段。
+- `body` (SiteResourceUpdateRequest|null): system.update.install 的请求内容。安装已下载且通过校验的站点资源包并重启。严格使用下列类型和字段。
 
 ### `system.update.status`
 `GET /api/v1/system/update/status`; policy effect: `safe_read`.
-Purpose: 读取主程序和站点资源的检查、下载、校验或安装状态。
+Purpose: 读取站点资源包的检查、下载、校验或安装状态。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
 - `query`: none
 - `body`: none
-
-### `system.upgrade.dev`
-`POST /api/v1/system/upgrade`; policy effect: `external_side_effect`.
-Purpose: 更新到当前 v3 开发分支并重启。
-Identity scope: `admin`; required role: `system_admin`.
-- `path_params`: none
-- `query`: none
-- `body*` (string=dev): 固定为 dev；正式版本更新须分别调用检查、下载和安装操作。
 
 ### `system.usage.statistics`
 `GET /api/v1/system/usage/statistic`; policy effect: `safe_read`.

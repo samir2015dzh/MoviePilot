@@ -82,11 +82,10 @@ OPERATION_DESCRIPTIONS = {
     "subscription.shares": "按条件和分页读取共享订阅。",
     "subscription.update": "更新一个已有电影或电视剧订阅。",
     "system.restart": "重启当前 MoviePilot 进程。",
-    "system.update.check": "检查 MoviePilot v3 最高稳定版本和站点资源，发现新版本时刷新较旧的已准备目标。",
-    "system.update.download": "后台下载并校验主程序或站点资源更新；target=all 表示一起准备所有最新更新。",
-    "system.update.install": "安装已下载且通过校验的更新并重启；target=all 要求所有更新就绪后统一安装并只重启一次。",
-    "system.update.status": "读取主程序和站点资源的检查、下载、校验或安装状态。",
-    "system.upgrade.dev": "更新到当前 v3 开发分支并重启。",
+    "system.update.check": "检查最新站点资源包，发现更新版本时刷新已下载但尚未安装的旧资源包。",
+    "system.update.download": "后台下载并校验最新站点资源包。",
+    "system.update.install": "安装已下载且通过校验的站点资源包并重启。",
+    "system.update.status": "读取站点资源包的检查、下载、校验或安装状态。",
     "system.versions": "列出 GitHub 中可用的 MoviePilot 发布版本。",
     "transfer.file": "执行手动文件转移与整理流程。",
     "transfer.history": "按条件和分页读取文件整理历史。",
@@ -638,8 +637,8 @@ MODEL_DESCRIPTIONS = {
     "SiteCookieUpdate": "用于刷新已保存 Cookie 和 User-Agent 的站点登录请求。",
     "SiteCookieSet": "需要持久化的浏览器认证 Cookie 和可选 User-Agent，保留其他站点设置。",
     "Subscribe": "电影或电视剧订阅输入模型。",
+    "SiteResourceUpdateRequest": "可选的站点资源更新目标；只能是 resources，省略请求体时同样只处理站点资源。",
     "SystemSettingsUpdateRequest": "一个已登记系统设置项的更新请求。",
-    "SystemUpdateRequest": "选定更新目标：application、resources 或 all；all 同时准备和安装，并只重启一次。",
     "SubscriptionExecutionStatus": "订阅刷新执行状态和进度摘要。",
     "TorrentInfo": "搜索返回的一个候选种子。",
     "TransferHistory-Input": "一条文件整理历史记录。",
@@ -919,7 +918,7 @@ def _apply_operation_overrides(
     operation_id: str,
     query_schema: dict[str, Any] | None,
     body_schema: dict[str, Any] | None,
-) -> tuple[dict[str, Any] | None, bool | None]:
+) -> dict[str, Any] | None:
     """
     补充同一路由多 operation 时无法由 FastAPI 自动表达的语义约束。
     """
@@ -952,16 +951,7 @@ def _apply_operation_overrides(
             "仅修改目标键后提交完整对象；只有需要删除某个键时才省略该键。"
             "更新成功后会重新初始化插件，并刷新命令、任务和路由。"
         )
-    if operation_id == "system.upgrade.dev":
-        return (
-            {
-                "type": "string",
-                "const": "dev",
-                "description": "固定为 dev；正式版本更新须分别调用检查、下载和安装操作。",
-            },
-            True,
-        )
-    return body_schema, None
+    return body_schema
 
 
 def _resolve_openapi_schema(
@@ -1175,13 +1165,11 @@ def build_api_mcp_input_schema(
             components=components,
             definitions=definitions,
         )
-        body_schema, required_override = _apply_operation_overrides(
+        body_schema = _apply_operation_overrides(
             operation_id,
             query_schema,
             body_schema,
         )
-        if required_override is not None:
-            body_required = required_override
 
         properties: dict[str, Any] = {
             "operation_id": {"type": "string", "const": operation_id},

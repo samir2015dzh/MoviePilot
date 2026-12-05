@@ -310,7 +310,6 @@ class SchedulerRuntimeConfig:
     :param ai_agent_job_interval: AI 智能体定时任务检查间隔，单位为小时；0 表示停用
     :param usage_statistic_share: 安装版本统计上报
     :param site_link: 通知中跳转站点管理页面的地址，未配置域名时可为 None
-    :param auto_update: 是否启用主程序版本更新检查
     :param auto_update_resource: 后台检查站点资源包，确认后由启动器在进程拉起前应用
     :param wallpaper: 登录页面壁纸来源：空字符串表示无壁纸，另支持 tmdb/bing/mediaserver/customize/static
     :param cookiecloud_configured: CookieCloud 服务地址与凭据是否已具备同步条件
@@ -334,17 +333,9 @@ class SchedulerRuntimeConfig:
     ai_agent_job_interval: Any
     usage_statistic_share: bool
     site_link: str | None
-    auto_update: bool = False
     auto_update_resource: bool = True
     wallpaper: str = ""
     cookiecloud_configured: bool = False
-
-    @property
-    def update_check_enabled(self) -> bool:
-        """
-        主程序或资源任一检查开启时保留共享的定时检测服务。
-        """
-        return self.auto_update or self.auto_update_resource
 
 
 @dataclass(frozen=True, slots=True)

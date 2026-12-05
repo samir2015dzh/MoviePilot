@@ -11,7 +11,7 @@ from apscheduler.executors.pool import BasePoolExecutor
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from app.adapters.external.server import MoviePilotServerHelper
-from app.adapters.system.update import system_update_manager
+from app.adapters.system.update import site_resource_update_manager
 from app.application.configuration import (
     SchedulerRuntimeConfig,
 )
@@ -270,8 +270,15 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                 JobSpec("agent_heartbeat", "智能体定时任务", self.agent_heartbeat, "agent"),
                 JobSpec("usage_report", "安装版本统计上报", MoviePilotServerHelper.report_usage, "server"),
                 *(
-                    [JobSpec("system_update_check", "检查系统更新", system_update_manager.check_scheduled, "system")]
-                    if config.update_check_enabled
+                    [
+                        JobSpec(
+                            "system_update_check",
+                            "检查站点资源更新",
+                            site_resource_update_manager.check_scheduled,
+                            "system",
+                        )
+                    ]
+                    if config.auto_update_resource
                     else []
                 ),
             ]
@@ -489,13 +496,13 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
             kwargs={"job_id": "plugin_market_refresh"},
         )
 
-        if config.update_check_enabled:
-            # 任一更新开关开启即注册，执行时分别检查已启用的主程序或资源。
+        if config.auto_update_resource:
+            # 执行时再次读取实时开关，热重载前排队的任务不会越过关闭设置。
             self._scheduler.add_job(
                 self.start,
                 "interval",
                 id="system_update_check",
-                name="检查系统更新",
+                name="检查站点资源更新",
                 hours=6,
                 next_run_time=datetime.now(pytz.timezone(config.timezone)) + timedelta(minutes=1),
                 kwargs={"job_id": "system_update_check"},

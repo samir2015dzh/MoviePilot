@@ -158,20 +158,19 @@ async def test_gateway_rejects_invalid_bodies_before_http_request(
 
 @pytest.mark.parametrize("entrypoint", ["direct", "langchain", "manager"])
 @pytest.mark.asyncio
-async def test_gateway_preserves_exact_dev_literal(
+async def test_gateway_rejects_scalar_string_body(
     api_transport: tuple[MoviePilotApiTool, AsyncMock], entrypoint: str,
 ) -> None:
     """
-    唯一合法的固定字符串请求体必须保持原值发送。
+    顶层请求体只接受对象、数组或 null，原固定字符串 dev 也不再放行。
     """
     gateway, request = api_transport
     result = await _invoke_gateway(entrypoint, gateway, {
-        "operation_id": "system.upgrade.dev", "body": "dev",
+        "operation_id": "system.update.download", "body": "dev",
     })
 
-    assert json.loads(result)["success"] is True
-    request.assert_awaited_once()
-    assert request.call_args.kwargs["json"] == "dev"
+    assert json.loads(result)["error"] == "invalid_input"
+    request.assert_not_awaited()
 
 
 @pytest.mark.parametrize("entrypoint", ["direct", "langchain", "manager"])

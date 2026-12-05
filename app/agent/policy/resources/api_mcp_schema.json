@@ -3448,6 +3448,20 @@
       "title": "SitePriorityUpdate",
       "type": "object"
     },
+    "SiteResourceUpdateRequest": {
+      "description": "可选的站点资源更新目标；只能是 resources，省略请求体时同样只处理站点资源。",
+      "properties": {
+        "target": {
+          "const": "resources",
+          "default": "resources",
+          "description": "更新目标，只支持 resources",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "title": "SiteResourceUpdateRequest",
+      "type": "object"
+    },
     "Subscribe": {
       "description": "电影或电视剧订阅输入模型。",
       "properties": {
@@ -4559,24 +4573,6 @@
         "setting_key"
       ],
       "title": "SystemSettingsUpdateRequest",
-      "type": "object"
-    },
-    "SystemUpdateRequest": {
-      "description": "选定更新目标：application、resources 或 all；all 同时准备和安装，并只重启一次。",
-      "properties": {
-        "target": {
-          "default": "application",
-          "description": "升级目标：application 为后端及配套前端，resources 为站点资源，all 为合并升级",
-          "enum": [
-            "application",
-            "resources",
-            "all"
-          ],
-          "title": "Target",
-          "type": "string"
-        }
-      },
-      "title": "SystemUpdateRequest",
       "type": "object"
     },
     "TorrentInfo": {
@@ -13955,7 +13951,7 @@
     },
     {
       "additionalProperties": false,
-      "description": "检查 MoviePilot v3 最高稳定版本和站点资源，发现新版本时刷新较旧的已准备目标。请求方法：POST；路径：/api/v1/system/update/check。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
+      "description": "检查最新站点资源包，发现更新版本时刷新已下载但尚未安装的旧资源包。请求方法：POST；路径：/api/v1/system/update/check。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
       "properties": {
         "operation_id": {
           "const": "system.update.check",
@@ -13971,18 +13967,18 @@
     },
     {
       "additionalProperties": false,
-      "description": "后台下载并校验主程序或站点资源更新；target=all 表示一起准备所有最新更新。请求方法：POST；路径：/api/v1/system/update/download。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
+      "description": "后台下载并校验最新站点资源包。请求方法：POST；路径：/api/v1/system/update/download。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
       "properties": {
         "body": {
           "anyOf": [
             {
-              "$ref": "#/$defs/SystemUpdateRequest"
+              "$ref": "#/$defs/SiteResourceUpdateRequest"
             },
             {
               "type": "null"
             }
           ],
-          "description": "system.update.download 的请求内容。后台下载并校验主程序或站点资源更新；target=all 表示一起准备所有最新更新。严格使用下列类型和字段。",
+          "description": "system.update.download 的请求内容。后台下载并校验最新站点资源包。严格使用下列类型和字段。",
           "title": "Request"
         },
         "operation_id": {
@@ -13999,18 +13995,18 @@
     },
     {
       "additionalProperties": false,
-      "description": "安装已下载且通过校验的更新并重启；target=all 要求所有更新就绪后统一安装并只重启一次。请求方法：POST；路径：/api/v1/system/update/install。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
+      "description": "安装已下载且通过校验的站点资源包并重启。请求方法：POST；路径：/api/v1/system/update/install。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
       "properties": {
         "body": {
           "anyOf": [
             {
-              "$ref": "#/$defs/SystemUpdateRequest"
+              "$ref": "#/$defs/SiteResourceUpdateRequest"
             },
             {
               "type": "null"
             }
           ],
-          "description": "system.update.install 的请求内容。安装已下载且通过校验的更新并重启；target=all 要求所有更新就绪后统一安装并只重启一次。严格使用下列类型和字段。",
+          "description": "system.update.install 的请求内容。安装已下载且通过校验的站点资源包并重启。严格使用下列类型和字段。",
           "title": "Request"
         },
         "operation_id": {
@@ -14027,7 +14023,7 @@
     },
     {
       "additionalProperties": false,
-      "description": "读取主程序和站点资源的检查、下载、校验或安装状态。请求方法：GET；路径：/api/v1/system/update/status。操作效果：safe_read；身份范围：admin。所需角色：system_admin。",
+      "description": "读取站点资源包的检查、下载、校验或安装状态。请求方法：GET；路径：/api/v1/system/update/status。操作效果：safe_read；身份范围：admin。所需角色：system_admin。",
       "properties": {
         "operation_id": {
           "const": "system.update.status",
@@ -14039,28 +14035,6 @@
         "operation_id"
       ],
       "title": "system.update.status",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "更新到当前 v3 开发分支并重启。请求方法：POST；路径：/api/v1/system/upgrade。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "body": {
-          "const": "dev",
-          "description": "固定为 dev；正式版本更新须分别调用检查、下载和安装操作。",
-          "type": "string"
-        },
-        "operation_id": {
-          "const": "system.upgrade.dev",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id",
-        "body"
-      ],
-      "title": "system.upgrade.dev",
       "type": "object"
     },
     {
@@ -15844,7 +15818,6 @@
         "system.update.download",
         "system.update.install",
         "system.update.status",
-        "system.upgrade.dev",
         "system.usage.statistics",
         "system.versions",
         "torrent.cache.clear",

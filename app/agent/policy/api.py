@@ -320,13 +320,6 @@ API_SYSTEM_OPERATION_SPECS: tuple[ApiOperationSpec, ...] = (
         confirmation=_CONFIRM,
         recovery=RecoveryMode.RECONCILE,
     ),
-    _spec(
-        "system.upgrade.dev",
-        effect=ActionEffect.EXTERNAL_SIDE_EFFECT,
-        required_role=_ADMIN,
-        confirmation=_CONFIRM,
-        recovery=RecoveryMode.RECONCILE,
-    ),
 )
 
 
@@ -721,7 +714,6 @@ API_OPERATION_ROUTES: dict[str, ApiOperationRoute] = {
     "system.update.check": ApiOperationRoute("POST", "/api/v1/system/update/check"),
     "system.update.download": ApiOperationRoute("POST", "/api/v1/system/update/download"),
     "system.update.install": ApiOperationRoute("POST", "/api/v1/system/update/install"),
-    "system.upgrade.dev": ApiOperationRoute("POST", "/api/v1/system/upgrade"),
     "dashboard.media.statistics": ApiOperationRoute("GET", "/api/v1/dashboard/statistic"),
     "dashboard.storage": ApiOperationRoute("GET", "/api/v1/dashboard/storage"),
     "dashboard.processes": ApiOperationRoute("GET", "/api/v1/dashboard/processes"),

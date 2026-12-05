@@ -32,13 +32,7 @@ Docker is the recommended deployment model. V3 uses the dedicated `jxxghp/moviep
 - Official wiki: https://wiki.movie-pilot.org
 - PostgreSQL setup: [docs/postgresql-setup.md](docs/postgresql-setup.md)
 
-MoviePilot can also be installed and managed from source with the local CLI:
-
-```shell
-curl -fsSL https://raw.githubusercontent.com/jxxghp/MoviePilot/v3/scripts/bootstrap-local.sh | bash
-```
-
-After installation, use the `moviepilot` command for initialization, service management, updates, and configuration. See [docs/cli.md](docs/cli.md) for the full command reference.
+MoviePilot can also run from source: prepare the environment as described in [docs/development-setup.md](docs/development-setup.md), then use the `moviepilot` command for service management and configuration. See [docs/cli.md](docs/cli.md) for the full command reference. MoviePilot has no in-app program update; upgrade by pulling a newer image or source release.
 
 ## Agent
 

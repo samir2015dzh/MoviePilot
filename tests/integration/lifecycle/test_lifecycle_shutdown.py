@@ -1365,7 +1365,7 @@ def test_uvicorn_preserves_stop_requested_before_serve(monkeypatch):
     asyncio.run(server.serve())
 
 
-@pytest.mark.parametrize("endpoint_name", ["restart_system", "install_system_update"])
+@pytest.mark.parametrize("endpoint_name", ["restart_system", "install_site_resource_update"])
 @pytest.mark.parametrize(
     "initially_stopped",
     [False, True],
@@ -1377,7 +1377,7 @@ def test_restart_endpoint_failure_preserves_stop_state(
     initially_stopped,
 ):
     """
-    重启或更新安装失败不能发布或撤销停止请求
+    重启或站点资源安装失败不能发布或撤销停止请求
     """
     from app.api.endpoints import system
 
@@ -1394,12 +1394,12 @@ def test_restart_endpoint_failure_preserves_stop_state(
         MagicMock(return_value=(False, "restart failed")),
     )
     monkeypatch.setattr(
-        "app.startup.composition.system.system_update_manager.request_install",
+        "app.startup.composition.system.site_resource_update_manager.request_install",
         MagicMock(return_value=(True, "prepared")),
     )
     cancel_install = MagicMock()
     monkeypatch.setattr(
-        "app.startup.composition.system.system_update_manager.cancel_install",
+        "app.startup.composition.system.site_resource_update_manager.cancel_install",
         cancel_install,
     )
     runtime = _system_runtime()
@@ -1407,41 +1407,26 @@ def test_restart_endpoint_failure_preserves_stop_state(
     if endpoint_name == "restart_system":
         response = system.restart_system(None, runtime)
     else:
-        response = system.install_system_update(None, runtime)
+        response = system.install_site_resource_update(None, runtime)
 
     assert not response.success
     assert stop_event.is_set() is initially_stopped
-    if endpoint_name == "install_system_update":
+    if endpoint_name == "install_site_resource_update":
         cancel_install.assert_called_once_with("restart failed")
     else:
         cancel_install.assert_not_called()
 
 
-def test_upgrade_endpoint_retains_dev_mode_only(monkeypatch):
+def test_program_upgrade_endpoint_is_removed():
     """
-    旧升级入口只保留 Dev，Release 必须迁移到后台下载流程。
+    主程序在线升级入口已删除，系统路由只保留站点资源更新操作。
     """
     from app.api.endpoints import system
 
-    monkeypatch.setattr(
-        "app.startup.composition.system.SystemHelper.can_restart",
-        MagicMock(return_value=True),
-    )
-    upgrade_dev = MagicMock(return_value=(True, "dev queued"))
-    monkeypatch.setattr(
-        "app.startup.composition.system.SystemHelper.upgrade_dev", upgrade_dev
-    )
-    runtime = _system_runtime()
-
-    dev_response = system.upgrade_system("dev", None, runtime)
-    release_response = system.upgrade_system("release", None, runtime)
-    legacy_default_response = system.upgrade_system(None, None, runtime)
-
-    assert dev_response.success
-    assert not release_response.success
-    assert not legacy_default_response.success
-    assert "update/check" in release_response.message
-    upgrade_dev.assert_called_once_with()
+    paths = {route.path for route in system.router.routes}
+    assert "/upgrade" not in paths
+    assert {"/update/status", "/update/check", "/update/download", "/update/install"} <= paths
+    assert not hasattr(system, "upgrade_system")
 
 
 def test_command_restart_failure_does_not_publish_stop_request(monkeypatch):

@@ -6,7 +6,7 @@ import json
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, Literal, Optional, Type, Union
+from typing import Any, Dict, Optional, Type, Union
 
 from langchain_core.tools import ToolException
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
@@ -33,8 +33,8 @@ _TOOL_MESSAGE_OPERATION_MAX_CHARS = 96
 _TOOL_MESSAGE_PARAMETER_MAX_CHARS = 320
 _SEARCH_TORRENTS_TOOL_TIMEOUT_SECONDS = 300.0
 
-# API 网关顶层请求体只开放对象、数组和 system.upgrade.dev 的固定字符串。
-MoviePilotApiBody = Union[Dict[str, JsonData], list[JsonData], Literal["dev"], None]
+# API 网关顶层请求体只开放对象和数组。
+MoviePilotApiBody = Union[Dict[str, JsonData], list[JsonData], None]
 
 
 @lru_cache(maxsize=1)
@@ -79,7 +79,6 @@ class MoviePilotApiInput(BaseModel):
             "按所选操作及已加载技能契约提供请求体。"
             "对象、数组及嵌套文件项必须使用原生 JSON 值；"
             "仅在操作允许时传 null。"
-            "唯一的字符串请求体是 system.upgrade.dev 要求的精确值 dev"
         ),
     )
 

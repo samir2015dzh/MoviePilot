@@ -45,6 +45,11 @@ def test_runtime_dependency_group_tracks_interpreter_abi(monkeypatch):
 
     monkeypatch.setattr(dependencies, "is_free_threaded_runtime", lambda: True)
     assert dependencies.runtime_dependency_group() == "runtime-free-threaded"
+    assert dependencies.runtime_sync_arguments() == (
+        "--no-default-groups",
+        "--group",
+        "runtime-free-threaded",
+    )
 
 
 def test_runtime_requirements_include_project_and_active_group(tmp_path: Path, monkeypatch):

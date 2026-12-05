@@ -101,6 +101,8 @@ uvx --from pip-audit pip-audit \
 
 ## Local CLI — Service Management
 
+The local CLI only manages an existing source checkout; MoviePilot has no in-app install, initialization, uninstall, or program update command. Prepare the source environment per `docs/development-setup.md` and upgrade the program outside MoviePilot. `AUTO_UPDATE_RESOURCE` (default `true`) controls only the background site resource package check.
+
 ```bash
 moviepilot start
 moviepilot start --timeout 60
@@ -126,74 +128,6 @@ moviepilot logs --frontend
 moviepilot logs --follow
 moviepilot logs --frontend --follow
 moviepilot logs --stdio --follow
-```
-
----
-
-## Local CLI — Installation and Setup
-
-```bash
-# 下载并运行本地安装引导脚本
-curl -fsSL https://raw.githubusercontent.com/jxxghp/MoviePilot/v3/scripts/bootstrap-local.sh | bash
-
-# 安装后端依赖
-moviepilot install deps
-moviepilot install deps --python python3.12
-moviepilot install deps --venv /path/to/venv
-moviepilot install deps --recreate
-
-# 安装前端发布包
-moviepilot install frontend
-moviepilot install frontend --version latest
-moviepilot install frontend --version v3.0.0
-
-# 安装运行所需的资源文件
-moviepilot install resources
-
-# 初始化本地配置
-moviepilot init
-moviepilot init --wizard
-moviepilot init --force-token
-moviepilot init --superuser admin --superuser-password 'ChangeMe123!'
-
-# 完成依赖、资源和配置的一体化安装
-moviepilot setup
-moviepilot setup --wizard
-moviepilot setup --recreate
-moviepilot setup --superuser admin --superuser-password 'ChangeMe123!'
-
-# 卸载本地安装
-moviepilot uninstall
-```
-
----
-
-## Local CLI — Update
-
-```bash
-moviepilot update backend
-moviepilot update backend --ref latest
-moviepilot update backend --ref v3.0.0
-
-moviepilot update frontend
-moviepilot update frontend --frontend-version latest
-
-moviepilot update all
-moviepilot update all --ref latest --frontend-version latest
-moviepilot update all --skip-resources
-```
-
-`MOVIEPILOT_AUTO_UPDATE` is a boolean (default `false`): `true` enables the background Release check and version reminders, and `false` disables application checks and reminders. `AUTO_UPDATE_RESOURCE` independently enables resource checks and reminders; the scheduled service exists when either switch is enabled and checks only enabled targets. The scheduler hot-reloads this switch. `MOVIEPILOT_UPDATE_DEV` is an independent boolean (default `false`) that enables development-branch updates during `start/restart`. Legacy `dev`/`release` values of `MOVIEPILOT_AUTO_UPDATE` normalize to `true`; legacy `dev` also preserves Dev tracking when the new switch is not explicitly configured.
-
----
-
-## Local CLI — Startup on Boot
-
-```bash
-moviepilot startup status
-moviepilot startup enable
-moviepilot startup disable
-moviepilot startup enable --venv /path/to/venv
 ```
 
 ---
@@ -247,19 +181,6 @@ parameter because its schema and implementation are single-source.
 
 ---
 
-## Local CLI — Agent
-
-```bash
-moviepilot agent "Help me analyze the last search failure"
-moviepilot agent --user-id admin "Check the current downloader configuration"
-moviepilot agent --session cli-debug-1 "Why was the last transfer not triggered?"
-moviepilot agent --new-session "Summarize any obvious problems with the current system config"
-```
-
-**Prerequisites:** `AI_AGENT_ENABLE` must be set to true, and LLM provider settings (`LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`) must be configured.
-
----
-
 ## Docker CLI — Doctor
 
 ```bash
@@ -276,11 +197,6 @@ docker run --rm --entrypoint python -v <config-dir>:/config <image> -m app.cli d
 moviepilot --help
 moviepilot help
 moviepilot commands
-moviepilot help install
-moviepilot help init
-moviepilot help setup
-moviepilot help update
-moviepilot help agent
 moviepilot help config
 moviepilot help tool
 moviepilot help scheduler
@@ -319,4 +235,4 @@ python -m scripts.generate_plugin_market_default \
 - The marked list must be nonempty and include `jxxghp/MoviePilot-Plugins`.
 - This command rewrites only `ConfigModel.PLUGIN_MARKET`; inspect the resulting diff before committing or packaging.
 
-*Last Updated: 2026-08-19*
+*Last Updated: 2026-12-05*

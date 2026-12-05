@@ -3,6 +3,7 @@
 """
 
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -110,3 +111,15 @@ def test_rust_accel_update_uses_field_policy(monkeypatch) -> None:
     assert success is False
     assert message == "free-threaded 运行时必须启用 Rust 加速"
     assert config.RUST_ACCEL is True
+
+
+def test_unchanged_setting_reports_no_update(monkeypatch) -> None:
+    """
+    新值与当前值一致时不写入 app.env，返回无需更新。
+    """
+    config = Settings(RUST_ACCEL=True)
+    write = Mock()
+    monkeypatch.setattr(Settings, "update_env_config", write)
+
+    assert config.update_setting("RUST_ACCEL", True) == (None, "")
+    write.assert_not_called()

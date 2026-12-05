@@ -165,6 +165,19 @@ def test_sync_external_request_and_formatter_receive_correlation_id() -> None:
     assert rendered == "outgoing-request message"
 
 
+def test_formatter_uses_placeholder_before_provider_is_configured(monkeypatch) -> None:
+    """
+    组合根尚未注入关联 ID 端口时，日志字段使用稳定占位符。
+    """
+    from app.runtime import log
+
+    monkeypatch.setattr(log, "_correlation_id_provider", log._empty_correlation_id)
+    formatter = CustomFormatter("%(correlation_id)s %(message)s")
+    record = logging.LogRecord("test", logging.INFO, "", 0, "message", (), None)
+
+    assert formatter.format(record) == "- message"
+
+
 def test_process_entry_restores_serialized_correlation_id() -> None:
     """
     多进程入口使用显式 payload 恢复 ID，不依赖 fork 偶然继承上下文。

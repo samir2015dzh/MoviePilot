@@ -80,7 +80,7 @@ def compiler_command(output: Path) -> list[str]:
         if not available:
             raise RuntimeError(
                 "未找到 C 编译器：Debian/Ubuntu 安装 build-essential；macOS 执行 xcode-select --install；"
-                "Windows 使用 MSVC 开发者终端或 MinGW，再运行 moviepilot install cjk"
+                "Windows 使用 MSVC 开发者终端或 MinGW，再用目标虚拟环境的 Python 运行本脚本"
             )
         compiler = [available]
     source = str(SOURCE / "fts5_cjk.c")

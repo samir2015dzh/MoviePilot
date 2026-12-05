@@ -341,7 +341,6 @@
     "测试目标重定向次数过多": "Test target redirected too many times",
     "当前运行环境不支持重启操作！": "The current runtime environment does not support restart!",
     "当前运行环境不支持升级操作！": "The current runtime environment does not support upgrade!",
-    "Release 更新请使用 /system/update/check、download 和 install 接口": "Use the /system/update/check, download, and install endpoints for Release updates",
     "命令不能为空！": "Command cannot be empty!",
     "未找到指定的种子": "Specified torrent not found",
     "种子删除成功": "Torrent deleted successfully",
@@ -550,10 +549,7 @@
     "当前没有开启订阅数据共享功能": "Subscription data sharing is not enabled",
     "当前没有开启工作流数据共享功能": "Workflow data sharing is not enabled",
     "请分享有动作和流程的工作流": "Please share a workflow that contains actions and flows",
-    "升级模式仅支持 release 或 dev": "Upgrade mode only supports release or dev",
     "当前实例不是由 moviepilot CLI 启动，无法执行内建重启！": "The current instance was not started by moviepilot CLI, so built-in restart cannot be performed!",
-    "已检测到自动升级模式 dev，正在重启并执行升级": "Auto-upgrade mode dev detected. Restarting and upgrading",
-    "已检测到自动升级已开启，正在重启并执行升级": "Auto-upgrade is enabled. Restarting and upgrading",
     "获取容器ID失败！": "Failed to get container ID!",
     "未登录，缺少 bot token": "Not logged in, missing bot token",
     "连接正常": "Connection is normal",
@@ -1417,20 +1413,12 @@
       "target": "Response parsing failed: {detail}..."
     },
     {
-      "source": "写入一次性升级标记失败：{reason}",
-      "target": "Failed to write one-shot upgrade marker: {reason}"
-    },
-    {
       "source": "本地 CLI 重启失败：{reason}",
       "target": "Local CLI restart failed: {reason}"
     },
     {
       "source": "重启时发生错误：{reason}",
       "target": "Error occurred during restart: {reason}"
-    },
-    {
-      "source": "已安排一次性 {mode} 升级并重启",
-      "target": "Scheduled one-shot {mode} upgrade and restart"
     },
     {
       "source": "错误码：{code}",

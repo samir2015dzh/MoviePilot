@@ -333,3 +333,10 @@ def test_anilist_module_test_reports_search_connectivity(search_result, expected
     assert module.test() == expected
     module.anilist_api.search.assert_called_once_with("Cowboy Bebop", count=1)
     assert module.init_setting() is None
+
+
+def test_anilist_module_stop_is_a_noop() -> None:
+    """
+    AniList 模块没有需要关闭的会话，停止时直接返回。
+    """
+    assert AniListModule().stop() is None
