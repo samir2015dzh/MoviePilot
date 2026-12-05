@@ -43,8 +43,8 @@ from app.domain.meta.metabase import MetaBase
 from app.modules.filemanager.storages.local import LocalStorage
 from app.modules.filemanager.transhandler import TransHandler
 from app.schemas.exception import StorageOperationUncertainError
+from app.schemas.file import FileItem
 from app.schemas.types import MediaType
-from app.schemas.workflow import FileItem
 
 
 def _runner_plan_checkpoint() -> TransferPlanCheckpoint:

@@ -45,7 +45,6 @@ from app.application.subscription.write import (
 )
 from app.application.system import SystemService
 from app.application.transfer.execution import TransferExecutionRepository
-from app.application.workflow import WorkflowCachePort, WorkflowQueryService
 from app.runtime.tasks import TaskRegistry
 from app.schemas.types import MediaSource
 
@@ -415,21 +414,6 @@ class SiteRuntime:
 
 
 @dataclass(frozen=True, slots=True)
-class WorkflowRuntime:
-    """
-    工作流定义、状态与缓存操作所需的数据工厂。
-
-    :param query: 工作流定义和运行结果查询服务
-    :param repository: 按请求会话构造工作流仓储的工厂
-    :param system_config: 构造工作流配置缓存端口的工厂
-    """
-
-    query: WorkflowQueryService
-    repository: RepositoryFactory
-    system_config: Callable[[], WorkflowCachePort]
-
-
-@dataclass(frozen=True, slots=True)
 class SubscriptionRuntime:
     """
     订阅 API 可见的请求级写事务运行时。
@@ -477,7 +461,6 @@ class HostRuntime:
     :param history: 下载、整理和媒体服务器历史数据端口
     :param site: 站点数据端口
     :param subscription: 订阅请求级事务端口
-    :param workflow: 工作流查询和配置端口
     :param classification: 媒体分类规则运行时
     :param classification_execution: 分类执行端口
     :param system: 系统配置和状态服务
@@ -494,7 +477,6 @@ class HostRuntime:
     history: HistoryRuntime
     site: SiteRuntime
     subscription: SubscriptionRuntime
-    workflow: WorkflowRuntime
     classification: ClassificationRuntime
     classification_execution: ClassificationExecutionPort
     system: SystemService

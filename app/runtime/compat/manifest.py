@@ -188,12 +188,6 @@ MODULE_ALIASES: Dict[str, ModuleAlias] = {
         introduced="v3.0.0",
         owner="db",
     ),
-    "app.db.workflow_oper": ModuleAlias(
-        target="app.sdk._legacy.workflow",
-        replacement="app.application.workflow.WorkflowExecutionPort",
-        introduced="v3.0.0",
-        owner="sdk",
-    ),
     "app.utils.crypto": ModuleAlias(
         target="app.foundation.crypto",
         replacement="app.sdk.utilities",
@@ -845,18 +839,6 @@ SYMBOL_ALIASES: Dict[str, Dict[str, SymbolAlias]] = {
             target_module="app.sdk._legacy.history",
             target_name="TransferHistoryOper",
             replacement="app.application.history.TransferHistoryRepository",
-        ),
-        "WorkflowOper": SymbolAlias(
-            target_module="app.sdk._legacy.workflow",
-            target_name="WorkflowOper",
-            replacement="app.application.workflow.WorkflowExecutionPort",
-        ),
-    },
-    "app.workflow": {
-        "WorkFlowManager": SymbolAlias(
-            target_module="app.workflow",
-            target_name="WorkflowManager",
-            replacement="app.workflow.WorkflowManager",
         ),
     },
     "app.application.transfer": {

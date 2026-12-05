@@ -219,7 +219,7 @@ def _check_process_topology(runner: DoctorRunnerProtocol) -> None:
             severity=DoctorSeverity.Warn,
             status=DoctorFindingStatus.Degraded,
             title="安全模式临时使用多 worker",
-            detail="安全模式不会启动插件、调度器、监控器和工作流，因此当前不会复制完整控制面。",
+            detail="安全模式不会启动插件、调度器、监控器和命令服务，因此当前不会复制完整控制面。",
             recommendation="故障排除后恢复 API_WORKERS=1，再退出安全模式。",
             context=context,
         )
@@ -1305,7 +1305,7 @@ def _check_safe_mode(runner: DoctorRunnerProtocol) -> None:
             severity=DoctorSeverity.Warn,
             status=DoctorFindingStatus.Degraded,
             title="当前处于安全模式",
-            detail="本次启动会跳过插件、调度器、监控、命令和工作流等后台扩展能力。",
+            detail="本次启动会跳过插件、调度器、监控和命令等后台扩展能力。",
             recommendation="修复异常插件或配置后，移除 MOVIEPILOT_SAFE_MODE 或改用普通 `moviepilot start`。",
         )
     else:

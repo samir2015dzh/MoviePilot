@@ -46,7 +46,7 @@ items = media_chain.items(server="main", library_id="movies", query=query)
 | 同步库目录 | 路径及进度需要的数量；先应用同步库范围，再统计；复用目录已有数量 |
 | 同步条目 | 所属库、原始标题、年份、来源身份和路径；不请求播放状态和图片 |
 | 同步分集、订阅分集跳转 | 条目 ID 与季集号等基础信息；身份校验另保留必要来源字段 |
-| 下载、订阅、工作流与 Servarr 查重 | 来源身份与年份 |
+| 下载、订阅与 Servarr 查重 | 来源身份与年份 |
 | 播放入口 | 基础条目和服务器标识，用于生成播放地址 |
 | 最新入库卡片 | 年份、图片、跳转链接及当前媒体服务器账号的观看状态 |
 | 继续观看卡片 | 年份、图片、跳转链接及用户进度 |
@@ -62,7 +62,6 @@ items = media_chain.items(server="main", library_id="movies", query=query)
 | [媒体服务器链](../app/chain/mediaserver.py) | 统一读取门面、全量同步、分集同步及壁纸 |
 | [下载查重](../app/chain/download/existence.py)、[订阅查询](../app/chain/subscribe/query.py) | 入库判断、已有季集及跳转条目标识 |
 | [Servarr API](../app/api/servarr.py) | Radarr/Sonarr 兼容查询 |
-| [下载工作流](../app/workflow/actions/add_download.py) | 仅补缺模式下的入库判断 |
 | [启动装配](../app/startup/composition/chain.py) | 向壁纸服务注入仅需图片的查询回调 |
 | [Agent 原生动作](../skills/mediaserver-operation/scripts/mp-mediaserver.py)、[工具 Schema](../app/agent/tools/impl/service.py) | 校验与透传查询内容，并从同一模型推导工具输入合同 |
 

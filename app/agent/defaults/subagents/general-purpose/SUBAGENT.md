@@ -14,7 +14,6 @@ include_tags:
   - system
   - settings
   - plugin
-  - workflow
   - scheduler
   - file
   - directory

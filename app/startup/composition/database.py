@@ -37,22 +37,11 @@ from app.application.query import (
     configure_data_query_service,
     reset_data_query_service,
 )
-from app.application.workflow import (
-    WorkflowQueryService,
-    configure_workflow_execution,
-    configure_workflow_query,
-    reset_workflow_execution,
-    reset_workflow_query,
-)
 from app.db.adapters.pluginidentity import TransactionalPluginIdentityStore
 from app.db.adapters.plugininstallation import TransactionalPluginInstallationStore
 from app.db.adapters.query import SqlAlchemyDataQueryAdapter
 from app.db.adapters.transaction import TransactionalWriteRunner
 from app.db.adapters.user import TransactionalUserRepository
-from app.db.adapters.workflow import (
-    TransactionalWorkflowExecutionService,
-    TransactionalWorkflowQueryRepository,
-)
 from app.db.engine import get_engine
 from app.db.health import probe_database
 from app.db.maintenance import DatabaseCleanupRepository
@@ -91,12 +80,10 @@ class DatabaseComposition:
 
     :param data_query: 已配置数据库访问端口的数据查询服务
     :param plugin_persistence: 插件安装和身份持久化应用服务
-    :param workflow_query: 工作流定义与状态查询服务
     """
 
     data_query: DataQueryService
     plugin_persistence: PluginPersistenceService
-    workflow_query: WorkflowQueryService
 
 
 _database_runtime: DatabaseRuntime | None = None
@@ -163,7 +150,7 @@ def compose_database_services(
     system_config: SystemConfigOper,
 ) -> DatabaseComposition:
     """
-    组合查询、插件持久化与工作流查询所需实现。
+    组合查询与插件持久化所需实现。
     """
     data_query_adapter = SqlAlchemyDataQueryAdapter(SessionFactory)
     data_query = DataQueryService(
@@ -179,16 +166,9 @@ def compose_database_services(
             system_config.update_atomically,
         ),
     )
-    workflow_query = WorkflowQueryService(
-        repository=TransactionalWorkflowQueryRepository(
-            sync_session=SessionFactory,
-            async_session=async_session_scope,
-        )
-    )
     return DatabaseComposition(
         data_query=data_query,
         plugin_persistence=plugin_persistence,
-        workflow_query=workflow_query,
     )
 
 
@@ -198,21 +178,6 @@ def publish_database_services(composition: DatabaseComposition) -> None:
     """
     configure_data_query_service(composition.data_query)
     configure_plugin_persistence(composition.plugin_persistence)
-    configure_workflow_query(composition.workflow_query)
-
-
-def configure_workflow_execution_composition() -> None:
-    """
-    构造并发布使用短事务会话的工作流执行服务。
-    """
-    configure_workflow_execution(TransactionalWorkflowExecutionService(SessionFactory))
-
-
-def reset_workflow_execution_composition() -> None:
-    """
-    撤销当前 lifespan 发布的工作流执行服务。
-    """
-    reset_workflow_execution()
 
 
 def reset_database_services() -> None:
@@ -221,7 +186,6 @@ def reset_database_services() -> None:
     """
     reset_database_governance()
     reset_transaction_runners()
-    reset_workflow_query()
     reset_plugin_persistence()
     reset_data_query_service()
 

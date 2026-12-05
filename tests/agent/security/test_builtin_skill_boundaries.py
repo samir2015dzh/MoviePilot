@@ -54,13 +54,11 @@ RETIRED_TOOL_COVERAGE: dict[str, tuple[str, ...]] = {
     "query_subscribes": ("api:subscription.list",),
     "query_system_settings": ("api:config.system.get",),
     "query_transfer_history": ("api:transfer.history",),
-    "query_workflows": ("api:workflow.list",),
     "recognize_media": ("api:media.recognize",),
     "reload_plugin": ("api:plugin.reload",),
     "run_agent_task": ("native:agent_task",),
     "run_scheduler": ("api:scheduler.run",),
     "run_slash_command": ("api:slash.run",),
-    "run_workflow": ("api:workflow.run",),
     "scrape_metadata": ("api:media.scrape",),
     "search_media": ("api:media.search",),
     "search_person": ("api:media.person.search",),
@@ -126,15 +124,15 @@ def test_modified_builtin_skills_have_incremented_versions() -> None:
     expected_versions = {
         "browser-use": "4",
         "command-dispatch": "2",
-        "database-operation": "22",
+        "database-operation": "23",
         "feedback-issue": "12",
         "anysearch": "3",
-        "moviepilot-api": "84",
+        "moviepilot-api": "85",
         "moviepilot-update": "7",
         "organize-files": "7",
         "transfer-failed-retry": "8",
         "generate-identifiers": "4",
-        "create-moviepilot-plugin": "8",
+        "create-moviepilot-plugin": "9",
         "create-moviepilot-skill": "3",
         "publish-moviepilot-plugin": "6",
         "downloader-operation": "3",
@@ -212,7 +210,7 @@ def test_every_retired_business_tool_has_a_live_precise_owner() -> None:
         for tool_class in MoviePilotToolFactory.BUILTIN_TOOL_CLASSES
     }
 
-    assert len(RETIRED_TOOL_COVERAGE) == 71
+    assert len(RETIRED_TOOL_COVERAGE) == 69
     for retired_name, owners in RETIRED_TOOL_COVERAGE.items():
         assert not (PROJECT_ROOT / f"app/agent/tools/impl/{retired_name}.py").exists()
         assert owners, retired_name

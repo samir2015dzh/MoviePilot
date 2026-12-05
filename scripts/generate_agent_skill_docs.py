@@ -18,8 +18,8 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 # 与对应 SKILL.md 同步维护，重新生成不能回退用户同步所需的版本。
-MOVIEPILOT_API_SKILL_VERSION = "84"
-DATABASE_OPERATION_SKILL_VERSION = "22"
+MOVIEPILOT_API_SKILL_VERSION = "85"
+DATABASE_OPERATION_SKILL_VERSION = "23"
 
 
 DATABASE_TABLE_GUIDES: dict[str, tuple[str, str, str]] = {
@@ -238,11 +238,6 @@ DATABASE_TABLE_GUIDES: dict[str, tuple[str, str, str]] = {
         "never disclose credential digests or inventory other users' installations.",
         "Security-sensitive; register, rotate, or revoke only through the authenticated widget API. "
         "Never insert grants, change ownership or expiry, or copy a digest into a login credential.",
-    ),
-    "workflow": (
-        "Stores workflow definitions, triggers, action graphs, execution context, and runtime state.",
-        "Inspecting scheduled/event workflows, pause state, current action, run count, and failures.",
-        "Create, modify, run, pause, or reset through the workflow API.",
     ),
 }
 
@@ -719,7 +714,7 @@ def _render_api_docs() -> str:
             "",
             "1. Select the operation first, then place each value in its documented bucket. Never move query fields into path_params or send undeclared fields.",
             "2. Reuse the exact `media_source` + `media_id` pair returned by search.",
-            "3. Downloads, transfers, configuration/rule/plugin writes, scheduler/workflow runs, and deletions have side effects; obtain confirmation and inspect the result.",
+            "3. Downloads, transfers, configuration/rule/plugin writes, scheduler runs, and deletions have side effects; obtain confirmation and inspect the result.",
             "4. `success=false`, HTTP errors, validation errors, and empty results are real outcomes. Never report them as success.",
             "5. Use `database-operation`, `downloader-operation`, or `mediaserver-operation` for their native capabilities. Never bypass the gateway with an arbitrary URL.",
             "",

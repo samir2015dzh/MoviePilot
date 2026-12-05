@@ -17,7 +17,6 @@ CANONICAL_CONSUMER_PATHS = (
     APP_ROOT / "application",
     APP_ROOT / "chain",
     APP_ROOT / "startup",
-    APP_ROOT / "workflow",
 )
 
 
@@ -215,7 +214,6 @@ def test_subscription_callers_do_not_alias_snapshot_to_any() -> None:
     订阅 Chain 不得以 Any 别名继续消费未声明的数据形状。
     """
     paths = [
-        APP_ROOT / "workflow" / "actions" / "add_subscribe.py",
         APP_ROOT / "application" / "messaging" / "subscribe.py",
         *sorted(SUBSCRIBE_CHAIN_PACKAGE.glob("*.py")),
     ]

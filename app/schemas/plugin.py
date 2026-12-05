@@ -330,25 +330,6 @@ class PluginRuntimeCommandCapability(BaseModel):
     plugin_id: Optional[str] = Field(default=None, description="注册命令的插件 ID")
 
 
-class PluginRuntimeActionCapability(BaseModel):
-    """
-    插件运行时注册动作的安全只读投影。
-    """
-
-    id: str = Field(description="动作标识")
-    name: Optional[str] = Field(default=None, description="动作名称")
-
-
-class PluginRuntimeActionGroup(BaseModel):
-    """
-    按插件归组的运行时动作投影。
-    """
-
-    plugin_id: Optional[str] = Field(default=None, description="注册动作的插件 ID")
-    plugin_name: Optional[str] = Field(default=None, description="插件名称")
-    actions: List[PluginRuntimeActionCapability] = Field(default_factory=list, description="可用动作列表")
-
-
 class PluginRuntimeServiceCapability(BaseModel):
     """
     插件定时服务的安全只读投影。
@@ -361,11 +342,10 @@ class PluginRuntimeServiceCapability(BaseModel):
 
 class PluginRuntimeCapabilities(BaseModel):
     """
-    插件命令、动作和定时服务的公共安全能力快照。
+    插件命令和定时服务的公共安全能力快照。
     """
 
     commands: List[PluginRuntimeCommandCapability] = Field(default_factory=list, description="菜单命令")
-    actions: List[PluginRuntimeActionGroup] = Field(default_factory=list, description="可用动作列表")
     services: List[PluginRuntimeServiceCapability] = Field(default_factory=list, description="插件声明的服务能力")
 
 

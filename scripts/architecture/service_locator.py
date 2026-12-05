@@ -92,12 +92,6 @@ RUNTIME_FACADE_POLICIES = (
             }
         ),
     ),
-    RuntimeFacadePolicy(
-        name="workflow",
-        dependency="app.workflow",
-        exact_consumers=frozenset({"app.startup.initializers.workflow"}),
-        consumer_prefixes=("app.workflow",),
-    ),
 )
 
 

@@ -1,10 +1,10 @@
 ---
 name: moviepilot-api
-version: 84
+version: 85
 description: >-
   Use this skill for MoviePilot product operations such as media search, torrent
-  search, downloads, subscriptions, library checks, sites, storage, workflows,
-  schedulers, plugins, filter rules, and system settings. It authorizes the
+  search, downloads, subscriptions, library checks, sites, storage, schedulers,
+  plugins, filter rules, and system settings. It authorizes the
   structured moviepilot_api gateway only; it does not authorize arbitrary HTTP,
   legacy Agent tools, MCP compatibility commands, authentication headers, or API
   tokens.
@@ -17,19 +17,19 @@ allowed-api-operations: >-
   download.history.list download.history.delete transfer.history.delete site.update site.list
   site.userdata site.test site.cookie.update library.exists library.latest storage.settings
   storage.list transfer.history transfer.history.register transfer.file scheduler.list
-  scheduler.run workflow.list workflow.run plugin.installed plugin.market plugin.capabilities
-  plugin.config.get plugin.config.update plugin.source.options plugin.source.install
-  plugin.source.change plugin.reload plugin.install plugin.uninstall slash.list
-  config.identifiers.get config.identifiers.update search.torrents search.results filter.builtin
-  filter.custom filter.groups filter.custom.add filter.custom.update filter.custom.delete
-  filter.group.add filter.group.update filter.group.delete plugin.data config.system.list
-  config.system.describe config.system.get config.system.update slash.run system.versions
-  system.update.status system.update.check system.update.download system.restart
-  system.update.install system.upgrade.dev dashboard.media.statistics dashboard.storage
-  dashboard.processes dashboard.system dashboard.downloader scheduler.progress
-  dashboard.transfer.statistics dashboard.cpu dashboard.memory dashboard.network media.sources
-  media.recognize_file media.cache.get media.cache.delete media.cache.clear
-  media.classification.fields media.classification.policy.get media.classification.policy.validate
+  scheduler.run plugin.installed plugin.market plugin.capabilities plugin.config.get
+  plugin.config.update plugin.source.options plugin.source.install plugin.source.change
+  plugin.reload plugin.install plugin.uninstall slash.list config.identifiers.get
+  config.identifiers.update search.torrents search.results filter.builtin filter.custom
+  filter.groups filter.custom.add filter.custom.update filter.custom.delete filter.group.add
+  filter.group.update filter.group.delete plugin.data config.system.list config.system.describe
+  config.system.get config.system.update slash.run system.versions system.update.status
+  system.update.check system.update.download system.restart system.update.install
+  system.upgrade.dev dashboard.media.statistics dashboard.storage dashboard.processes
+  dashboard.system dashboard.downloader scheduler.progress dashboard.transfer.statistics
+  dashboard.cpu dashboard.memory dashboard.network media.sources media.recognize_file
+  media.cache.get media.cache.delete media.cache.clear media.classification.fields
+  media.classification.policy.get media.classification.policy.validate
   media.classification.policy.preview media.classification.policy.impact
   media.classification.policy.history media.classification.policy.update
   media.classification.policy.rollback media.episode_groups media.episode_group.seasons
@@ -47,20 +47,17 @@ allowed-api-operations: >-
   transfer.target_path transfer.manual_history transfer.episode_format.recommend
   transfer.manual_reviews transfer.manual_review transfer.manual_review.resolve
   transfer.history.redo transfer.history.redo_batch transfer.history.replan transfer.history.clear
-  workflow.create workflow.get workflow.update workflow.delete workflow.actions
-  workflow.event_types workflow.plugin.actions workflow.start workflow.pause workflow.reset
-  workflow.shares workflow.share workflow.share.delete workflow.fork torrent.cache.get
-  torrent.cache.delete torrent.cache.clear torrent.cache.refresh torrent.cache.reidentify
-  database.backups.list database.backups.create database.backups.verify database.backups.delete
-  filter.test system.network.targets system.network.test system.module.list system.module.catalog
-  system.module.settings system.module.test plugin.market.sync_wiki plugin.runtime.status
-  plugin.history plugin.releases plugin.ratings plugin.rating plugin.rating.submit
-  plugin.statistics plugin.reset plugin.clone.restorable plugin.clone config.user.get
-  config.public.get system.usage.statistics plugin.folders.get plugin.folders.update
-  plugin.folder.create plugin.folder.update plugin.folder.delete plugin.folder.plugins.update
-  plugin.folder.plugin.assign plugin.folder.plugin.remove plugin.loglevel.get plugin.loglevel.set
-  plugin.loglevel.clear plugin.default_target.set plugin.default_target.clear
-  plugin.instance.set_enabled plugin.instance.purge
+  torrent.cache.get torrent.cache.delete torrent.cache.clear torrent.cache.refresh
+  torrent.cache.reidentify database.backups.list database.backups.create database.backups.verify
+  database.backups.delete filter.test system.network.targets system.network.test
+  system.module.list system.module.catalog system.module.settings system.module.test
+  plugin.market.sync_wiki plugin.runtime.status plugin.history plugin.releases plugin.ratings
+  plugin.rating plugin.rating.submit plugin.statistics plugin.reset plugin.clone.restorable
+  plugin.clone config.user.get config.public.get system.usage.statistics plugin.folders.get
+  plugin.folders.update plugin.folder.create plugin.folder.update plugin.folder.delete
+  plugin.folder.plugins.update plugin.folder.plugin.assign plugin.folder.plugin.remove
+  plugin.loglevel.get plugin.loglevel.set plugin.loglevel.clear plugin.default_target.set
+  plugin.default_target.clear plugin.instance.set_enabled plugin.instance.purge
 ---
 
 # MoviePilot API
@@ -251,7 +248,6 @@ Use the category contracts and frontmatter allowlist as the operation source of 
 | System | [api/system.md](api/system.md) | `system.*` | versions, update, restart, modules, network, and usage |
 | Torrent cache | [api/torrent.md](api/torrent.md) | `torrent.cache.*` | torrent-cache inspection, refresh, re-identification, and deletion |
 | Transfer | [api/transfer.md](api/transfer.md) | `transfer.*` | transfer queue/history, file, naming, manual review, retry, and target path |
-| Workflow | [api/workflow.md](api/workflow.md) | `workflow.*` | workflow definitions, actions, execution, sharing, and lifecycle |
 
 Each category file is a standalone contract: it contains the operation details
 and the shared request/response body Models needed by that category. If an
@@ -391,7 +387,7 @@ Explicit credentials and proxy selection are preserved. Magnet and two-step
 token exchange downloads retain their existing credential rules.
 
 - Put route placeholders such as `subscribe_id`, `hashString`, `plugin_id`,
-  `workflow_id`, `media_id`, `storage`, `rule_id`, and `name` in `path_params`.
+  `media_id`, `storage`, `rule_id`, and `name` in `path_params`.
 - Put GET filters and control values in `query`. The gateway also accepts GET
   values in `body`, but use `query` consistently except for the protected secret
   flow below.
@@ -427,13 +423,12 @@ token exchange downloads retain their existing credential rules.
 - File creation with `overwrite=false` rejects a concurrent creator. Versioned edits reject a peer's intervening write; reread the file and use its current SHA before retrying.
 - Market skill installation preserves an explicitly selected GitHub branch. If that branch is unavailable, treat installation as failed instead of silently switching branches.
 
-## Subscription Identity And Workflow Recovery
+## Subscription Identity
 
 - Preserve media type, source, media ID, season, and episode group when finding or creating a subscription. Movies and TV series with the same numeric ID are distinct targets. Keep the episode group in source-based lookup.
 - Concurrent creation for the same user and identity returns the existing subscription ID. An update to an existing target identity cancels that update; reread both subscriptions before deciding the next step.
 - Changing the work, season, or episode group resets the previous target's download and upgrade progress. Missing episodes restart from the new total; clearing the episode group also changes the target.
 - Servarr duplicate series additions return the real existing subscription ID. If a cancelled search loses its executor, lease expiry settles the cancellation and permits a new search.
-- Workflow recovery retries failed nodes and nodes skipped because of failed dependencies while retaining successful node results. Editing a paused workflow keeps its timer disabled; Cron uses the host scheduler timezone.
 
 ## Collection Counts And Pagination
 

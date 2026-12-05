@@ -1,6 +1,6 @@
 ---
 name: database-operation
-version: 22
+version: 23
 description: >-
   Use this skill when you need to inspect, query, maintain, or carefully modify
   the MoviePilot database. This skill uses the bundled scripts/mp-db.py helper,
@@ -396,12 +396,6 @@ and pass the flag only for an explicitly authorized repair.
 - Useful queries: Authorized diagnostics of one user's installation ownership, expiry, or revoked widget access; never disclose credential digests or inventory other users' installations.
 - Write boundary: Security-sensitive; register, rotate, or revoke only through the authenticated widget API. Never insert grants, change ownership or expiry, or copy a digest into a login credential.
 - Columns: `id`, `registration_id`, `installation_id`, `user_id`, `owner`, `secret_digest`, `expires_at`
-
-### `workflow`
-- Purpose: Stores workflow definitions, triggers, action graphs, execution context, and runtime state.
-- Useful queries: Inspecting scheduled/event workflows, pause state, current action, run count, and failures.
-- Write boundary: Create, modify, run, pause, or reset through the workflow API.
-- Columns: `id`, `name`, `description`, `timer`, `trigger_type`, `event_type`, `event_conditions`, `state`, `current_action`, `result`, `run_count`, `actions`, `flows`, `context`, `execution_config`, `execution_state`, `add_time`, `last_time`
 
 ## Database Action Contract
 

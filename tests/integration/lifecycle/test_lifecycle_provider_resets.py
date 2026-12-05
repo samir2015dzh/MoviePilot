@@ -107,11 +107,6 @@ from app.application.site.query import (
     get_configured_site_query_service,
     reset_site_query_service,
 )
-from app.application.workflow import (
-    configure_workflow_execution,
-    get_configured_workflow_execution,
-    reset_workflow_execution,
-)
 from app.runtime.extensions import service as service_config_module
 from app.runtime.extensions.service import (
     configure_service_config_reader,
@@ -183,11 +178,6 @@ def _exercise_direct_provider(
             get_configured_network_test_service,
         ),
         (
-            configure_workflow_execution,
-            reset_workflow_execution,
-            get_configured_workflow_execution,
-        ),
-        (
             configure_site_query_service,
             reset_site_query_service,
             get_configured_site_query_service,
@@ -202,7 +192,6 @@ def _exercise_direct_provider(
         "agent-task",
         "auth",
         "network",
-        "workflow",
         "site-query",
         "site-health",
     ],

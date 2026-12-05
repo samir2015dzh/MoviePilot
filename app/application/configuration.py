@@ -423,7 +423,6 @@ class ChainRuntimeConfig:
     :param refresh_batch_size: 站点订阅刷新时每批处理的资源数
     :param torrent_cache_size: 站点种子缓存容量
     :param site_url: 站点管理页面地址，未配置时为 None
-    :param workflow_url: 工作流管理页面地址，未配置时为 None
     :param season_zero_names: 重命名时可识别为特别篇季的名称集合
     :param movie_rename_format: 电影重命名格式
     :param television_rename_format: 电视剧文件的重命名模板
@@ -508,7 +507,6 @@ class ChainRuntimeConfig:
     refresh_batch_size: int = 50
     torrent_cache_size: int = 1000
     site_url: Optional[str] = None
-    workflow_url: Optional[str] = None
     season_zero_names: tuple[str, ...] = ()
     movie_rename_format: str = ""
     television_rename_format: str = ""

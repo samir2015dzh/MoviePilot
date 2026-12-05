@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 from app.api.endpoints import site as site_endpoint
 from app.api.endpoints import storage as storage_endpoint
-from app.api.endpoints import workflow as workflow_endpoint
 from app.schemas.file import FileItem
 from app.schemas.token import TokenPayload
 
@@ -70,75 +69,6 @@ class _SiteQuery:
         """
         sites = await self.list_ordered()
         return next((site for site in sites if site.domain == domain), None)
-
-
-class _WorkflowQuery:
-    """
-    提供含私有动作上下文的工作流，验证 Agent 投影会排除这些信息。
-    """
-
-    async def list(
-        self,
-        *,
-        state=None,
-        name=None,
-        trigger_type=None,
-        page=None,
-        count=None,
-    ):
-        """
-        使用两个固定工作流模拟端点的数据库查询契约。
-        """
-        workflows = [
-            SimpleNamespace(
-                id=1,
-                name="Manual Workflow",
-                description="visible",
-                trigger_type="manual",
-                state="R",
-                run_count=2,
-                timer=None,
-                event_type=None,
-                add_time="2026-08-31",
-                last_time="2026-08-31",
-                current_action=1,
-                actions=[{"private": "context"}],
-                result={"private": "result"},
-            ),
-            SimpleNamespace(
-                id=2,
-                name="Timer Workflow",
-                description=None,
-                trigger_type=None,
-                state="W",
-                run_count=0,
-                timer="0 0 * * *",
-                event_type=None,
-                add_time="2026-08-31",
-                last_time=None,
-                current_action=None,
-                actions=[],
-                result=None,
-            ),
-        ]
-        if state:
-            workflows = [workflow for workflow in workflows if workflow.state == state]
-        if name:
-            workflows = [
-                workflow
-                for workflow in workflows
-                if name.lower() in workflow.name.lower()
-            ]
-        if trigger_type:
-            workflows = [
-                workflow
-                for workflow in workflows
-                if workflow.trigger_type == trigger_type
-            ]
-        if page is not None and count is not None:
-            offset = (page - 1) * count
-            workflows = workflows[offset:offset + count]
-        return workflows
 
 
 def test_site_agent_projection_filters_and_hides_secrets_for_normal_users() -> None:
@@ -241,37 +171,6 @@ def test_site_by_domain_hides_secrets_for_normal_users() -> None:
     assert normal["domain"] == "example.invalid"
     assert all(key not in normal for key in ("rss", "cookie", "apikey", "token"))
     assert admin.apikey == "secret-key"
-
-
-def test_workflow_agent_projection_filters_without_returning_action_context() -> None:
-    """
-    用户级工作流发现只暴露状态，不包含私有执行载荷。
-    """
-    result = asyncio.run(
-        workflow_endpoint.list_agent_workflows(
-            state="R",
-            name="manual",
-            trigger_type="manual",
-            query=_WorkflowQuery(),
-            _=object(),
-        )
-    )
-
-    assert result == [
-        {
-            "id": 1,
-            "name": "Manual Workflow",
-            "description": "visible",
-            "trigger_type": "manual",
-            "state": "R",
-            "run_count": 2,
-            "timer": None,
-            "event_type": None,
-            "add_time": "2026-08-31",
-            "last_time": "2026-08-31",
-            "current_action": 1,
-        }
-    ]
 
 
 def test_storage_agent_list_reuses_bounded_filter_and_sort(monkeypatch) -> None:

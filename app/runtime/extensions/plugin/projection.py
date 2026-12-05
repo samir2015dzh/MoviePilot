@@ -183,28 +183,6 @@ class PluginProjection:
         payload = model_dump(mode="json")
         return dict(payload) if isinstance(payload, Mapping) else None
 
-    def actions(self, pid: Optional[str] = None) -> List[Dict[str, Any]]:
-        """
-        聚合启用插件的工作流动作。
-        """
-        actions: list[dict[str, Any]] = []
-        for plugin_id, plugin in self._items(pid):
-            if not supports_plugin_hook(plugin, "get_actions"):
-                continue
-            try:
-                if not plugin.get_state():
-                    continue
-                plugin_actions = plugin.get_actions()
-                if plugin_actions:
-                    actions.append({
-                        "plugin_id": plugin_id,
-                        "plugin_name": plugin.plugin_name,
-                        "actions": plugin_actions,
-                    })
-            except Exception as error:
-                self._logger.error(f"获取插件 {plugin_id} 动作出错：{str(error)}")
-        return actions
-
     def remotes(self, pid: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         投影插件联邦远程入口，并保持旧渲染模式筛选语义。

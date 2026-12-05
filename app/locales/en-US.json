@@ -360,19 +360,6 @@
     "SUPERUSER 已由配置文件或环境变量固定，初始化用户名不能修改": "SUPERUSER is fixed by the configuration file or environment variable; the initialization username cannot be changed",
     "必须保留至少一个启用的超级管理员": "At least one active superuser must remain",
     "用户不存在": "User does not exist",
-    "已存在相同名称的工作流": "A workflow with the same name already exists",
-    "创建工作流成功": "Workflow created successfully",
-    "请填写工作流ID、分享标题和分享人": "Please fill in workflow ID, share title, and sharer",
-    "工作流名称不能为空": "Workflow name cannot be empty",
-    "actions字段JSON格式错误": "The actions field contains invalid JSON",
-    "flows字段JSON格式错误": "The flows field contains invalid JSON",
-    "context字段JSON格式错误": "The context field contains invalid JSON",
-    "event_conditions字段JSON格式错误": "The event_conditions field contains invalid JSON",
-    "复用成功": "Reused successfully",
-    "工作流不存在": "Workflow does not exist",
-    "定时工作流缺少定时器配置": "Scheduled workflow is missing timer configuration",
-    "工作流触发类型不支持": "Unsupported workflow trigger type",
-    "工作流ID不能为空": "Workflow ID cannot be empty",
     "更新成功": "Updated successfully",
     "删除成功": "Deleted successfully",
     "豆瓣网络连接失败": "Douban network connection failed",
@@ -451,9 +438,6 @@
     "目录不存在": "Directory does not exist",
     "没有可用于识别的样本文件": "No sample files are available for recognition",
     "当前选择不满足智能识别条件": "The current selection does not meet intelligent recognition requirements",
-    "工作流无动作": "Workflow has no actions",
-    "工作流无流程": "Workflow has no flows",
-    "工作流已停止": "Workflow has stopped",
     "未设置任何目录": "No directories are configured",
     "网络错误": "Network error",
     "生成二维码失败": "Failed to generate QR code",
@@ -548,8 +532,6 @@
     "压缩包中无可写入文件": "Archive contains no writable files",
     "连接MoviePilot服务器失败": "Failed to connect to MoviePilot server",
     "当前没有开启订阅数据共享功能": "Subscription data sharing is not enabled",
-    "当前没有开启工作流数据共享功能": "Workflow data sharing is not enabled",
-    "请分享有动作和流程的工作流": "Please share a workflow that contains actions and flows",
     "升级模式仅支持 release 或 dev": "Upgrade mode only supports release or dev",
     "当前实例不是由 moviepilot CLI 启动，无法执行内建重启！": "The current instance was not started by moviepilot CLI, so built-in restart cannot be performed!",
     "已检测到自动升级模式 dev，正在重启并执行升级": "Auto-upgrade mode dev detected. Restarting and upgrading",
@@ -563,7 +545,6 @@
     "未找到可迁移的微信 ClawBot 登录缓存": "No WeChat ClawBot login cache available for migration was found",
     "新名称下已存在登录缓存，跳过迁移": "Login cache already exists under the new name. Migration skipped",
     "[系统]": "[System]",
-    "工作流": "Workflow",
     "正在运行": "Running",
     "等待": "Waiting",
     "执行完成": "completed",
@@ -1687,18 +1668,6 @@
     {
       "source": "订阅日历（{index}/{total}）预缓存完成",
       "target": "Subscription calendar ({index}/{total}) precache completed"
-    },
-    {
-      "source": "开始执行工作流 {name} ...",
-      "target": "Starting workflow {name} ..."
-    },
-    {
-      "source": "工作流动作（{finished}/{total}）{name} {status}",
-      "target": "Workflow action ({finished}/{total}) {name} {status_i18n}"
-    },
-    {
-      "source": "工作流 {name} 执行完成",
-      "target": "Workflow {name} completed"
     },
     {
       "source": "同步媒体服务器 - {name} 执行完成",

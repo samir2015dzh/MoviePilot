@@ -416,7 +416,6 @@ def collect_boundary_edges(
         "modules_to_db": [],
         "monitor_to_db": [],
         "runtime_to_db": [],
-        "workflow_to_db": [],
     }
     for source, dependencies in graph.items():
         for target in dependencies:
@@ -437,8 +436,6 @@ def collect_boundary_edges(
                 boundaries["monitor_to_db"].append(edge)
             if source.startswith("app.runtime") and target.startswith("app.db"):
                 boundaries["runtime_to_db"].append(edge)
-            if source.startswith("app.workflow") and target.startswith("app.db"):
-                boundaries["workflow_to_db"].append(edge)
             if source.startswith("app.api.endpoints") and target.startswith(
                 "app.db.models"
             ):

@@ -90,11 +90,9 @@ from app.startup.composition.context import HostRuntime
 from app.startup.composition.database import (
     compose_database_services,
     configure_database,
-    configure_workflow_execution_composition,
     database_runtime_active,
     publish_database_services,
     reset_database_services,
-    reset_workflow_execution_composition,
     start_database_runtime,
     stop_database_runtime,
 )
@@ -262,7 +260,6 @@ def _module_provider_reset_steps() -> tuple[tuple[str, Callable[[], object]], ..
         ),
         ("传输重试配置", reset_transfer_retry_config),
         ("Outbox 服务", reset_outbox_services),
-        ("工作流执行服务", reset_workflow_execution_composition),
         ("中心服务", reset_server_services),
         ("运行时数据 Provider", reset_runtime_data_providers),
         ("HostRuntime 投影", reset_runtime),
@@ -328,7 +325,6 @@ def get_host_event_handler_factories() -> dict[type, Callable[[], object]]:
     from app.chain.search.facade import SearchChain
     from app.chain.site import SiteChain
     from app.chain.subscribe.facade import SubscribeChain
-    from app.chain.workflow import WorkflowChain
     from app.command import Command
     from app.scheduler.facade import Scheduler
 
@@ -340,7 +336,6 @@ def get_host_event_handler_factories() -> dict[type, Callable[[], object]]:
         SearchChain: SearchChain,
         SiteChain: SiteChain,
         SubscribeChain: SubscribeChain,
-        WorkflowChain: WorkflowChain,
     }
 
 
@@ -756,7 +751,6 @@ async def _initialize_modules() -> HostRuntime:
         system_config=configuration.system_config,
     )
     system_config = configuration.system_config
-    workflow_query = database_services.workflow_query
     runtime_dependencies = compose_runtime_dependencies()
     agent_composition = compose_agent(
         runtime=database_runtime,
@@ -770,7 +764,6 @@ async def _initialize_modules() -> HostRuntime:
     runtime_composition = compose_runtime(
         RuntimeInputs(
             configuration=configuration,
-            database=database_services,
             agent=agent_composition,
             authentication=security_composition,
             classification=classification.runtime,
@@ -783,8 +776,7 @@ async def _initialize_modules() -> HostRuntime:
     publish_database_services(database_services)
     publish_runtime(runtime_composition)
     configure_runtime_data_providers()
-    configure_server_services(workflow_query, runtime_dependencies.subscription)
-    configure_workflow_execution_composition()
+    configure_server_services(runtime_dependencies.subscription)
     configure_outbox_dispatcher(build_outbox_dispatcher, submit=ThreadHelper().submit)
     configure_transfer_retry_config(
         lambda: TransferRetryConfig(

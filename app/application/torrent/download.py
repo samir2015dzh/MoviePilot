@@ -195,7 +195,7 @@ def clear_torrent_cache(cache_backend: Optional[Any] = None) -> None:
 @lru_cache(maxsize=512)
 def _compile_filter_pattern(pattern: str) -> re.Pattern[str]:
     """
-    编译订阅/工作流附加过滤正则。
+    编译订阅附加过滤正则。
     用户输入沿用原本的正则语义，缓存只减少同一规则反复匹配大量种子时的编译成本。
     """
     return re.compile(r"%s" % pattern, re.I)

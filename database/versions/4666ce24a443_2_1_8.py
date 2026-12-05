@@ -23,6 +23,9 @@ def upgrade() -> None:
     """
     conn = op.get_bind()
     inspector = sa.inspect(conn)
+    # 工作流功能删除后全新安装不再建 workflow 表，缺表时跳过。
+    if 'workflow' not in inspector.get_table_names():
+        return
     columns = inspector.get_columns('workflow')
 
     if not any(c['name'] == 'trigger_type' for c in columns):

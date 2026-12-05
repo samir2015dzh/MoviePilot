@@ -76,24 +76,6 @@ class _SubscriptionRepository:
         return ("async-subscribe", subscribe_id)
 
 
-class _WorkflowQuery:
-    """
-    提供同步和异步工作流读取端口。
-    """
-
-    def get_sync(self, workflow_id):
-        """
-        返回同步工作流标记。
-        """
-        return ("sync-workflow", workflow_id)
-
-    async def get(self, workflow_id):
-        """
-        返回异步工作流标记。
-        """
-        return ("async-workflow", workflow_id)
-
-
 @pytest.mark.asyncio
 async def test_server_composition_wires_lazy_local_and_transport_ports(
     monkeypatch,
@@ -149,25 +131,21 @@ async def test_server_composition_wires_lazy_local_and_transport_ports(
         "plugin_install_report",
         "subscribe_report",
         "subscribe_share",
-        "workflow_share",
     ):
         monkeypatch.setattr(helper, name, sync_transport)
     for name in (
         "async_plugin_install_report",
         "async_subscribe_report",
         "async_subscribe_share",
-        "async_workflow_share",
     ):
         monkeypatch.setattr(helper, name, async_transport)
     monkeypatch.setattr(helper, "sanitize_plugin_repo_url", lambda value: value)
     monkeypatch.setattr(helper, "get_user_uuid", lambda: "user-uuid")
     monkeypatch.setattr(helper, "_handle_response", lambda _response, _clear: (True, "ok"))
     monkeypatch.setattr(helper, "_clear_subscribe_share_cache", lambda: None)
-    monkeypatch.setattr(helper, "_clear_workflow_share_cache", lambda: None)
 
     subscriptions = _SubscriptionRepository()
-    workflows = _WorkflowQuery()
-    server_composition.configure_server_services(workflows, subscriptions)
+    server_composition.configure_server_services(subscriptions)
 
     assert configuration_resolutions == []
     assert system_config.calls == []
@@ -184,8 +162,6 @@ async def test_server_composition_wires_lazy_local_and_transport_ports(
     assert await report._async_subscribes_provider() == ["async-list"]
     assert sharing._subscribe_provider(7) == ("sync-subscribe", 7)
     assert await sharing._async_subscribe_provider(8) == ("async-subscribe", 8)
-    assert sharing._workflow_provider(9) == ("sync-workflow", 9)
-    assert await sharing._async_workflow_provider(10) == ("async-workflow", 10)
     assert sharing._user_uuid_provider() == "user-uuid"
     assert len(configuration_resolutions) == 4
     assert transport_calls == []

@@ -267,8 +267,6 @@ class EventType(Enum):
     ConfigChanged = "config.updated"
     # 消息交互动作
     MessageAction = "message.action"
-    # 执行工作流
-    WorkflowExecute = "workflow.execute"
     # Agent Tokens 用量
     AgentTokensUsage = "agent.tokens.usage"
 
@@ -304,7 +302,6 @@ EVENT_TYPE_NAMES = {
     EventType.ModuleReload: "模块重载",
     EventType.ConfigChanged: "配置项更新",
     EventType.MessageAction: "消息交互动作",
-    EventType.WorkflowExecute: "执行工作流",
     EventType.AgentTokensUsage: "Agent Tokens 用量",
 }
 
@@ -343,8 +340,6 @@ class ChainEventType(Enum):
     ResourceSubmit = "resource.submit"
     # 媒体识别转换
     MediaRecognizeConvert = "media.recognize.convert"
-    # 工作流执行
-    WorkflowExecution = "workflow.execution"
     # 存储操作选择
     StorageOperSelection = "storage.operation"
     # Agent LLM 供应商选择

@@ -36,12 +36,12 @@ from app.schemas.types import ChainEventType, EventType, MediaType, SystemConfig
 
 def test_every_event_enum_has_complete_contract() -> None:
     """
-    50 个广播/链式事件必须全部登记并绑定 typed payload。
+    48 个广播/链式事件必须全部登记并绑定 typed payload。
     """
     expected = {*EventType, *ChainEventType}
 
     assert set(EVENT_CONTRACTS) == expected
-    assert len(EVENT_CONTRACTS) == 50
+    assert len(EVENT_CONTRACTS) == 48
     for contract in EVENT_CONTRACTS.values():
         assert contract.mode in {"broadcast", "chain"}
         assert contract.payload_contract

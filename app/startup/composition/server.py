@@ -11,12 +11,10 @@ from app.application.configuration import get_configured_system_config
 from app.application.server.report import ServerReportService
 from app.application.server.share import ServerSharingService
 from app.application.subscription.contract import SubscriptionRepository
-from app.application.workflow import WorkflowQueryService
 from app.schemas.types import SystemConfigKey
 
 
 def configure_server_services(
-    workflow_query: WorkflowQueryService,
     subscription_repository: SubscriptionRepository,
 ) -> None:
     """
@@ -41,16 +39,11 @@ def configure_server_services(
         sharing_service=ServerSharingService(
             subscribe_provider=subscription_repository.get,
             async_subscribe_provider=subscription_repository.async_get,
-            workflow_provider=workflow_query.get_sync,
-            async_workflow_provider=workflow_query.get,
             user_uuid_provider=MoviePilotServerHelper.get_user_uuid,
             subscribe_sender=MoviePilotServerHelper.subscribe_share,
             async_subscribe_sender=MoviePilotServerHelper.async_subscribe_share,
-            workflow_sender=MoviePilotServerHelper.workflow_share,
-            async_workflow_sender=MoviePilotServerHelper.async_workflow_share,
             response_handler=MoviePilotServerHelper._handle_response,
             subscribe_cache_clearer=MoviePilotServerHelper._clear_subscribe_share_cache,
-            workflow_cache_clearer=MoviePilotServerHelper._clear_workflow_share_cache,
         ),
     )
 

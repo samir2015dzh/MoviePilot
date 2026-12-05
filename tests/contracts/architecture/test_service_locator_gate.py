@@ -20,14 +20,13 @@ def test_host_runtime_consumers_use_application_facades() -> None:
 
 def test_service_locator_gate_detects_each_concrete_runtime_family() -> None:
     """
-    单一扫描器必须覆盖五类运行时，并保留明确兼容边界。
+    单一扫描器必须覆盖四类运行时，并保留明确兼容边界。
     """
     graph = {
         "app.api.scheduler_bypass": {"app.scheduler.facade"},
         "app.api.module_bypass": {"app.runtime.extensions.module.manager"},
         "app.api.plugin_bypass": {"app.runtime.extensions.plugin.manager"},
         "app.api.command_bypass": {"app.command"},
-        "app.api.workflow_bypass": {"app.workflow"},
         "app.sdk.plugin.manager": {
             "app.runtime.extensions.module.manager",
             "app.runtime.extensions.plugin.manager",
@@ -42,7 +41,6 @@ def test_service_locator_gate_detects_each_concrete_runtime_family() -> None:
             "app.runtime.extensions.plugin.manager",
         },
         "app.startup.composition.outbox": {"app.command"},
-        "app.workflow.manager": {"app.workflow"},
     }
 
     violations = collect_service_locator_violations(graph)
@@ -52,7 +50,6 @@ def test_service_locator_gate_detects_each_concrete_runtime_family() -> None:
         "module",
         "plugin",
         "scheduler",
-        "workflow",
     ]
     assert all(violation.source.startswith("app.api.") for violation in violations)
 
@@ -71,39 +68,32 @@ import app.application.agent as agent
 import app.application.commands as commands
 import app.application.messaging.skill as skill
 import app.application.scheduling as scheduling
-import app.application.workflow as workflow
 import app.agent.llm.gateway as gateway
 
 from app.startup.initializers import agent as agent_init
 from app.startup.initializers import command as command_init
 from app.startup.initializers import scheduler as scheduler_init
-from app.startup.initializers import workflow as workflow_init
 
 assert commands._command_class is None
 assert scheduling._scheduler_class is None
-assert workflow._workflow_runtime_provider is workflow._unconfigured_workflow_runtime
 assert agent._agent_manager_provider is None
 assert skill._skill_catalog_provider is None
 assert gateway._provider_runtime_factory is None
 
 command_init.configure_command_runtime()
 scheduler_init.configure_scheduler_runtime()
-workflow_init.configure_workflow_ports()
 agent_init.configure_agent_ports()
 assert commands._command_class is not None
 assert scheduling._scheduler_class is not None
-assert workflow._workflow_runtime_provider is not workflow._unconfigured_workflow_runtime
 assert agent._agent_manager_provider is not None
 assert skill._skill_catalog_provider is not None
 assert gateway._provider_runtime_factory is not None
 
 command_init.reset_command_runtime()
 scheduler_init.reset_scheduler_runtime()
-workflow_init.reset_workflow_ports()
 agent_init.reset_agent_ports()
 assert commands._command_class is None
 assert scheduling._scheduler_class is None
-assert workflow._workflow_runtime_provider is workflow._unconfigured_workflow_runtime
 assert agent._agent_manager_provider is None
 assert skill._skill_catalog_provider is None
 assert gateway._provider_runtime_factory is None

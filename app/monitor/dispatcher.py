@@ -420,7 +420,7 @@ class TransferDispatcher:
         #
         # 并发是安全的：TTL 去重保证同一存储的同一路径不会并发进入；TransferChain 是单例，
         # 内部用 job_lock/task_lock 保护共享状态、入队走线程安全的 queue.Queue，
-        # 本来就被下载完成事件、定时任务与工作流并发调用。
+        # 本来就被下载完成事件、定时任务与插件并发调用。
         with self._lock:
             if self._cache.get(cache_key):
                 return False

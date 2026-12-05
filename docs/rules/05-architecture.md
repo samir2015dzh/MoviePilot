@@ -7,7 +7,7 @@ MoviePilot V3 backend.
 ## Core Direction
 
 ```text
-Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/workflow, app/doctor)
+Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/doctor)
     -> Application & Use-Case Orchestration (app/application, app/chain)
         -> Pure Domain Rules (app/domain, depending only on app/foundation and app/schemas)
             -> Stateless Primitives (app/foundation)
@@ -46,7 +46,7 @@ Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/wo
 | --- | --- |
 | `app/foundation/` | Generic reflection, collection/text/time utilities and pure helpers independent of MoviePilot state |
 | `app/domain/` | Pure business rules — `meta/` and `metainfo.py` (title/release recognition), `projection/` (immutable TMDB/Douban/Bangumi/AniList to `MediaInfo` mappers imported directly by host callers instead of legacy `MediaInfo` setters), media identity source policy (`media.py`), torrent identity and episode file selection (`torrent.py`), search collection rules (`search.py`), `classification/`, `plugin.py` and `chat.py` |
-| `app/application/` | Typed use-case services, deeply frozen snapshots and port `Protocol` definitions (`subscription/`, `history/`, `transfer/`, `download/`, `search/`, `site/`, `plugin/`, `security/`, `server/`, `chain/`, `outbox.py`, `agent.py`, `workflow.py`, `scheduling.py`, `commands.py`, `system.py`, `network.py`, `notification.py`, `mediaserver.py`, `rss.py`, `rules.py`) |
+| `app/application/` | Typed use-case services, deeply frozen snapshots and port `Protocol` definitions (`subscription/`, `history/`, `transfer/`, `download/`, `search/`, `site/`, `plugin/`, `security/`, `server/`, `chain/`, `outbox.py`, `agent.py`, `scheduling.py`, `commands.py`, `system.py`, `network.py`, `notification.py`, `mediaserver.py`, `rss.py`, `rules.py`) |
 | `app/chain/` | Shared workflow orchestrators (`subscribe/`, `download/`, `transfer/`, `search/`, `media/` same-named packages plus focused chains and `_recognition.py`, `_messaging.py`, `_interaction.py` mixins) |
 | `app/modules/` | Pluggable downloaders, media servers, metadata sources, indexers, notifications and `filemanager` storages (shared boilerplate templates live in `app/modules/_base/`) |
 | `app/adapters/` | Technical I/O boundaries — `cache/backends.py` (Redis/file), `network/` (HTTP, browser, WebPush), `web/` (dynamic plugin route registry, correlation, priority, security and monitoring middleware/endpoints), `observability/` (telemetry exporters), `system/` (plugin package/dependency/health managers, resource installer, `rust.py` `moviepilot_rust` bridge, `code/`, display, timeout-guarded `fsproxy.py`) and `external/` (market transport, WeChat crypto and vendor clients) |
@@ -176,9 +176,9 @@ Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/wo
   `SiteStatistic`, `SiteUserData`) and `oper/agenttask.py` (`AgentTaskRun`)
   consolidations. Every schema change requires an Alembic revision under
   `database/versions/`.
-- Canonical Application, Chain, Agent, API, Workflow and Startup code accesses
+- Canonical Application, Chain, Agent, API and Startup code accesses
   persistence through Application-owned `Protocol` ports (`site/contract.py`,
-  `subscription/contract.py`, `history/`, `security/user.py`, `workflow.py`,
+  `subscription/contract.py`, `history/`, `security/user.py`,
   `download/failures.py`), never importing ORM models or `Oper` classes directly.
   DB adapters project ORM rows into deeply frozen snapshots before closing short
   `AsyncSession`/UoW scopes, and Session-reusing repositories stage within a
@@ -274,7 +274,6 @@ policy).
 | `chain -> agent implementation` | Forbidden — chains use `app/application/agent.py` (providers registered in `app/startup/initializers/agent.py`) |
 | `agent.tools -> api / scheduler / command` | Forbidden — tools use `app/application/plugin/routes.py`, `plugin/folders.py`, `scheduling.py` and `commands.py` |
 | `api -> factory` | Forbidden — route registration is injected into `app/application/plugin/routes.py` by startup |
-| `api / chain -> app.workflow` | Forbidden — consumers use `app/application/workflow.py` |
 | `application -> domain / runtime contract` | Allowed |
 | `application -> DB / Oper / concrete adapter` | Forbidden — define a `Protocol` in Application and inject via startup |
 | `db.adapters -> application persistence Protocol / db.oper / UoW` | Allowed (dependency inversion) |
@@ -289,7 +288,7 @@ policy).
 
 Event producer and consumer facts are collected solely by
 `scripts/architecture/event_facts.py` on proven `EventManager` receivers
-(ignoring `app/plugins/**`). Consumer admission is governed separately — every current consumer fingerprint, owner, classification and concrete reason must match `tests/fixtures/architecture/runtime-contract-policy.json` (`--write-host` never modifies policy, and only configuration-driven workflow registration is permitted as a dynamic consumer). Event validation diagnostics log model names and error counts without raw credential-bearing payloads, and SDK `snapshot()` deep-copies typed models so mutations cannot leak back into live events.
+(ignoring `app/plugins/**`). Consumer admission is governed separately — every current consumer fingerprint, owner, classification and concrete reason must match `tests/fixtures/architecture/runtime-contract-policy.json` (`--write-host` never modifies policy, and the host currently has no dynamic consumer; any new dynamic registration needs an explicitly reviewed exception). Event validation diagnostics log model names and error counts without raw credential-bearing payloads, and SDK `snapshot()` deep-copies typed models so mutations cannot leak back into live events.
 
 ## Key File Locations
 

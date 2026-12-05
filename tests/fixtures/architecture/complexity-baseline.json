@@ -60,7 +60,6 @@
       "app/chain/transfer/settlement.py:TransferSettlementOwner._TransferChain__default_callback": 18,
       "app/chain/transfer/workflow.py:TransferWorkflowOwner._build_transfer_tasks": 31,
       "app/chain/transfer/workflow.py:TransferWorkflowOwner._execute_transfer_tasks": 18,
-      "app/chain/workflow.py:WorkflowExecutor.evaluate_target_state": 16,
       "app/domain/meta/metaanime.py:MetaAnime.__init__": 42,
       "app/domain/meta/metaanime.py:MetaAnime.__prepare_title": 16,
       "app/domain/meta/metabase.py:MetaBase.init_subtitle": 41,
@@ -99,10 +98,7 @@
       "app/runtime/extensions/plugin/runtime.py:build_plugin_runtime": 19,
       "app/runtime/tasks.py:TaskRegistry.submit_threadsafe": 25,
       "app/scheduler/bridge.py:SchedulerBridgeOwner._submit_cross_thread": 16,
-      "app/scheduler/execution.py:SchedulerExecutionOwner.start": 21,
-      "app/workflow/__init__.py:WorkflowManager._check_complex_condition": 16,
-      "app/workflow/actions/fetch_torrents.py:FetchTorrentsAction.execute": 16,
-      "app/workflow/actions/transfer_file.py:TransferFileAction.execute": 19
+      "app/scheduler/execution.py:SchedulerExecutionOwner.start": 21
     },
     "PLR1702": {
       "app/adapters/network/http.py:AsyncRequestUtils.get_stream": 6,
@@ -129,8 +125,7 @@
       "app/modules/zspace/zspace.py:ZSpace.get_items": 6,
       "app/modules/zspace/zspace.py:ZSpace.get_movies": 6,
       "app/modules/zspace/zspace.py:ZSpace.get_user": 6,
-      "app/scheduler/reconcile.py:SchedulerReconcileOwner.remove_plugin_job": 6,
-      "app/workflow/actions/add_download.py:AddDownloadAction.execute": 7
+      "app/scheduler/reconcile.py:SchedulerReconcileOwner.remove_plugin_job": 6
     }
   },
   "schema_version": 3,

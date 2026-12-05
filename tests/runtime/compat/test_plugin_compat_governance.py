@@ -124,12 +124,6 @@ def _matches_filename_contract(path: Path, rule: dict[str, str]) -> bool:
                 if isinstance(value, ast.Constant) and value.value == expected_name:
                     return True
         return False
-    if kind == "workflow_action_contract":
-        return any(
-            name.endswith("Action")
-            and _camel_to_snake(name.removesuffix("Action")) == path.stem
-            for name in class_names
-        )
     if kind == "indexer_parser_contract":
         if any(
             name.endswith("SiteUserInfo")

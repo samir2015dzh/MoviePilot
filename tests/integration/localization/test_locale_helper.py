@@ -459,10 +459,6 @@ def test_scheduler_progress_patterns_translate_dynamic_texts():
         LocaleHelper.translate_text("同步媒体服务器 执行失败", locale="zh-TW")
         == "同步媒體伺服器 執行失敗"
     )
-    assert (
-        LocaleHelper.translate_text("工作流动作（1/3）动作A 执行完成", locale="en-US")
-        == "Workflow action (1/3) 动作A completed"
-    )
 
 
 def test_scheduler_progress_texts_have_english_translations():
@@ -477,7 +473,6 @@ def test_scheduler_progress_texts_have_english_translations():
         Path("app/chain/site.py"),
         *sorted(Path("app/chain/transfer").glob("*.py")),
         *sorted(Path("app/chain/subscribe").glob("*.py")),
-        Path("app/chain/workflow.py"),
     ]
     for path in progress_paths:
         tree = ast.parse(path.read_text())

@@ -76,8 +76,6 @@ from app.schemas.plugin import PluginRatingMap as _SchemaPluginRatingMap
 from app.schemas.plugin import PluginRatingRequest as _SchemaPluginRatingRequest
 from app.schemas.plugin import PluginReleaseData as _SchemaPluginReleaseData
 from app.schemas.plugin import PluginRemoteInfo as _SchemaPluginRemoteInfo
-from app.schemas.plugin import PluginRuntimeActionCapability as _SchemaPluginRuntimeActionCapability
-from app.schemas.plugin import PluginRuntimeActionGroup as _SchemaPluginRuntimeActionGroup
 from app.schemas.plugin import PluginRuntimeCapabilities as _SchemaPluginRuntimeCapabilities
 from app.schemas.plugin import PluginRuntimeCommandCapability as _SchemaPluginRuntimeCommandCapability
 from app.schemas.plugin import PluginRuntimeServiceCapability as _SchemaPluginRuntimeServiceCapability
@@ -929,7 +927,7 @@ async def plugin_capabilities(
     _: ApiPrincipal = Depends(get_current_active_superuser_async),
 ) -> _SchemaResponse[Any]:
     """
-    查询运行中插件注册的安全命令、动作和定时服务元数据。
+    查询运行中插件注册的安全命令和定时服务元数据。
     """
     manager = get_plugin_manager()
     commands = [
@@ -941,26 +939,6 @@ async def plugin_capabilities(
         for command in (manager.get_plugin_commands(pid=plugin_id) or [])
         if isinstance(command, dict) and command.get("cmd")
     ]
-    action_groups = []
-    for group in manager.get_plugin_actions(pid=plugin_id) or []:
-        if not isinstance(group, dict):
-            continue
-        actions = [
-            _SchemaPluginRuntimeActionCapability(
-                id=str(item["id"]),
-                name=str(item["name"]) if item.get("name") else None,
-            )
-            for item in (group.get("actions") or [])
-            if isinstance(item, dict) and item.get("id")
-        ]
-        if actions:
-            action_groups.append(
-                _SchemaPluginRuntimeActionGroup(
-                    plugin_id=str(group["plugin_id"]) if group.get("plugin_id") else None,
-                    plugin_name=str(group["plugin_name"]) if group.get("plugin_name") else None,
-                    actions=actions,
-                )
-            )
     services = [
         _SchemaPluginRuntimeServiceCapability(
             id=str(service["id"]),
@@ -974,7 +952,6 @@ async def plugin_capabilities(
         success=True,
         data=_SchemaPluginRuntimeCapabilities(
             commands=commands,
-            actions=action_groups,
             services=services,
         ),
     )

@@ -63,7 +63,7 @@ def test_projection_preserves_commands_and_api_adaptation() -> None:
 
 def test_projection_filters_disabled_stateful_hooks_but_keeps_api_contract() -> None:
     """
-    禁用插件不暴露命令/服务/模块/动作，API 保持历史上的独立注册语义。
+    禁用插件不暴露命令/服务/模块，API 保持历史上的独立注册语义。
     """
     plugin = _Plugin(
         enabled=False,
@@ -71,25 +71,22 @@ def test_projection_filters_disabled_stateful_hooks_but_keeps_api_contract() -> 
         get_api=lambda: [{"path": "/items"}],
         get_service=lambda: [{"id": "job"}],
         get_module=lambda: {"recognize": object()},
-        get_actions=lambda: [{"id": "action"}],
     )
     projection = PluginProjection({"Demo": plugin})
 
     assert projection.commands() == []
     assert projection.services() == []
     assert projection.modules() == {}
-    assert projection.actions() == []
     assert projection.apis() == [{"path": "/Demo/items"}]
 
 
-def test_projection_preserves_services_modules_actions_and_pid_filter():
+def test_projection_preserves_services_modules_and_pid_filter():
     """
     指定 pid 时只投影目标插件，并保持各 hook 的原始结构。
     """
     demo = _Plugin(
         get_service=lambda: [{"id": "job"}],
         get_module=lambda: {"recognize": "handler"},
-        get_actions=lambda: [{"id": "action"}],
     )
     other = _Plugin(get_service=lambda: [{"id": "other"}])
     projection = PluginProjection({"Demo": demo, "Other": other})
@@ -98,11 +95,30 @@ def test_projection_preserves_services_modules_actions_and_pid_filter():
     assert projection.modules("Demo") == {
         ("Demo", "测试插件"): {"recognize": "handler"}
     }
-    assert projection.actions("Demo") == [{
-        "plugin_id": "Demo",
-        "plugin_name": "测试插件",
-        "actions": [{"id": "action"}],
-    }]
+
+
+def test_projection_never_calls_retired_workflow_action_hook():
+    """
+    旧插件仍声明已删除的工作流动作 hook 时照常投影其他能力，该 hook 永远不会被调用。
+    """
+    def retired_actions():
+        """
+        工作流功能删除后宿主不得再调用的旧动作 hook。
+        """
+        raise AssertionError("get_actions 不应被调用")
+
+    plugin = _Plugin(
+        get_command=lambda: [{"cmd": "/demo"}],
+        get_service=lambda: [{"id": "job"}],
+        get_module=lambda: {"recognize": "handler"},
+        get_actions=retired_actions,
+    )
+    projection = PluginProjection({"Demo": plugin})
+
+    assert projection.commands() == [{"cmd": "/demo", "pid": "Demo"}]
+    assert projection.services("Demo") == [{"id": "job"}]
+    assert projection.modules() == {("Demo", "测试插件"): {"recognize": "handler"}}
+    assert not hasattr(projection, "actions")
 
 
 def test_projection_modules_skips_none_and_non_mapping_declarations():

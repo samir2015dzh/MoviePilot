@@ -260,7 +260,7 @@ CloudDrive 的移动后改名失败，验证重新取得租约后仅补改名、
 从订阅计划一直传到下载器文件选择；目标集数不匹配或优先级未确认时不启动任务，不能写成功历史。
 启动结果未知时尝试确认暂停；无法确认则明确要求检查下载器，不能宣称任务已停止。
 已有下载任务只按原始种子 info 字节或磁力中的 v1/v2 哈希确认，名称与大小相同不能接管任务。
-同一 hash 已有任务时按 `app/domain/torrent.py` 的 `decide_existing_task` 核验能否受理：自动流程（订阅、工作流、
+同一 hash 已有任务时按 `app/domain/torrent.py` 的 `decide_existing_task` 核验能否受理：自动流程（订阅、
 插件）只把目标中尚未选中的文件设为下载，从不暂停、取消选择或删除；已暂停且目标未下完的任务拒绝，由订阅换种子；
 MP 曾确认选中（下载历史 note 中的 `confirmed_selection`）、现在被取消的目标主文件按“被别人取消”拒绝。用户手动指定
 种子（`download_single(user_specified=True)`）时重新选中被取消的目标，先追加再恢复暂停的任务。追加、恢复、移除
@@ -398,9 +398,6 @@ HTML `Request frequency limit, please try in N seconds` 按 N 秒冷却整个站
 
 ## 自隔离：用了什么，就还原什么
 
-`tests/integration/workflow/test_workflow_safety.py` 使用真实工作流 manager、执行器和节点线程模拟同 ID 重跑、
-终态事务阻塞与失败，确保准入之前没有 reset/start，真实结束和最终落盘之前不释放 owner。
-虚拟时钟验证普通同步动作超时、循环等待截止与协作取消；单节点无边图可执行，坏 DAG 保存和运行均拒绝。
 `tests/integration/security/test_security_user_boundaries.py` 覆盖管理权限、已有/未落库会话隔离、用户名回收、
 旧记录恢复、缓存授权以及管理员续聊保留原归属和实际执行人。
 图片代理测试通过真实组合根 HTTP Adapter 和 MockTransport 验证跳转在请求前拒绝，

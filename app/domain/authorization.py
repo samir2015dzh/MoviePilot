@@ -96,7 +96,7 @@ WEB_PERMISSION_CATEGORIES = ("search", "subscribe", "manage")
 WEB_PERMISSION_CATEGORY_LABELS = {
     "search": "资源搜索与媒体资料",
     "subscribe": "订阅管理",
-    "manage": "系统管理（站点/下载/历史/文件/工作流等受托管理项）",
+    "manage": "系统管理（站点/下载/历史/文件等受托管理项）",
 }
 
 # 网页功能级权限键的中文名称，与前端权限配置保持一致。
@@ -106,7 +106,6 @@ WEB_PERMISSION_FEATURE_LABELS = {
     "subscribe.tv": "电视剧订阅",
     "subscribe.calendar": "订阅日历",
     "subscribe.share": "订阅分享",
-    "manage.workflow": "工作流",
     "manage.downloading": "正在下载",
     "manage.history": "历史记录",
     "manage.filemanager": "文件管理",
@@ -252,23 +251,6 @@ WEB_OPERATION_REQUIREMENTS: dict[str, tuple[WebPermissionRequirement, ...]] = {
     "storage.delete": (("manage", "manage.filemanager"),),
     "transfer.file": (("manage", "manage.filemanager"),),
     "media.scrape": (("manage", "manage.filemanager"),),
-    # 受托管理：工作流
-    "workflow.list": (("manage", "manage.workflow"),),
-    "workflow.run": (("manage", "manage.workflow"),),
-    "workflow.create": (("manage", "manage.workflow"),),
-    "workflow.get": (("manage", "manage.workflow"),),
-    "workflow.update": (("manage", "manage.workflow"),),
-    "workflow.delete": (("manage", "manage.workflow"),),
-    "workflow.actions": (("manage", "manage.workflow"),),
-    "workflow.event_types": (("manage", "manage.workflow"),),
-    "workflow.plugin.actions": (("manage", "manage.workflow"),),
-    "workflow.start": (("manage", "manage.workflow"),),
-    "workflow.pause": (("manage", "manage.workflow"),),
-    "workflow.reset": (("manage", "manage.workflow"),),
-    "workflow.shares": (("manage", "manage.workflow"),),
-    "workflow.share": (("manage", "manage.workflow"),),
-    "workflow.share.delete": (("manage", "manage.workflow"),),
-    "workflow.fork": (("manage", "manage.workflow"),),
 }
 
 

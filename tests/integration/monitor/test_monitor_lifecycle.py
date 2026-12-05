@@ -11,6 +11,8 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.interval import IntervalTrigger
 
 from app.application.storage import StorageHelper, StorageModuleCallPolicy, normalize_storage_configurations
 from app.foundation.singleton import SingletonClass
@@ -463,3 +465,18 @@ async def test_constructor_failure_publishes_started_watcher_to_cleanup(
 
     assert await stop_monitor(timeout=1) is True
     assert watchers[0].is_alive() is False
+
+
+def test_monitor_interval_change_uses_real_scheduler(monkeypatch):
+    """
+    文件数增长后真实 APScheduler 的下轮触发间隔随之调整。
+    """
+    monitor = Monitor.__new__(Monitor)
+    monitor._scheduler = BackgroundScheduler()
+    monitor._scheduler.add_job(lambda: None, IntervalTrigger(minutes=1), id="monitor_remote")
+    monitor._poller = SimpleNamespace(poll=lambda **_kwargs: 1001)
+    monkeypatch.setattr(monitor, "_Monitor__accepting_work", lambda: True)
+    monitor.polling_observer("remote", [Path("/library")])
+    assert monitor._scheduler.get_job("monitor_remote").trigger.interval.total_seconds() == (
+        SnapshotStore.adjust_interval(1001) * 60
+    )

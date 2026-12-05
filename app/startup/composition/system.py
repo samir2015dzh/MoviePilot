@@ -289,13 +289,12 @@ class _ServerInfoAdapter(ServerInfoPort):
 
     async def user_global(self) -> dict[str, Any]:
         """
-        合并用户 UUID、两项共享管理权限与社区勋章有效开关。
+        合并用户 UUID、订阅共享管理权限与社区勋章有效开关。
         """
         is_admin = await MoviePilotServerHelper.async_is_admin_user()
         return {
             "USER_UNIQUE_ID": MoviePilotServerHelper.get_user_uuid(),
             "SUBSCRIBE_SHARE_MANAGE": is_admin,
-            "WORKFLOW_SHARE_MANAGE": is_admin,
             "COMMUNITY_MEDALS_ENABLED": self.community.enabled if self.community else False,
             "COMMUNITY_MEDALS_REFRESHING": self.community.refreshing if self.community else False,
         }

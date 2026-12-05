@@ -139,16 +139,6 @@
       "mode": "public_facade",
       "path": "app/testing/__init__.py",
       "reason": "测试支持包保留 stub_modules 的便捷公开入口，不参与生产运行时。"
-    },
-    {
-      "mode": "implementation",
-      "path": "app/workflow/__init__.py",
-      "reason": "WorkflowManager 是历史工作流发现与执行 owner，拆分需保持运行时身份。"
-    },
-    {
-      "mode": "implementation",
-      "path": "app/workflow/actions/__init__.py",
-      "reason": "BaseAction 与 ActionChain 定义按动作文件名发现的工作流扩展合同。"
     }
   ],
   "reviewed_multiword_files": [
@@ -218,11 +208,6 @@
       "kind": "indexer_parser_contract",
       "reason": "索引解析器文件名由 SiteUserInfo 类名和站点 schema 发现合同共同确定。",
       "root": "app/modules/indexer/parser"
-    },
-    {
-      "kind": "workflow_action_contract",
-      "reason": "工作流动作文件名是持久化动作类型的稳定发现标识，必须与 Action 类名逐项一致。",
-      "root": "app/workflow/actions"
     }
   ]
 }

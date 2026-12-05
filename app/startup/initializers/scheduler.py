@@ -17,7 +17,6 @@ from app.chain.mediaserver import MediaServerChain
 from app.chain.site import SiteChain
 from app.chain.subscribe.facade import SubscribeChain
 from app.chain.transfer.facade import TransferChain
-from app.chain.workflow import WorkflowChain
 from app.runtime.execution import run_in_threadpool_to_completion
 from app.scheduler.chain import SchedulerChain
 from app.scheduler.facade import Scheduler
@@ -66,7 +65,6 @@ def configure_scheduler_services() -> None:
     mediaserver_chain = MediaServerChain()
     subscribe_chain = SubscribeChain()
     transfer_chain = TransferChain()
-    workflow_chain = WorkflowChain()
     Scheduler().configure_services(
         SchedulerServices(
             sync_cookies=site_chain.sync_cookies,
@@ -84,8 +82,6 @@ def configure_scheduler_services() -> None:
             clear_wallpaper_cache=WallpaperHelper().clear_cache,
             refresh_site_data=site_chain.refresh_userdatas,
             cache_subscribe_calendar=subscribe_chain.cache_calendar,
-            list_workflows=workflow_chain.get_timer_workflows,
-            process_workflow=workflow_chain.process,
             put_message=scheduler_chain.messagehelper.put,
             post_message=scheduler_chain.post_message,
         )

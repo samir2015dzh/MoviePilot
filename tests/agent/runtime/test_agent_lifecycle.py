@@ -236,7 +236,6 @@ async def test_agent_initialization_failure_does_not_stop_module_startup(
 
     try:
         runtime = await modules_initializer.init_modules()
-        assert runtime.workflow.system_config() is (modules_initializer.get_configured_system_config())
         query_page = await query_sdk.async_list_subscriptions({"ids": [-1]})
         assert query_page.items == []
         assert query_page.total == 0

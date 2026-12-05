@@ -392,22 +392,13 @@ def configure_plugin_system_services():
         existing_provider=PluginManager.get_existing_instance,
     )
     configure_module_runtime(lambda: ModuleManager())
-    from app.application.site.health import SiteHealthService, configure_site_health_service
-    from app.application.site.query import SiteQueryService, configure_site_query_service
-    from app.application.workflow import (
-        WorkflowQueryService,
-        configure_workflow_execution,
-        configure_workflow_query,
-        configure_workflow_runtime,
-    )
-    from app.workflow import WorkflowManager
-
-    configure_workflow_runtime(lambda: WorkflowManager())
     from app.application.agent import AgentDataContext
     from app.application.agenttask import (
         AgentTaskExecutionService,
         configure_agent_task_execution,
     )
+    from app.application.site.health import SiteHealthService, configure_site_health_service
+    from app.application.site.query import SiteQueryService, configure_site_query_service
     from app.db.adapters.agent import (
         SessionAgentTaskRepository,
         TransactionalAgentTaskRepository,
@@ -431,10 +422,6 @@ def configure_plugin_system_services():
         SqlAlchemyUserRepository,
         TransactionalUserRepository,
     )
-    from app.db.adapters.workflow import (
-        TransactionalWorkflowExecutionService,
-        TransactionalWorkflowQueryRepository,
-    )
     from app.db.oper.agentchat import AgentChatOper
     from app.db.oper.downloadhistory import DownloadHistoryOper
     from app.db.oper.mediaserver import MediaServerOper
@@ -444,7 +431,6 @@ def configure_plugin_system_services():
     from app.db.oper.subscribe import SubscribeOper
     from app.db.oper.subscribehistory import SubscribeHistoryOper
     from app.db.oper.transferhistory import TransferHistoryOper
-    from app.db.oper.workflow import WorkflowOper
 
     def create_sync_session() -> Session:
         """
@@ -463,9 +449,6 @@ def configure_plugin_system_services():
         async_=transaction_runner.async_,
     )
 
-    workflow_execution = TransactionalWorkflowExecutionService(SessionFactory)
-    configure_workflow_execution(workflow_execution)
-
     configure_api_data_ports(
         sync_session=get_db,
         async_session=get_async_db,
@@ -479,7 +462,6 @@ def configure_plugin_system_services():
             "subscribe_history": SubscribeHistoryOper,
             "transfer_history": TransferHistoryOper,
             "user": SqlAlchemyUserRepository,
-            "workflow": WorkflowOper,
         },
         standalone={
             "passkey": PassKeyOper,
@@ -582,14 +564,6 @@ def configure_plugin_system_services():
     init_chain_network_ports()
     configure_site_query_service(SiteQueryService(repository=site_repository()))
     configure_site_health_service(SiteHealthService(repository=site_repository()))
-    configure_workflow_query(
-        WorkflowQueryService(
-            repository=TransactionalWorkflowQueryRepository(
-                sync_session=SessionFactory,
-                async_session=async_session_scope,
-            )
-        )
-    )
     from app.db.adapters.subscription import (
         TransactionalSubscriptionHistoryRepository,
     )

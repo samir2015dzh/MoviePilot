@@ -62,16 +62,13 @@ if TYPE_CHECKING:
         get_progress: Callable[..., Any]
         init_agent_task_jobs: Callable[..., None]
         init_plugin_jobs: Callable[..., None]
-        init_workflow_jobs: Callable[..., None]
         list: Callable[..., Any]
         remove_agent_task_job: Callable[..., None]
         remove_plugin_job: Callable[..., None]
-        remove_workflow_job: Callable[..., None]
         start: Callable[..., bool]
         stop: Callable[..., None]
         update_agent_task_job: Callable[..., Any]
         update_plugin_job: Callable[..., None]
-        update_workflow_job: Callable[..., None]
         user_auth: Callable[..., Any]
 
     class _SchedulerOwnerBase(_SchedulerOwnerHost):

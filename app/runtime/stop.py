@@ -10,7 +10,7 @@ from typing import Protocol
 
 class StopState(Protocol):
     """
-    向运行时消费者暴露系统、工作流和整理任务的停止状态。
+    向运行时消费者暴露系统和整理任务的停止状态。
     """
 
     @property
@@ -25,31 +25,6 @@ class StopState(Protocol):
     def stop_system(self) -> None:
         """
         发布不可逆的当前进程停止信号。
-        """
-        ...
-
-    def stop_workflow(self, workflow_id: int) -> None:
-        """
-        请求停止指定工作流。
-
-        :param workflow_id: 需要查询或设置停止状态的工作流标识
-        """
-        ...
-
-    def resume_workflow(self, workflow_id: int) -> None:
-        """
-        清除指定工作流的停止请求。
-
-        :param workflow_id: 需要查询或设置停止状态的工作流标识
-        """
-        ...
-
-    def is_workflow_stopped(self, workflow_id: int) -> bool:
-        """
-        返回系统或指定工作流是否已经停止。
-
-        :param workflow_id: 需要查询或设置停止状态的工作流标识
-        :return: 系统停止或该工作流存在停止请求时返回 True
         """
         ...
 
@@ -78,7 +53,6 @@ class ProcessStopState:
 
     def __init__(self) -> None:
         self._system_event = threading.Event()
-        self._workflow_ids: set[int] = set()
         self._transfer_paths: set[str] = set()
         self._lock = threading.Lock()
 
@@ -108,29 +82,6 @@ class ProcessStopState:
         """
         self._system_event.set()
 
-    def stop_workflow(self, workflow_id: int) -> None:
-        """
-        请求停止指定工作流。
-        """
-        with self._lock:
-            self._workflow_ids.add(workflow_id)
-
-    def resume_workflow(self, workflow_id: int) -> None:
-        """
-        清除指定工作流的停止请求。
-        """
-        with self._lock:
-            self._workflow_ids.discard(workflow_id)
-
-    def is_workflow_stopped(self, workflow_id: int) -> bool:
-        """
-        返回系统或指定工作流是否已经停止。
-        """
-        if self.is_system_stopped:
-            return True
-        with self._lock:
-            return workflow_id in self._workflow_ids
-
     def stop_transfer(self, path: str) -> None:
         """
         登记指定源路径的一次性整理停止请求。
@@ -149,13 +100,6 @@ class ProcessStopState:
                 return False
             self._transfer_paths.remove(path)
             return True
-
-    def workflow_stop_ids(self) -> list[int]:
-        """
-        返回旧诊断入口需要的工作流停止快照。
-        """
-        with self._lock:
-            return list(self._workflow_ids)
 
     def transfer_stop_paths(self) -> list[str]:
         """

@@ -296,7 +296,6 @@ _BLOCKING_BUCKET_LIMITS = {
     "storage": 4,
     "subscribe": 2,
     "web": 2,
-    "workflow": 2,
 }
 _blocking_semaphores = {
     bucket: asyncio.Semaphore(limit)

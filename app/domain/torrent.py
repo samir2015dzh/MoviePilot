@@ -481,7 +481,7 @@ def _decide_pending_task(
     """
     目标仍有未下载完成的文件时，按任务运行状态决定能否受理。
 
-    自动流程（订阅、工作流、插件）从不替别人恢复任务，也不往暂停的任务里追加：
+    自动流程（订阅、插件）从不替别人恢复任务，也不往暂停的任务里追加：
     - 运行中：追加后自然开始下载，受理；
     - 已暂停：不论是谁暂停的（MP 里的用户、插件、下载器界面、分享率规则），都不恢复、不改动，拒绝；
       订阅当轮改用其他资源；下一轮仍会重新读取实时状态，暂停方恢复任务后就能接着使用；
@@ -825,7 +825,7 @@ def normalize_filter_pattern(field: str, pattern: Optional[str]) -> Optional[str
     已展开表达式或用户自定义正则保持原样返回，不改变显式正则语义。
 
     :param field: 过滤条件字段名，支持 quality、resolution、effect
-    :param pattern: 订阅、默认规则或工作流传入的匹配表达式
+    :param pattern: 订阅或默认规则传入的匹配表达式
     :return: 规范化后的正则表达式；输入为空或非字符串时原样返回
     """
     if not isinstance(pattern, str) or not pattern:

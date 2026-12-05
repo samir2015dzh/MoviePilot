@@ -12,7 +12,7 @@
 | `adapters/<能力>/`、`modules/<提供方>/` | 外部协议、具体 I/O 和提供方模块 |
 | `runtime/<能力>/`、`startup/<能力>/` | 进程资源、配置、事件、并发及启停组合 |
 | `db/<能力>/` | 事务、会话、查询适配及数据库迁移 |
-| `chain/<能力>/`、`scheduler/<能力>/`、`workflow/<能力>/` | 相应源码 owner 的行为 |
+| `chain/<能力>/`、`scheduler/<能力>/` | 相应源码 owner 的行为 |
 | `integration/<业务域>/` | 下载、整理、订阅、插件等跨 owner 不变量 |
 | `contracts/architecture/` | 依赖、事件、类型和质量门禁 |
 | `contracts/compatibility/`、`contracts/documentation/` | SDK、旧导入及稳定架构文档契约 |

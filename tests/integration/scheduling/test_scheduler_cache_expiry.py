@@ -145,7 +145,6 @@ def test_clear_cache_is_manual_only(monkeypatch, mode):
         lambda **kwargs: executor_groups.update(kwargs["executors"]) or background_scheduler,
     )
     monkeypatch.setattr(Scheduler, "stop", lambda self: None)
-    monkeypatch.setattr(Scheduler, "init_workflow_jobs", lambda self: None)
     monkeypatch.setattr(Scheduler, "init_agent_task_jobs", lambda self: None)
     monkeypatch.setattr(Scheduler, "init_plugin_jobs", lambda self: None)
     monkeypatch.setattr(

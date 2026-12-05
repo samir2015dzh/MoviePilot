@@ -110,7 +110,6 @@ def _patch_lifespan(monkeypatch, *, failing_step: str | None = None) -> dict:
         "init_monitor",
         "replay_pending_transfers",
         "init_command",
-        "init_workflow",
         "initialize_community_medals",
         "start_browser_session_reaper",
     ):
@@ -190,7 +189,6 @@ def _patch_lifespan(monkeypatch, *, failing_step: str | None = None) -> dict:
     shutdown_steps = {
         "backup_plugins": system_chain.backup_plugins,
         "stop_plugin_monitor": MagicMock(return_value=True),
-        "stop_workflow": MagicMock(),
         "stop_monitor": MagicMock(),
         "stop_scheduler": MagicMock(),
         "stop_agent": AsyncMock(return_value=True),
@@ -206,7 +204,6 @@ def _patch_lifespan(monkeypatch, *, failing_step: str | None = None) -> dict:
         "logger": logger_shutdown,
     }
     for name in (
-        "stop_workflow",
         "stop_monitor",
         "stop_scheduler",
         "stop_plugin_monitor",
@@ -303,7 +300,6 @@ def test_lifespan_normal_mode_starts_full_runtime(monkeypatch):
         "init_monitor",
         "replay_pending_transfers",
         "init_command",
-        "init_workflow",
     ):
         getattr(lifecycle, name).assert_called_once_with()
     for step in shutdown_steps.values():
@@ -556,7 +552,6 @@ _ORDERED_SHUTDOWN_STEPS = (
     "stop_scheduler",
     "stop_plugin_monitor",
     "backup_plugins",
-    "stop_workflow",
     "stop_monitor",
     "stop_agent",
     "stop_transfer",
@@ -602,7 +597,6 @@ def test_scheduler_shutdown_callback_is_awaited_on_lifecycle_loop(monkeypatch) -
     "failing_step",
     (
         "stop_plugin_monitor",
-        "stop_workflow",
         "stop_monitor",
         "stop_scheduler",
         "stop_agent",
@@ -820,12 +814,10 @@ def test_lifespan_safe_mode_skips_optional_runtime(monkeypatch):
         "init_monitor",
         "replay_pending_transfers",
         "init_command",
-        "init_workflow",
     ):
         getattr(lifecycle, name).assert_not_called()
     for name in (
         "backup_plugins",
-        "stop_workflow",
         "stop_monitor",
         "stop_scheduler",
         "stop_plugin_monitor",
@@ -920,7 +912,6 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
         "监控器",
         "待处理整理回放",
         "命令服务",
-        "工作流",
         "插件同步与启动收尾",
     ]
     assert normal_stop == [
@@ -929,7 +920,6 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
         "后台任务登记器",
         "插件变更监控",
         "插件备份",
-        "工作流",
         "命令服务",
         "监控器",
         "AI智能体会话",
@@ -1001,7 +991,6 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
     } == {
         "插件变更监控",
         "后台任务登记器",
-        "工作流",
         "监控器",
         "定时器",
         "AI智能体会话",
@@ -1021,7 +1010,6 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
         not in {
             "插件变更监控",
             "后台任务登记器",
-            "工作流",
             "监控器",
             "定时器",
             "AI智能体会话",
@@ -1299,7 +1287,6 @@ def test_lifespan_cleans_started_owners_after_late_startup_failure(monkeypatch):
         "close_http",
     ):
         _assert_completed_once(shutdown_steps[name])
-    shutdown_steps["stop_workflow"].assert_not_called()
     _assert_completed_once(shutdown_steps["message"])
     _assert_completed_once(shutdown_steps["logger"])
     assert isinstance(app.state.task_registry, lifecycle.TaskRegistry)
@@ -1344,7 +1331,6 @@ def test_startup_failure_cleanup_honors_transfer_fail_fast(monkeypatch):
         "close_http",
     ):
         shutdown_steps[name].assert_not_called()
-    shutdown_steps["stop_workflow"].assert_not_called()
 
 
 def test_uvicorn_preserves_stop_requested_before_serve(monkeypatch):

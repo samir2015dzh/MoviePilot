@@ -3,6 +3,7 @@ SystemConfig 与 Subscription 跨表引用修改的真实事务测试。
 """
 
 import asyncio
+import threading
 from collections.abc import Mapping
 
 import pytest
@@ -419,3 +420,58 @@ def test_async_scope_serializes_writes_without_blocking_event_loop(db, monkeypat
         final_name,
         "keep",
     ]
+
+
+@pytest.mark.asyncio
+async def test_cancelled_reference_lock_waiter_releases_late_acquisition(monkeypatch):
+    """
+    被取消请求的工作线程迟到拿锁后仍应释放，后续请求可以继续修改。
+    """
+    lock = threading.Lock()
+    attempted = threading.Event()
+    acquired = threading.Event()
+
+    class ObservedLock:
+        """
+        用事件观察真实线程的锁获取，不访问数据库。
+        """
+
+        def acquire(self):
+            """
+            报告开始等待和成功获取，以固定取消时序。
+            """
+            attempted.set()
+            result = lock.acquire()
+            acquired.set()
+            return result
+
+        def release(self):
+            """
+            释放真实锁。
+            """
+            lock.release()
+
+    lock.acquire()
+    monkeypatch.setattr(subscription_composition, "_reference_mutation_lock", ObservedLock())
+
+    async def wait_for_scope():
+        """
+        只进入引用修改作用域，取消后不得实际创建数据库会话。
+        """
+        async with subscription_composition.async_rule_group_mutation_scope(lambda _values: None):
+            raise AssertionError("取消后不应进入事务")
+
+    task = asyncio.create_task(wait_for_scope())
+    assert await asyncio.to_thread(attempted.wait, 5)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    lock.release()
+    assert await asyncio.to_thread(acquired.wait, 5)
+    await asyncio.sleep(0)
+    available = await asyncio.to_thread(lock.acquire, True, 1)
+    if available:
+        lock.release()
+    else:
+        lock.release()
+    assert available

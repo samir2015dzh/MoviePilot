@@ -276,7 +276,7 @@ class TransferHistoryMonthlyStatistics:
 
 class TransferHistoryQueryPort(Protocol):
     """
-    宿主整理、历史、Agent 和工作流所需的类型化查询端口。
+    宿主整理、历史和 Agent 所需的类型化查询端口。
     """
 
     def get(self, history_id: int) -> Optional[TransferHistorySnapshot]:

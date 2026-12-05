@@ -64,7 +64,6 @@ SECTION_GROUPS = {
     "飞书通知配置": "feishu",
     "性能配置": "performance",
     "安全配置": "security",
-    "工作流配置": "workflow",
     "存储配置": "storage",
     "AI智能体配置": "ai_agent",
 }

@@ -1094,7 +1094,7 @@ class DownloadSubmissionOwner(_DownloadResourceOwner):
 
         :param user_specified: 用户明确指定了这个种子（Web 界面、接口、智能助手，或消息交互中选中了具体资源）。
             同一种子已在下载器中、本次目标文件之前被取消选择时，按用户这次的明确要求重新选中；
-            自动流程（订阅、工作流、插件）保持默认值 False，尊重之前的取消
+            自动流程（订阅、插件）保持默认值 False，尊重之前的取消
         """
         return self._execute_download_single(
             context=context,
@@ -1728,7 +1728,7 @@ class DownloadSubmissionOwner(_DownloadResourceOwner):
         按普通失败合同记录下载器明确拒绝并通知原调用渠道。
 
         已有任务的拒绝不会让订阅跳过候选，每一轮都交给下载器按实时状态重新判断（用户在下载器里恢复任务、
-        重新勾选文件后下一轮就能接着用）。自动流程（订阅、工作流、插件）在同一原因的通知静默期内重复遇到时
+        重新勾选文件后下一轮就能接着用）。自动流程（订阅、插件）在同一原因的通知静默期内重复遇到时
         只记日志，不再通知、不顺延记录，见 ``_existing_task_rejection_noted``；用户手动指定种子时每次都通知。
         当失败源于下载器实例缺失而非资源本身问题时，调用方传入 ``record_failure=False``，避免把正常种子
         写入资源级冷却台账，修正配置后即可立即重试。

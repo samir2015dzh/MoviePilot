@@ -858,7 +858,7 @@ class TransferSettlementOwner(_TransferOwnerBase):
         确认种子下载完成；查询失败或缺失时记录原因，不把未知状态当作完成。
         """
         try:
-            # Hash 已唯一定位任务；工作流自定义标签或调整 TORRENT_TAG 后的任务也要能回写。
+            # Hash 已唯一定位任务；插件自定义标签或调整 TORRENT_TAG 后的任务也要能回写。
             torrents = self.list_torrents(hashs=download_hash, downloader=downloader, include_all_tags=True)
             if not torrents:
                 logger.warning(

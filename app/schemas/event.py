@@ -264,14 +264,6 @@ class MessageActionEventData(ExtensibleEventData):
     payload: Any = Field(default=None, description="插件自定义交互数据")
 
 
-class WorkflowExecuteEventData(ExtensibleEventData):
-    """
-    请求执行指定工作流的事件载荷。
-    """
-
-    workflow_id: int = Field(description="工作流 ID")
-
-
 class NameRecognizeEventData(ExtensibleEventData):
     """
     影视名称辅助识别的输入和插件回写字段。

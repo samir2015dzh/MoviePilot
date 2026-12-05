@@ -70,7 +70,6 @@ _MODEL_EXPORTS = {
     "TransferPending": ("app.db.models.transferpending", "TransferPending"),
     "User": ("app.db.models.user", "User"),
     "UserConfig": ("app.db.models.userconfig", "UserConfig"),
-    "Workflow": ("app.db.models.workflow", "Workflow"),
     "WidgetRegistration": ("app.db.models.widget", "WidgetRegistration"),
 }
 

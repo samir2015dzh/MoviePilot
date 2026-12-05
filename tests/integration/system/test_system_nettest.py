@@ -202,7 +202,6 @@ class TestNettestSecurity:
                     return_value={
                         "USER_UNIQUE_ID": "user-id",
                         "SUBSCRIBE_SHARE_MANAGE": False,
-                        "WORKFLOW_SHARE_MANAGE": False,
                     }
                 )
             )

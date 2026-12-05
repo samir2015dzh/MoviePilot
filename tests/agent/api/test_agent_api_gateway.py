@@ -46,11 +46,11 @@ def test_api_operation_registry_matches_migration_batches() -> None:
     """
     API 操作注册表必须覆盖各迁移批次且每项具有固定路由。
     """
-    assert len(API_FIRST_BATCH_OPERATION_SPECS) == 52
+    assert len(API_FIRST_BATCH_OPERATION_SPECS) == 50
     assert len(API_PARITY_OPERATION_SPECS) == 17
     assert len(API_SYSTEM_OPERATION_SPECS) == 7
-    assert len(API_EXTENDED_OPERATION_SPECS) == 145
-    assert len(API_OPERATION_SPECS) == 221
+    assert len(API_EXTENDED_OPERATION_SPECS) == 131
+    assert len(API_OPERATION_SPECS) == 205
     assert {spec.operation_id for spec in API_OPERATION_SPECS} == set(API_OPERATION_ROUTES)
     assert {
         "download.list",
@@ -81,7 +81,6 @@ def test_api_operation_registry_matches_migration_batches() -> None:
         "subscription.get",
         "storage.rename",
         "transfer.manual_reviews",
-        "workflow.create",
         "torrent.cache.get",
         "database.backups.list",
         "system.module.list",
@@ -908,18 +907,3 @@ def test_mcp_field_guidance_rejects_unknown_undocumented_fields() -> None:
     """
     with pytest.raises(ValueError, match="undocumented_field"):
         _apply_field_descriptions({"properties": {"undocumented_field": {"type": "string"}}})
-
-
-def test_workflow_plugin_actions_preserves_optional_nullable_plugin_filter() -> None:
-    """
-    插件动作列表的筛选参数可省略或为 null，生成契约应与既有端点签名一致。
-    """
-    schema = MoviePilotApiTool(session_id="session", user_id="api_user").get_mcp_input_schema()
-    branch = next(
-        item for item in schema["oneOf"]
-        if item["properties"]["operation_id"]["const"] == "workflow.plugin.actions"
-    )
-    query = branch["properties"]["query"]
-    assert "query" not in branch["required"]
-    assert "plugin_id" not in query.get("required", [])
-    assert query["properties"]["plugin_id"]["anyOf"] == [{"type": "string"}, {"type": "null"}]

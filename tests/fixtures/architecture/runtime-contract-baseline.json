@@ -274,13 +274,6 @@
         "replacement": "app.db.oper.userconfig",
         "target": "app.db.oper.userconfig"
       },
-      "app.db.workflow_oper": {
-        "introduced": "v3.0.0",
-        "is_package": false,
-        "owner": "sdk",
-        "replacement": "app.application.workflow.WorkflowExecutionPort",
-        "target": "app.sdk._legacy.workflow"
-      },
       "app.domain.string": {
         "introduced": "v3.0.0",
         "is_package": false,
@@ -1012,11 +1005,6 @@
           "replacement": "app.application.history.TransferHistoryRepository",
           "target_module": "app.sdk._legacy.history",
           "target_name": "TransferHistoryOper"
-        },
-        "WorkflowOper": {
-          "replacement": "app.application.workflow.WorkflowExecutionPort",
-          "target_module": "app.sdk._legacy.workflow",
-          "target_name": "WorkflowOper"
         }
       },
       "app.domain.media": {
@@ -1326,13 +1314,6 @@
           "target_module": "app.runtime.log",
           "target_name": "log_settings"
         }
-      },
-      "app.workflow": {
-        "WorkFlowManager": {
-          "replacement": "app.workflow.WorkflowManager",
-          "target_module": "app.workflow",
-          "target_name": "WorkflowManager"
-        }
       }
     },
     "virtual_packages": [
@@ -1342,8 +1323,8 @@
     ]
   },
   "event_facts": {
-    "consumer_event_reference_count": 19,
-    "consumer_registration_count": 20,
+    "consumer_event_reference_count": 18,
+    "consumer_registration_count": 18,
     "consumers": [
       {
         "caller": "app.chain.download.facade",
@@ -1496,21 +1477,6 @@
         "registration_kind": "decorator"
       },
       {
-        "caller": "app.chain.workflow",
-        "dynamic": false,
-        "events": [
-          "EventType.WorkflowExecute"
-        ],
-        "fingerprint": "50704edda70674af0932e769ddda40d2c21d50b134155c975d675035d7c933cd",
-        "handler": "WorkflowChain.event_process",
-        "invalid": false,
-        "method": "register",
-        "priority": "<default>",
-        "qualname": "WorkflowChain",
-        "receiver_kind": "canonical_singleton",
-        "registration_kind": "decorator"
-      },
-      {
         "caller": "app.command",
         "dynamic": false,
         "events": [
@@ -1629,24 +1595,11 @@
         "qualname": "_initialize_modules",
         "receiver_kind": "constructed_manager",
         "registration_kind": "listener"
-      },
-      {
-        "caller": "app.workflow",
-        "dynamic": true,
-        "events": [],
-        "fingerprint": "b99f557080a8ddb6dc9d2870d02c4cabc4b265b0daac086369c3bf1d51073c09",
-        "handler": "self._handle_event",
-        "invalid": false,
-        "method": "add_event_listener",
-        "priority": "<default>",
-        "qualname": "WorkflowManager.register_workflow_event",
-        "receiver_kind": "canonical_singleton",
-        "registration_kind": "listener"
       }
     ],
-    "dynamic_consumer_count": 1,
+    "dynamic_consumer_count": 0,
     "dynamic_producer_count": 2,
-    "event_count": 50,
+    "event_count": 48,
     "event_index": {
       "ChainEventType.AgentLLMProvider": {
         "consumer_fingerprints": [],
@@ -1761,12 +1714,6 @@
         "consumer_fingerprints": [],
         "producer_fingerprints": [
           "53209a80725488f0e86383754ddf16eb5bab800f9608d28326053b752707e112"
-        ]
-      },
-      "ChainEventType.WorkflowExecution": {
-        "consumer_fingerprints": [],
-        "producer_fingerprints": [
-          "029922324998d90f5939d31b09151cc1b14ce123a1431670fc3dba2f640ddc7e"
         ]
       },
       "EventType.AgentTokensUsage": {
@@ -1984,21 +1931,13 @@
         "producer_fingerprints": [
           "b53d42b7fde526a86269d381e07fac1f5154ebc7c249e1bf0469131192366051"
         ]
-      },
-      "EventType.WorkflowExecute": {
-        "consumer_fingerprints": [
-          "50704edda70674af0932e769ddda40d2c21d50b134155c975d675035d7c933cd"
-        ],
-        "producer_fingerprints": [
-          "b92d348c57dac3ba348079b4e71d02a0c13933bbf14b7e81188b042c3c5e2db3"
-        ]
       }
     },
-    "fact_count": 91,
+    "fact_count": 87,
     "invalid_consumer_count": 0,
     "invalid_producer_count": 0,
-    "producer_call_count": 71,
-    "producer_event_reference_count": 69,
+    "producer_call_count": 69,
+    "producer_event_reference_count": 67,
     "producers": [
       {
         "caller": "app.agent.orchestrator",
@@ -2823,34 +2762,10 @@
         "method": "async_send_event_strict",
         "qualname": "_ConfigurationEventAdapter.publish",
         "receiver_kind": "canonical_singleton"
-      },
-      {
-        "caller": "app.workflow",
-        "dynamic": false,
-        "events": [
-          "EventType.WorkflowExecute"
-        ],
-        "fingerprint": "b92d348c57dac3ba348079b4e71d02a0c13933bbf14b7e81188b042c3c5e2db3",
-        "invalid": false,
-        "method": "send_event",
-        "qualname": "WorkflowManager._trigger_workflow",
-        "receiver_kind": "canonical_singleton"
-      },
-      {
-        "caller": "app.workflow.actions.send_event",
-        "dynamic": false,
-        "events": [
-          "ChainEventType.WorkflowExecution"
-        ],
-        "fingerprint": "029922324998d90f5939d31b09151cc1b14ce123a1431670fc3dba2f640ddc7e",
-        "invalid": false,
-        "method": "send_event",
-        "qualname": "SendEventAction.execute",
-        "receiver_kind": "canonical_singleton"
       }
     ],
-    "static_consumer_count": 19,
-    "static_producer_call_count": 69
+    "static_consumer_count": 18,
+    "static_producer_call_count": 67
   },
   "event_specs": {
     "ChainEventType.AgentLLMProvider": {
@@ -3125,21 +3040,6 @@
       "ordering": "priority_serial",
       "output_contract": null,
       "payload_contract": "TransferRenameBuildEventData",
-      "payload_mode": "runtime",
-      "schema_version": 1,
-      "sensitive_fields": [],
-      "validation_mode": "diagnostic",
-      "visibility": "plugin_public"
-    },
-    "ChainEventType.WorkflowExecution": {
-      "delivery": "ephemeral",
-      "error_behavior": "stop_chain",
-      "input_contract": "ActionContext",
-      "legacy_reason": null,
-      "mode": "chain",
-      "ordering": "priority_serial",
-      "output_contract": null,
-      "payload_contract": "ActionContext",
       "payload_mode": "runtime",
       "schema_version": 1,
       "sensitive_fields": [],
@@ -3590,21 +3490,6 @@
       "ordering": "priority_queue",
       "output_contract": null,
       "payload_contract": "WebhookEventInfo",
-      "payload_mode": "runtime",
-      "schema_version": 1,
-      "sensitive_fields": [],
-      "validation_mode": "diagnostic",
-      "visibility": "plugin_public"
-    },
-    "EventType.WorkflowExecute": {
-      "delivery": "ephemeral",
-      "error_behavior": "notify",
-      "input_contract": "WorkflowExecuteEventData",
-      "legacy_reason": null,
-      "mode": "broadcast",
-      "ordering": "priority_queue",
-      "output_contract": null,
-      "payload_contract": "WorkflowExecuteEventData",
       "payload_mode": "runtime",
       "schema_version": 1,
       "sensitive_fields": [],

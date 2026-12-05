@@ -24,6 +24,9 @@ def upgrade() -> None:
     """
     conn = op.get_bind()
     inspector = sa.inspect(conn)
+    # 工作流功能删除后全新安装不再建 workflow 表，缺表时跳过。
+    if 'workflow' not in inspector.get_table_names():
+        return
     columns = inspector.get_columns('workflow')
     if not any(c['name'] == 'flows' for c in columns):
         op.add_column('workflow', sa.Column('flows', sa.JSON(), nullable=True))

@@ -218,7 +218,7 @@ class ConfigModel(BaseModel):
     PORT: int = Field(default=3001, description='API监听端口')
     NGINX_PORT: int = Field(default=3000, description='前端监听端口')
     CONFIG_DIR: Optional[str] = Field(default=None, description='配置文件目录')
-    MOVIEPILOT_SAFE_MODE: bool = Field(default=False, description='安全模式，仅保留核心 API，跳过插件、调度器、监控、命令和工作流等扩展启动项')
+    MOVIEPILOT_SAFE_MODE: bool = Field(default=False, description='安全模式，仅保留核心 API，跳过插件、调度器、监控和命令等扩展启动项')
     BTRFS_FSID_DEDUP: bool = Field(default=False, description='是否启用 Btrfs FSID 子卷容量去重（仅 Linux amd64/arm64）')
     DEBUG: bool = Field(default=False, description='是否调试模式')
     DEV: bool = Field(default=False, description='是否开发模式')
@@ -760,9 +760,6 @@ class ConfigModel(BaseModel):
         default=None,
         description='Web Push VAPID 联系主体（mailto: 或 https:// 地址），留空时默认使用超级管理员邮箱地址',
     )
-
-    # 工作流配置
-    WORKFLOW_STATISTIC_SHARE: bool = Field(default=True, description='工作流数据共享')
 
     # 存储配置
     RCLONE_SNAPSHOT_CHECK_FOLDER_MODTIME: bool = Field(default=True, description='对rclone进行快照对比时，是否检查文件夹的修改时间')
@@ -1618,8 +1615,6 @@ class GlobalVar(object):
     保留旧调用方使用的全局运行标识，停止状态统一转发给进程状态服务。
     """
 
-    # 需应急停止的工作流
-    EMERGENCY_STOP_WORKFLOWS: List[int] = []
     # 需应急停止文件整理
     EMERGENCY_STOP_TRANSFER: List[str] = []
 
@@ -1714,24 +1709,6 @@ class GlobalVar(object):
         根据 endpoint 移除webpush订阅，返回是否实际删除。
         """
         return self._push_registry.remove(subscription)
-
-    def stop_workflow(self, workflow_id: int) -> None:
-        """
-        停止工作流。
-        """
-        runtime_stop_state.stop_workflow(workflow_id)
-
-    def workflow_resume(self, workflow_id: int) -> None:
-        """
-        恢复工作流。
-        """
-        runtime_stop_state.resume_workflow(workflow_id)
-
-    def is_workflow_stopped(self, workflow_id: int) -> bool:
-        """
-        是否停止工作流。
-        """
-        return runtime_stop_state.is_workflow_stopped(workflow_id)
 
     def stop_transfer(self, path: str) -> None:
         """

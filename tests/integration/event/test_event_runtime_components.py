@@ -358,7 +358,6 @@ def test_all_decorated_host_handler_classes_have_explicit_factories() -> None:
         "SearchChain",
         "SiteChain",
         "SubscribeChain",
-        "WorkflowChain",
     }
 
 

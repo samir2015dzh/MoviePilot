@@ -78,7 +78,6 @@ from app.startup.initializers.transfer import (
     replay_pending_transfers,
     stop_transfer_runtime,
 )
-from app.startup.initializers.workflow import init_workflow, stop_workflow
 from app.startup.lifecycle.components import (
     LifecycleComponent,
     LifecycleFailurePolicy,
@@ -704,18 +703,6 @@ def build_lifecycle_components(app: FastAPI) -> tuple[LifecycleComponent, ...]:
             stop_timeout_seconds=30,
         ),
         LifecycleComponent(
-            name="工作流",
-            dependencies=("命令服务",),
-            mode=LifecycleMode.NORMAL_ONLY,
-            start=init_workflow,
-            stop=offload_shutdown_callback(stop_workflow),
-            start_order=140,
-            stop_order=20,
-            start_timeout_seconds=120,
-            stop_timeout_seconds=120,
-            stop_failure=LifecycleFailurePolicy.FAIL_FAST,
-        ),
-        LifecycleComponent(
             name="插件备份",
             dependencies=("插件",),
             mode=LifecycleMode.NORMAL_ONLY,
@@ -725,7 +712,7 @@ def build_lifecycle_components(app: FastAPI) -> tuple[LifecycleComponent, ...]:
             stop_order=10,
             stop_timeout_seconds=300,
         ),
-        # 停止信号必须先于一切资源释放发出，让工作流、整理等长任务尽早感知停机。
+        # 停止信号必须先于一切资源释放发出，让整理等长任务尽早感知停机。
         LifecycleComponent(
             name="停止信号",
             stop=runtime_stop_state.stop_system,
@@ -735,7 +722,7 @@ def build_lifecycle_components(app: FastAPI) -> tuple[LifecycleComponent, ...]:
         # 插件同步与启动收尾是最后一个启动阶段；任务本身由 TaskRegistry 在关停预算内取消等待。
         LifecycleComponent(
             name="插件同步与启动收尾",
-            dependencies=("工作流",),
+            dependencies=("命令服务",),
             start=lambda: schedule_plugin_settlement(app),
             start_order=150,
             start_timeout_seconds=30,
@@ -796,7 +783,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             started_component_names.add(component.name)
             active_start_component = None
         if get_runtime_setting('MOVIEPILOT_SAFE_MODE'):
-            print("MoviePilot safe mode enabled: skip plugins, scheduler, monitor, commands and workflow.")
+            print("MoviePilot safe mode enabled: skip plugins, scheduler, monitor and commands.")
         health.mark_ready()
     except BaseException:
         # Uvicorn 在 lifespan 抛错时不会开始接流量；状态仍需供嵌入式入口和测试诊断。

@@ -11,11 +11,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.endpoints import douban, media, mediaserver, subscribe, tmdb, transfer
+from app.schemas.context import MediaInfo
 from app.schemas.file import FileItem
 from app.schemas.subscribe import Subscribe
 from app.schemas.transfer import ManualTransferItem
 from app.schemas.types import MediaSource, MediaType
-from app.schemas.workflow import MediaInfo
 
 MEDIA_TYPES = [
     ("movie", MediaType.MOVIE),

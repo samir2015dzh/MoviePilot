@@ -22,7 +22,6 @@ Models are SQLAlchemy declarative classes. Each model maps to one database table
 | `PluginIdentity` | Installed physical-plugin source binding and payload provenance |
 | `PluginInstance` | Per-instance plugin descriptor and configuration, one row per instance |
 | `PassKey` | Passkey authentication records |
-| `Workflow` | Workflow definitions |
 | `WidgetRegistration` | 每账号每安装的小组件只读凭据摘要与到期时间，不保存原文 |
 | `McpApiKey` | 每用户的个人 MCP API 密钥摘要、备注、脱敏前缀、到期时间与最近使用时间，不保存原文 |
 
@@ -76,7 +75,6 @@ directly in chain, module, or endpoint code.
 | `TransferPendingOper` | `oper/transferpending.py` |
 | `UserConfigOper` | `oper/userconfig.py` |
 | `UserOper` | `oper/user.py` |
-| `WorkflowOper` | `oper/workflow.py` |
 
 Import by module (`from app.db.oper.subscribe import SubscribeOper`) — that is the
 preferred form in this repository. `app/db/oper/__init__.py` also resolves class
@@ -153,7 +151,7 @@ AI 识别修正由执行仓储在单一短事务中校验失败历史归属、�
   `SystemConfig` and subscription mutations must use a caller-owned Session/UoW
   and publish process snapshots only after commit; this remains the S1-L4/S1-L5
   acceptance boundary.
-- The same rule applies to `SiteMutationCommand`, history/workflow commands,
+- The same rule applies to `SiteMutationCommand`, history commands,
   `AgentChatService.delete()`, and `DeletePluginDataCommand`: bind the repository
   and UoW to one request/operation Session. Legacy plugin-facing Oper methods may
   remain temporarily, but a new endpoint or startup workflow must call `stage_*`.
@@ -250,7 +248,7 @@ shared `DATA_CLEANUP_ENABLE` policy when it has a safe time boundary:
 `transferpending`, `downloadpending` and `plugininstallation` are recovery queues/journals rather
 than history. Their age is not proof that they are disposable, so generic
 retention cleanup must not delete them. Current-state tables keyed by a user,
-site, plugin, workflow, passkey, or media-library item are likewise outside
+site, plugin, passkey, or media-library item are likewise outside
 time-based cleanup; their owning mutation lifecycle must replace or delete them.
 
 Run `./.venv/bin/python scripts/architecture/baseline.py --check-host` after

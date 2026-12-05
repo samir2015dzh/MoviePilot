@@ -7,7 +7,6 @@ Oper 层大多是模型方法的薄封装，但薄封装恰恰是最容易出错
 """
 
 import asyncio
-import importlib
 from unittest.mock import Mock
 
 import pytest
@@ -21,14 +20,12 @@ from app.db.models.sitestatistic import SiteStatistic
 from app.db.models.siteuserdata import SiteUserData
 from app.db.models.user import User
 from app.db.models.userconfig import UserConfig
-from app.db.models.workflow import Workflow
 from app.db.oper.downloadhistory import DownloadHistoryOper
 from app.db.oper.mediaserver import MediaServerOper
 from app.db.oper.plugindata import PluginDataOper
 from app.db.oper.site import SiteOper
 from app.db.oper.user import UserOper
 from app.db.oper.userconfig import UserConfigOper
-from app.db.oper.workflow import WorkflowOper
 from app.schemas.types import MediaSource, MediaType
 
 TMDB = str(MediaSource.TMDB)
@@ -59,7 +56,6 @@ def _track(db):
         SiteStatistic,
         SiteUserData,
         PluginData,
-        Workflow,
         User,
         UserConfig,
         MediaServerItem,
@@ -375,91 +371,6 @@ def test_plugindata_oper_async_accessors_match_sync(db):
     assert asyncio.run(oper.async_get_data("PluginAsync", "k")) == {"v": 2}
     assert asyncio.run(oper.async_get_data("PluginAsync", "missing")) is None
     assert len(asyncio.run(oper.async_get_data_all("PluginAsync"))) == 1
-
-
-# --------------------------------------------------------------------------- #
-# WorkflowOper
-# --------------------------------------------------------------------------- #
-
-
-def _workflow_kwargs(name: str, **extra) -> dict:
-    """
-    构造新增工作流的参数。
-    """
-    return dict(
-        name=name,
-        description=name,
-        timer="0 * * * *",
-        state="W",
-        actions=[],
-        flows=[],
-        context={},
-        execution_state={},
-        **extra,
-    )
-
-
-def test_workflow_oper_add_rejects_duplicate_name(db):
-    """
-    同名工作流不得重复新增。
-    """
-    oper = WorkflowOper(db=db.session)
-
-    assert oper.add(**_workflow_kwargs("op-wf")) == (True, "新增工作流成功")
-    assert oper.add(**_workflow_kwargs("op-wf")) == (False, "工作流已存在")
-
-
-def test_workflow_oper_exposes_lists_and_staged_lifecycle(db):
-    """
-    列表入口与生命周期方法都应透传到模型并落库。
-    """
-    oper = WorkflowOper(db=db.session)
-    oper.add(**_workflow_kwargs("op-wf-life", trigger_type="timer"))
-    flow = oper.get_by_name("op-wf-life")
-
-    assert oper.get(flow.id).id == flow.id
-    assert {w.name for w in oper.list()} >= {"op-wf-life"}
-    assert {w.name for w in oper.list_enabled()} >= {"op-wf-life"}
-    assert {w.name for w in oper.get_timer_triggered_workflows()} >= {"op-wf-life"}
-
-    oper.stage_start(flow.id)
-    assert oper.get(flow.id).state == "R"
-    oper.stage_step(flow.id, "a1", {"n": 1})
-    assert oper.get(flow.id).current_action == "a1"
-    oper.stage_success(flow.id, "完成")
-    assert oper.get(flow.id).state == "S"
-    oper.stage_fail(flow.id, "出错")
-    assert oper.get(flow.id).state == "F"
-    oper.stage_execution_reset(flow.id, reset_count=True)
-    assert (oper.get(flow.id).state, oper.get(flow.id).run_count) == ("W", 0)
-
-
-def test_workflow_oper_no_session_uses_configured_uow_writer(db):
-    """
-    旧的无 Session Oper 写入口仍可用，但事务由组合根服务持有。
-    """
-    flow = db.add(Workflow(**_workflow_kwargs("op-wf-legacy")))
-    legacy = importlib.import_module("app.db.workflow_oper")
-
-    assert legacy.WorkflowOper().start(flow.id) is True
-
-    db.session.expire_all()
-    assert WorkflowOper(db=db.session).get(flow.id).state == "R"
-
-
-def test_workflow_oper_event_list_and_async_accessors(db):
-    """
-    事件触发列表与异步访问器同样可用。
-    """
-    oper = WorkflowOper(db=db.session)
-    oper.add(**_workflow_kwargs("op-wf-event", trigger_type="event"))
-    flow = oper.get_by_name("op-wf-event")
-    db.session.commit()
-
-    assert {w.name for w in oper.get_event_triggered_workflows()} >= {"op-wf-event"}
-    assert asyncio.run(oper.async_get(flow.id)).id == flow.id
-    assert asyncio.run(oper.async_get_by_name("op-wf-event")).id == flow.id
-    assert {w.id for w in asyncio.run(oper.async_list())} >= {flow.id}
 
 
 # --------------------------------------------------------------------------- #

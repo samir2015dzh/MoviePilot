@@ -47,7 +47,6 @@ SCHEMA_MODULES = (
     "token",
     "transfer",
     "user",
-    "workflow",
     "mcp",
 )
 

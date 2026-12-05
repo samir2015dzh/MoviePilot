@@ -48,7 +48,6 @@ from app.api.endpoints import (
     user,
     webhook,
     widget,
-    workflow,
 )
 
 
@@ -104,7 +103,6 @@ API_V1_ROUTER_SPECS: tuple[RouterSpec, ...] = (
     RouterSpec(danmaku.router, "/danmaku", ("danmaku",)),
     RouterSpec(bangumi.router, "/bangumi", ("bangumi",)),
     RouterSpec(anilist.router, "/anilist", ("anilist",)),
-    RouterSpec(workflow.router, "/workflow", ("workflow",)),
     RouterSpec(torrent.router, "/torrent", ("torrent",)),
     RouterSpec(mcpkey.router, "/mcp/keys", ("mcp",)),
     RouterSpec(mcp.router, "/mcp", ("mcp",)),

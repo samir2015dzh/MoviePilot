@@ -51,7 +51,6 @@ from app.schemas.types import (
 if TYPE_CHECKING:
     from app.application.server.report import ServerReportService
     from app.application.server.share import ServerSharingService
-    from app.application.workflow import WorkflowSnapshot
 
 
 # 中心服务适配器只通过 runtime 读取端口消费组合根的最新配置。
@@ -193,9 +192,6 @@ class MoviePilotServerHelper:
     _SUBSCRIBE_SHARES_PATH = "/subscribe/shares"
     _SUBSCRIBE_SHARE_STATISTICS_PATH = "/subscribe/share/statistics"
     _SUBSCRIBE_FORK_PATH = "/subscribe/fork"
-    _WORKFLOW_SHARE_PATH = "/workflow/share"
-    _WORKFLOW_SHARES_PATH = "/workflow/shares"
-    _WORKFLOW_FORK_PATH = "/workflow/fork"
     _RECOGNIZE_SHARE_PATH = "/recognize/share"
     _USER_PERMISSIONS_PATH = "/user/permissions"
     _USER_FEATURES_PATH = "/user/features"
@@ -285,7 +281,7 @@ class MoviePilotServerHelper:
     @classmethod
     def _sharing_service(cls) -> ServerSharingService:
         """
-        返回启动组合根注入的订阅和工作流分享应用服务。
+        返回启动组合根注入的订阅分享应用服务。
         """
         if _server_sharing_service is None:
             raise RuntimeError("中心服务分享用例尚未由启动组合根装配")
@@ -525,7 +521,6 @@ class MoviePilotServerHelper:
         return bool(
             permissions.get("is_admin")
             or permissions.get("subscribe_share_manage")
-            or permissions.get("workflow_share_manage")
         )
 
     @classmethod
@@ -1528,225 +1523,6 @@ class MoviePilotServerHelper:
         return cls._handle_list_response(await cls.async_subscribe_share_statistics())
 
     @classmethod
-    def workflow_share(cls, payload: Dict[str, Any]) -> Optional[Response]:
-        """
-        分享工作流数据。
-        """
-        return cls._post_json(cls._server_url(cls._WORKFLOW_SHARE_PATH), payload, timeout=10)
-
-    @classmethod
-    async def async_workflow_share(cls, payload: Dict[str, Any]) -> Optional[AsyncResponse]:
-        """
-        异步分享工作流数据。
-        """
-        return await cls._async_post_json(cls._server_url(cls._WORKFLOW_SHARE_PATH), payload, timeout=10)
-
-    @classmethod
-    def workflow_share_delete(cls, share_id: int, share_uid: str) -> Optional[Response]:
-        """
-        删除工作流分享数据。
-        """
-        return cls._delete(
-            f"{cls._server_url(cls._WORKFLOW_SHARE_PATH)}/{share_id}",
-            params={"share_uid": share_uid},
-            timeout=5,
-        )
-
-    @classmethod
-    async def async_workflow_share_delete(cls, share_id: int, share_uid: str) -> Optional[AsyncResponse]:
-        """
-        异步删除工作流分享数据。
-        """
-        return await cls._async_delete(
-            f"{cls._server_url(cls._WORKFLOW_SHARE_PATH)}/{share_id}",
-            params={"share_uid": share_uid},
-            timeout=5,
-        )
-
-    @classmethod
-    def workflow_fork(cls, share_id: int) -> Optional[Response]:
-        """
-        复用工作流分享数据。
-        """
-        return cls._get(f"{cls._server_url(cls._WORKFLOW_FORK_PATH)}/{share_id}", timeout=5)
-
-    @classmethod
-    async def async_workflow_fork(cls, share_id: int) -> Optional[AsyncResponse]:
-        """
-        异步复用工作流分享数据。
-        """
-        return await cls._async_get(f"{cls._server_url(cls._WORKFLOW_FORK_PATH)}/{share_id}", timeout=5)
-
-    @classmethod
-    def workflow_shares(cls, params: Dict[str, Any]) -> Optional[Response]:
-        """
-        获取工作流分享数据。
-        """
-        return cls._get(cls._server_url(cls._WORKFLOW_SHARES_PATH), params=params, timeout=15)
-
-    @classmethod
-    async def async_workflow_shares(cls, params: Dict[str, Any]) -> Optional[AsyncResponse]:
-        """
-        异步获取工作流分享数据。
-        """
-        return await cls._async_get(cls._server_url(cls._WORKFLOW_SHARES_PATH), params=params, timeout=15)
-
-    @classmethod
-    def _prepare_workflow_data(cls, workflow: WorkflowSnapshot) -> dict[str, Any]:
-        """
-        准备工作流分享数据。
-        """
-        return cls._sharing_service().prepare_workflow(workflow)
-
-    @staticmethod
-    def _build_workflow_query_plan(
-            name: Optional[str],
-            page: Optional[int],
-            count: Optional[int],
-    ) -> Optional[Dict[str, Any]]:
-        """
-        在工作流分享已启用时生成列表查询计划。
-        """
-        if not get_runtime_setting('WORKFLOW_STATISTIC_SHARE'):
-            return None
-        return {"name": name, "page": page, "count": count}
-
-    @classmethod
-    def workflow_share_by_id(
-            cls,
-            workflow_id: int,
-            share_title: str,
-            share_comment: str,
-            share_user: str,
-    ) -> Tuple[bool, str]:
-        """
-        分享工作流。
-        """
-        return cls._sharing_service().share_workflow(
-            enabled=get_runtime_setting('WORKFLOW_STATISTIC_SHARE'),
-            workflow_id=workflow_id,
-            share_title=share_title,
-            share_comment=share_comment,
-            share_user=share_user,
-        )
-
-    @classmethod
-    async def async_workflow_share_by_id(
-            cls,
-            workflow_id: int,
-            share_title: str,
-            share_comment: str,
-            share_user: str,
-    ) -> Tuple[bool, str]:
-        """
-        异步分享工作流。
-        """
-        return await cls._sharing_service().async_share_workflow(
-            enabled=get_runtime_setting('WORKFLOW_STATISTIC_SHARE'),
-            workflow_id=workflow_id,
-            share_title=share_title,
-            share_comment=share_comment,
-            share_user=share_user,
-        )
-
-    @classmethod
-    def workflow_share_delete_by_id(cls, share_id: int) -> Tuple[bool, str]:
-        """
-        删除工作流分享。
-        """
-        disabled = cls._feature_disabled_result(
-            'WORKFLOW_STATISTIC_SHARE',
-            "当前没有开启工作流数据共享功能",
-        )
-        if disabled:
-            return disabled
-        return cls._handle_response(
-            cls.workflow_share_delete(share_id, cls.get_user_uuid()),
-            cls._clear_workflow_share_cache,
-        )
-
-    @classmethod
-    async def async_workflow_share_delete_by_id(cls, share_id: int) -> Tuple[bool, str]:
-        """
-        异步删除工作流分享。
-        """
-        disabled = cls._feature_disabled_result(
-            'WORKFLOW_STATISTIC_SHARE',
-            "当前没有开启工作流数据共享功能",
-        )
-        if disabled:
-            return disabled
-        return cls._handle_response(
-            await cls.async_workflow_share_delete(share_id, cls.get_user_uuid()),
-            cls._clear_workflow_share_cache,
-        )
-
-    @classmethod
-    def workflow_fork_by_id(cls, share_id: int) -> Tuple[bool, str]:
-        """
-        复用工作流分享。
-        """
-        disabled = cls._feature_disabled_result(
-            'WORKFLOW_STATISTIC_SHARE',
-            "当前没有开启工作流数据共享功能",
-        )
-        if disabled:
-            return disabled
-        return cls._handle_response(cls.workflow_fork(share_id))
-
-    @classmethod
-    async def async_workflow_fork_by_id(cls, share_id: int) -> Tuple[bool, str]:
-        """
-        异步复用工作流分享。
-        """
-        disabled = cls._feature_disabled_result(
-            'WORKFLOW_STATISTIC_SHARE',
-            "当前没有开启工作流数据共享功能",
-        )
-        if disabled:
-            return disabled
-        return cls._handle_response(await cls.async_workflow_fork(share_id))
-
-    @classmethod
-    @_cached_server_result(region="workflow_share", maxsize=32, ttl=60, skip_empty=True)
-    def get_workflow_shares(
-            cls,
-            name: Optional[str] = None,
-            page: Optional[int] = 1,
-            count: Optional[int] = 30,
-    ) -> List[dict[str, Any]]:
-        """
-        获取工作流分享数据。
-        """
-        params = cls._build_workflow_query_plan(name, page, count)
-        if params is None:
-            return []
-        return cls._handle_list_response(cls.workflow_shares(params))
-
-    @classmethod
-    @_cached_server_result(region="workflow_share", maxsize=32, ttl=60, skip_empty=True)
-    async def async_get_workflow_shares(
-            cls,
-            name: Optional[str] = None,
-            page: Optional[int] = 1,
-            count: Optional[int] = 30,
-    ) -> List[dict[str, Any]]:
-        """
-        异步获取工作流分享数据。
-        """
-        params = cls._build_workflow_query_plan(name, page, count)
-        if params is None:
-            return []
-        return cls._handle_list_response(await cls.async_workflow_shares(params))
-
-    @classmethod
-    def _validate_workflow(cls, workflow: Optional[WorkflowSnapshot]) -> Tuple[bool, str]:
-        """
-        验证工作流是否可以分享。
-        """
-        return cls._sharing_service().validate_workflow(workflow)
-
-    @classmethod
     def recognize_share_url(cls) -> Optional[str]:
         """
         获取共享识别服务端地址。
@@ -2428,13 +2204,6 @@ class MoviePilotServerHelper:
         _clear_server_cache(cls.get_subscribe_shares)
         _clear_server_cache(cls.get_subscribe_statistic)
         _clear_server_cache(cls.get_subscribe_share_statistics)
-
-    @classmethod
-    def _clear_workflow_share_cache(cls) -> None:
-        """
-        清理工作流共享相关缓存。
-        """
-        _clear_server_cache(cls.get_workflow_shares)
 
     @classmethod
     def _has_header(cls, headers: dict[str, Any], name: str) -> bool:

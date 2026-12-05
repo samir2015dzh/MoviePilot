@@ -10,32 +10,29 @@ from app.runtime.config import GlobalVar
 from app.runtime.stop import ProcessStopState, runtime_stop_state
 
 
-def test_process_stop_state_separates_repeatable_workflow_and_one_shot_transfer() -> None:
+def test_process_stop_state_consumes_transfer_stop_once() -> None:
     """
-    工作流停止可恢复，整理路径停止只消费一次。
+    整理路径停止只消费一次，未登记路径不受影响。
     """
     state = ProcessStopState()
 
-    state.stop_workflow(7)
-    assert state.is_workflow_stopped(7)
-    state.resume_workflow(7)
-    assert not state.is_workflow_stopped(7)
-
     state.stop_transfer("/media/a.mkv")
+    assert state.transfer_stop_paths() == ["/media/a.mkv"]
+    assert not state.consume_transfer_stop("/media/b.mkv")
     assert state.consume_transfer_stop("/media/a.mkv")
     assert not state.consume_transfer_stop("/media/a.mkv")
+    assert state.transfer_stop_paths() == []
 
 
 def test_system_stop_propagates_to_all_cancellation_scopes() -> None:
     """
-    系统停止后所有工作流和整理任务都必须立即观察到停止。
+    系统停止后所有整理任务都必须立即观察到停止。
     """
     state = ProcessStopState()
 
     state.stop_system()
 
     assert state.is_system_stopped
-    assert state.is_workflow_stopped(99)
     assert state.consume_transfer_stop("/unknown")
 
 
@@ -61,9 +58,6 @@ def test_host_code_no_longer_reads_stop_state_from_global_vars() -> None:
     forbidden = (
         "global_vars.is_system_stopped",
         "global_vars.stop_system",
-        "global_vars.is_workflow_stopped",
-        "global_vars.stop_workflow",
-        "global_vars.workflow_resume",
         "global_vars.is_transfer_stopped",
         "global_vars.stop_transfer",
     )

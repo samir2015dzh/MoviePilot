@@ -386,18 +386,18 @@ async def test_scheduler_endpoint_submission_remains_pending_in_agent(monkeypatc
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("operation", "success", "expected"), [
     ("scheduler.run", False, ExecutionOutcome.FAILED),
-    ("workflow.run", True, ExecutionOutcome.SUCCEEDED),
+    ("plugin.reload", True, ExecutionOutcome.SUCCEEDED),
 ])
-async def test_api_submission_annotation_preserves_failure_and_synchronous_workflow(monkeypatch, operation, success, expected):
+async def test_api_submission_annotation_preserves_failure_and_synchronous_operation(monkeypatch, operation, success, expected):
     """
-    明确服务拒绝仍为失败，同步完成的工作流保留原返回载荷。
+    明确服务拒绝仍为失败，同步完成的其他外部操作保留原返回载荷。
     """
     monkeypatch.setattr("app.agent.api.executor.create_access_token", lambda **_kwargs: "test-token")
     payload = {"success": success, "message": "original", "data": None}
     response = SimpleNamespace(status_code=200, headers={}, json=lambda: payload, aclose=AsyncMock())
     result = await _api_tool(AsyncMock(return_value=response)).run(
         operation_id=operation,
-        path_params={"workflow_id": 1} if operation == "workflow.run" else {},
+        path_params={"plugin_id": "DemoPlugin"} if operation == "plugin.reload" else {},
         query={"jobid": "test-job"} if operation == "scheduler.run" else None,
     )
     assert inspect_tool_result(result) is expected

@@ -407,7 +407,6 @@ def test_database_collection_routes_expose_explicit_page_count_without_response_
         "/api/v1/mfa/passkey/list",
         "/api/v1/subscribe/",
         "/api/v1/site/",
-        "/api/v1/workflow/",
     )
 
     for path in paths:

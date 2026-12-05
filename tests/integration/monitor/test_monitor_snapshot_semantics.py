@@ -4,7 +4,10 @@
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
+
+import pytest
 
 from app import schemas
 from app.modules.filemanager.storages import StorageBase
@@ -12,6 +15,7 @@ from app.monitor.dispatcher import TransferDispatcher
 from app.monitor.poller import RemotePoller
 from app.monitor.snapshot import SnapshotStore
 from app.monitor.watcher import LocalDirectoryWatcher
+from app.runtime.cache import MemoryBackend
 
 
 def _build_poller(alert_cb=None):
@@ -376,3 +380,24 @@ def test_watcher_poll_delay_defaults_and_override(tmp_path):
         poll_delay_ms=LocalDirectoryWatcher.POLL_DELAY_NETWORK_MS
     )
     assert network_watcher.poll_delay_ms == LocalDirectoryWatcher.POLL_DELAY_NETWORK_MS
+
+
+@pytest.mark.parametrize("existing_baseline", [False, True])
+def test_single_root_full_scan_preserves_shared_incremental_cursor(monkeypatch, existing_baseline):
+    """
+    只扫描一个根不应让另一根尚未消费的修改被共享游标越过。
+    """
+    store = SnapshotStore(cache=MemoryBackend())
+    if existing_baseline:
+        assert store.save("remote", {"/b/old.mkv": {"size": 1, "modify_time": 10}}, snapshot_time=10)
+    dispatcher = SimpleNamespace(is_transfer_candidate_path=lambda _path: True, handle_file=lambda **_kwargs: True)
+    poller = RemotePoller(store, dispatcher)
+    monkeypatch.setattr("app.monitor.poller.StorageChain", lambda: SimpleNamespace(
+        snapshot_storage=lambda **_kwargs: {"/a/new.mkv": {"size": 1, "modify_time": 100}},
+    ))
+    assert poller.force_full_scan("remote", Path("/a"))
+    loaded, success = store.load_checked("remote")
+    assert success
+    assert loaded["timestamp"] == (10 if existing_baseline else 0)
+    if existing_baseline:
+        assert "/b/old.mkv" in loaded["snapshot"]

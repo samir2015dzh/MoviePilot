@@ -22,7 +22,7 @@ Release channel: https://t.me/moviepilot_channel
 
 - Focuses on the core media automation flow: subscriptions, search, downloads, file organization, scraping, media server refresh, and notifications.
 - Uses a separated backend/frontend architecture: FastAPI for the backend and Vue 3 for the frontend.
-- Connects download clients, media servers, metadata providers, message channels, plugins, workflows, and AI Agent capabilities.
+- Connects download clients, media servers, metadata providers, message channels, plugins, and AI Agent capabilities.
 - For feature details, screenshots, and product entry points, see https://movie-pilot.org
 
 ## Installation and Usage

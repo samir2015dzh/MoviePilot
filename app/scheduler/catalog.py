@@ -546,9 +546,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                 kwargs={"job_id": "usage_report"},
             )
 
-        # 初始化工作流服务
-        self.init_workflow_jobs()
-
         # 恢复 Agent 自主定时任务
         if config.ai_agent_enable:
             self.init_agent_task_jobs()

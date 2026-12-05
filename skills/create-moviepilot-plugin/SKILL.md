@@ -1,6 +1,6 @@
 ---
 name: create-moviepilot-plugin
-version: 8
+version: 9
 description: >-
   Use this skill when the user asks to create, modify, debug, validate, or
   scaffold a MoviePilot local plugin. Covers version-aware V3/V2 plugin development,
@@ -8,7 +8,7 @@ description: >-
   plugins.v3/plugins.v2/plugins source layout, PLUGIN_LOCAL_REPO_PATHS local plugin
   sources, plugin APIs, Vuetify JSON forms/pages/dashboards, Vue module
   federation remote components, get_render_mode, get_sidebar_nav, plugin
-  sidebar pages, get_agent_pets assistant avatars, commands, services, workflow actions, agent tools, and local
+  sidebar pages, get_agent_pets assistant avatars, commands, services, agent tools, and local
   install/reload flows. Also use for Chinese requests mentioning 编写插件、本地插件源,
   插件开发, V3插件, V2插件, 插件市场, 本地安装插件, 插件热加载, 前端联邦, 侧栏入口, Vue插件页面, 助手形象.
 allowed-tools: read_file write_file edit_file apply_patch execute_command search_web browse_webpage moviepilot_api
@@ -107,8 +107,7 @@ immediately and require that runtime effect to be within the authorized scope.
 ## Pre-Flight
 
 1. Understand the user request: plugin purpose, trigger mode, configuration,
-   output UI, whether it needs a scheduler, API, command, workflow action, or
-   agent tool.
+   output UI, whether it needs a scheduler, API, command, or agent tool.
 2. Run the UI Mode Selection Gate before writing any UI code.
    - If the user already explicitly chose JSON config/Vuetify JSON or Vue
      federation, follow that choice.
@@ -398,8 +397,6 @@ Use only the extension points the requested plugin actually needs:
   `stop_service()` when they must not run after the plugin stops.
 - Dashboards: use `get_dashboard_meta()` and `get_dashboard()` for homepage
   widgets.
-- Workflow actions: use `get_actions()`; action functions receive
-  `ActionContent` first and return `(success, action_content)`.
 - Agent tools: use `get_agent_tools()`; each tool class must inherit
   `app.agent.tools.base.MoviePilotTool`.
 - Custom Vue UI: implement `get_render_mode()` when Vue is the selected UI

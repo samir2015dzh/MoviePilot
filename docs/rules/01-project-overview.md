@@ -39,7 +39,6 @@ MoviePilot is a self-hosted media automation platform targeting Chinese-language
 | `app/runtime/compat/` | Virtual legacy import compatibility and DEBUG diagnostics |
 | `app/schemas/` | Pydantic request/response models and shared enums |
 | `app/agent/` | LLM Agent runtime, tools, middleware, and Skill lifecycle |
-| `app/workflow/` | Workflow engine |
 | `database/versions/` | Alembic migration scripts |
 | `docs/` | CLI, MCP/API, and development workflow documentation |
 | `skills/` | AI agent skills and associated scripts |

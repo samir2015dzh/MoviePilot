@@ -566,7 +566,7 @@ def subscription_added_notification_key(
 
 class SubscriptionQueryPort(Protocol):
     """
-    Chain、Workflow、Agent 和 Application 共用的订阅查询端口。
+    Chain、Agent 和 Application 共用的订阅查询端口。
     """
 
     def exists(self, identity: SubscriptionIdentity) -> bool:

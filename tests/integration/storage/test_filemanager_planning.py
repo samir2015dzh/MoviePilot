@@ -20,9 +20,9 @@ from app.modules.filemanager import transhandler as transhandler_module
 from app.modules.filemanager.module import FileManagerModule
 from app.modules.filemanager.transhandler import TransHandler
 from app.runtime.events import eventmanager
+from app.schemas.file import FileItem
 from app.schemas.system import StorageConf, TransferDirectoryConf
 from app.schemas.types import ChainEventType, MediaType
-from app.schemas.workflow import FileItem
 from tests.support.storage.planning import (
     ReadOnlyTreeStorage,
     RecordingStorage,
