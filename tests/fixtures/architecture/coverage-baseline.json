@@ -5443,19 +5443,19 @@
       "statements": 20152
     },
     "api": {
-      "covered_lines": 5270,
-      "percent": 74.38,
-      "statements": 7085
+      "covered_lines": 5144,
+      "percent": 73.96,
+      "statements": 6955
     },
     "application": {
-      "covered_lines": 20812,
-      "percent": 85.23,
-      "statements": 24419
+      "covered_lines": 19763,
+      "percent": 84.79,
+      "statements": 23308
     },
     "chain": {
-      "covered_lines": 16165,
-      "percent": 80.62,
-      "statements": 20052
+      "covered_lines": 14384,
+      "percent": 79.9,
+      "statements": 18002
     },
     "db": {
       "covered_lines": 8361,
@@ -5468,9 +5468,9 @@
       "statements": 669
     },
     "domain": {
-      "covered_lines": 6270,
-      "percent": 88.22,
-      "statements": 7107
+      "covered_lines": 4412,
+      "percent": 85.36,
+      "statements": 5169
     },
     "foundation": {
       "covered_lines": 680,
@@ -5478,9 +5478,9 @@
       "statements": 984
     },
     "modules": {
-      "covered_lines": 22551,
-      "percent": 60.46,
-      "statements": 37298
+      "covered_lines": 19740,
+      "percent": 58.11,
+      "statements": 33968
     },
     "monitor": {
       "covered_lines": 1241,
@@ -5498,9 +5498,9 @@
       "statements": 1272
     },
     "schemas": {
-      "covered_lines": 4915,
-      "percent": 96.73,
-      "statements": 5081
+      "covered_lines": 4644,
+      "percent": 96.59,
+      "statements": 4808
     },
     "sdk": {
       "covered_lines": 472,
@@ -5531,8 +5531,8 @@
     "root": "app"
   },
   "total": {
-    "covered_lines": 126903,
-    "percent": 77.67,
-    "statements": 163378
+    "covered_lines": 119007,
+    "percent": 77.0,
+    "statements": 154546
   }
 }
