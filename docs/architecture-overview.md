@@ -253,7 +253,7 @@ sequenceDiagram
     Life->>Init: init_routers(app) 注册 API 路由
     Life->>Init: init_modules()（app/startup/initializers/modules.py）发现并初始化模块，返回 HostRuntime
     Life->>FastAPI: app.state.host_runtime = HostRuntime
-    Life->>Life: 登记社区勋章后台维护，装配插件服务
+    Life->>Life: 装配插件服务
     Life->>Life: 启动共享消息队列，恢复插件安装与备份
     Life->>Init: init_plugins() / init_scheduler() / init_monitor()
     Life->>Init: replay_pending_transfers()（登记整理恢复调度器）
@@ -795,8 +795,6 @@ flowchart LR
   统一 HTTP 传输，飞书长连接等协议入口按精确出口 policy 管理。
 - **安全策略与技术 I/O**：URL/路径/SSRF 与图片域名白名单策略归 `application/security/`，
   DNS、HTTP 和文件操作归 Adapter。白名单快照不替代每次实际访问的安全判定。
-- **社区勋章缓存**：`application/community/medals.py` 经注入的 GitHub Port 维护实例快照；
-  生命周期主动预热，TaskRegistry 定期刷新，请求只读本地快照，不等待远端下载。
 
 ### 9.2 数据与配置总览
 
@@ -841,8 +839,8 @@ flowchart LR
 
 | 指标 | 当前值 |
 |---|---:|
-| Python 模块 | 1148 |
-| 内部导入边 | 9,907 |
+| Python 模块 | 1146 |
+| 内部导入边 | 9,894 |
 | 非平凡 SCC | 1（28 个模块的 TMDB vendor 精确 containment） |
 | Application / Chain 具体 Adapter 直连 | 0 / 0 |
 | Direct egress | 52（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |

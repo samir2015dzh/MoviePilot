@@ -154,20 +154,25 @@ async def test_update_environment_rejects_validation_and_partial_failure() -> No
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("key", ["GITHUB_TOKEN", "COMMUNITY_MEDALS_ENABLE"])
-async def test_medal_configuration_change_wakes_background_without_waiting(key: str) -> None:
+@pytest.mark.parametrize(
+    ("key", "saved", "forgotten"),
+    [("GITHUB_TOKEN", True, True), ("GITHUB_TOKEN", False, False), ("PORT", True, False)],
+)
+async def test_github_token_change_forgets_oauth_metadata(key: str, saved: bool, forgotten: bool) -> None:
     """
-    勋章相关配置提交成功后立即失效并唤醒后台，不在保存路径执行外部核验。
+    仅在 GitHub Token 成功写入后清除旧 OAuth 元数据，其他配置或写入失败不影响授权状态。
 
-    :param key: 会影响勋章身份或本机可见性的部署设置项
+    :param key: 本次提交的部署设置项
+    :param saved: 设置写入是否成功
+    :param forgotten: 是否应清除已保存的 OAuth 元数据
     """
     service, ports = _build_service()
-    community = Mock()
-    service.github_community = community
-    ports.settings.update_many.return_value = {key: (True, "ok")}
-    result = await service.update_environment({key: "value"})
-    assert result.success
-    community.invalidate.assert_called_once_with()
+    github_auth = Mock()
+    github_auth.forget_oauth_metadata = AsyncMock()
+    service.github_auth = github_auth
+    ports.settings.update_many.return_value = {key: (saved, "ok" if saved else "rejected")}
+    await service.update_environment({key: "value"})
+    assert github_auth.forget_oauth_metadata.await_count == (1 if forgotten else 0)
 
 
 @pytest.mark.anyio

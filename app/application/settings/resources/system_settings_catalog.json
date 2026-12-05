@@ -306,11 +306,6 @@
       "group": "sites",
       "source_file": "app/runtime/config.py"
     },
-    "COMMUNITY_MEDALS_ENABLE": {
-      "description": "社区勋章：关闭后不查询服务端开关、不拉取勋章名单；开启时仍需 MoviePilot 服务端开放该功能",
-      "group": "dependencies",
-      "source_file": "app/runtime/config.py"
-    },
     "CONFIG_DIR": {
       "description": "配置文件目录",
       "group": "application",

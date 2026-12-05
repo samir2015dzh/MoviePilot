@@ -110,7 +110,6 @@ def _patch_lifespan(monkeypatch, *, failing_step: str | None = None) -> dict:
         "init_monitor",
         "replay_pending_transfers",
         "init_command",
-        "initialize_community_medals",
         "start_browser_session_reaper",
     ):
         monkeypatch.setattr(lifecycle, name, MagicMock())
@@ -902,7 +901,6 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
         "路由",
         "插件运行时装配",
         "模块服务",
-        "社区勋章缓存",
         "插件服务装配",
         "浏览器空闲回收",
         "消息队列",
@@ -951,7 +949,6 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
         "路由",
         "插件运行时装配",
         "模块服务",
-        "社区勋章缓存",
         "插件服务装配",
         "浏览器空闲回收",
         "消息队列",
