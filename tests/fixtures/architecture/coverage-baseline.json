@@ -1015,11 +1015,6 @@
       "percent": 75.61,
       "statements": 82
     },
-    "app/api/dependencies/workflow.py": {
-      "covered_lines": 13,
-      "percent": 65.0,
-      "statements": 20
-    },
     "app/api/deps.py": {
       "covered_lines": 6,
       "percent": 100.0,
@@ -1244,11 +1239,6 @@
       "covered_lines": 22,
       "percent": 95.65,
       "statements": 23
-    },
-    "app/api/endpoints/workflow.py": {
-      "covered_lines": 62,
-      "percent": 63.27,
-      "statements": 98
     },
     "app/api/presentation/__init__.py": {
       "covered_lines": 0,
@@ -2125,11 +2115,6 @@
       "percent": 92.31,
       "statements": 52
     },
-    "app/application/workflow.py": {
-      "covered_lines": 312,
-      "percent": 79.39,
-      "statements": 393
-    },
     "app/chain/__init__.py": {
       "covered_lines": 0,
       "percent": 0.0,
@@ -2605,11 +2590,6 @@
       "percent": 55.56,
       "statements": 9
     },
-    "app/chain/workflow.py": {
-      "covered_lines": 732,
-      "percent": 78.96,
-      "statements": 927
-    },
     "app/cli.py": {
       "covered_lines": 511,
       "percent": 53.73,
@@ -2759,11 +2739,6 @@
       "covered_lines": 138,
       "percent": 87.9,
       "statements": 157
-    },
-    "app/db/adapters/workflow.py": {
-      "covered_lines": 65,
-      "percent": 80.25,
-      "statements": 81
     },
     "app/db/base.py": {
       "covered_lines": 122,
@@ -2960,11 +2935,6 @@
       "percent": 100.0,
       "statements": 19
     },
-    "app/db/models/workflow.py": {
-      "covered_lines": 112,
-      "percent": 91.06,
-      "statements": 123
-    },
     "app/db/oper/__init__.py": {
       "covered_lines": 5,
       "percent": 45.45,
@@ -3094,11 +3064,6 @@
       "covered_lines": 87,
       "percent": 89.69,
       "statements": 97
-    },
-    "app/db/oper/workflow.py": {
-      "covered_lines": 79,
-      "percent": 69.91,
-      "statements": 113
     },
     "app/db/plugin/__init__.py": {
       "covered_lines": 0,
@@ -4945,11 +4910,6 @@
       "percent": 100.0,
       "statements": 42
     },
-    "app/schemas/workflow.py": {
-      "covered_lines": 141,
-      "percent": 100.0,
-      "statements": 141
-    },
     "app/sdk/__init__.py": {
       "covered_lines": 0,
       "percent": 0.0,
@@ -4989,11 +4949,6 @@
       "covered_lines": 3,
       "percent": 100.0,
       "statements": 3
-    },
-    "app/sdk/_legacy/workflow.py": {
-      "covered_lines": 20,
-      "percent": 80.0,
-      "statements": 25
     },
     "app/sdk/browser.py": {
       "covered_lines": 9,
@@ -5280,11 +5235,6 @@
       "percent": 88.89,
       "statements": 9
     },
-    "app/startup/initializers/workflow.py": {
-      "covered_lines": 6,
-      "percent": 33.33,
-      "statements": 18
-    },
     "app/startup/lifecycle/__init__.py": {
       "covered_lines": 216,
       "percent": 88.52,
@@ -5314,86 +5264,6 @@
       "covered_lines": 25,
       "percent": 83.33,
       "statements": 30
-    },
-    "app/workflow/__init__.py": {
-      "covered_lines": 192,
-      "percent": 60.57,
-      "statements": 317
-    },
-    "app/workflow/actions/__init__.py": {
-      "covered_lines": 110,
-      "percent": 95.65,
-      "statements": 115
-    },
-    "app/workflow/actions/add_download.py": {
-      "covered_lines": 132,
-      "percent": 91.03,
-      "statements": 145
-    },
-    "app/workflow/actions/add_subscribe.py": {
-      "covered_lines": 49,
-      "percent": 87.5,
-      "statements": 56
-    },
-    "app/workflow/actions/fetch_downloads.py": {
-      "covered_lines": 36,
-      "percent": 87.8,
-      "statements": 41
-    },
-    "app/workflow/actions/fetch_rss.py": {
-      "covered_lines": 56,
-      "percent": 81.16,
-      "statements": 69
-    },
-    "app/workflow/actions/fetch_torrents.py": {
-      "covered_lines": 54,
-      "percent": 70.13,
-      "statements": 77
-    },
-    "app/workflow/actions/filter_medias.py": {
-      "covered_lines": 35,
-      "percent": 92.11,
-      "statements": 38
-    },
-    "app/workflow/actions/filter_torrents.py": {
-      "covered_lines": 55,
-      "percent": 96.49,
-      "statements": 57
-    },
-    "app/workflow/actions/invoke_plugin.py": {
-      "covered_lines": 38,
-      "percent": 88.37,
-      "statements": 43
-    },
-    "app/workflow/actions/note.py": {
-      "covered_lines": 0,
-      "percent": 0.0,
-      "statements": 12
-    },
-    "app/workflow/actions/scan_file.py": {
-      "covered_lines": 49,
-      "percent": 90.74,
-      "statements": 54
-    },
-    "app/workflow/actions/scrape_file.py": {
-      "covered_lines": 42,
-      "percent": 84.0,
-      "statements": 50
-    },
-    "app/workflow/actions/send_event.py": {
-      "covered_lines": 0,
-      "percent": 0.0,
-      "statements": 19
-    },
-    "app/workflow/actions/send_message.py": {
-      "covered_lines": 32,
-      "percent": 91.43,
-      "statements": 35
-    },
-    "app/workflow/actions/transfer_file.py": {
-      "covered_lines": 80,
-      "percent": 77.67,
-      "statements": 103
     }
   },
   "packages": {
@@ -5413,24 +5283,24 @@
       "statements": 20152
     },
     "api": {
-      "covered_lines": 5049,
-      "percent": 74.66,
-      "statements": 6763
+      "covered_lines": 4974,
+      "percent": 74.85,
+      "statements": 6645
     },
     "application": {
-      "covered_lines": 19763,
-      "percent": 84.79,
-      "statements": 23308
+      "covered_lines": 19451,
+      "percent": 84.88,
+      "statements": 22915
     },
     "chain": {
-      "covered_lines": 14155,
-      "percent": 79.87,
-      "statements": 17723
+      "covered_lines": 13423,
+      "percent": 79.92,
+      "statements": 16796
     },
     "db": {
-      "covered_lines": 8361,
-      "percent": 89.33,
-      "statements": 9360
+      "covered_lines": 8105,
+      "percent": 89.63,
+      "statements": 9043
     },
     "doctor": {
       "covered_lines": 506,
@@ -5468,29 +5338,24 @@
       "statements": 1272
     },
     "schemas": {
-      "covered_lines": 4608,
-      "percent": 96.56,
-      "statements": 4772
+      "covered_lines": 4467,
+      "percent": 96.46,
+      "statements": 4631
     },
     "sdk": {
-      "covered_lines": 472,
-      "percent": 88.72,
-      "statements": 532
+      "covered_lines": 452,
+      "percent": 89.15,
+      "statements": 507
     },
     "startup": {
-      "covered_lines": 2537,
-      "percent": 83.98,
-      "statements": 3021
+      "covered_lines": 2531,
+      "percent": 84.28,
+      "statements": 3003
     },
     "testing": {
       "covered_lines": 163,
       "percent": 87.17,
       "statements": 187
-    },
-    "workflow": {
-      "covered_lines": 960,
-      "percent": 77.99,
-      "statements": 1231
     }
   },
   "schema_version": 2,
@@ -5501,8 +5366,8 @@
     "root": "app"
   },
   "total": {
-    "covered_lines": 118573,
-    "percent": 77.03,
-    "statements": 153937
+    "covered_lines": 116071,
+    "percent": 76.99,
+    "statements": 150767
   }
 }
