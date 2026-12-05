@@ -11,7 +11,6 @@ from app.chain.download.contract import _DownloadOwnerBase
 from app.domain.context import (
     Context,
     MediaInfo,
-    MusicInfo,
     TorrentInfo,
 )
 from app.domain.meta.metabase import MetaBase
@@ -33,7 +32,7 @@ class DownloadProcessingOwner(_DownloadOwnerBase):
     def _build_download_notification(
         self,
         *,
-        media: MediaInfo | MusicInfo,
+        media: MediaInfo,
         meta: MetaBase,
         torrent: TorrentInfo,
         channel: NotificationChannel | None,

@@ -176,9 +176,9 @@ def _metadata_refresh_items_schema() -> dict[str, Any]:
                 },
                 "type": {
                     "type": "string",
-                    "enum": ["电影", "电视剧", "音乐"],
+                    "enum": ["电影", "电视剧"],
                     "description": (
-                        "MoviePilot 媒体类型的精确值：电影、电视剧或音乐。"
+                        "MoviePilot 媒体类型的精确值：电影或电视剧。"
                     ),
                 },
                 "category": {"type": "string", "description": "可选的 MoviePilot 媒体库分类。"},
@@ -225,12 +225,6 @@ def _add_action_argument_rules(action: str, schema: dict[str, Any]) -> None:
         schema["anyOf"] = [
             {"required": ["download_limit"]},
             {"required": ["upload_limit"]},
-        ]
-    if action == "items.music.search":
-        schema["anyOf"] = [
-            {"required": ["title"]},
-            {"required": ["artist"]},
-            {"required": ["album"]},
         ]
     if action == "items.season_episodes":
         schema["anyOf"] = [{"required": ["item_id"]}, {"required": ["title"]}]
@@ -504,7 +498,7 @@ class MediaServerOperationTool(_ServiceOperationTool):
     )
     description: str = Field(
         default=(
-            "操作已配置的 Emby、Jellyfin、Plex、ZSpace、UGREEN、TrimeMedia、Navidrome 或 Vyo 服务。"
+            "操作已配置的 Emby、Jellyfin、Plex、ZSpace、UGREEN、TrimeMedia 或 Vyo 服务。"
             "输入 schema 为每个动作提供精确分支，包含支持的服务、操作影响、必填字段、类型、默认值、枚举、嵌套字段和跨字段约束。"
         ),
         description="供模型理解工具用途、输入约束和调用边界的说明",

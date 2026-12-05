@@ -203,13 +203,10 @@ class BangumiModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         meta: Optional[MetaBase],
         media_source: Optional[MediaSource],
         media_id: Optional[str],
-        requested_type: Optional[MediaType],
     ) -> Optional[_BangumiRecognitionPlan]:
         """
-        统一校验来源、媒体类型和显式 Bangumi ID。
+        统一校验来源和显式 Bangumi ID。
         """
-        if requested_type == MediaType.MUSIC or getattr(meta, "type", None) == MediaType.MUSIC:
-            return None
         if media_source and media_source != MediaSource.Bangumi:
             return None
         if media_id is not None:
@@ -316,11 +313,11 @@ class BangumiModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         :param meta: 标题、年份、媒体类型和可选季号线索
         :param media_source: 明确来源；其他来源不处理，标题搜索缺省时使用识别来源配置
         :param media_id: Bangumi 正整数标识，仅在明确选择 Bangumi 时接受
-        :param kwargs: mtype 指定请求媒体类型，音乐请求不处理，其他参数不使用
+        :param kwargs: 统一识别接口的额外参数，当前不使用
         :return: 带配音人物的统一媒体信息；请求不适用、查询失败或无匹配时为 None
         """
         plan = self._recognition_plan(
-            meta, media_source, media_id, kwargs.get("mtype")
+            meta, media_source, media_id
         )
         if not plan:
             return None
@@ -355,11 +352,11 @@ class BangumiModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         :param meta: 标题、年份、媒体类型和可选季号线索
         :param media_source: 明确来源；其他来源不处理，标题搜索缺省时使用识别来源配置
         :param media_id: Bangumi 正整数标识，仅在明确选择 Bangumi 时接受
-        :param kwargs: mtype 指定请求媒体类型，音乐请求不处理，其他参数不使用
+        :param kwargs: 统一识别接口的额外参数，当前不使用
         :return: 带配音人物的统一媒体信息；请求不适用、查询失败或无匹配时为 None
         """
         plan = self._recognition_plan(
-            meta, media_source, media_id, kwargs.get("mtype")
+            meta, media_source, media_id
         )
         if not plan:
             return None

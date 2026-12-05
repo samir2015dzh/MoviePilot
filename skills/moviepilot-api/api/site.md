@@ -108,7 +108,7 @@ Purpose: 按分类和关键词浏览指定站点的种子资源。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
 - `path_params`: `site_id*` (integer): site.list 返回的持久化站点标识。
-- `query`: `cat` (string|null): site.category 返回的精确站点分类标识。; `keyword` (string|null): 发现设置或筛选存储项目时使用的不区分大小写子串。; `mtype` (string(movie,tv,music)|null): 操作要求的媒体类型或订阅历史分类。 Agent-facing values: movie,tv,music. Use this exact field name in its documented bucket.; `page` (integer|null; default `0`): 从 1 开始的结果页码。
+- `query`: `cat` (string|null): site.category 返回的精确站点分类标识。; `keyword` (string|null): 发现设置或筛选存储项目时使用的不区分大小写子串。; `mtype` (string(movie,tv)|null): 操作要求的媒体类型或订阅历史分类。 Agent-facing values: movie,tv. Use this exact field name in its documented bucket.; `page` (integer|null; default `0`): 从 1 开始的结果页码。
 - `body`: none
 
 ### `site.rss`
@@ -125,7 +125,7 @@ Identity scope: `admin`; required role: `system_admin`.
 Purpose: 列出已启用且支持精确媒体类型的站点。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
-- `path_params`: `media_type*` (string(movie,tv,music)): 筛选推荐或规则组使用的媒体类型。 Agent-facing values: movie,tv,music. Use this exact field name in its documented bucket.
+- `path_params`: `media_type*` (string(movie,tv)): 筛选推荐或规则组使用的媒体类型。 Agent-facing values: movie,tv. Use this exact field name in its documented bucket.
 - `query`: `count` (integer|null): 旧版完整列表接口的可选每页条数；提供 page 或 count 即启用分页，此时省略 count 使用 50 条。; `page` (integer|null): 旧版完整列表接口的可选页码，从 1 开始；同时省略 page 和 count 时保留原有完整结果。
 - `body`: none
 - **Agent note:** `media_type` is a **path** parameter and MUST be nested under `path_params`. Never flatten it to the top level or place it inside `query`, otherwise the gateway rejects with `invalid_input`.
@@ -207,7 +207,6 @@ This category document is self-contained: the shared models below are included s
 - `field_sources` (object): 跨来源补充事实到实际 provider 的映射
 - `identity*` (ClassificationIdentityFacts): 分类事实使用的稳定来源原生媒体身份。
 - `media*` (ClassificationMediaFacts): 分类预览使用的媒体元数据输入。
-- `music` (ClassificationMusicFacts|null): 音乐专用事实
 
 ### `ClassificationFactsPreviewInput`
 直接提供给分类预览的规范化事实。
@@ -239,17 +238,6 @@ This category document is self-contained: the shared models below are included s
 - `kind` (string=media; default `media`): 预览输入类型
 - `media*` (object): 从媒体搜索结果选择的媒体信息
 
-### `ClassificationMusicFacts`
-自动分类规则使用的音乐专用事实。
-- `album_type` (string|null): 专辑主类型
-- `artist_country` (string|null): 艺术家国家或地区
-- `artists` (array<string>|null): 艺术家名称
-- `entity_type` (string|null): 音乐实体类型
-- `genres` (array<string>|null): 标准化音乐流派
-- `release_status` (string|null): 发行状态
-- `secondary_types` (array<string>|null): 专辑副类型
-- `tags` (array<string>|null): 数据源音乐标签
-
 ### `ClassificationPolicy-Input`
 完整且带版本的自动媒体分类策略。
 - `categories` (array<ClassificationCategory>): 稳定分类定义列表
@@ -277,7 +265,7 @@ This category document is self-contained: the shared models below are included s
 - `path` (string|null; default `/`): 文件路径
 - `pickcode` (string|null): 115 文件下载提取码
 - `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None
-- `storage` (string|null; default `local`): 存储类型，默认 local 表示本地存储
+- `storage` (string|null; default `local`): 存储实例 ID 或旧类型别名，默认 local 表示本地存储
 - `thumbnail` (string|null): 缩略图
 - `type` (string|null): 条目类型，dir 表示目录，file 表示文件
 - `url` (string|null): 访问地址
@@ -310,7 +298,7 @@ This runtime model has no directly writable fields.
 
 ### `TorrentInfo`
 搜索返回的一个候选种子。
-- `category` (string|null): 种子分类 电影/电视剧/音乐
+- `category` (string|null): 种子分类 电影/电视剧
 - `date_elapsed` (string|null): 已过时间
 - `description` (string|null): 种子副标题
 - `downloadvolumefactor` (number|null): 下载统计倍率，例如 0 表示免费下载、0.5 表示按一半下载量计入统计

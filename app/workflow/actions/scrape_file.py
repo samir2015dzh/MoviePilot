@@ -78,17 +78,10 @@ class ScrapeFileAction(BaseAction):
             if any(self.check_cache(workflow_id, key) for key in cache_keys):
                 logger.info(f"{fileitem.path} 已刮削过，跳过")
                 continue
-            mediachain = MediaChain()
-            media_context: Context | None
-            if fileitem.storage != "local" and mediachain.is_audio_path(fileitem.path):
-                # 远端同名路径不能读取本机音频标签或指纹。
-                meta = mediachain.read_path_meta(fileitem.path, storage=fileitem.storage)
-                media_context = Context(meta_info=meta, media_info=mediachain.recognize_by_meta(meta, obtain_images=True))
-            else:
-                media_context = mediachain.recognize_by_path(
-                    fileitem.path,
-                    obtain_images=True,
-                )
+            media_context: Context | None = MediaChain().recognize_by_path(
+                fileitem.path,
+                obtain_images=True,
+            )
             if not media_context or not media_context.media_info:
                 _failed_count += 1
                 logger.info(f"{fileitem.path} 未识别到媒体信息，无法刮削")

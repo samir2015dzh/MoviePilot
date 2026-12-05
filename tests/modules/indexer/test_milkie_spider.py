@@ -75,16 +75,14 @@ def test_keyword_search_maps_media_categories(milkie_spider):
     assert params["ps"] == 100
 
 
-def test_tv_and_music_category_mapping(milkie_spider):
+def test_tv_category_mapping(milkie_spider):
     """
-    剧集与音乐分别映射到站点 2、3 分类。
+    剧集映射到站点 2 分类。
     """
     tv_params = milkie_spider._MilkieSpider__get_params("Dune", MediaType.TV, 1)
-    music_params = milkie_spider._MilkieSpider__get_params("Dune", MediaType.MUSIC, 0)
 
     assert tv_params["categories"] == "2"
     assert tv_params["pi"] == 1
-    assert music_params["categories"] == "3"
 
 
 def test_keyword_search_without_media_type_omits_categories(milkie_spider):

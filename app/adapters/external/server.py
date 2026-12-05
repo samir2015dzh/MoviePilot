@@ -23,7 +23,6 @@ from typing import (
     Protocol,
     Tuple,
     TypeVar,
-    Union,
     cast,
 )
 from urllib.parse import parse_qs, quote, urlparse, urlsplit, urlunsplit
@@ -33,8 +32,7 @@ from requests import Response
 
 from app.adapters.network.http import AsyncRequestUtils, RequestUtils
 from app.adapters.system.host import SystemUtils
-from app.domain.context import MediaInfo, MusicInfo
-from app.domain.media import normalize_music_type
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.runtime.cache import cached
 from app.runtime.log import logger
@@ -45,7 +43,6 @@ from app.runtime.tasks import get_task_registry
 from app.runtime.version import get_app_version, get_frontend_version
 from app.schemas.media import resolve_media_identity
 from app.schemas.types import (
-    MUSIC_ENTITY_RECORDING,
     MediaType,
     SystemConfigKey,
     media_type_to_agent,
@@ -1781,7 +1778,6 @@ class MoviePilotServerHelper:
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[Tuple[Dict[str, Any], Optional[str]]]:
         """
         在共享识别已启用且关键字有效时生成查询计划。
@@ -1792,7 +1788,6 @@ class MoviePilotServerHelper:
             meta=meta,
             mtype=mtype,
             keyword_meta=keyword_meta,
-            music_type=music_type,
         )
         if not params:
             return None
@@ -1802,7 +1797,7 @@ class MoviePilotServerHelper:
     def _build_recognize_report_plan(
             cls,
             meta: Optional[MetaBase],
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> Optional[Dict[str, Any]]:
         """
@@ -1880,7 +1875,6 @@ class MoviePilotServerHelper:
             str(payload.get("type") or "").strip().lower(),
             str(payload.get("year") or "").strip(),
             payload.get("season"),
-            str(payload.get("music_type") or "").strip().lower(),
             media_source,
             media_id,
         )
@@ -1950,7 +1944,6 @@ class MoviePilotServerHelper:
             "type": params.get("type") or item.get("type"),
             "year": params.get("year") or item.get("year"),
             "season": params.get("season") if params.get("season") is not None else item.get("season"),
-            "music_type": params.get("music_type") or item.get("music_type"),
             "media_source": str(media_source),
             "media_id": media_id,
         })
@@ -2038,7 +2031,6 @@ class MoviePilotServerHelper:
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
         """
         查询共享识别结果。
@@ -2047,7 +2039,6 @@ class MoviePilotServerHelper:
             meta=meta,
             mtype=mtype,
             keyword_meta=keyword_meta,
-            music_type=music_type,
         )
         if not plan:
             return None
@@ -2063,7 +2054,6 @@ class MoviePilotServerHelper:
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
         """
         异步查询共享识别结果。
@@ -2072,7 +2062,6 @@ class MoviePilotServerHelper:
             meta=meta,
             mtype=mtype,
             keyword_meta=keyword_meta,
-            music_type=music_type,
         )
         if not plan:
             return None
@@ -2086,11 +2075,11 @@ class MoviePilotServerHelper:
     def report_recognize_share(
             cls,
             meta: Optional[MetaBase],
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> bool:
         """
-        上报共享识别结果，电影、电视剧、音乐共用。
+        上报共享识别结果，电影、电视剧共用。
         """
         payload = cls._build_recognize_report_plan(
             meta=meta,
@@ -2110,11 +2099,11 @@ class MoviePilotServerHelper:
     async def async_report_recognize_share(
             cls,
             meta: Optional[MetaBase],
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> bool:
         """
-        异步上报共享识别结果，电影、电视剧、音乐共用。
+        异步上报共享识别结果，电影、电视剧共用。
         """
         payload = cls._build_recognize_report_plan(
             meta=meta,
@@ -2148,8 +2137,6 @@ class MoviePilotServerHelper:
             "mtype": mtype,
             "media_source": media_source,
             "media_id": media_id,
-            "music_type": normalize_music_type(item.get("music_type"))
-            or (MUSIC_ENTITY_RECORDING if mtype == MediaType.MUSIC else None),
             "season": item.get("season"),
         }
 
@@ -2178,15 +2165,13 @@ class MoviePilotServerHelper:
         统一媒体类型，兼容枚举、中文值和 agent 风格字符串。
         """
         normalized = media_type_to_agent(media_type)
-        if normalized in {"movie", "tv", "music"}:
+        if normalized in {"movie", "tv"}:
             return normalized
         if isinstance(media_type, str):
             if media_type == MediaType.MOVIE.value:
                 return "movie"
             if media_type == MediaType.TV.value:
                 return "tv"
-            if media_type == MediaType.MUSIC.value:
-                return "music"
         return None
 
     @staticmethod
@@ -2206,7 +2191,7 @@ class MoviePilotServerHelper:
             cls,
             meta: Optional[MetaBase] = None,
             mtype: Optional[MediaType] = None,
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+            mediainfo: Optional[MediaInfo] = None,
     ) -> Optional[str]:
         """
         提取媒体类型。
@@ -2214,7 +2199,7 @@ class MoviePilotServerHelper:
         media_type = cls._normalize_media_type(mtype)
         if media_type:
             return media_type
-        shareable_types = {MediaType.MOVIE, MediaType.TV, MediaType.MUSIC}
+        shareable_types = {MediaType.MOVIE, MediaType.TV}
         if mediainfo and mediainfo.type in shareable_types:
             return mediainfo.type.to_agent()
         if meta and meta.type in shareable_types:
@@ -2228,7 +2213,7 @@ class MoviePilotServerHelper:
             cls,
             media_type: Optional[str],
             meta: Optional[MetaBase] = None,
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+            mediainfo: Optional[MediaInfo] = None,
     ) -> Optional[int]:
         """
         提取季信息，仅电视剧使用。
@@ -2246,7 +2231,7 @@ class MoviePilotServerHelper:
     @staticmethod
     def _extract_year(
             meta: Optional[MetaBase] = None,
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+            mediainfo: Optional[MediaInfo] = None,
     ) -> Optional[str]:
         """
         提取年份。
@@ -2263,7 +2248,6 @@ class MoviePilotServerHelper:
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
         """
         组装共享识别查询参数。
@@ -2279,11 +2263,6 @@ class MoviePilotServerHelper:
             "keyword": keyword,
             "type": media_type,
         }
-        if media_type == "music":
-            params["music_type"] = (
-                normalize_music_type(music_type)
-                or MUSIC_ENTITY_RECORDING
-            )
         if year := cls._extract_year(meta=meta):
             params["year"] = year
         season = cls._extract_season(media_type=media_type, meta=meta)
@@ -2295,11 +2274,11 @@ class MoviePilotServerHelper:
     def _build_recognize_report_payload(
             cls,
             meta: Optional[MetaBase],
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> Optional[dict[str, Any]]:
         """
-        组装共享识别上报载荷，电影、电视剧、音乐共用同一结构。
+        组装共享识别上报载荷，电影、电视剧共用同一结构。
         """
         if not meta or not mediainfo:
             return None
@@ -2324,10 +2303,6 @@ class MoviePilotServerHelper:
             ),
             "media_source": str(media_source),
             "media_id": media_id,
-            "music_type": (
-                normalize_music_type(getattr(mediainfo, "music_type", None))
-                if media_type == "music" else None
-            ),
         }
 
     @classmethod

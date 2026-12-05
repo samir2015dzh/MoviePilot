@@ -184,30 +184,6 @@ def test_failed_cache_write_is_reported_and_site_owner_is_released(chain):
     assert not chain._refreshing_sites
 
 
-def test_music_later_page_deferred_preserves_earlier_request_fact(chain):
-    """
-    音乐首页成功、后页限流时仍记录已请求，不能把整站误判为未访问而追加预算。
-    """
-    def browse(*, mtype=None, page=0, **_kwargs):
-        """
-        普通页成功为空，音乐首页有资源，音乐后页发布未请求的限流事实。
-        """
-        deferred = mtype is not None and page == 1
-        report_site_search_outcome(attempted=not deferred, outcome="deferred" if deferred else "success")
-        if mtype is not None and page == 0:
-            torrent = _torrent(1)
-            torrent.category = MediaType.MUSIC.value
-            return [torrent]
-        return []
-
-    chain.browse = browse
-    indexer = {**_site(1), "search": {"paths": [{"path": "/all"}, {"type": "music", "path": "/music"}]}}
-    _, contexts, fact = chain.refresh_site(indexer, include_music=True)
-    assert len(contexts) == 1
-    assert fact["attempted"] is True
-    assert fact["status"] == "deferred"
-
-
 def test_sync_cache_strict_mode_preserves_legacy_nonthrowing_default(chain):
     """
     确认保存的宿主路径传播失败，原插件调用仍保留记录日志后返回的默认行为。

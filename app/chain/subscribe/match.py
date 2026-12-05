@@ -352,13 +352,6 @@ def _prepare_match_torrents(
         for context in contexts:
             if runtime_stop_state.is_system_stopped:
                 break
-            if context.torrent_info and getattr(context.torrent_info, "category", None) in (
-                MediaType.MUSIC,
-                MediaType.MUSIC.value,
-            ):
-                # 音乐 RSS 使用订阅目标做实体匹配，不应进入影视识别并累计失败次数。
-                processed_torrents[domain].append(context)
-                continue
             if context.torrent_info is None or context.meta_info is None:
                 processed_torrents[domain].append(context)
                 continue
@@ -639,8 +632,7 @@ class SubscribeMatchOwner(_SubscribeOwnerBase):
             if current is None:
                 return "completed"
             result = self._execute_match(
-                subscribe=current, processed_torrents=processed_torrents,
-                candidate_index=candidate_index, fresh_fact_lease=fresh_fact_lease,
+                subscribe=current, candidate_index=candidate_index, fresh_fact_lease=fresh_fact_lease,
                 execution_context=execution_context,
             )
             if result == "skipped":
@@ -651,7 +643,6 @@ class SubscribeMatchOwner(_SubscribeOwnerBase):
         self,
         *,
         subscribe: SubscriptionSnapshot,
-        processed_torrents: Dict[str, List[Context]],
         candidate_index: CandidateIndex,
         fresh_fact_lease: FreshFactLease,
         execution_context: SubscriptionExecutionContext,
@@ -664,17 +655,6 @@ class SubscribeMatchOwner(_SubscribeOwnerBase):
         if execution_context.should_stop():
             return "skipped"
         logger.debug(f"开始匹配订阅，标题：{subscribe.name} ...")
-        if subscribe.type == MediaType.MUSIC.value:
-            music_contexts = [context for contexts in processed_torrents.values() for context in contexts]
-            execution_context.report_phase("matching")
-            if not execution_context.should_stop():
-                self._match_music_subscribe(
-                    subscribe,
-                    music_contexts,
-                    execution_context=execution_context,
-                )
-                return "completed"
-            return "skipped"
         mediakey = subscribe_media_key(subscribe)
         prepared = _prepare_subscription_match(
             self, subscribe, candidate_index, fresh_fact_lease
@@ -693,7 +673,7 @@ class SubscribeMatchOwner(_SubscribeOwnerBase):
             return "completed"
 
         # 匹配前聚合多来源别名；清理大字段时保留匹配所需的标题合集。
-        mediainfo = cast(MediaInfo, MediaChain().supplement_media_info(mediainfo) or mediainfo)
+        mediainfo = MediaChain().supplement_media_info(mediainfo) or mediainfo
         auxiliary_names = list(getattr(mediainfo, "names", None) or [])
         mediainfo.clear()
         mediainfo.names = auxiliary_names
@@ -779,7 +759,7 @@ class SubscribeMatchOwner(_SubscribeOwnerBase):
                 if torrent_mediainfo and resolve_media_identity(media=torrent_mediainfo)[1]:
                     torrent_mediainfo = self._SubscribeChain__reconcile_candidate_media(
                         target_mediainfo=mediainfo,
-                        candidate_mediainfo=cast(MediaInfo, torrent_mediainfo),
+                        candidate_mediainfo=torrent_mediainfo,
                         torrent_meta=torrent_meta,
                         torrent_info=torrent_info,
                         context=_context,

@@ -9,7 +9,6 @@ import pytest
 
 from app.modules.emby import EmbyModule
 from app.modules.jellyfin import JellyfinModule
-from app.modules.navidrome import NavidromeModule
 from app.modules.plex import PlexModule
 from app.modules.trimemedia import api as trimemedia_api
 from app.modules.trimemedia.trimemedia import TrimeMedia
@@ -21,7 +20,7 @@ from app.schemas.types import MediaType
 
 def _mixed_play_items() -> list[MediaServerPlayItem]:
     """
-    构造包含影视、音乐和未知类型的最近入库条目。
+    构造包含影视和未知类型的最近入库条目。
     """
     return [
         MediaServerPlayItem(
@@ -35,12 +34,6 @@ def _mixed_play_items() -> list[MediaServerPlayItem]:
             type=MediaType.TV.value,
             image="tv.jpg",
             BackdropImageTags=["tv-tag"],
-        ),
-        MediaServerPlayItem(
-            id="music",
-            type=MediaType.MUSIC.value,
-            image="music.jpg",
-            BackdropImageTags=["music-tag"],
         ),
         MediaServerPlayItem(
             id="unknown",
@@ -70,7 +63,7 @@ def test_emby_family_wallpapers_only_use_movie_and_tv(monkeypatch, module_class)
 
 def test_plex_wallpapers_only_request_movie_and_tv_images(monkeypatch):
     """
-    Plex 混合媒体库中的音乐和未知条目不得触发壁纸图片请求。
+    Plex 混合媒体库中的未知条目不得触发壁纸图片请求。
     """
     module = PlexModule()
     service = Mock()
@@ -90,24 +83,6 @@ def test_plex_wallpapers_only_request_movie_and_tv_images(monkeypatch):
     ]
 
 
-def test_navidrome_music_covers_are_not_wallpapers(monkeypatch):
-    """
-    Navidrome 只提供音乐条目，因此媒体库壁纸接口必须返回空列表。
-    """
-    module = NavidromeModule()
-    service = Mock()
-    service.get_latest.return_value = [
-        MediaServerPlayItem(
-            id="album",
-            type=MediaType.MUSIC.value,
-            image="https://music.example/album.jpg",
-        )
-    ]
-    monkeypatch.setattr(module, "get_instance", lambda _server=None: service)
-
-    assert module.mediaserver_latest_images(server="music") == []
-
-
 def test_ugreen_wallpapers_ignore_non_movie_tv_payloads(monkeypatch):
     """
     绿联服务端返回其它视频类型时，不得把其图片当作影视壁纸。
@@ -119,7 +94,7 @@ def test_ugreen_wallpapers_ignore_non_movie_tv_payloads(monkeypatch):
                 "video_arr": [
                     {"video_info": {"type": 1, "backdrop_path": "movie.jpg"}},
                     {"video_info": {"type": 2, "poster_path": "tv.jpg"}},
-                    {"video_info": {"type": 3, "backdrop_path": "music.jpg"}},
+                    {"video_info": {"type": 3, "backdrop_path": "other.jpg"}},
                 ]
             }
         )

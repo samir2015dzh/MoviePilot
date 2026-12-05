@@ -211,7 +211,7 @@ def test_owner_scope_is_optional_and_host_binding_is_unchanged():
     EventType.SubtitleTransferComplete, EventType.SubtitleTransferFailed,
     EventType.AudioTransferComplete, EventType.AudioTransferFailed, EventType.MetadataScrape])
 def test_all_public_file_broadcasts_share_the_same_first_instance_boundary(kind):
-    """影视、字幕、音乐整理与刮削广播共用同一首项规则，第二账号不部分投影。"""
+    """影视、字幕、音轨整理与刮削广播共用同一首项规则，第二账号不部分投影。"""
     with storage_event_scope(_FileSubscriber(), _event(event_type=kind)) as projected:
         assert projected.event_data["fileitem"].storage == "u115"
     with storage_event_scope(_FileSubscriber(), _event("storage-b", event_type=kind)) as projected:

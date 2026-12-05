@@ -23,7 +23,6 @@ from app.schemas.types import MediaSource, MediaType
     [
         ("collection", "async_search_collections", MediaSource.TMDB),
         ("person", "async_search_persons", MediaSource.Douban),
-        ("person", "async_search_persons", MediaSource.MusicBrainz),
     ],
 )
 def test_media_search_endpoint_forwards_source(
@@ -77,12 +76,12 @@ def test_media_search_endpoint_forwards_multi_source() -> None:
 
 
 @pytest.mark.anyio
-async def test_media_search_route_accepts_comma_separated_music_sources() -> None:
+async def test_media_search_route_accepts_comma_separated_sources() -> None:
     """
     真实路由在旧逗号格式兼容边界后应把每项转换为 MediaSource。
     """
     chain = Mock()
-    chain.async_search_music = AsyncMock(return_value=[])
+    chain.async_search = AsyncMock(return_value=(Mock(), []))
     app = FastAPI()
     app.include_router(media_endpoints.router, prefix="/api/v1/media")
     app.dependency_overrides[verify_token] = lambda: Mock()
@@ -95,86 +94,18 @@ async def test_media_search_route_accepts_comma_separated_music_sources() -> Non
             response = await client.get(
                 "/api/v1/media/search",
                 params={
-                    "title": "周杰伦",
-                    "type": "music",
-                    "count": 30,
-                    "music_type": "album",
-                    "media_source": "musicbrainz,theaudiodb,doubanmusic",
+                    "title": "测试",
+                    "type": "media",
+                    "media_source": "themoviedb,douban",
                 },
             )
 
     assert response.status_code == 200
     assert response.json() == {"success": True, "message": "", "data": []}
-    chain.async_search_music.assert_awaited_once_with(
-        query="周杰伦",
-        limit=30,
-        music_types=("album",),
-        media_source=(
-            MediaSource.MusicBrainz,
-            MediaSource.TheAudioDB,
-            MediaSource.DoubanMusic,
-        ),
+    chain.async_search.assert_awaited_once_with(
+        title="测试",
+        media_source=(MediaSource.TMDB, MediaSource.Douban),
     )
-
-
-@pytest.mark.anyio
-async def test_media_search_route_limits_untyped_music_search_to_recordings_and_albums() -> None:
-    """
-    未指定音乐实体时，音乐搜索接口只应返回单曲和专辑候选。
-    """
-    chain = Mock()
-    chain.async_search_music = AsyncMock(return_value=[])
-    app = FastAPI()
-    app.include_router(media_endpoints.router, prefix="/api/v1/media")
-    app.dependency_overrides[verify_token] = lambda: Mock()
-
-    with patch("app.api.endpoints.media.MediaChain", return_value=chain):
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app),
-            base_url="http://testserver",
-        ) as client:
-            response = await client.get(
-                "/api/v1/media/search",
-                params={"title": "周杰伦", "type": "music", "count": 30, "media_source": "musicbrainz"},
-            )
-
-    assert response.status_code == 200
-    chain.async_search_music.assert_awaited_once_with(
-        query="周杰伦",
-        limit=30,
-        music_types=("recording", "album"),
-        media_source=(MediaSource.MusicBrainz,),
-    )
-
-
-@pytest.mark.anyio
-async def test_person_search_keeps_musicbrainz_in_the_person_branch() -> None:
-    """
-    演员/艺术家搜索选择 MusicBrainz 时不得被来源类型误分流到音乐列表。
-    """
-    chain = Mock()
-    chain.async_search_persons = AsyncMock(return_value=[])
-    chain.async_search_music = AsyncMock(return_value=[])
-    app = FastAPI()
-    app.include_router(media_endpoints.router, prefix="/api/v1/media")
-    app.dependency_overrides[verify_token] = lambda: Mock()
-
-    with patch("app.api.endpoints.media.MediaChain", return_value=chain):
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app),
-            base_url="http://testserver",
-        ) as client:
-            response = await client.get(
-                "/api/v1/media/search",
-                params={"title": "周杰伦", "type": "person", "media_source": "musicbrainz"},
-            )
-
-    assert response.status_code == 200
-    chain.async_search_persons.assert_awaited_once_with(
-        name="周杰伦",
-        media_source=(MediaSource.MusicBrainz,),
-    )
-    chain.async_search_music.assert_not_awaited()
 
 
 @pytest.mark.anyio

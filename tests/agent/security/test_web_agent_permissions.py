@@ -105,7 +105,7 @@ def test_web_permission_rules_enforce_categories_and_features() -> None:
 
     # 仅开通发现但关闭推荐子功能
     discovery_only = {"discovery": True, "features": {"discovery.recommend": False}}
-    assert authorize_web_operation(False, discovery_only, "music.explore")[0] is True
+    assert authorize_web_operation(False, discovery_only, "library.latest")[0] is True
     assert authorize_web_operation(False, discovery_only, "recommendation.list")[0] is False
     assert authorize_web_operation(False, discovery_only, "search.torrents")[0] is False
     assert authorize_web_operation(False, discovery_only, "config.system.get")[0] is False

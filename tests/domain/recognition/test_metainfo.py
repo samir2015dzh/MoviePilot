@@ -15,10 +15,8 @@ from app.domain import metainfo as metainfo_module
 from app.domain.context import MediaInfo
 from app.domain.meta.metaanime import MetaAnime
 from app.domain.meta.metabase import MetaBase, MetaInfoSnapshot
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.meta.runtime import (
     configure_recognition_runtime,
-    get_audio_extensions,
     get_media_extensions,
     get_metainfo_accelerator,
 )
@@ -147,11 +145,9 @@ def test_metainfopath_merges_parent_streaming_platform():
     文件名缺少平台时应从父目录补充，避免路径识别丢失稳定资源字段。
     """
     media_extensions = get_media_extensions()
-    audio_extensions = get_audio_extensions()
     accelerator = get_metainfo_accelerator()
     configure_recognition_runtime(
         media_extensions_provider=lambda: (".mkv",),
-        audio_extensions_provider=lambda: (),
         accelerator=None,
     )
     try:
@@ -159,7 +155,6 @@ def test_metainfopath_merges_parent_streaming_platform():
     finally:
         configure_recognition_runtime(
             media_extensions_provider=lambda: media_extensions,
-            audio_extensions_provider=lambda: audio_extensions,
             accelerator=accelerator,
         )
 
@@ -173,11 +168,9 @@ def test_numeric_video_filename_sets_single_episode_total():
     纯数字视频文件名表示单集时，范围字段必须保持自洽。
     """
     media_extensions = get_media_extensions()
-    audio_extensions = get_audio_extensions()
     accelerator = get_metainfo_accelerator()
     configure_recognition_runtime(
         media_extensions_provider=lambda: (".mkv",),
-        audio_extensions_provider=lambda: (),
         accelerator=None,
     )
     try:
@@ -185,7 +178,6 @@ def test_numeric_video_filename_sets_single_episode_total():
     finally:
         configure_recognition_runtime(
             media_extensions_provider=lambda: media_extensions,
-            audio_extensions_provider=lambda: audio_extensions,
             accelerator=accelerator,
         )
 
@@ -475,78 +467,6 @@ def test_metainfo_and_python_fallback_keep_single_zero_sequel_title(title, expec
 
     with patch("app.adapters.system.rust.parse_metainfo", return_value=None):
         assert _identity(MetaInfo(title)) == expected
-
-
-def test_metainfo_routes_audio_filename_to_music():
-    """
-    音频文件名应直接走音乐分支并完成艺术家/曲名拆分，不再进入影视季集解析。
-    """
-    meta = MetaInfo("周杰伦 - 晴天.flac")
-
-    assert isinstance(meta, MetaMusic)
-    assert isinstance(meta, MetaBase)
-    assert meta.type == MediaType.MUSIC
-    assert meta.org_string == "周杰伦 - 晴天.flac"
-    assert meta.title == "晴天"
-    assert meta.artists == ["周杰伦"]
-    assert meta.audio_format == "FLAC"
-    # 音乐没有季集信息，兼容通用访问
-    assert meta.season is None
-    assert meta.episode is None
-    assert meta.apply_words == []
-
-
-def test_metainfo_routes_ape_filename_to_music():
-    """
-    Monkey's Audio 文件应使用默认音频扩展配置进入音乐识别分支。
-    """
-    meta = MetaInfo("陈奕迅 - 天下太平.ape")
-
-    assert isinstance(meta, MetaMusic)
-    assert meta.type == MediaType.MUSIC
-    assert meta.title == "天下太平"
-    assert meta.artists == ["陈奕迅"]
-    assert meta.audio_format == "APE"
-
-
-def test_metainfo_routes_audio_path_to_music_without_parent_merge():
-    """
-    音频路径应直接构造音乐元数据，不参与影视季集合并，并拆分歌手与曲名。
-    """
-    meta = MetaInfoPath(Path("/music/叶惠美/周杰伦 - 晴天.flac"))
-
-    assert isinstance(meta, MetaMusic)
-    assert meta.type == MediaType.MUSIC
-    assert meta.org_string == "周杰伦 - 晴天.flac"
-    # 文件名中的歌手与曲名应拆分，便于无标签音频搜索识别
-    assert meta.title == "晴天"
-    assert meta.artists == ["周杰伦"]
-    assert meta.audio_format == "FLAC"
-
-
-def test_metainfo_keeps_video_path_for_non_audio_files():
-    """
-    非音频文件应继续走影视识别链，不受音频路由影响。
-    """
-    meta = MetaInfoPath(Path("/movies/Inception (2010)/Inception.2010.1080p.mkv"))
-
-    assert not isinstance(meta, MetaMusic)
-    assert meta.type != MediaType.MUSIC
-
-
-def test_metainfo_music_round_trip_preserves_fields():
-    """
-    音频解析结果字典往返后应保留音乐字段。
-    """
-    meta = MetaInfoPath(Path("/music/周杰伦 - 晴天.flac"))
-    payload = meta.to_dict()
-    restored = MetaMusic.from_dict(payload)
-
-    assert restored.type == MediaType.MUSIC
-    assert restored.title == "晴天"
-    assert restored.artists == ["周杰伦"]
-    assert restored.audio_format == "FLAC"
-    assert payload["type"] == "音乐"
 
 
 def test_python_subtitle_episode_range_fin_with_chinese_season():

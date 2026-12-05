@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
-    from typing import Optional, Union
+    from typing import Optional
 
     from app.application.history.contracts import TransferHistoryRepository
-    from app.domain.context import MediaInfo, MusicInfo, TorrentInfo
+    from app.domain.context import MediaInfo, TorrentInfo
     from app.domain.meta.metabase import MetaBase
     from app.schemas.message import Message
     from app.schemas.transfer import TransferInfo
@@ -69,22 +69,15 @@ if TYPE_CHECKING:
         _SubscribeChain__report_completed: Callable[..., Any]
         _SubscribeChain__resolve_total_episode_decrease: Callable[..., Any]
         _acquire_run_lock: Callable[..., Any]
-        _async_recognize_music_subscribe: Callable[..., Awaitable[Any]]
         _execute_search_task: Callable[..., Any]
         _get_pending_best_version_episodes: Callable[..., Any]
         _is_episode_range_covered: Callable[..., Any]
-        _reconcile_music_album_progress: Callable[..., Any]
-        _is_music_download_complete: Callable[..., Any]
         _load_search_subscriptions: Callable[..., Any]
-        _match_music_subscribe: Callable[..., Any]
         _notify_manual_search: Callable[..., Any]
         _process_search_subscription: Callable[..., Any]
-        _recognize_music_subscribe: Callable[..., Any]
         _report_search_progress: Callable[..., Any]
-        _search_music_subscribe: Callable[..., Any]
         _subscription_query: Callable[..., Any]
         _recent_subscription_retry_at: Callable[..., Any]
-        _validate_music_subscribe_target: Callable[..., Any]
         _wait_before_scheduled_search: Callable[..., Any]
         add: Callable[..., Any]
 
@@ -98,7 +91,7 @@ if TYPE_CHECKING:
             self,
             message: Optional[Message] = None,
             meta: Optional[MetaBase] = None,
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+            mediainfo: Optional[MediaInfo] = None,
             torrentinfo: Optional[TorrentInfo] = None,
             transferinfo: Optional[TransferInfo] = None,
             **kwargs: Any,
@@ -108,8 +101,6 @@ if TYPE_CHECKING:
             """
             raise NotImplementedError
         check_and_handle_existing_media: Callable[..., Any]
-        _prepare_music_subscribe: Callable[..., Any]
-        _download_music_subscribe: Callable[..., Any]
         check_and_reconcile: Callable[..., Any]
         filter_torrents: Callable[..., Any]
         finish_subscribe_or_not: Callable[..., Any]
@@ -118,7 +109,6 @@ if TYPE_CHECKING:
         get_sub_sites: Callable[..., Any]
         get_subscribe_source_keyword: Callable[..., Any]
         get_subscribed_sites: Callable[..., Any]
-        has_music_subscribe: Callable[..., Any]
         load_cache: Callable[..., Any]
         save_cache: Callable[..., Any]
         match: Callable[..., Any]

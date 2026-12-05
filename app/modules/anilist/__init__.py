@@ -168,13 +168,10 @@ class AniListModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         meta: Optional[MetaBase],
         media_source: Optional[MediaSource],
         media_id: Optional[str],
-        requested_type: Optional[MediaType],
     ) -> Optional[_AniListRecognitionPlan]:
         """
-        统一校验来源、媒体类型和显式 AniList ID。
+        统一校验来源和显式 AniList ID。
         """
-        if requested_type == MediaType.MUSIC or getattr(meta, "type", None) == MediaType.MUSIC:
-            return None
         if media_source and media_source != MediaSource.AniList:
             return None
         if media_id is not None:
@@ -404,11 +401,11 @@ class AniListModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         :param meta: 标题、类型、年份和可选季号线索
         :param media_source: 明确来源；省略时标题识别使用全局来源配置
         :param media_id: AniList 正整数标识，仅在明确选择 AniList 时接受
-        :param kwargs: mtype 指定请求媒体类型，音乐请求不处理；其他参数不使用
+        :param kwargs: 统一识别接口的额外参数，当前不使用
         :return: 统一媒体模型；请求不适用、无匹配或查询失败时为 None
         """
         plan = self._recognition_plan(
-            meta, media_source, media_id, kwargs.get("mtype")
+            meta, media_source, media_id
         )
         if not plan:
             return None
@@ -439,11 +436,11 @@ class AniListModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         :param meta: 标题、类型、年份和可选季号线索
         :param media_source: 明确来源；省略时标题识别使用全局来源配置
         :param media_id: AniList 正整数标识，仅在明确选择 AniList 时接受
-        :param kwargs: mtype 指定请求媒体类型，音乐请求不处理；其他参数不使用
+        :param kwargs: 统一识别接口的额外参数，当前不使用
         :return: 统一媒体模型；请求不适用、无匹配或查询失败时为 None
         """
         plan = self._recognition_plan(
-            meta, media_source, media_id, kwargs.get("mtype")
+            meta, media_source, media_id
         )
         if not plan:
             return None

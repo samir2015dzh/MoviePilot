@@ -35,8 +35,8 @@ class ServerSharingService:
 
     SUBSCRIBE_FIELDS = frozenset({
         "share_title", "share_comment", "share_user", "share_uid", "name",
-        "year", "type", "keyword", "media_source", "media_id", "music_type",
-        "total_tracks", "season", "poster", "backdrop", "vote", "description",
+        "year", "type", "keyword", "media_source", "media_id", "season",
+        "poster", "backdrop", "vote", "description",
         "genre_ids", "include", "exclude", "quality", "resolution", "effect",
         "total_episode", "custom_words", "media_category_id", "media_category",
         "episode_group",

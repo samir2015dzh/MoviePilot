@@ -1135,11 +1135,6 @@
       "percent": 76.79,
       "statements": 56
     },
-    "app/api/endpoints/music.py": {
-      "covered_lines": 126,
-      "percent": 96.92,
-      "statements": 130
-    },
     "app/api/endpoints/notification.py": {
       "covered_lines": 41,
       "percent": 77.36,
@@ -1319,11 +1314,6 @@
       "covered_lines": 157,
       "percent": 92.9,
       "statements": 169
-    },
-    "app/application/audio.py": {
-      "covered_lines": 754,
-      "percent": 94.25,
-      "statements": 800
     },
     "app/application/backup.py": {
       "covered_lines": 125,
@@ -1659,31 +1649,6 @@
       "covered_lines": 20,
       "percent": 90.91,
       "statements": 22
-    },
-    "app/application/music/__init__.py": {
-      "covered_lines": 0,
-      "percent": 0.0,
-      "statements": 0
-    },
-    "app/application/music/catalog.py": {
-      "covered_lines": 81,
-      "percent": 93.1,
-      "statements": 87
-    },
-    "app/application/music/observation.py": {
-      "covered_lines": 116,
-      "percent": 95.08,
-      "statements": 122
-    },
-    "app/application/music/projection.py": {
-      "covered_lines": 25,
-      "percent": 100.0,
-      "statements": 25
-    },
-    "app/application/music/recognition.py": {
-      "covered_lines": 73,
-      "percent": 94.81,
-      "statements": 77
     },
     "app/application/nettest/__init__.py": {
       "covered_lines": 0,
@@ -2195,20 +2160,10 @@
       "percent": 81.25,
       "statements": 224
     },
-    "app/chain/_music.py": {
-      "covered_lines": 253,
-      "percent": 87.24,
-      "statements": 290
-    },
     "app/chain/_recognition.py": {
       "covered_lines": 307,
       "percent": 92.47,
       "statements": 332
-    },
-    "app/chain/acoustid.py": {
-      "covered_lines": 10,
-      "percent": 100.0,
-      "statements": 10
     },
     "app/chain/agent.py": {
       "covered_lines": 2,
@@ -2310,40 +2265,15 @@
       "percent": 66.6,
       "statements": 509
     },
-    "app/chain/listenbrainz.py": {
-      "covered_lines": 19,
-      "percent": 90.48,
-      "statements": 21
-    },
-    "app/chain/lyrics.py": {
-      "covered_lines": 90,
-      "percent": 97.83,
-      "statements": 92
-    },
     "app/chain/media/__init__.py": {
       "covered_lines": 12,
       "percent": 85.71,
       "statements": 14
     },
-    "app/chain/media/album.py": {
-      "covered_lines": 299,
-      "percent": 91.72,
-      "statements": 326
-    },
     "app/chain/media/auxiliary.py": {
       "covered_lines": 84,
       "percent": 84.0,
       "statements": 100
-    },
-    "app/chain/media/cache.py": {
-      "covered_lines": 89,
-      "percent": 89.0,
-      "statements": 100
-    },
-    "app/chain/media/catalog.py": {
-      "covered_lines": 184,
-      "percent": 76.99,
-      "statements": 239
     },
     "app/chain/media/contract.py": {
       "covered_lines": 19,
@@ -2389,26 +2319,6 @@
       "covered_lines": 499,
       "percent": 71.8,
       "statements": 695
-    },
-    "app/chain/music_interaction/__init__.py": {
-      "covered_lines": 0,
-      "percent": 0.0,
-      "statements": 0
-    },
-    "app/chain/music_interaction/music.py": {
-      "covered_lines": 74,
-      "percent": 75.51,
-      "statements": 98
-    },
-    "app/chain/music_interaction/subscribe.py": {
-      "covered_lines": 18,
-      "percent": 81.82,
-      "statements": 22
-    },
-    "app/chain/musicbrainz.py": {
-      "covered_lines": 107,
-      "percent": 67.3,
-      "statements": 159
     },
     "app/chain/notification.py": {
       "covered_lines": 6,
@@ -2459,11 +2369,6 @@
       "covered_lines": 110,
       "percent": 89.43,
       "statements": 123
-    },
-    "app/chain/search/music.py": {
-      "covered_lines": 56,
-      "percent": 87.5,
-      "statements": 64
     },
     "app/chain/search/pagination.py": {
       "covered_lines": 74,
@@ -2570,11 +2475,6 @@
       "percent": 73.26,
       "statements": 86
     },
-    "app/chain/subscribe/music.py": {
-      "covered_lines": 43,
-      "percent": 91.49,
-      "statements": 47
-    },
     "app/chain/subscribe/notify.py": {
       "covered_lines": 52,
       "percent": 42.28,
@@ -2614,11 +2514,6 @@
       "covered_lines": 263,
       "percent": 80.18,
       "statements": 328
-    },
-    "app/chain/theaudiodb.py": {
-      "covered_lines": 6,
-      "percent": 75.0,
-      "statements": 8
     },
     "app/chain/tmdb.py": {
       "covered_lines": 44,
@@ -2669,11 +2564,6 @@
       "covered_lines": 103,
       "percent": 63.98,
       "statements": 161
-    },
-    "app/chain/transfer/music.py": {
-      "covered_lines": 533,
-      "percent": 92.86,
-      "statements": 574
     },
     "app/chain/transfer/plan.py": {
       "covered_lines": 275,
@@ -3390,11 +3280,6 @@
       "percent": 63.53,
       "statements": 447
     },
-    "app/domain/meta/metamusic.py": {
-      "covered_lines": 1222,
-      "percent": 96.22,
-      "statements": 1270
-    },
     "app/domain/meta/metavideo.py": {
       "covered_lines": 476,
       "percent": 79.07,
@@ -3424,11 +3309,6 @@
       "covered_lines": 281,
       "percent": 93.05,
       "statements": 302
-    },
-    "app/domain/music.py": {
-      "covered_lines": 636,
-      "percent": 95.21,
-      "statements": 668
     },
     "app/domain/plugin.py": {
       "covered_lines": 147,
@@ -3599,31 +3479,6 @@
       "covered_lines": 61,
       "percent": 79.22,
       "statements": 77
-    },
-    "app/modules/acoustid/__init__.py": {
-      "covered_lines": 252,
-      "percent": 75.68,
-      "statements": 333
-    },
-    "app/modules/amll/__init__.py": {
-      "covered_lines": 13,
-      "percent": 100.0,
-      "statements": 13
-    },
-    "app/modules/amll/lyrics.py": {
-      "covered_lines": 160,
-      "percent": 98.16,
-      "statements": 163
-    },
-    "app/modules/amll/matching.py": {
-      "covered_lines": 43,
-      "percent": 95.56,
-      "statements": 45
-    },
-    "app/modules/amll/module.py": {
-      "covered_lines": 154,
-      "percent": 93.9,
-      "statements": 164
     },
     "app/modules/anilist/__init__.py": {
       "covered_lines": 189,
@@ -3955,36 +3810,6 @@
       "percent": 43.21,
       "statements": 692
     },
-    "app/modules/listenbrainz/__init__.py": {
-      "covered_lines": 111,
-      "percent": 84.09,
-      "statements": 132
-    },
-    "app/modules/lrclib/__init__.py": {
-      "covered_lines": 136,
-      "percent": 79.53,
-      "statements": 171
-    },
-    "app/modules/musicbrainz/__init__.py": {
-      "covered_lines": 1277,
-      "percent": 89.49,
-      "statements": 1427
-    },
-    "app/modules/musicbrainz/cache.py": {
-      "covered_lines": 140,
-      "percent": 85.89,
-      "statements": 163
-    },
-    "app/modules/navidrome/__init__.py": {
-      "covered_lines": 60,
-      "percent": 54.05,
-      "statements": 111
-    },
-    "app/modules/navidrome/navidrome.py": {
-      "covered_lines": 70,
-      "percent": 51.09,
-      "statements": 137
-    },
     "app/modules/plex/__init__.py": {
       "covered_lines": 70,
       "percent": 37.23,
@@ -4094,11 +3919,6 @@
       "covered_lines": 607,
       "percent": 74.39,
       "statements": 816
-    },
-    "app/modules/theaudiodb/__init__.py": {
-      "covered_lines": 395,
-      "percent": 83.86,
-      "statements": 471
     },
     "app/modules/themoviedb/__init__.py": {
       "covered_lines": 580,
@@ -5054,11 +4874,6 @@
       "covered_lines": 0,
       "percent": 0.0,
       "statements": 15
-    },
-    "app/schemas/music.py": {
-      "covered_lines": 271,
-      "percent": 99.27,
-      "statements": 273
     },
     "app/schemas/notification.py": {
       "covered_lines": 96,

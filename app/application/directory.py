@@ -30,7 +30,7 @@ from app.application.configuration import (
 )
 from app.application.database import AsyncDatabaseExecutor
 from app.application.storage import StorageAwareSystemConfigService, StorageHelper, StorageSnapshot
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.runtime.log import logger
 from app.schemas.category import ClassificationPolicy
 from app.schemas.file import FileURI as _SchemaFileURI
@@ -40,14 +40,12 @@ from app.schemas.types import MediaType, StorageSchema, SystemConfigKey
 JINJA2_VAR_PATTERN = re.compile(r"\{\{.*?}}", re.DOTALL)
 WINDOWS_DRIVE_PATTERN = re.compile(r"^[A-Za-z]:[\\/]")
 WINDOWS_DRIVE_PREFIX_PATTERN = re.compile(r"^[A-Za-z]:")
-# 目录选择支持的完整影视或音乐媒体对象。
-DirectoryMedia = MediaInfo | MusicInfo
 
 
 def build_media_download_path(
     root_path: Path,
     directory: _SchemaTransferDirectoryConf,
-    media: DirectoryMedia,
+    media: MediaInfo,
     directory_helper: Optional["DirectoryHelper"] = None,
 ) -> Path:
     """
@@ -78,7 +76,7 @@ def build_media_download_path(
 
 def build_media_library_path(
     directory: _SchemaTransferDirectoryConf,
-    media: DirectoryMedia,
+    media: MediaInfo,
     *,
     need_type_folder: Optional[bool] = None,
     need_category_folder: Optional[bool] = None,
@@ -450,13 +448,13 @@ class DirectoryHelper:
         """
         return sorted([d for d in self.get_dirs() if d.download_path], key=lambda x: x.priority or 0)
 
-    def get_download_dir(self, media: Optional[DirectoryMedia]) -> Optional[_SchemaTransferDirectoryConf]:
+    def get_download_dir(self, media: Optional[MediaInfo]) -> Optional[_SchemaTransferDirectoryConf]:
         """
         按配置优先级返回首个媒体条件匹配且具有下载路径的目录。
 
         类型和固定分类只用于过滤候选，不覆盖用户配置的优先级；同优先级保留配置顺序。
 
-        :param media: 待下载的影视或音乐媒体信息
+        :param media: 待下载的影视媒体信息
         :return: 首个可用下载目录，无匹配时返回 None
         """
         return next((directory for directory in self.get_download_dirs()
@@ -470,7 +468,7 @@ class DirectoryHelper:
 
     def get_download_dir_by_save_path(
             self,
-            media: Optional[DirectoryMedia],
+            media: Optional[MediaInfo],
             save_path: str,
     ) -> Optional[_SchemaTransferDirectoryConf]:
         """
@@ -512,7 +510,7 @@ class DirectoryHelper:
 
     def get_download_dir_by_task_path(
             self,
-            media: Optional[DirectoryMedia],
+            media: Optional[MediaInfo],
             task_path: str,
     ) -> Optional[_SchemaTransferDirectoryConf]:
         """
@@ -625,7 +623,7 @@ class DirectoryHelper:
         relative_parts = file_path.relative_to(root).parts
         return root / relative_parts[0] if relative_parts else root
 
-    def get_dir(self, media: Optional[DirectoryMedia], include_unsorted: Optional[bool] = False,
+    def get_dir(self, media: Optional[MediaInfo], include_unsorted: Optional[bool] = False,
                 storage: Optional[str] = None, src_path: Optional[Path] = None,
                 target_storage: Optional[str] = None, dest_path: Optional[Path] = None
                 ) -> Optional[_SchemaTransferDirectoryConf]:
@@ -699,7 +697,7 @@ class DirectoryHelper:
     def matches_media(
         self,
         directory: _SchemaTransferDirectoryConf,
-        media: Optional[DirectoryMedia],
+        media: Optional[MediaInfo],
     ) -> bool:
         """
         按媒体类型和稳定分类引用判断目录是否适用。
@@ -709,7 +707,7 @@ class DirectoryHelper:
     def media_match_rank(
         self,
         directory: _SchemaTransferDirectoryConf,
-        media: Optional[DirectoryMedia],
+        media: Optional[MediaInfo],
         *,
         allow_stale_reference: bool = False,
     ) -> Optional[int]:
@@ -753,7 +751,7 @@ class DirectoryHelper:
 
     def resolve_media_category(
         self,
-        media: Optional[DirectoryMedia],
+        media: Optional[MediaInfo],
     ) -> ClassificationCategoryResolution:
         """
         解析媒体当前生效的稳定分类引用和安全路径。
@@ -765,7 +763,7 @@ class DirectoryHelper:
     def resolve_directory_category(
         self,
         directory: _SchemaTransferDirectoryConf,
-        media: Optional[DirectoryMedia] = None,
+        media: Optional[MediaInfo] = None,
     ) -> ClassificationCategoryResolution:
         """
         解析目录固定分类 ID，并在必要时显式降级到路径快照。
@@ -787,7 +785,7 @@ class DirectoryHelper:
     def category_path_for_directory(
         self,
         directory: _SchemaTransferDirectoryConf,
-        media: Optional[DirectoryMedia],
+        media: Optional[MediaInfo],
     ) -> tuple[str, ...]:
         """
         返回固定目录引用或媒体自动分类对应的安全相对路径。
@@ -846,30 +844,17 @@ class DirectoryHelper:
     def get_media_root_path(
             rename_format: str,
             rename_path: Path,
-            media_type: Optional[MediaType] = None,
     ) -> Optional[Path]:
         """
         获取重命名后的媒体文件根路径
 
         :param rename_format: 重命名格式
         :param rename_path: 重命名后的路径
-        :param media_type: 媒体类型；音乐需要避开可选碟片目录并返回专辑目录
         :return: 媒体文件根路径
         """
         if not rename_format:
             logger.error("重命名格式不能为空")
             return None
-        if media_type == MediaType.MUSIC:
-            # 音乐模板允许按多碟动态增加 Disc 子目录，不能按静态模板层数反推。
-            # 文件的直接父目录通常就是专辑目录；命中碟片目录时再上移一级。
-            media_root = rename_path.parent
-            if re.fullmatch(
-                    r"(?:cd|disc|disk)\s*0*\d+",
-                    media_root.name,
-                    re.IGNORECASE,
-            ):
-                media_root = media_root.parent
-            return media_root
         rename_list = rename_format.split("/")
         rename_format_level = len(rename_list) - 1
         for level, name in enumerate(reversed(rename_list)):

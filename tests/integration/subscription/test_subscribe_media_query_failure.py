@@ -27,7 +27,6 @@ from app.chain.subscribe.metadata import prepare_search_target
 from app.domain.context import MediaInfo
 from app.domain.metainfo import MetaInfo
 from app.modules._base.mediaserver import _MediaServerModuleBase
-from app.modules.navidrome import NavidromeModule
 from app.modules.plex import PlexModule
 from app.runtime.extensions.module.dispatcher import (
     ModuleInvocationDispatcher as ModuleDispatcher,
@@ -869,15 +868,3 @@ def test_strict_dispatch_drops_flag_for_old_signature_provider() -> None:
     dispatcher = _make_dispatcher([_OldSignatureDispatchModule(100)])
 
     assert dispatcher.dispatch_strict("media_exists", **_strict_dispatch_kwargs()) is None
-
-
-def test_navidrome_media_exists_accepts_strict_flag() -> None:
-    """
-    Navidrome 复写的方法必须接受严格口径参数；只处理音乐，参数不改变行为。
-    """
-    module = NavidromeModule.__new__(NavidromeModule)
-    module._query_options_supported = True
-    module.get_instances = lambda: {}  # type: ignore[method-assign]
-    module.get_instance = lambda _name: None  # type: ignore[method-assign]
-
-    assert module.media_exists(mediainfo=_media_info(), raise_on_query_failure=True) is None

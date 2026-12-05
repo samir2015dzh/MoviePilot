@@ -4,8 +4,7 @@ Plex 模块，将认证、媒体库查询和播放事件接入统一媒体服务
 
 from typing import Any, Dict, Generator, Iterable, List, Optional, Tuple, Union
 
-from app.application.mediaserver import MusicMediaServerHelper
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.modules._base.mediaserver import _MediaServerModuleBase
 from app.modules.plex.plex import Plex
 from app.runtime.events import eventmanager
@@ -205,25 +204,6 @@ class PlexModule(_MediaServerModuleBase[Plex]):
         for name, s in servers:
             if not s:
                 continue
-            if mediainfo.type == MediaType.MUSIC:
-                if not isinstance(mediainfo, MusicInfo):
-                    continue
-                search_params = MusicMediaServerHelper.search_params(mediainfo)
-                matches = s.get_music(
-                    title=search_params["title"],
-                    artist=search_params["artist"],
-                    album=search_params["album"],
-                    **({"query": query.with_fields(MediaServerField.MUSIC)} if query is not None else {}),
-                )
-                match = MusicMediaServerHelper.find_match(mediainfo, matches)
-                if match:
-                    return _SchemaExistMediaInfo(
-                        type=MediaType.MUSIC,
-                        server_type="plex",
-                        server=name,
-                        itemid=match.item_id,
-                    )
-                continue
             if mediainfo.type == MediaType.MOVIE:
                 if itemid:
                     movie = s.get_iteminfo(itemid, **MediaServerQueryOptions.as_kwargs(query))
@@ -302,7 +282,7 @@ class PlexModule(_MediaServerModuleBase[Plex]):
         **kwargs: object,
     ) -> Optional[List[_SchemaMediaServerLibrary]]:
         """
-        查询可用的电影、剧集和音乐库。
+        查询可用的电影和剧集库。
 
         :param server: 服务器配置名称，空值使用默认实例
         :param hidden: 是否隐藏同步范围外的媒体库
@@ -556,17 +536,17 @@ class PlexModule(_MediaServerModuleBase[Plex]):
         user_token: Optional[str] = None,
     ) -> Optional[str]:
         """
-        返回 Plex 原始音视频文件流地址。
+        返回 Plex 原始视频文件流地址。
 
         :param server: Plex 配置名称
         :param item_id: Plex 条目标识
-        :param item_type: 媒体服务器返回的条目类型，只接受具体音视频
+        :param item_type: 媒体服务器返回的条目类型，只接受电影或单集
         :param media_source_id: 可选指定 MediaPart ID
         :param play_session_id: 可选本次播放会话标识
         :param user_token: 可选用户级访问令牌
-        :return: 原始媒体流地址；实例不可用或条目不是音视频时返回 None
+        :return: 原始媒体流地址；实例不可用或条目不是电影或单集时返回 None
         """
-        if (item_type or "").casefold() not in {"movie", "episode", "audio", "music", "track"}:
+        if (item_type or "").casefold() not in {"movie", "episode"}:
             return None
         server_obj = self.get_instance(server)
         if not server_obj:

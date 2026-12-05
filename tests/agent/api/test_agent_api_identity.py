@@ -26,7 +26,6 @@ from app.db.models.user import User
 from app.db.session import SessionFactory, async_session_scope
 from app.schemas.types import NotificationChannel
 
-_MUSIC_ID = "00000000-0000-0000-0000-000000000001"
 # 参数独立于生产注册表：每项都经真实输入校验和 HTTP 执行器，不以 safe_read 推断公共性。
 PUBLIC_CASES = {
     "media.search": {"query": {"title": "示例电影"}},
@@ -37,13 +36,6 @@ PUBLIC_CASES = {
     "media.episode_groups": {"path_params": {"tmdbid": 1}},
     "media.episode_group.seasons": {"path_params": {"episode_group": "group"}},
     "media.seasons": {},
-    "music.recognize": {"body": {"media_source": "musicbrainz", "media_id": _MUSIC_ID}},
-    "music.explore": {},
-    "music.album.get": {"path_params": {"album_id": _MUSIC_ID}},
-    "music.album.related": {"path_params": {"album_id": _MUSIC_ID}},
-    "music.artist.get": {"path_params": {"artist_id": _MUSIC_ID}},
-    "music.artist.albums": {"path_params": {"artist_id": _MUSIC_ID}},
-    "music.artist.related": {"path_params": {"artist_id": _MUSIC_ID}},
     "recommendation.list": {},
     "subscription.shares": {},
     "subscription.popular": {"query": {"stype": "movie"}},
@@ -345,7 +337,7 @@ def test_identity_scopes_cover_every_operation_and_match_rest_dependencies():
             path = re.sub(r"\{[^}]+\}", "{}", "/api/v1" + router_spec.prefix + route.path)
             for method in route.methods:
                 endpoints[method, path] = route
-    assert len(API_OPERATION_SPECS) == len(API_OPERATION_ROUTES) == 233
+    assert len(API_OPERATION_SPECS) == len(API_OPERATION_ROUTES) == 222
     for spec in API_OPERATION_SPECS:
         assert isinstance(spec.identity_scope, ApiIdentityScope)
         if spec.identity_scope is not ApiIdentityScope.PUBLIC:

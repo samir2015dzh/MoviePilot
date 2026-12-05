@@ -268,8 +268,6 @@ class TrimeMedia:
                 library_type = MediaType.MOVIE.value
             elif library.category == fnapi.Category.TV:
                 library_type = MediaType.TV.value
-            elif getattr(library.category, "value", "").lower() in ("music", "audio"):
-                library_type = MediaType.MUSIC.value
             elif library.category == fnapi.Category.OTHERS:
                 # 忽略这个库
                 continue
@@ -309,7 +307,7 @@ class TrimeMedia:
 
     def get_medias_count(self) -> _SchemaStatistic:
         """
-        查询电影、电视剧及可用的音乐统计。
+        查询电影和电视剧统计。
 
         :return: 统一统计对象；未认证或请求失败时返回空统计
         """
@@ -321,7 +319,6 @@ class TrimeMedia:
         return _SchemaStatistic(
             movie_count=info.movie,
             tv_count=info.tv,
-            music_count=getattr(info, "music", 0) or getattr(info, "audio", 0) or 0,
         )
 
     def authenticate(self, username: str, password: str) -> Optional[str]:

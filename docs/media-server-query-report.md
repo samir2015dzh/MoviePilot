@@ -1,6 +1,6 @@
 # 媒体服务器查询优化记录
 
-本次基于 `05967cdc0` 实现查询内容选择，范围为 Emby、Jellyfin、Plex、Navidrome。
+本次基于 `05967cdc0` 实现查询内容选择，范围为 Emby、Jellyfin、Plex。
 极空间、飞牛、绿联、Vyo 按用户要求跳过，其适配器源码无改动。
 
 调用方使用统一的 `MediaServerQueryOptions.fields`；省略选项保留原有内容，显式空集合只取操作必需信息。
@@ -10,8 +10,7 @@
 | 服务 | 主要变化 |
 | --- | --- |
 | Emby / Jellyfin | 按需追加 Fields，独立控制图片和用户数据；精简详情按 Ids 查询，递归及失效缓存回退保留选项 |
-| Plex | 下发 excludeFields / excludeElements，按需请求 Guid / Media，避免 SDK 自动补查；原生音乐条目标识规范为字符串 |
-| Navidrome | 精简列表及最新专辑使用服务端 size / offset，跳过不用的数量与封面工作；Subsonic 不提供通用字段裁剪 |
+| Plex | 下发 excludeFields / excludeElements，按需请求 Guid / Media，避免 SDK 自动补查 |
 
 旧模块 provider 只对已登记的可选 query 参数兼容省略。未改造的四种服务继续按旧客户端签名调用，Agent 原生动作连接前拒绝它们的 query 参数。
 未新增 REST 查询参数；Python 门面与 Agent 使用同一内容模型，工具 Schema 从该模型推导。
@@ -37,7 +36,7 @@
 本次发现的契约、导出清单、文档及测试替身遗漏已修正并在上述最终专项中复测。
 全量首次结果不代表最终专项结果，也未声称全量通过；修正后未再重复运行全部分片。
 
-另在未修改的 `05967cdc0` 独立检出中复现了部分音乐标签/封面写入、资源扫描缓存、Windows Shell 环境与性能预算失败。
+另在未修改的 `05967cdc0` 独立检出中复现了部分资源扫描缓存、Windows Shell 环境与性能预算失败。
 本机继承的 `DEBUG=release` 使四个更新配置用例额外记录 DEBUG 规范化；设置测试进程 `DEBUG=false` 后这组用例通过。
 日志关闭用例单独复跑通过。历史无源码字节码目录曾干扰模块清单检查，移出源码树保留后该检查通过。
 这些结果保留了全量验证的限制，未通过修改不相关实现或放宽门禁消除失败。

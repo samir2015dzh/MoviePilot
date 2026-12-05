@@ -4,9 +4,8 @@
 
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Callable, List, Optional, Tuple, Union, cast
+from typing import Any, Callable, List, Optional, Tuple, cast
 
-from app.application.audio import music_cue_enabled
 from app.application.classification.reference import (
     EffectiveClassificationSnapshot,
     apply_persisted_classification_snapshot,
@@ -34,10 +33,9 @@ from app.application.transfer.workflow import (
     TransferTask,
 )
 from app.chain.transfer.contract import _TransferOwnerBase
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metaanime import MetaAnime
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.meta.metavideo import MetaVideo
 from app.runtime.invocation import module_provider_call_policy
 from app.runtime.log import logger
@@ -54,15 +52,12 @@ from app.schemas.types import (
 
 from .checkpoint import build_planning_rejection_checkpoint, restore_planned_task
 from .execution import _DurableTransferStepRunner, _TransferRetryExhausted
-from .music import music_planning_input
 
 
 class TransferPlanningOwner(_TransferOwnerBase):
     """
     唯一持有整理准入后的冻结计划与 provider 选择。
     """
-
-    _build_music_planning_input = music_planning_input
 
     def _TransferChain__build_planning_input(
             self,
@@ -95,8 +90,6 @@ class TransferPlanningOwner(_TransferOwnerBase):
                 type(task.mediainfo).__name__ if task.mediainfo else None
             ),
         }
-        if isinstance(task.meta, MetaMusic):
-            options["music_cue_enable"] = music_cue_enabled()
         if task.storage_snapshot is not None and task.storage_snapshot.has_remote_instances:
             options["_storage_identity"] = task.storage_snapshot.to_payload()
         return TransferPlanningInput(
@@ -159,8 +152,6 @@ class TransferPlanningOwner(_TransferOwnerBase):
         """
         if not payload:
             raise TransferPlanningStateError("整理持久快照缺少已解析元数据")
-        if kind == "MetaMusic" or payload.get("type") == MediaType.MUSIC.value:
-            return MetaMusic.from_dict(payload)
         meta_class = (
             MetaAnime
             if kind == "MetaAnime"
@@ -182,14 +173,12 @@ class TransferPlanningOwner(_TransferOwnerBase):
     def _TransferChain__restore_mediainfo_snapshot(
             payload: Optional[dict[str, Any]],
             kind: object,
-    ) -> Union[MediaInfo, MusicInfo]:
+    ) -> MediaInfo:
         """
         从持久快照恢复媒体信息，不访问任何在线数据源。
         """
         if not payload:
             raise TransferPlanningStateError("整理持久快照缺少已识别媒体信息")
-        if kind == "MusicInfo" or payload.get("type") == MediaType.MUSIC.value:
-            return MusicInfo.from_dict(payload)
         mediainfo = MediaInfo()
         mediainfo.from_dict(payload)
         return mediainfo
@@ -690,7 +679,7 @@ class TransferPlanningOwner(_TransferOwnerBase):
                 self.plan_transfer(
                     fileitem=task.fileitem,
                     meta=cast(MetaBase, task.meta),
-                    mediainfo=cast(Union[MediaInfo, MusicInfo], task.mediainfo),
+                    mediainfo=cast(MediaInfo, task.mediainfo),
                     target_directory=task.target_directory,
                     target_storage=task.target_storage,
                     target_path=task.target_path,
@@ -804,7 +793,7 @@ class TransferPlanningOwner(_TransferOwnerBase):
             else task.mediainfo
         )
         provider_mediainfo = cast(
-            Optional[Union[MediaInfo, MusicInfo]],
+            Optional[MediaInfo],
             apply_persisted_classification_snapshot(
                 provider_mediainfo,
                 checkpoint.classification_snapshot,
@@ -954,7 +943,7 @@ class TransferPlanningOwner(_TransferOwnerBase):
             self,
             fileitem: FileItem,
             meta: MetaBase,
-            mediainfo: Union[MediaInfo, MusicInfo],
+            mediainfo: MediaInfo,
             target_directory: Optional[TransferDirectoryConf] = None,
             target_storage: Optional[str] = None,
             target_path: Optional[Path] = None,

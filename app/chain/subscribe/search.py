@@ -14,7 +14,7 @@ from uuid import uuid4
 from app.application.configuration import get_configured_system_config
 from app.application.download.failures import DownloadFailureSnapshot
 from app.application.download.pending import (
-    pending_blocks_movie_music,
+    pending_blocks_movie,
     pending_targets_for_scan,
 )
 from app.application.mediaserver import MediaServerQueryError
@@ -29,8 +29,6 @@ from app.application.subscription.execution import (
     SubscriptionExecutionContext,
     SubscriptionSearchRepository,
     SubscriptionSiteSearchFailed,
-    raise_subscription_site_budget_deferral,
-    raise_subscription_site_budget_failures,
 )
 from app.application.subscription.observability import (
     SearchExecutionSummary,
@@ -64,7 +62,6 @@ from app.chain.subscribe.searchtask import (
 from app.domain.context import (
     Context,
     MediaInfo,
-    MusicInfo,
 )
 from app.domain.meta.metabase import MetaBase
 from app.runtime.execution import await_task_to_terminal
@@ -158,7 +155,7 @@ def _build_subscription_candidate_filter(
     if not subscribe.best_version or target.media.type != MediaType.TV:
         return partial(cast(Any, owner)._filter_search_contexts, subscribe)
 
-    media = cast(MediaInfo, target.media)
+    media = target.media
     target_episodes = _best_version_target_episodes(subscribe, target)
     downloaded_episodes = set(
         owner._SubscribeChain__get_downloaded_best_version_episodes(
@@ -226,7 +223,7 @@ def _reconcile_paged_pending(
         if refreshed is None:
             return None, True
         subscribe = refreshed
-    if target.media.type == MediaType.MOVIE and pending_blocks_movie_music(reconciled.still_pending, target_key):
+    if target.media.type == MediaType.MOVIE and pending_blocks_movie(reconciled.still_pending, target_key):
         logger.info(f"订阅 {subscribe.name} 存在已受理但尚未确认的下载任务，本轮跳过搜索避免重复提交其他版本")
         if execution_context:
             execution_context.scan_finished = True
@@ -1136,8 +1133,7 @@ class SubscribeSearchOwner(_SubscribeSearchQueueOwner):
         )
         if target is None:
             return subscribe
-        subscribe, meta, mediainfo = target.subscribe, target.meta, target.media
-        mediakey, no_exists = target.media_key, target.missing
+        subscribe = target.subscribe
         if searchchain is None:
             searchchain = SearchChain()
         rule_key = (
@@ -1147,71 +1143,7 @@ class SubscribeSearchOwner(_SubscribeSearchQueueOwner):
         )
         if execution_context:
             execution_context.report_phase("searching")
-        if not isinstance(mediainfo, MusicInfo):
-            return _process_paged_subscription(self, subscribe, searchchain, target, rule_key, execution_context)
-        contexts = searchchain.process(
-            mediainfo=mediainfo,
-            keyword=subscribe.keyword,
-            no_exists=no_exists,
-            sites=self.get_sub_sites(subscribe),
-            rule_groups=subscribe.filter_groups or get_configured_system_config().get(rule_key) or [],
-            area="imdbid" if subscribe.search_imdbid and mediainfo.imdb_id else "title",
-            custom_words=subscribe.custom_words.split("\n") if subscribe.custom_words else None,
-            filter_params=self.get_params(subscribe),
-            candidate_filter=partial(self._filter_search_contexts, subscribe),
-        )
-        site_budget_failures = searchchain.consume_subscription_site_budget_failures(
-            has_results=bool(contexts),
-        )
-        site_budget_deferrals = searchchain.consume_subscription_site_budget_deferrals()
-        _ensure_execution_active(execution_context)
-        if not contexts:
-            logger.debug(f"订阅 {subscribe.keyword or subscribe.name} 未搜索到资源")
-            if not site_budget_failures:
-                raise_subscription_site_budget_deferral(site_budget_deferrals, execution_context)
-            self.finish_subscribe_or_not(
-                subscribe=subscribe,
-                meta=meta,
-                mediainfo=mediainfo,
-                lefts=no_exists,
-            )
-            raise_subscription_site_budget_failures(site_budget_failures)
-            return subscribe
-        if execution_context:
-            execution_context.report_phase("preparing")
-        _ensure_execution_active(execution_context)
-        if isinstance(mediainfo, MusicInfo):
-            self._download_music_subscribe(subscribe, mediainfo, contexts, execution_context=execution_context)
-            raise_subscription_site_budget_failures(site_budget_failures)
-            raise_subscription_site_budget_deferral(site_budget_deferrals, execution_context)
-            return cast(Optional[SubscriptionSnapshot], self.subscription_repository.get(subscribe.id))
-        downloads, lefts = self._SubscribeChain__download_best_version_with_full_pack_first(
-            contexts=contexts,
-            no_exists=no_exists,
-            subscribe=subscribe,
-            mediakey=mediakey,
-            username=subscribe.username,
-            save_path=subscribe.save_path,
-            downloader=subscribe.downloader,
-            source=self.get_subscribe_source_keyword(subscribe),
-            execution_context=execution_context,
-        )
-        activity = current_activity_run()
-        if activity:
-            for download in downloads or []:
-                activity.resource(download, "submitted")
-        current = self.subscription_repository.get(subscribe.id)
-        if current:
-            self.finish_subscribe_or_not(
-                subscribe=current,
-                meta=meta,
-                mediainfo=mediainfo,
-                downloads=downloads,
-                lefts=lefts,
-            )
-        raise_subscription_site_budget_failures(site_budget_failures)
-        raise_subscription_site_budget_deferral(site_budget_deferrals, execution_context)
-        return cast(Optional[SubscriptionSnapshot], current)
+        return _process_paged_subscription(self, subscribe, searchchain, target, rule_key, execution_context)
 
     def _filter_search_contexts(
         self,
@@ -1236,8 +1168,6 @@ class SubscribeSearchOwner(_SubscribeSearchQueueOwner):
                 media = context.media_info
                 if getattr(context, "match_status", None) == "candidate" or media is None:
                     continue
-                if isinstance(media, MusicInfo) and subscribe.best_version:
-                    torrent_info.pri_order = torrent_info.pri_order or torrent_meta.audio_quality_score
                 if apply_best_version and subscribe.best_version and media.type == MediaType.TV:
                     if not self._SubscribeChain__is_full_season_best_version_resource(torrent_meta, subscribe):
                         logger.debug(f"{subscribe.name} 正在全集洗版，{torrent_info.title} 不是全集资源")

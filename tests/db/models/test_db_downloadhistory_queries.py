@@ -27,14 +27,14 @@ def _track(db):
 def _history(title: str, download_hash: str = None, media_id: str = "7001",
              mtype: str = None, year: str = "2026", seasons: str = None,
              episodes: str = None, date: str = "2026-08-13 10:00:00",
-             username: str = "alice", music_type: str = None,
+             username: str = "alice",
              path: str = None) -> DownloadHistory:
     """
     构造一条下载历史。
     """
     return DownloadHistory(path=path or f"/downloads/{title}", type=mtype or MediaType.TV.value,
                            title=title, year=year, media_source=TMDB, media_id=media_id,
-                           music_type=music_type, seasons=seasons, episodes=episodes,
+                           seasons=seasons, episodes=episodes,
                            download_hash=download_hash, date=date, username=username)
 
 
@@ -103,18 +103,16 @@ def test_same_second_records_resolve_to_the_last_written(db):
     assert [h.title for h in DownloadHistory.get_by_hashes(db.session, ["h-s"])] == ["后写 E05、E06"]
 
 
-def test_get_by_media_identity_optionally_narrows_by_music_type(db):
+def test_get_by_media_identity_returns_all_matches(db):
     """
-    按媒体身份查询时音乐实体类型可选，给出即须生效；空身份短路成空列表。
+    按媒体身份查询返回全部匹配记录；空身份短路成空列表。
     """
-    db.add(_history("单曲", media_id="mb-1", music_type="recording"),
-           _history("专辑", media_id="mb-1", music_type="album"))
+    db.add(_history("第一季", media_id="tv-1"),
+           _history("第二季", media_id="tv-1"))
 
-    assert len(DownloadHistory.get_by_media_identity(db.session, MediaSource.TMDB, "mb-1")) == 2
-    assert [h.title for h in DownloadHistory.get_by_media_identity(
-        db.session, MediaSource.TMDB, "mb-1", music_type="album")] == ["专辑"]
+    assert len(DownloadHistory.get_by_media_identity(db.session, MediaSource.TMDB, "tv-1")) == 2
     assert DownloadHistory.get_by_media_identity(db.session, MediaSource.TMDB, "  ") == []
-    assert DownloadHistory.get_by_media_identity(db.session, None, "mb-1") == []
+    assert DownloadHistory.get_by_media_identity(db.session, None, "tv-1") == []
 
 
 def test_list_by_page_is_newest_first_and_paged(db):

@@ -400,7 +400,7 @@ def test_legacy_utils_media_facade_combines_strategy_and_identity_symbols():
     domain_media = importlib.import_module("app.domain.media")
     schema_media = importlib.import_module("app.schemas.media")
 
-    assert legacy.is_music_media_source is domain_media.is_music_media_source
+    assert legacy.is_media_source_enabled is domain_media.is_media_source_enabled
     assert legacy.resolve_media_identity is schema_media.resolve_media_identity
     assert legacy.build_media_key is schema_media.build_media_key
     assert legacy.MEDIA_SOURCE_ALIASES is schema_media.MEDIA_SOURCE_ALIASES

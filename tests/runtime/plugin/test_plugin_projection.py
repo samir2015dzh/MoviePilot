@@ -459,7 +459,7 @@ def test_projection_widget_metadata_merges_declared_and_dashboard_fallbacks():
     )
 
     rich = _Plugin(
-        plugin_name="音乐盒",
+        plugin_name="演示盒",
         get_page=lambda: [],
         get_widgets=lambda: [
             "not-a-dict",
@@ -467,7 +467,7 @@ def test_projection_widget_metadata_merges_declared_and_dashboard_fallbacks():
             {
                 "key": "main",
                 "name": "主卡片",
-                "description": " 实时曲目 ",
+                "description": " 实时内容 ",
                 "kind": "custom",
             },
             {"key": "main", "name": "重复键被忽略"},
@@ -511,10 +511,10 @@ def test_projection_widget_metadata_merges_declared_and_dashboard_fallbacks():
     assert ("Disabled", "hidden") not in by_pair
     assert by_pair[("Rich", "main")] == {
         "plugin_id": "Rich",
-        "plugin_name": "音乐盒",
+        "plugin_name": "演示盒",
         "key": "main",
         "name": "主卡片",
-        "description": "实时曲目",
+        "description": "实时内容",
         "kind": "custom",
         "source": "widget",
         "has_page": True,
@@ -522,7 +522,7 @@ def test_projection_widget_metadata_merges_declared_and_dashboard_fallbacks():
     assert by_pair[("Rich", "unknown_kind")]["kind"] == "metrics"
     assert by_pair[("Rich", "extra")] == {
         "plugin_id": "Rich",
-        "plugin_name": "音乐盒",
+        "plugin_name": "演示盒",
         "key": "extra",
         "name": "附加仪表盘",
         "description": None,

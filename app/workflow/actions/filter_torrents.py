@@ -9,7 +9,6 @@ from pydantic import Field
 from app.application.torrent.download import TorrentHelper
 from app.domain.context import Context as DomainContext
 from app.domain.context import MediaInfo as DomainMediaInfo
-from app.domain.context import MusicInfo as DomainMusicInfo
 from app.domain.context import TorrentInfo as DomainTorrentInfo
 from app.runtime.log import logger
 from app.runtime.stop import runtime_stop_state
@@ -102,7 +101,7 @@ class FilterTorrentsAction(BaseAction):
     @staticmethod
     def _to_filter_inputs(
             torrent: WorkflowTorrentContext | DomainContext,
-    ) -> tuple[DomainTorrentInfo, DomainMediaInfo | DomainMusicInfo | None]:
+    ) -> tuple[DomainTorrentInfo, DomainMediaInfo | None]:
         """
         取出过滤链所需的领域种子和媒体对象。
 

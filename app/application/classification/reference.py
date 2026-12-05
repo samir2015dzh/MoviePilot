@@ -732,10 +732,10 @@ def classification_media_type(value: object) -> ClassificationMediaType | None:
     if isinstance(value, Enum):
         value = value.value
     text = str(value or "").strip()
-    if text in {MediaType.MOVIE.value, MediaType.TV.value, MediaType.MUSIC.value}:
+    if text in {MediaType.MOVIE.value, MediaType.TV.value}:
         return cast(ClassificationMediaType, text)
     agent_type = MediaType.from_agent(text)
-    if agent_type in {MediaType.MOVIE, MediaType.TV, MediaType.MUSIC}:
+    if agent_type in {MediaType.MOVIE, MediaType.TV}:
         return cast(ClassificationMediaType, agent_type.value)
     return None
 

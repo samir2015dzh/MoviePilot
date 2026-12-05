@@ -25,7 +25,6 @@ class MediaServerField(str, Enum):
     :cvar YEAR: 年份及展示所需的日期
     :cvar IDENTITY: 成对的媒体来源和来源标识
     :cvar PATH: 媒体文件、目录及版本路径
-    :cvar MUSIC: 音乐艺术家、专辑及匹配所需的附加信息
     :cvar USER_STATE: 播放状态、进度、次数及时间
     :cvar IMAGES: 图片元数据、链接及附加图片查询
     :cvar COUNTS: 媒体库数量及非业务必需的总量查询
@@ -37,7 +36,6 @@ class MediaServerField(str, Enum):
     YEAR = "year"
     IDENTITY = "identity"
     PATH = "path"
-    MUSIC = "music"
     USER_STATE = "user_state"
     IMAGES = "images"
     COUNTS = "counts"
@@ -104,11 +102,11 @@ class ExistMediaInfo(BaseModel):
     """
     媒体服务器存在媒体信息。
     """
-    type: Optional[MediaType] = Field(default=None, description="类型 电影、电视剧、音乐")
+    type: Optional[MediaType] = Field(default=None, description="类型 电影、电视剧")
     seasons: Optional[Dict[int, List[int]]] = Field(default_factory=dict, description="季")
     server_type: Optional[str] = Field(
         default=None,
-        description="媒体服务器类型：plex、jellyfin、emby、zspace、trimemedia、ugreen、navidrome",
+        description="媒体服务器类型：plex、jellyfin、emby、zspace、trimemedia、ugreen",
     )
     server: Optional[str] = Field(default=None, description="媒体服务器名称")
     itemid: Optional[Union[str, int]] = Field(default=None, description="媒体ID")
@@ -250,8 +248,8 @@ class MediaServerSubtitleTrack(BaseModel):
     url: str = Field(description="当前 MoviePilot 实例的字幕流地址")
 
 
-MediaServerSyncMode = Literal["session", "userdata", "scrobble", "none"]
-MediaServerProgressReportMode = Literal["session", "userdata", "scrobble", "unsupported"]
+MediaServerSyncMode = Literal["session", "userdata", "none"]
+MediaServerProgressReportMode = Literal["session", "userdata", "unsupported"]
 MediaServerBindingStatus = Literal["bound", "invalid", "unbound", "builtin", "unsupported"]
 MediaServerPlaybackRouteKind = Literal["strm_direct", "server_lan", "server_wan", "mp_proxy"]
 MediaServerProgressEventName = Literal[
@@ -360,17 +358,13 @@ class MediaServerStreamInfo(BaseModel):
         default_factory=list,
         description="按优先级排序的可选播放路由列表（STRM 直链、局域网/外网直连及 MoviePilot 后台中转兜底）",
     )
-    media_type: Literal["video", "audio"] = Field(default="video", description="播放器使用的媒体类型")
-    artist: Optional[str] = Field(default=None, description="音乐表演者")
-    album: Optional[str] = Field(default=None, description="音乐专辑")
     subtitles: List[MediaServerSubtitleTrack] = Field(default_factory=list, description="同目录或媒体服务器提供的外挂字幕")
     chapters: List[MediaServerChapter] = Field(default_factory=list, description="当前播放版本的章节起点，按毫秒升序；无章节时为空列表")
-    lyrics_url: Optional[str] = Field(default=None, description="当前实例的同名 LRC 歌词流地址")
     media_source_id: Optional[str] = Field(default=None, description="本次播放绑定的媒体源标识")
     play_session_id: Optional[str] = Field(default=None, description="本次播放会话唯一标识，用于关联流请求与心跳上报")
     progress_sync_mode: Optional[MediaServerSyncMode] = Field(
         default=None,
-        description="当前媒体服务器对该用户的有效进度同步模式：session、userdata、scrobble 或 none",
+        description="当前媒体服务器对该用户的有效进度同步模式：session、userdata 或 none",
     )
     resume_position_ms: Optional[int] = Field(default=None, description="服务端记录的断点续播位置（毫秒）")
     duration_ms: Optional[int] = Field(default=None, description="媒体总时长（毫秒）")
@@ -462,8 +456,8 @@ class MediaServerBrowseItem(BaseModel):
     item_id: str = Field(description="媒体服务器条目标识")
     server: Optional[str] = Field(default=None, description="所属媒体服务器配置名称")
     server_type: Optional[str] = Field(default=None, description="媒体服务器类型")
-    item_type: str = Field(default="Movie", description="条目维度：Movie、Series、Season、Episode、MusicAlbum、Audio、Folder")
-    media_type: Optional[str] = Field(default=None, description="统一业务媒体类型：电影、电视剧、音乐")
+    item_type: str = Field(default="Movie", description="条目维度：Movie、Series、Season、Episode、Folder")
+    media_type: Optional[str] = Field(default=None, description="统一业务媒体类型：电影、电视剧")
     title: str = Field(description="展示标题")
     original_title: Optional[str] = Field(default=None, description="原始语言标题")
     subtitle: Optional[str] = Field(default=None, description="副标题或补充信息")
@@ -516,7 +510,7 @@ class MediaServerFilterOptions(BaseModel):
 
 class MediaServerItemDetail(MediaServerBrowseItem):
     """
-    媒体服务器单个条目（电影、剧集、季、集、音乐）的完整详情。
+    媒体服务器单个条目（电影、剧集、季、集）的完整详情。
     """
 
     tagline: Optional[str] = Field(default=None, description="标语或副宣传语")
@@ -575,7 +569,7 @@ class MediaServerProgressReportRequest(BaseModel):
     playback_time_ms: Optional[int] = Field(
         default=None,
         ge=0,
-        description="本次播放会话累计真实播放耗时（毫秒），供 Plex 与音乐记录使用",
+        description="本次播放会话累计真实播放耗时（毫秒），供 Plex 使用",
     )
     audio_stream_index: Optional[int] = Field(default=None, ge=0, description="当前选中的服务端音轨序号")
     subtitle_stream_index: Optional[int] = Field(default=None, ge=-1, description="当前选中的服务端字幕序号，-1 表示关闭")
@@ -590,7 +584,7 @@ class MediaServerProgressReportResult(BaseModel):
     reported: bool = Field(default=False, description="媒体服务器是否成功接收本次进度或状态更新")
     mode: MediaServerProgressReportMode = Field(
         default="unsupported",
-        description="本次实际采用的同步模式：session 实时会话、userdata 进度兜底、scrobble 音乐记录或 unsupported",
+        description="本次实际采用的同步模式：session 实时会话、userdata 进度兜底或 unsupported",
     )
     play_session_id: Optional[str] = Field(default=None, description="服务端确认的本次播放会话标识")
     needs_account_bind: bool = Field(
@@ -608,7 +602,7 @@ class MediaServerAccountBinding(BaseModel):
     server: str = Field(description="媒体服务器配置名称")
     server_type: str = Field(description="媒体服务器类型标识，例如 emby、jellyfin、plex")
     sync_mode: MediaServerSyncMode = Field(
-        description="当前生效的同步模式：session 实时会话、userdata 仅进度同步、scrobble 音乐记录或 none",
+        description="当前生效的同步模式：session 实时会话、userdata 仅进度同步或 none",
     )
     supports_binding: bool = Field(description="是否支持为当前用户单独绑定媒体服务器账号令牌")
     bound: bool = Field(description="当前用户是否已存在有效的绑定凭据")
@@ -634,23 +628,6 @@ class MediaServerAccountBindRequest(BaseModel):
     token: Optional[str] = Field(default=None, max_length=512, description="可选直接访问令牌（主要用于 Plex 用户令牌绑定）")
 
 
-class MediaServerMusicStreamRequest(BaseModel):
-    """
-    用标准音乐身份和元数据查找媒体库中的单曲条目。
-    """
-
-    media_source: MediaSource = Field(description="音乐元数据来源")
-    media_id: str = Field(description="单曲录音的来源 ID")
-    title: str = Field(description="单曲标题")
-    artists: List[str] = Field(default_factory=list, description="单曲表演者")
-    artist: Optional[str] = Field(default=None, description="单曲主表演者")
-    album: Optional[str] = Field(default=None, description="所属专辑名称")
-    album_artist: Optional[str] = Field(default=None, description="专辑表演者")
-    year: Optional[int] = Field(default=None, description="发行年份")
-    track_number: Optional[int] = Field(default=None, description="专辑曲序")
-    disc_number: Optional[int] = Field(default=None, description="专辑碟号")
-
-
 class MediaServerFileStreamTicketRequest(BaseModel):
     """
     请求为文件管理器选中的本地媒体文件签发短期播放票据。
@@ -659,7 +636,6 @@ class MediaServerFileStreamTicketRequest(BaseModel):
     """
 
     file: _SchemaFileItem = Field(description="文件管理器当前选中的本地文件条目")
-    media_type: Literal["video", "audio"] = Field(default="video", description="所选文件的媒体类型")
 
 
 class MediaServerFileStreamTicket(BaseModel):
@@ -671,7 +647,6 @@ class MediaServerFileStreamTicket(BaseModel):
 
     item_id: str = Field(description="不包含服务器路径的短期媒体票据标识")
     title: str = Field(description="供播放器显示的文件标题")
-    media_type: Literal["video", "audio"] = Field(default="video", description="所选文件的媒体类型")
 
 
 class WebhookEventInfo(BaseModel):

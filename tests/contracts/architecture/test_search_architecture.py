@@ -26,7 +26,6 @@ EXPECTED_SEARCH_MODULES = {
     "media.py",
     "manual.py",
     "scan.py",
-    "music.py",
     "pagination.py",
     "plan.py",
     "provider.py",

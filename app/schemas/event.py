@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Annotated as _Annotated
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set
 from typing import Self as _Self
-from typing import Union as _Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic import BeforeValidator as _BeforeValidator
@@ -20,8 +19,6 @@ from app.schemas.context import MediaInfo as _MediaInfoSnapshot
 from app.schemas.context import MetaInfo as _MetaInfoSnapshot
 from app.schemas.file import FileItem
 from app.schemas.media import OptionalMediaIdentityMixin, RequiredMediaIdentityMixin
-from app.schemas.music import MusicInfo as _MusicInfoSnapshot
-from app.schemas.music import MusicMeta as _MusicMetaSnapshot
 from app.schemas.subscribe import Subscribe as _SubscribeSnapshot
 from app.schemas.transfer import TransferInfo
 from app.schemas.types import MediaSource, MediaType, NotificationChannel
@@ -51,11 +48,11 @@ def _coerce_event_snapshot(value: Any) -> Any:
 
 EventJsonValue = _Annotated[JsonValue, _BeforeValidator(_coerce_event_snapshot)]
 MediaSnapshot = _Annotated[
-    _Union[_MusicInfoSnapshot, _MediaInfoSnapshot],
+    _MediaInfoSnapshot,
     _BeforeValidator(_coerce_event_snapshot),
 ]
 MetaSnapshot = _Annotated[
-    _Union[_MusicMetaSnapshot, _MetaInfoSnapshot],
+    _MetaInfoSnapshot,
     _BeforeValidator(_coerce_event_snapshot),
 ]
 
@@ -78,26 +75,6 @@ class ContextSnapshot(_ContextSnapshotBase):
     def coerce_runtime_context(cls, value: Any) -> Any:
         """
         允许旧 Context/dataclass 进入校验，同时保持原对象继续投递。
-        """
-        return _coerce_event_snapshot(value)
-
-
-class FileContextSnapshot(BaseModel):
-    """
-    音乐批次中单个文件的元数据上下文快照。
-    """
-
-    path: str = Field(description="文件或目录路径")
-    meta: Optional[MetaSnapshot] = Field(default=None, description="文件名解析对象")
-    mediainfo: Optional[MediaSnapshot] = Field(default=None, description="媒体信息快照")
-
-    model_config = ConfigDict(extra="allow", from_attributes=True)
-
-    @model_validator(mode="before")
-    @classmethod
-    def coerce_runtime_context(cls, value: Any) -> Any:
-        """
-        把旧文件上下文对象转换成可验证的字典。
         """
         return _coerce_event_snapshot(value)
 
@@ -270,7 +247,6 @@ class MetadataScrapeEventData(ExtensibleEventData):
     meta: Any = Field(default=None, description="文件名解析对象")
     mediainfo: Any = Field(default=None, description="媒体信息对象")
     overwrite: bool = Field(default=False, description="是否覆盖已有元数据")
-    file_contexts: List[Any] = Field(default_factory=list, description="逐文件上下文")
 
 
 class MessageActionEventData(ExtensibleEventData):
@@ -308,19 +284,6 @@ class NameRecognizeEventData(ExtensibleEventData):
     episode: Optional[Any] = Field(default=None, description="集号")
 
 
-class MusicNameRecognizeEventData(ExtensibleEventData):
-    """
-    音乐名称辅助识别的输入和插件回写字段。
-    """
-
-    title: str = Field(description="待识别曲名")
-    artist: Optional[str] = Field(default=None, description="艺术家")
-    album: Optional[str] = Field(default=None, description="专辑")
-    year: Optional[Any] = Field(default=None, description="年份")
-    duration: Optional[Any] = Field(default=None, description="音轨时长，单位为秒；未提供时为 None")
-    name: Optional[str] = Field(default=None, description="插件识别后的曲名")
-
-
 class MediaRecognizeEventData(ExtensibleEventData):
     """
     影视媒体身份补充识别的输入和插件回写字段。
@@ -333,17 +296,6 @@ class MediaRecognizeEventData(ExtensibleEventData):
     media_source: Optional[Any] = Field(default=None, description="媒体数据源")
     media_id: Optional[Any] = Field(default=None, description="数据源原生 ID")
     mediainfo: Optional[Dict[str, Any]] = Field(default=None, description="插件回写媒体信息")
-
-
-class MusicMediaRecognizeEventData(MediaRecognizeEventData):
-    """
-    音乐媒体身份补充识别的输入和插件回写字段。
-    """
-
-    artists: List[str] = Field(default_factory=list, description="艺术家列表")
-    album: Optional[str] = Field(default=None, description="专辑")
-    isrc: Optional[str] = Field(default=None, description="国际标准录音制品编码")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型")
 
 
 class ConfigChangeEventData(BaseEventData):
@@ -393,42 +345,6 @@ class ChainEventData(BaseEventData):
     """
 
     model_config = ConfigDict(from_attributes=True, arbitrary_types_allowed=True)
-
-
-class MusicIdentityResolveEventData(ChainEventData):
-    """
-    音乐身份解析的输入和插件回写字段。
-
-    触发时机：音乐整理在「没有手选/下载身份」时、本地标签直通之前广播本事件，
-    插件可根据目录内曲目数等要素预先筛选并返回 MusicBrainz 发行身份。
-
-    插件只回写 MusicBrainz ID，不回写媒体信息；返回为空表示插件未参与。
-    宿主拿到 ID 后仍交给原生专辑目录识别完成发行详情与逐曲对位，由原生识别
-    决定是否采用；对位失败时优先采用插件回写的专辑级 mediainfo 身份兜底，
-    仍不可用时整体回落到原有的本地标签/远端识别流程，不阻断整理。
-    """
-
-    fileitem: Optional[FileItem] = Field(default=None, description="当前待整理的音频文件项")
-    path: Optional[str] = Field(default=None, description="当前音频文件路径")
-    directory: Optional[str] = Field(default=None, description="当前音频文件所在目录")
-    title: Optional[str] = Field(default=None, description="待识别曲名")
-    album: Optional[str] = Field(default=None, description="专辑名称")
-    album_artist: Optional[str] = Field(default=None, description="专辑艺术家")
-    artists: List[str] = Field(default_factory=list, description="艺术家列表")
-    year: Optional[Any] = Field(default=None, description="年份")
-    isrc: Optional[str] = Field(default=None, description="国际标准录音制品编码")
-    track_number: Optional[Any] = Field(default=None, description="曲序号")
-    disc_number: Optional[Any] = Field(default=None, description="碟序号")
-    duration: Optional[Any] = Field(default=None, description="音轨时长，单位为秒；未提供时为 None")
-    album_type: Optional[str] = Field(default=None, description="专辑类型")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型")
-    track_count: Optional[int] = Field(default=None, description="本次目录内逻辑曲目数，供插件预筛")
-    media_source: Optional[Any] = Field(default=None, description="媒体数据源；触发时恒为空，保留判断")
-    media_id: Optional[Any] = Field(default=None, description="数据源原生 ID；触发时恒为空，保留判断")
-    release_group_id: Optional[str] = Field(default=None, description="插件回写的 MusicBrainz 发行组 ID，首选")
-    release_id: Optional[str] = Field(default=None, description="插件回写的 MusicBrainz 发行版 ID；与发行组同时给出时优先使用")
-    mediainfo: Optional[Dict[str, Any]] = Field(default=None, description="插件回写的专辑级字段包，用于逐曲对位失败时的身份兜底")
-    source: str = Field(default="未知插件", description="提供该身份的插件名称")
 
 
 class ResourceSelectionContractData(ChainEventData):
@@ -598,7 +514,6 @@ class MetadataScrapeContractData(ExtensibleEventData):
     meta: Optional[MetaSnapshot] = Field(default=None, description="文件名解析对象")
     mediainfo: Optional[MediaSnapshot] = Field(default=None, description="媒体信息快照")
     overwrite: bool = Field(default=False, description="是否覆盖已有元数据")
-    file_contexts: List[FileContextSnapshot] = Field(default_factory=list, description="逐文件上下文")
 
 
 class SubscribeCompletionCheckContractData(ChainEventData):

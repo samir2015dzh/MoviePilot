@@ -168,11 +168,11 @@ Identity scope: `public`; required role: `user`.
 
 ### `media.person.search`
 `GET /api/v1/media/search`; policy effect: `safe_read`.
-Purpose: 在选定元数据来源中搜索人物和音乐艺术家。
+Purpose: 在选定元数据来源中搜索人物。
 Identity scope: `public`; required role: `user`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
 - `path_params`: none
-- `query`: `count` (integer; default `8`): 当前页最多返回的记录数。; `media_source` (array<MediaSource>; default `[]`): 元数据来源标识，保留与 media_id 一同返回的精确值。; `music_type` (string(recording,album,artist)|null): 音乐身份层级：按操作支持范围选择 recording、album 或 artist。; `page` (integer; default `1`): 从 1 开始的结果页码。; `title*` (string): 操作使用的媒体、种子、订阅或历史标题。; `type*` (string=person): 固定为 person，表示搜索人物。
+- `query`: `count` (integer; default `8`): 当前页最多返回的记录数。; `media_source` (array<MediaSource>; default `[]`): 元数据来源标识，保留与 media_id 一同返回的精确值。; `page` (integer; default `1`): 从 1 开始的结果页码。; `title*` (string): 操作使用的媒体、种子、订阅或历史标题。; `type*` (string=person): 固定为 person，表示搜索人物。
 - `body`: none
 
 ### `media.recognize`
@@ -197,8 +197,8 @@ Identity scope: `bound_user`; required role: `user`.
 Purpose: 为一个存储项目生成或刷新元数据。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `storage*` (string|null): 操作使用的已配置存储名称或存储类型。
-- `query`: `episode_group` (string|null): TMDB 剧集组编号，用于按指定季集顺序识别电视剧; `media_id` (string|null): 来源原生媒体标识，始终与搜索返回的精确 media_source 配对。; `media_source` (MediaSource|null): 元数据来源标识，保留与 media_id 一同返回的精确值。; `music_type` (string|null): 音乐身份层级：按操作支持范围选择 recording、album 或 artist。; `type_name` (MediaType|null): 仅凭来源标识无法区分时使用的显式媒体类型名。
-- `body`: `basename` (string|null): 不含扩展名的文件基本名称; `change_time_ns` (integer|null): 本地状态变化时间的 Unix 纳秒值，JSON 使用十进制字符串；用于同路径清理核验，未提供时为 None; `children` (array<FileItem-Input>|null): 子节点; `drive_id` (string|null): 云盘驱动器标识; `extension` (string|null): 文件后缀; `fileid` (string|null): 存储服务分配的文件标识; `modify_time` (number|null): 文件修改时间的 Unix 时间戳，单位为秒，未提供时为 None; `modify_time_ns` (integer|null): 本地修改时间的 Unix 纳秒值，JSON 使用十进制字符串避免精度丢失；旧快照或远端未提供时为 None; `name` (string|null): 文件名; `parent_fileid` (string|null): 父ID; `path` (string|null; default `/`): 文件路径; `pickcode` (string|null): 115 文件下载提取码; `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None; `storage` (string|null; default `local`): 存储类型，默认 local 表示本地存储; `thumbnail` (string|null): 缩略图; `type` (string|null): 条目类型，dir 表示目录，file 表示文件; `url` (string|null): 访问地址
+- `query`: `episode_group` (string|null): TMDB 剧集组编号，用于按指定季集顺序识别电视剧; `media_id` (string|null): 来源原生媒体标识，始终与搜索返回的精确 media_source 配对。; `media_source` (MediaSource|null): 元数据来源标识，保留与 media_id 一同返回的精确值。; `type_name` (MediaType|null): 仅凭来源标识无法区分时使用的显式媒体类型名。
+- `body`: `basename` (string|null): 不含扩展名的文件基本名称; `change_time_ns` (integer|null): 本地状态变化时间的 Unix 纳秒值，JSON 使用十进制字符串；用于同路径清理核验，未提供时为 None; `children` (array<FileItem-Input>|null): 子节点; `drive_id` (string|null): 云盘驱动器标识; `extension` (string|null): 文件后缀; `fileid` (string|null): 存储服务分配的文件标识; `modify_time` (number|null): 文件修改时间的 Unix 时间戳，单位为秒，未提供时为 None; `modify_time_ns` (integer|null): 本地修改时间的 Unix 纳秒值，JSON 使用十进制字符串避免精度丢失；旧快照或远端未提供时为 None; `name` (string|null): 文件名; `parent_fileid` (string|null): 父ID; `path` (string|null; default `/`): 文件路径; `pickcode` (string|null): 115 文件下载提取码; `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None; `storage` (string|null; default `local`): 存储实例 ID 或旧类型别名，默认 local 表示本地存储; `thumbnail` (string|null): 缩略图; `type` (string|null): 条目类型，dir 表示目录，file 表示文件; `url` (string|null): 访问地址
 
 ### `media.search`
 `GET /api/v1/media/search`; policy effect: `safe_read`.
@@ -206,7 +206,7 @@ Purpose: 在选定元数据来源中搜索规范媒体。
 Identity scope: `public`; required role: `user`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
 - `path_params`: none
-- `query`: `count` (integer; default `8`): 当前页最多返回的记录数。; `media_source` (array<MediaSource>; default `[]`): 元数据来源标识，保留与 media_id 一同返回的精确值。; `music_type` (string(recording,album,artist)|null): 音乐身份层级：按操作支持范围选择 recording、album 或 artist。; `page` (integer; default `1`): 从 1 开始的结果页码。; `title*` (string): 操作使用的媒体、种子、订阅或历史标题。; `type` (string|null; default `media`): 所选操作要求的媒体或存储项目类型。
+- `query`: `count` (integer; default `8`): 当前页最多返回的记录数。; `media_source` (array<MediaSource>; default `[]`): 元数据来源标识，保留与 media_id 一同返回的精确值。; `page` (integer; default `1`): 从 1 开始的结果页码。; `title*` (string): 操作使用的媒体、种子、订阅或历史标题。; `type` (string|null; default `media`): 所选操作要求的媒体或存储项目类型。
 - `body`: none
 
 ### `media.seasons`
@@ -237,7 +237,6 @@ This category document is self-contained: the shared models below are included s
 - `field_sources` (object): 跨来源补充事实到实际 provider 的映射
 - `identity*` (ClassificationIdentityFacts): 分类事实使用的稳定来源原生媒体身份。
 - `media*` (ClassificationMediaFacts): 分类预览使用的媒体元数据输入。
-- `music` (ClassificationMusicFacts|null): 音乐专用事实
 
 ### `ClassificationFactsPreviewInput`
 直接提供给分类预览的规范化事实。
@@ -269,17 +268,6 @@ This category document is self-contained: the shared models below are included s
 - `kind` (string=media; default `media`): 预览输入类型
 - `media*` (object): 从媒体搜索结果选择的媒体信息
 
-### `ClassificationMusicFacts`
-自动分类规则使用的音乐专用事实。
-- `album_type` (string|null): 专辑主类型
-- `artist_country` (string|null): 艺术家国家或地区
-- `artists` (array<string>|null): 艺术家名称
-- `entity_type` (string|null): 音乐实体类型
-- `genres` (array<string>|null): 标准化音乐流派
-- `release_status` (string|null): 发行状态
-- `secondary_types` (array<string>|null): 专辑副类型
-- `tags` (array<string>|null): 数据源音乐标签
-
 ### `ClassificationPolicy-Input`
 完整且带版本的自动媒体分类策略。
 - `categories` (array<ClassificationCategory>): 稳定分类定义列表
@@ -307,7 +295,7 @@ This category document is self-contained: the shared models below are included s
 - `path` (string|null; default `/`): 文件路径
 - `pickcode` (string|null): 115 文件下载提取码
 - `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None
-- `storage` (string|null; default `local`): 存储类型，默认 local 表示本地存储
+- `storage` (string|null; default `local`): 存储实例 ID 或旧类型别名，默认 local 表示本地存储
 - `thumbnail` (string|null): 缩略图
 - `type` (string|null): 条目类型，dir 表示目录，file 表示文件
 - `url` (string|null): 访问地址
@@ -340,7 +328,7 @@ This runtime model has no directly writable fields.
 
 ### `TorrentInfo`
 搜索返回的一个候选种子。
-- `category` (string|null): 种子分类 电影/电视剧/音乐
+- `category` (string|null): 种子分类 电影/电视剧
 - `date_elapsed` (string|null): 已过时间
 - `description` (string|null): 种子副标题
 - `downloadvolumefactor` (number|null): 下载统计倍率，例如 0 表示免费下载、0.5 表示按一半下载量计入统计

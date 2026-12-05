@@ -10,15 +10,7 @@ Purpose: 将一个种子提交到 MoviePilot 标准下载流程。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
 - `query`: none
-- `body`: `allow_unrecognized` (boolean; default `False`): 无法解析规范媒体身份时，是否仍允许下载。; `downloader` (string|null): 已配置下载器的实例名称。; `media_id` (string|null): 来源原生媒体标识，始终与搜索返回的精确 media_source 配对。; `media_source` (MediaSource|null): 元数据来源标识，保留与 media_id 一同返回的精确值。; `music_type` (string(recording,album)|null): 音乐身份层级：按操作支持范围选择 recording、album 或 artist。; `save_path` (string|null): 下载或订阅使用的下载器端配置保存路径，或已配置下载目录的精确名称别名。; `torrent_in*` (TorrentInfo): search.results 或 search.torrents 返回的完整候选种子。
-
-### `download.artist_collection`
-`POST /api/v1/download/artist-collection`; policy effect: `external_side_effect`.
-Purpose: 将一个艺术家合集种子提交到音乐合集下载流程。
-Identity scope: `bound_user`; required role: `user`.
-- `path_params`: none
-- `query`: none
-- `body`: `artist_id*` (string; minimum length `1`): 音乐搜索或专辑详情返回的来源原生艺术家标识。; `artist_name*` (string; minimum length `1`): 艺术家音乐合集保留的身份名称。; `downloader` (string|null): 已配置下载器的实例名称。; `media_source*` (MediaSource): 元数据来源标识，保留与 media_id 一同返回的精确值。; `save_path` (string|null): 下载或订阅使用的下载器端配置保存路径，或已配置下载目录的精确名称别名。; `torrent_in*` (TorrentInfo): search.results 或 search.torrents 返回的完整候选种子。
+- `body`: `allow_unrecognized` (boolean; default `False`): 无法解析规范媒体身份时，是否仍允许下载。; `downloader` (string|null): 已配置下载器的实例名称。; `media_id` (string|null): 来源原生媒体标识，始终与搜索返回的精确 media_source 配对。; `media_source` (MediaSource|null): 元数据来源标识，保留与 media_id 一同返回的精确值。; `save_path` (string|null): 下载或订阅使用的下载器端配置保存路径，或已配置下载目录的精确名称别名。; `torrent_in*` (TorrentInfo): search.results 或 search.torrents 返回的完整候选种子。
 
 ### `download.clients`
 `GET /api/v1/download/clients`; policy effect: `safe_read`.
@@ -35,7 +27,7 @@ Purpose: 删除一条下载历史记录。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
 - `query`: none
-- `body`: `channel` (string|null): 下载渠道; `classification_policy_revision` (integer|null): 执行时分类策略版本; `classification_rule_id` (string|null): 命中的分类规则标识; `classification_source` (string|null): 最终分类来源; `date` (string|null): 创建时间; `download_hash` (string|null): 下载器Hash; `episode_group` (string|null): 自定义剧集组; `episodes` (string|null): 集Exx; `id*` (integer): 记录标识; `image` (string|null): 背景图; `media_category` (string|null): 实际媒体类别兼容路径快照; `media_category_id` (string|null): 实际媒体类别稳定标识; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `music_type` (string|null): 音乐实体类型：recording 单曲、album 专辑; `note` (JsonData-Input|null): 备注; `path` (string|null): 保存路程; `poster` (string|null): 海报; `seasons` (string|null): 季Sxx; `title` (string|null): 标题; `torrent_description` (string|null): 种子描述; `torrent_name` (string|null): 种子名称; `torrent_site` (string|null): 站点; `type` (string|null): 类型：电影、电视剧、音乐; `userid` (string|null): 下载用户; `username` (string|null): 下载用户名; `year` (string|null): 年份
+- `body`: `channel` (string|null): 下载渠道; `classification_policy_revision` (integer|null): 执行时分类策略版本; `classification_rule_id` (string|null): 命中的分类规则标识; `classification_source` (string|null): 最终分类来源; `date` (string|null): 创建时间; `download_hash` (string|null): 下载器Hash; `episode_group` (string|null): 自定义剧集组; `episodes` (string|null): 集Exx; `id*` (integer): 记录标识; `image` (string|null): 背景图; `media_category` (string|null): 实际媒体类别兼容路径快照; `media_category_id` (string|null): 实际媒体类别稳定标识; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `note` (JsonData-Input|null): 备注; `path` (string|null): 保存路程; `poster` (string|null): 海报; `seasons` (string|null): 季Sxx; `title` (string|null): 标题; `torrent_description` (string|null): 种子描述; `torrent_name` (string|null): 种子名称; `torrent_site` (string|null): 站点; `type` (string|null): 类型：电影、电视剧; `userid` (string|null): 下载用户; `username` (string|null): 下载用户名; `year` (string|null): 年份
 
 ### `download.history.list`
 `GET /api/v1/history/download`; policy effect: `safe_read`.
@@ -74,7 +66,6 @@ This category document is self-contained: the shared models below are included s
 - `field_sources` (object): 跨来源补充事实到实际 provider 的映射
 - `identity*` (ClassificationIdentityFacts): 分类事实使用的稳定来源原生媒体身份。
 - `media*` (ClassificationMediaFacts): 分类预览使用的媒体元数据输入。
-- `music` (ClassificationMusicFacts|null): 音乐专用事实
 
 ### `ClassificationFactsPreviewInput`
 直接提供给分类预览的规范化事实。
@@ -106,17 +97,6 @@ This category document is self-contained: the shared models below are included s
 - `kind` (string=media; default `media`): 预览输入类型
 - `media*` (object): 从媒体搜索结果选择的媒体信息
 
-### `ClassificationMusicFacts`
-自动分类规则使用的音乐专用事实。
-- `album_type` (string|null): 专辑主类型
-- `artist_country` (string|null): 艺术家国家或地区
-- `artists` (array<string>|null): 艺术家名称
-- `entity_type` (string|null): 音乐实体类型
-- `genres` (array<string>|null): 标准化音乐流派
-- `release_status` (string|null): 发行状态
-- `secondary_types` (array<string>|null): 专辑副类型
-- `tags` (array<string>|null): 数据源音乐标签
-
 ### `ClassificationPolicy-Input`
 完整且带版本的自动媒体分类策略。
 - `categories` (array<ClassificationCategory>): 稳定分类定义列表
@@ -144,7 +124,7 @@ This category document is self-contained: the shared models below are included s
 - `path` (string|null; default `/`): 文件路径
 - `pickcode` (string|null): 115 文件下载提取码
 - `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None
-- `storage` (string|null; default `local`): 存储类型，默认 local 表示本地存储
+- `storage` (string|null; default `local`): 存储实例 ID 或旧类型别名，默认 local 表示本地存储
 - `thumbnail` (string|null): 缩略图
 - `type` (string|null): 条目类型，dir 表示目录，file 表示文件
 - `url` (string|null): 访问地址
@@ -177,7 +157,7 @@ This runtime model has no directly writable fields.
 
 ### `TorrentInfo`
 搜索返回的一个候选种子。
-- `category` (string|null): 种子分类 电影/电视剧/音乐
+- `category` (string|null): 种子分类 电影/电视剧
 - `date_elapsed` (string|null): 已过时间
 - `description` (string|null): 种子副标题
 - `downloadvolumefactor` (number|null): 下载统计倍率，例如 0 表示免费下载、0.5 表示按一半下载量计入统计

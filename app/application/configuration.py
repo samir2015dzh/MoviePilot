@@ -8,7 +8,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import Any, Literal, Optional, Protocol, TypeVar, cast
+from typing import Any, Optional, Protocol, TypeVar, cast
 
 from app.application.database import AsyncDatabaseExecutor
 from app.schemas.common import JsonData
@@ -226,14 +226,12 @@ class ApiRuntimeConfig:
     :param temp_path: 本次请求使用的临时文件目录
     :param media_recognize_share: 共享使用媒体识别数据
     :param subscribe_mode: 订阅刷新模式：spider 使用站点搜索，rss 使用 RSS 订阅
-    :param search_source: 媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb/musicbrainz/theaudiodb/doubanmusic，多个用,分隔
+    :param search_source: 媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb，多个用,分隔
     :param media_extensions: 受支持的媒体文件扩展名集合
     :param subtitle_extensions: 受支持的字幕文件扩展名集合
-    :param lyrics_extensions: 受支持的歌词文件扩展名集合
     :param audio_extensions: 受支持的音频文件扩展名集合
     :param movie_rename_format: 电影重命名格式
     :param television_rename_format: 电视剧文件的重命名模板
-    :param music_rename_format: 音乐重命名格式
     :param vapid_public_key: Web Push 浏览器订阅使用的 VAPID 公钥
     :param vapid_private_key: Web Push 消息签名使用的 VAPID 私钥
     :param vapid_subject: Web Push VAPID 声明中的联系地址或主体标识
@@ -261,11 +259,9 @@ class ApiRuntimeConfig:
     search_source: str = ""
     media_extensions: tuple[str, ...] = ()
     subtitle_extensions: tuple[str, ...] = ()
-    lyrics_extensions: tuple[str, ...] = ()
     audio_extensions: tuple[str, ...] = ()
     movie_rename_format: str = ""
     television_rename_format: str = ""
-    music_rename_format: str = ""
     vapid_public_key: str = ""
     vapid_private_key: str = ""
     vapid_subject: str = ""
@@ -288,8 +284,6 @@ class ApiRuntimeConfig:
         """
         if media_type == MediaType.TV:
             return self.television_rename_format
-        if media_type == MediaType.MUSIC:
-            return self.music_rename_format
         return self.movie_rename_format
 
 
@@ -363,7 +357,6 @@ class ChainRuntimeConfig:
     :param api_token: 宿主 API 认证密钥，None 表示快照未提供
     :param video_extensions: 受支持的视频文件扩展名集合
     :param subtitle_extensions: 受支持的字幕文件扩展名集合
-    :param lyrics_extensions: 受支持的歌词文件扩展名集合
     :param audio_extensions: 受支持的音频文件扩展名集合
     :param temporary_path: 应用运行时临时文件目录
     :param root_path: 项目源码或程序安装根目录
@@ -390,15 +383,6 @@ class ChainRuntimeConfig:
     :param scrap_season_image_to_root: 季图片是否额外写入剧集根目录；默认开启以兼容已有媒体库
     :param scrap_image_alias: 是否为背景图和缩略图写入兼容别名文件
     :param scrap_4k_background: 是否获取 Fanart 提供的 4K 背景图
-    :param lyrics_batch_timeout: 单次音乐刮削批次用于在线歌词查询的总预算（秒）
-    :param music_metadata_to_simplified: 是否将识别到的音乐标题、艺术家、专辑等标准元数据转换为简体中文
-    :param music_artist_canonical_name: 是否在音乐整理前按 MusicBrainz 规范艺名统一艺术家和专辑艺人
-    :param music_artist_name_fallback: 非汉字、非拉丁 MusicBrainz 规范名的别名显示策略
-    :param music_lyrics_to_simplified: 是否将写入 LRC/TXT 的歌词正文转为简体中文；保留时间轴、LRC 标签和来源 Lyricsfile
-    :param music_cue_enable: 是否读取关联 CUE；已分轨音频可关闭以忽略错误索引，整轨专辑应保持开启
-    :param music_track_match: 自动整理音乐专辑时的曲目对齐方式，支持 strict、fallback_ignore_duration 和 ignore_duration
-    :param music_release_region_priority: MusicBrainz 发行地区优先级，按 ISO 3166-1 两位代码从高到低排列
-    :param music_release_script_priority: MusicBrainz 发行文字字形优先级，按 ISO 15924 四位代码从高到低排列
     :param recognize_plugin_first: 优先使用辅助识别
     :param ai_agent_enable: 是否启用 AI 智能体
     :param ai_agent_global: 是否由 AI 智能体统一接管消息处理
@@ -411,11 +395,11 @@ class ChainRuntimeConfig:
     :param ai_recommend_user_preference: AI推荐用户偏好
     :param max_search_name_limit: 最大搜索名称数量
     :param search_multiple_name: 搜索多个名称
-    :param search_source: 媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb/musicbrainz/theaudiodb/doubanmusic，多个用,分隔
+    :param search_source: 媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb，多个用,分隔
     :param search_threadpool_size: 搜索用例可使用的线程池容量
     :param transfer_threads: 文件整理线程数
     :param transfer_failure_notification_aggregation: 是否按媒体聚合整理失败通知，关闭时保持逐条发送
-    :param transfer_success_notification_aggregation: 是否按批次聚合电影、电视剧和音乐的整理成功通知
+    :param transfer_success_notification_aggregation: 是否按批次聚合电影和电视剧的整理成功通知
     :param transfer_task_timeout: 外部接管的运行中整理任务无状态心跳超时（分钟），0 表示禁用
     :param scrape_follow_tmdb: 是否使用 TMDB 的季集编排刮削电视剧元数据
     :param metadata_cache_ttl: 识别元数据缓存的有效期，单位为秒
@@ -425,7 +409,6 @@ class ChainRuntimeConfig:
     :param downloading_url: 正在下载页面地址，未配置时为 None
     :param movie_subscribe_url: 电影订阅页面地址，未配置时为 None
     :param television_subscribe_url: 电视剧订阅页面地址，未配置时为 None
-    :param music_subscribe_url: 音乐订阅页面地址，未配置时为 None
     :param user_agent: 站点及外部服务请求使用的默认 User-Agent
     :param site_user_agent: 站点选项配置的通用站点默认 User-Agent，未配置时为 None
     :param normal_user_agent: 模拟普通浏览器请求使用的 User-Agent
@@ -444,7 +427,6 @@ class ChainRuntimeConfig:
     :param season_zero_names: 重命名时可识别为特别篇季的名称集合
     :param movie_rename_format: 电影重命名格式
     :param television_rename_format: 电视剧文件的重命名模板
-    :param music_rename_format: 音乐重命名格式
     :param tmdb_image_domain: TMDB图片地址
     :param wallpaper: 登录页面壁纸来源：空字符串表示无壁纸，另支持 tmdb/bing/mediaserver/customize/static
     :param wallpaper_image_url: 静态壁纸地址，可使用前端可访问的本地路径或 URL
@@ -460,7 +442,6 @@ class ChainRuntimeConfig:
     api_token: str | None = None
     video_extensions: tuple[str, ...] = ()
     subtitle_extensions: tuple[str, ...] = ()
-    lyrics_extensions: tuple[str, ...] = ()
     audio_extensions: tuple[str, ...] = ()
     temporary_path: Path = Path(".")
     root_path: Path = Path(".")
@@ -487,15 +468,6 @@ class ChainRuntimeConfig:
     scrap_season_image_to_root: bool = True
     scrap_image_alias: bool = True
     scrap_4k_background: bool = True
-    lyrics_batch_timeout: int = 120
-    music_metadata_to_simplified: bool = True
-    music_artist_canonical_name: bool = False
-    music_artist_name_fallback: Literal["none", "zh_then_latin", "latin_then_zh"] = "zh_then_latin"
-    music_lyrics_to_simplified: bool = False
-    music_cue_enable: bool = True
-    music_track_match: Literal["strict", "fallback_ignore_duration", "ignore_duration"] = "strict"
-    music_release_region_priority: tuple[str, ...] = ()
-    music_release_script_priority: tuple[str, ...] = ()
     recognize_plugin_first: bool = False
     ai_agent_enable: bool = False
     ai_agent_global: bool = False
@@ -522,7 +494,6 @@ class ChainRuntimeConfig:
     downloading_url: Optional[str] = None
     movie_subscribe_url: Optional[str] = None
     television_subscribe_url: Optional[str] = None
-    music_subscribe_url: Optional[str] = None
     user_agent: str = ""
     site_user_agent: Optional[str] = None
     normal_user_agent: str = ""
@@ -541,7 +512,6 @@ class ChainRuntimeConfig:
     season_zero_names: tuple[str, ...] = ()
     movie_rename_format: str = ""
     television_rename_format: str = ""
-    music_rename_format: str = ""
     tmdb_image_domain: str = "image.tmdb.org"
     wallpaper: str = ""
     wallpaper_image_url: Optional[str] = None
@@ -557,8 +527,6 @@ class ChainRuntimeConfig:
         """
         if media_type == MediaType.TV:
             return self.television_rename_format
-        if media_type == MediaType.MUSIC:
-            return self.music_rename_format
         return self.movie_rename_format
 
     def tmdb_image_url(

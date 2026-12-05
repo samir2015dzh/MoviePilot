@@ -14,11 +14,9 @@ from app.application.storage import StorageHelper, StorageModuleCallPolicy, Stor
 from app.application.transfer.execution import TransferPlanningRejectedError, TransferStepRunner
 from app.application.transfer.storage import transfer_storage_invocation
 from app.application.transfer.workflow import TransferPlanCheckpoint, TransferPlanningInput
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.metainfo import MetaInfo
-from app.foundation import text as text_tools
 from app.foundation.reflection import ModuleHelper
 from app.modules import _ModuleBase
 from app.modules.filemanager.storages import StorageBase
@@ -34,7 +32,6 @@ from app.schemas.system import TransferDirectoryConf
 from app.schemas.tmdb import TmdbEpisode
 from app.schemas.transfer import TransferInfo
 from app.schemas.types import (
-    MUSIC_ENTITY_ALBUM,
     EventType,
     MediaType,
     ModuleType,
@@ -316,11 +313,11 @@ class FileManagerModule(_ModuleBase):
         """
         handler = TransHandler()
         rename_format = get_runtime_setting('RENAME_FORMAT')(mediainfo.type)
-        # 仅保留受支持的媒体/音频/字幕/歌词扩展名，避免把种子名中的点分标签误作文件后缀。
+        # 仅保留受支持的媒体/音轨/字幕扩展名，避免把种子名中的点分标签误作文件后缀。
         raw_suffix = Path(meta.title or "").suffix
         supported_exts = {
             ext.lower()
-            for key in ("RMT_MEDIAEXT", "RMT_AUDIOEXT", "RMT_SUBEXT", "RMT_LYRICSEXT")
+            for key in ("RMT_MEDIAEXT", "RMT_AUDIOEXT", "RMT_SUBEXT")
             for ext in (get_runtime_setting(key) or ())
         }
         file_ext = raw_suffix if raw_suffix and raw_suffix.lower() in supported_exts else ""
@@ -688,7 +685,7 @@ class FileManagerModule(_ModuleBase):
             self,
             fileitem: FileItem,
             meta: MetaBase,
-            mediainfo: Union[MediaInfo, MusicInfo],
+            mediainfo: MediaInfo,
             target_directory: Optional[TransferDirectoryConf] = None,
             target_storage: Optional[str] = None,
             target_path: Optional[Path] = None,
@@ -705,8 +702,6 @@ class FileManagerModule(_ModuleBase):
 
         目录配置优先于显式目标路径；未匹配配置时保留自定义路径能力并告警，
         未提供显式路径时业务拒绝，不自动使用存储根目录。
-
-        本次音乐最终目录沿用匹配目录的整理策略，未匹配目录且方式为自动时使用复制。
 
         :param fileitem: 文件信息
         :param meta: 预识别的元数据
@@ -730,14 +725,6 @@ class FileManagerModule(_ModuleBase):
         fileitem, target_directory, target_storage, storage_snapshot = self._bind_new_transfer_storage(
             fileitem, target_directory, target_storage, planning_input,
         )
-        music_target = (
-            planning_input.options.get("music_target_path")
-            if planning_input is not None and mediainfo.type == MediaType.MUSIC else None
-        )
-        music_target_path = Path(music_target) if isinstance(music_target, str) and music_target else None
-        target_path = music_target_path or target_path
-        library_type_folder = False if music_target_path else library_type_folder
-        library_category_folder = False if music_target_path else library_category_folder
         if (
                 fileitem.storage == "local"
                 and (not fileitem.path or not Path(fileitem.path).exists())
@@ -761,7 +748,6 @@ class FileManagerModule(_ModuleBase):
                                                need_category_folder=library_category_folder)
         elif target_path:
             explicit_target_path = target_path
-            transfer_type = transfer_type or ("copy" if music_target_path else None)
             need_scrape = scrape or False
             need_rename = True
             need_notify = False
@@ -781,8 +767,6 @@ class FileManagerModule(_ModuleBase):
             logger.error(
                 f"{mediainfo.type.value if mediainfo.type else '未知类型'} {mediainfo.title_year} 未找到有效的媒体库目录，无法整理文件，源路径：{fileitem.path}")
             raise TransferPlanningRejectedError("未找到有效的媒体库目录")
-        target_path = music_target_path or target_path
-        need_rename = bool(music_target_path) or need_rename
         if not transfer_type:
             directory_name = target_directory.name if target_directory else "目标目录"
             logger.error(f"{directory_name} 未设置整理方式")
@@ -875,7 +859,7 @@ class FileManagerModule(_ModuleBase):
             checkpoint: TransferPlanCheckpoint,
             *,
             meta: MetaBase,
-            mediainfo: Union[MediaInfo, MusicInfo],
+            mediainfo: MediaInfo,
             source_oper: Optional[StorageBase] = None,
             target_oper: Optional[StorageBase] = None,
             cleanup_media_file: Optional[Callable[[FileItem], bool]] = None,
@@ -1000,40 +984,14 @@ class FileManagerModule(_ModuleBase):
 
     @staticmethod
     def _build_library_lookup_meta(
-            mediainfo: Union[MediaInfo, MusicInfo],
+            mediainfo: MediaInfo,
     ) -> MetaBase:
         """
         构造标准媒体库路径反查使用的最小命名元数据。
 
-        :param mediainfo: 已识别的影视或音乐信息
-        :return: 带必要命名字段的元数据；影视缺少季集时补为第 1 季第 1 集
+        :param mediainfo: 已识别的影视信息
+        :return: 带必要命名字段的元数据；缺少季集时补为第 1 季第 1 集
         """
-        if mediainfo.type == MediaType.MUSIC:
-            music_type = getattr(mediainfo, "music_type", None)
-            album = getattr(mediainfo, "album", None)
-            if not album and music_type == MUSIC_ENTITY_ALBUM:
-                album = mediainfo.title
-            year_value = mediainfo.year
-            year = (
-                year_value
-                if isinstance(year_value, int)
-                else int(year_value)
-                if isinstance(year_value, str) and year_value.isdigit()
-                else None
-            )
-            return MetaMusic(
-                title=mediainfo.title or "",
-                artists=list(getattr(mediainfo, "artists", None) or []),
-                album=album,
-                album_artist=getattr(mediainfo, "album_artist", None),
-                year=year,
-                disc_number=getattr(mediainfo, "disc_number", None),
-                track_number=getattr(mediainfo, "track_number", None),
-                total_tracks=getattr(mediainfo, "total_tracks", None),
-                media_source=getattr(mediainfo, "source", None),
-                media_id=getattr(mediainfo, "media_id", None),
-            )
-
         meta = MetaInfo(mediainfo.title or "")
         if meta.type == MediaType.UNKNOWN and mediainfo.type is not None:
             meta.type = mediainfo.type
@@ -1045,92 +1003,13 @@ class FileManagerModule(_ModuleBase):
             meta.begin_episode = 1
         return meta
 
-    @staticmethod
-    def _music_file_identity(fileitem: FileItem) -> Tuple[Optional[int], Optional[int], str]:
-        """
-        从标准音乐路径解析曲目去重身份。
-
-        :param fileitem: 提供文件路径或名称的音乐文件项
-        :return: 碟号、曲序和归一化曲名；缺失碟号或曲序保留为 None
-        """
-        file_path = Path(fileitem.path or fileitem.name or "")
-        file_meta = MetaMusic(
-            org_string=file_path.name,
-            title=file_path.stem,
-        ).apply_path_context(file_path)
-        return (
-            file_meta.disc_number,
-            file_meta.track_number,
-            text_tools.normalize_upper(file_meta.title or file_path.stem),
-        )
-
-    @classmethod
-    def _music_recording_exists(
-            cls,
-            fileitems: List[FileItem],
-            mediainfo: MusicInfo,
-    ) -> bool:
-        """
-        按曲名及可用碟号、曲序判断目标单曲是否已存在。
-
-        :param fileitems: 媒体库中候选音频文件
-        :param mediainfo: 待查询的单曲身份
-        :return: 存在曲名相同且已知碟号、曲序不冲突的文件时为 True
-        """
-        target_title = text_tools.normalize_upper(mediainfo.title or "")
-        target_track = getattr(mediainfo, "track_number", None)
-        target_disc = getattr(mediainfo, "disc_number", None)
-        if not target_title:
-            return False
-        for fileitem in fileitems:
-            disc_number, track_number, title = cls._music_file_identity(fileitem)
-            if title != target_title:
-                continue
-            if target_track is not None and track_number not in (None, target_track):
-                continue
-            if target_disc is not None and disc_number not in (None, target_disc):
-                continue
-            return True
-        return False
-
-    @classmethod
-    def _music_album_is_complete(
-            cls,
-            fileitems: List[FileItem],
-            total_tracks: Optional[int],
-    ) -> bool:
-        """
-        按去重曲目身份判断专辑是否达到目标曲目数。
-
-        缺少碟号按第 1 碟处理；有曲序时用曲序，否则用归一化曲名去重。
-
-        :param fileitems: 媒体库中候选音频文件
-        :param total_tracks: 目标总曲数；缺失或为 0 时无法认定完整
-        :return: 去重曲数不少于目标总曲数时为 True
-        """
-        if not fileitems:
-            return False
-        if not total_tracks:
-            return False
-        track_identities = {
-            (
-                disc_number or 1,
-                track_number if track_number is not None else title,
-            )
-            for disc_number, track_number, title in (
-                cls._music_file_identity(fileitem) for fileitem in fileitems
-            )
-            if track_number is not None or title
-        }
-        return len(track_identities) >= total_tracks
-
-    def media_files(self, mediainfo: Union[MediaInfo, MusicInfo]) -> List[FileItem]:
+    def media_files(self, mediainfo: MediaInfo) -> List[FileItem]:
         """
         按标准命名模板反查各媒体库中的匹配媒体文件。
 
-        音乐使用音频扩展名配置，影视使用媒体扩展名配置；无法安全限定媒体根目录时跳过扫描。
+        无法安全限定媒体根目录时跳过扫描。
 
-        :param mediainfo: 影视或音乐身份，用于推导分类目录和命名路径
+        :param mediainfo: 影视身份，用于推导分类目录和命名路径
         :return: 去重后的媒体文件列表；未匹配到有效路径时为空
         """
         handler = TransHandler()
@@ -1153,7 +1032,6 @@ class FileManagerModule(_ModuleBase):
             media_path = DirectoryHelper.get_media_root_path(
                 rename_format,
                 rename_path=target_path,
-                media_type=mediainfo.type,
             )
             if not media_path:
                 continue
@@ -1170,11 +1048,7 @@ class FileManagerModule(_ModuleBase):
                 logger.debug(f"获取媒体文件列表失败：{str(e)}")
                 continue
             if media_files:
-                media_extensions = (
-                    get_runtime_setting('RMT_AUDIOEXT')
-                    if mediainfo.type == MediaType.MUSIC
-                    else get_runtime_setting('RMT_MEDIAEXT')
-                )
+                media_extensions = get_runtime_setting('RMT_MEDIAEXT')
                 for media_file in media_files:
                     if (
                             media_file.extension
@@ -1186,16 +1060,16 @@ class FileManagerModule(_ModuleBase):
 
     def media_exists(
             self,
-            mediainfo: Union[MediaInfo, MusicInfo],
+            mediainfo: MediaInfo,
             **kwargs: object,
     ) -> Optional[ExistMediaInfo]:
         """
         判断配置的本地或网盘媒体库是否已包含目标媒体。
 
-        仅支持标准媒体库结构。电影存在任一匹配文件即可；音乐按单曲身份或完整专辑曲数判断；
+        仅支持标准媒体库结构。电影存在任一匹配文件即可；
         剧集从文件名提取季集，未标季号按第 1 季处理。
 
-        :param mediainfo: 待查询的影视或音乐信息
+        :param mediainfo: 待查询的影视信息
         :param kwargs: 兼容调度选项；server 非空时跳过文件系统检查
         :return: 存在媒体时返回类型及已知季集信息；未找到或未启用检查时返回 None
         """
@@ -1216,21 +1090,6 @@ class FileManagerModule(_ModuleBase):
             # 电影存在任何文件为存在
             logger.info(f"{mediainfo.title_year} 在本地文件系统中找到了")
             return ExistMediaInfo(type=MediaType.MOVIE)
-        if mediainfo.type == MediaType.MUSIC:
-            if getattr(mediainfo, "music_type", None) == MUSIC_ENTITY_ALBUM:
-                exists = self._music_album_is_complete(
-                    fileitems,
-                    getattr(mediainfo, "total_tracks", None),
-                )
-            else:
-                if not isinstance(mediainfo, MusicInfo):
-                    return None
-                exists = self._music_recording_exists(fileitems, mediainfo)
-            if not exists:
-                logger.debug(f"{mediainfo.title_year} 在本地音乐库中尚不完整")
-                return None
-            logger.info(f"{mediainfo.title_year} 在本地音乐库中找到了")
-            return ExistMediaInfo(type=MediaType.MUSIC)
         if mediainfo.type == MediaType.TV:
             seasons: Dict[int, list[int]] = {}
             for fileitem in fileitems:

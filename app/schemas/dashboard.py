@@ -18,12 +18,10 @@ class Statistic(BaseModel):
     movie_count: Optional[int] = Field(default=0, description="电影数量")
     tv_count: Optional[int] = Field(default=0, description="电视剧数量")
     episode_count: Optional[int] = Field(default=0, description="集数量")
-    music_count: Optional[int] = Field(default=0, description="音乐数量")
     user_count: Optional[int] = Field(default=0, description="用户数量")
     movie_count_month: Optional[int] = Field(default=0, description="本月新增电影数量")
     tv_count_month: Optional[int] = Field(default=0, description="本月新增电视剧数量")
     episode_count_month: Optional[int] = Field(default=0, description="本月新增剧集数量")
-    music_count_month: Optional[int] = Field(default=0, description="本月新增音乐数量")
 
 
 class Storage(BaseModel):

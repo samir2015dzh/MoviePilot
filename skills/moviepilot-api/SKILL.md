@@ -1,6 +1,6 @@
 ---
 name: moviepilot-api
-version: 82
+version: 83
 description: >-
   Use this skill for MoviePilot product operations such as media search, torrent
   search, downloads, subscriptions, library checks, sites, storage, workflows,
@@ -13,19 +13,17 @@ allowed-api-operations: >-
   media.search media.person.search media.person.credits media.recognize media.scrape
   media.episode_schedule media.detail subscription.add subscription.update subscription.search
   subscription.list subscription.shares subscription.popular subscription.history
-  subscription.delete download.add download.artist_collection download.tasks.active
-  download.clients download.paths download.history.list download.history.delete
-  transfer.history.delete site.update site.list site.userdata site.test site.cookie.update
-  recommendation.list library.exists library.latest storage.settings storage.list transfer.history
-  transfer.history.register transfer.file scheduler.list scheduler.run workflow.list workflow.run
-  plugin.installed plugin.market plugin.capabilities plugin.config.get plugin.config.update
-  plugin.source.options plugin.source.install plugin.source.change plugin.reload plugin.install
-  plugin.uninstall slash.list config.identifiers.get config.identifiers.update search.torrents
-  search.results filter.builtin filter.custom filter.groups filter.custom.add filter.custom.update
+  subscription.delete download.add download.tasks.active download.clients download.paths
+  download.history.list download.history.delete transfer.history.delete site.update site.list
+  site.userdata site.test site.cookie.update recommendation.list library.exists library.latest
+  storage.settings storage.list transfer.history transfer.history.register transfer.file
+  scheduler.list scheduler.run workflow.list workflow.run plugin.installed plugin.market
+  plugin.capabilities plugin.config.get plugin.config.update plugin.source.options
+  plugin.source.install plugin.source.change plugin.reload plugin.install plugin.uninstall
+  slash.list config.identifiers.get config.identifiers.update search.torrents search.results
+  filter.builtin filter.custom filter.groups filter.custom.add filter.custom.update
   filter.custom.delete filter.group.add filter.group.update filter.group.delete plugin.data
   config.system.list config.system.describe config.system.get config.system.update slash.run
-  music.recognize music.explore music.album.get music.album.related music.artist.get
-  music.artist.albums music.artist.related music.cache.get music.cache.delete music.cache.clear
   system.versions system.update.status system.update.check system.update.download system.restart
   system.update.install system.upgrade.dev dashboard.media.statistics dashboard.storage
   dashboard.processes dashboard.system dashboard.downloader scheduler.progress
@@ -142,8 +140,8 @@ For `subscription.update`, omit settings that should stay unchanged. Send JSON
 `null` to clear a supported optional setting; see [Subscription APIs](api/subscription.md)
 for the exact fields and the form empty-string compatibility rule.
 
-Music downloads keep an existing media category and otherwise use the Chinese
-music label as the downloader category, without changing library or metadata categories.
+Downloads use an existing media category as the downloader category, without
+changing library or metadata categories.
 qBittorrent still follows MoviePilot's configured automatic-management toggle:
 when enabled, its category rules control the save location; when disabled,
 MoviePilot omits the category and explicitly disables automatic management so
@@ -165,7 +163,7 @@ For SMB organization, keep the source `FileItem.storage` and share-relative
 never interpret them as local filesystem paths. Same-storage SMB copy, move,
 and hard-link operations execute on the server and fail without downloading
 and re-uploading the media when the server cannot perform them. This does not
-change separate content-processing operations such as embedded music tags.
+change separate content-processing operations such as scraping.
 With `shares: ["video", "downloads"]`, paths start with the share name, such as
 `/downloads/Movie.mkv` and `/video/Movie.mkv`. Legacy `share` keeps share-relative
 paths. Cross-share moves copy on the server before deleting the source and are
@@ -224,7 +222,7 @@ are separate operation contracts, not interchangeable parameter templates.
 subscription executions use `limit`, not `page` or `count`. `site.rss` lists
 RSS-enabled sites; it does not accept a `site_id` filter.
 
-`media.detail` and `transfer.file` accept `movie`, `tv`, or `music` in
+`media.detail` and `transfer.file` accept `movie` or `tv` in
 `type_name`; `subscription.add` accepts the same values in `type`. The
 corresponding Chinese labels remain supported.
 
@@ -242,7 +240,6 @@ Use the category contracts and frontmatter allowlist as the operation source of 
 | Filter | [api/filter.md](api/filter.md) | `filter.*` | built-in/custom rules, groups, and testing |
 | Library | [api/library.md](api/library.md) | `library.*` | existence and latest-media checks |
 | Media | [api/media.md](api/media.md) | `media.*` | media search/detail, recognition, scraping, schedules, sources, people, seasons, and classification |
-| Music | [api/music.md](api/music.md) | `music.*` | recognition, global and per-task CUE policy, exploration, albums, artists, text normalization, edition precedence, and cache administration |
 | Plugin | [api/plugin.md](api/plugin.md) | `plugin.*` | plugin market, install/runtime, configuration, source, folders, ratings, releases, and statistics |
 | Recommendation | [api/recommendation.md](api/recommendation.md) | `recommendation.*` | recommendation listings |
 | Scheduler | [api/scheduler.md](api/scheduler.md) | `scheduler.*` | scheduler listing, progress, and execution |
@@ -368,7 +365,7 @@ Select the operation for the task first, then send only fields declared by that 
 
 | operation_id | `path_params` | `query` |
 | --- | --- | --- |
-| `subscription.find` | `media_id` | `media_source`; optional `season`, `music_type` |
+| `subscription.find` | `media_id` | `media_source`; optional `season` |
 | `subscription.list` | none | optional `page`, `count` |
 | `download.tasks.active` | none | optional `page`, `count`, `name` |
 | `site.list` | none | optional `page`, `count`, `name`, `status=all\|active\|inactive` |
@@ -401,15 +398,11 @@ token exchange downloads retain their existing credential rules.
   flow below.
 - Put POST, PUT, and PATCH request models in `body`.
 - Preserve the exact source-native `media_source` + `media_id` returned by a
-  search or detail response. For music, also preserve
-  `music_type=recording|album|artist`; an artist is browse-only.
+  search or detail response.
 - Treat `success=false`, HTTP error data, empty results, and validation errors as
   real outcomes. Do not claim success without checking the response.
 - `media.scrape` reports rejected media and failed NFO writes as business failures,
-  including failures within a directory. For music albums, report its `message`:
-  track titles, artists and numbers are retained by default; the music tag
-  overwrite policy only updates reliably aligned tracks. An aligned count does
-  not prove every tag changed. For concurrent custom-filter changes, re-read
+  including failures within a directory. For concurrent custom-filter changes, re-read
   the rules and confirm the intended change before retrying a conflict.
 - Respect an explicit `execution_outcome`: `pending` is accepted but unfinished,
   `unknown` means a write may have happened, and `replayed` means this call did
@@ -437,9 +430,9 @@ token exchange downloads retain their existing credential rules.
 
 ## Subscription Identity And Workflow Recovery
 
-- Preserve media type, source, media ID, season, episode group, and music entity type when finding or creating a subscription. Movies and TV series with the same numeric ID are distinct targets. Keep the episode group in source-based lookup.
+- Preserve media type, source, media ID, season, and episode group when finding or creating a subscription. Movies and TV series with the same numeric ID are distinct targets. Keep the episode group in source-based lookup.
 - Concurrent creation for the same user and identity returns the existing subscription ID. An update to an existing target identity cancels that update; reread both subscriptions before deciding the next step.
-- Changing the work, season, episode group, or music entity resets the previous target's download and upgrade progress. Missing episodes restart from the new total; clearing the episode group also changes the target.
+- Changing the work, season, or episode group resets the previous target's download and upgrade progress. Missing episodes restart from the new total; clearing the episode group also changes the target.
 - Servarr duplicate series additions return the real existing subscription ID. If a cancelled search loses its executor, lease expiry settles the cancellation and permits a new search.
 - Workflow recovery retries failed nodes and nodes skipped because of failed dependencies while retaining successful node results. Editing a paused workflow keeps its timer disabled; Cron uses the host scheduler timezone.
 

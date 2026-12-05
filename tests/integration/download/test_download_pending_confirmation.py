@@ -20,7 +20,7 @@ from app.application.download.admission import SubscriptionDownloadGovernance
 from app.application.download.pending import (
     DownloadPendingWrite,
     pending_blocked_tv_scope,
-    pending_blocks_movie_music,
+    pending_blocks_movie,
     pending_blocks_tv_seasons,
     pending_targets_for_scan,
 )
@@ -35,7 +35,7 @@ from app.db.adapters.download import (
 from app.db.models.downloadhistory import DownloadHistory
 from app.db.models.downloadpending import DownloadPending
 from app.db.session import SessionFactory
-from app.domain.context import Context, MediaInfo, MusicInfo, TorrentInfo
+from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.metainfo import MetaInfo
 from app.modules.qbittorrent import QbittorrentModule
 from app.modules.rtorrent import RtorrentModule
@@ -581,7 +581,7 @@ def test_pending_conflict_and_scan_target_helpers():
         media_type=MediaType.MOVIE.value,
     )
     movie_snap = download_pending_module._snapshot_from_write(movie_pending)
-    assert pending_blocks_movie_music([movie_snap], "电影:themoviedb:1") is movie_snap
+    assert pending_blocks_movie([movie_snap], "电影:themoviedb:1") is movie_snap
     assert pending_targets_for_scan([movie_snap], "电影:themoviedb:1", MediaType.MOVIE) == {"movie"}
 
     tv_ep_snap = download_pending_module._snapshot_from_write(
@@ -782,54 +782,6 @@ def test_reconcile_pending_recovers_only_from_current_instance_history(
         assert chain.confirm_pending_download.call_args.kwargs["downloader"] == (pending_downloader or None)
 
 
-def test_music_batch_blocks_same_music_after_unconfirmed_without_blocking_other_music(monkeypatch):
-    """
-    音乐批量下载遇到已受理未确认时，只停止同音乐目标的后续版本，不影响同批另一音乐作品。
-    """
-    chain = object.__new__(DownloadChain)
-    chain.eventmanager = SimpleNamespace(send_event=MagicMock(return_value=None))
-    chain._active_download_failure_fingerprints = MagicMock(return_value={})
-    chain._record_download_failure = MagicMock()
-    chain._log_download_failure_cooldown = MagicMock()
-    chain.download_single = MagicMock(
-        side_effect=[
-            (None, "下载任务添加成功，但获取rTorrent任务信息失败：Album-A-FLAC"),
-            ("album-b-hash", "添加下载成功"),
-        ]
-    )
-    helper = SimpleNamespace(sort_torrents=MagicMock(side_effect=lambda items: items))
-    stop = SimpleNamespace(is_system_stopped=False)
-    monkeypatch.setattr(download_batch, "TorrentHelper", lambda: helper)
-    monkeypatch.setattr(download_selection, "TorrentHelper", lambda: helper)
-    monkeypatch.setattr(download_batch, "runtime_stop_state", stop)
-    monkeypatch.setattr(download_selection, "runtime_stop_state", stop)
-
-    def _music_ctx(title: str, media_id: str) -> Context:
-        meta = MetaInfo(title)
-        meta.type = MediaType.MUSIC
-        return Context(
-            meta_info=meta,
-            media_info=MusicInfo(
-                title=f"Album-{media_id}",
-                year=2024,
-                media_source=MediaSource.MusicBrainz,
-                media_id=media_id,
-            ),
-            torrent_info=TorrentInfo(site=1, site_name="MusicSite", title=title),
-        )
-
-    album_a1 = _music_ctx("Album-A-FLAC", "mb-1")
-    album_a2 = _music_ctx("Album-A-MP3", "mb-1")
-    album_b = _music_ctx("Album-B-FLAC", "mb-2")
-
-    downloaded, _ = chain.batch_download([album_a1, album_a2, album_b])
-
-    assert downloaded == [album_b]
-    assert chain.download_single.call_count == 2
-    assert chain.download_single.call_args_list[0].args[0] is album_a1
-    assert chain.download_single.call_args_list[1].args[0] is album_b
-
-
 def test_paged_subscription_search_stops_paging_after_movie_becomes_pending(monkeypatch):
     """
     分页电影搜索第 1 页提交后进入待确认状态，应立即暂停 movie 目标不再翻深页，且不误完成订阅。
@@ -1007,7 +959,7 @@ def test_pending_fallback_cache_and_third_party_list_torrents_reconcile():
     from app.domain import torrent as torrent_rules
     from app.schemas.types import NotificationChannel
 
-    # 验证序列化/反序列化与脱敏还原覆盖音乐、季集映射、通知渠道等字段。
+    # 验证序列化/反序列化与脱敏还原覆盖季集映射、通知渠道等字段。
     selection = torrent_rules.EpisodeSelection(season=2, source_season=1, episode_map=((1, 13), (2, 14)))
     serialized = download_pending_module._serialize_episode_selection(selection)
     restored = download_pending_module._deserialize_episode_selection(serialized)
@@ -1018,26 +970,26 @@ def test_pending_fallback_cache_and_third_party_list_torrents_reconcile():
     assert download_pending_module._parse_subscription_id("Subscribe|{bad") is None
     assert download_pending_module._build_pending_target_key(None) == ""
 
-    music_media = MusicInfo(
+    pending_media = MediaInfo(
+        type=MediaType.MOVIE,
         title="Random Access Memories",
-        year=2013,
-        media_source=MediaSource.MusicBrainz,
-        media_id="rg-42",
-        music_type="album",
-        category="电子",
-        cover_url="https://img.example/cover.jpg",
+        year="2013",
+        media_source=MediaSource.TMDB,
+        media_id="42",
+        category="纪录片",
+        poster_path="https://img.example/cover.jpg",
     )
-    music_record = download_pending_module._snapshot_from_write(
+    pending_record = download_pending_module._snapshot_from_write(
         DownloadPendingWrite(
-            pending_key="music-pending-key",
-            target_key=download_pending_module._build_pending_target_key(music_media),
+            pending_key="movie-pending-key",
+            target_key=download_pending_module._build_pending_target_key(pending_media),
             submitted_at="2026-11-22 21:43:28",
             expires_at="2099-11-22 23:43:28",
-            media_type=MediaType.MUSIC.value,
+            media_type=MediaType.MOVIE.value,
             title="Random Access Memories",
             year="2013",
-            media_source=MediaSource.MusicBrainz,
-            media_id="rg-42",
+            media_source=MediaSource.TMDB,
+            media_id="42",
             downloader="custom-dl",
             hashes=("f" * 40,),
             torrent_name="Daft.Punk.FLAC",
@@ -1045,18 +997,16 @@ def test_pending_fallback_cache_and_third_party_list_torrents_reconcile():
             subscription_id=55,
             payload={
                 "media": {
-                    "type": MediaType.MUSIC.value,
+                    "type": MediaType.MOVIE.value,
                     "title": "Random Access Memories",
                     "year": "2013",
-                    "media_source": MediaSource.MusicBrainz.value,
-                    "media_id": "rg-42",
-                    "music_type": "album",
+                    "media_source": MediaSource.TMDB.value,
+                    "media_id": "42",
                     "poster_path": "https://img.example/cover.jpg",
                 },
                 "meta": {"org_string": "Daft.Punk.FLAC", "season_list": [1], "episode_list": [1, 2]},
                 "torrent": {"title": "Daft.Punk.FLAC", "site": 1, "site_name": "PT", "size": 100},
                 "subscription_download": {"priority": 1},
-                "music_track_keys": ["01-track"],
                 "confirmed_full_coverage": True,
                 "episode_selection": serialized,
                 "channel": NotificationChannel.Telegram.value,
@@ -1081,25 +1031,25 @@ def test_pending_fallback_cache_and_third_party_list_torrents_reconcile():
     chain._settle_download_success = MagicMock()
     chain.confirm_pending_download = MagicMock(return_value=None)
 
-    # DB 锁死时自动退回进程内兜底缓存，list_pending_downloads 仍可检出并还原音乐 Context。
+    # DB 锁死时自动退回进程内兜底缓存，list_pending_downloads 仍可检出并还原 Context。
     write_obj = DownloadPendingWrite(
-        pending_key=music_record.pending_key,
-        target_key=music_record.target_key,
-        submitted_at=music_record.submitted_at,
-        expires_at=music_record.expires_at,
-        media_type=music_record.media_type,
-        title=music_record.title,
-        year=music_record.year,
-        media_source=music_record.media_source,
-        media_id=music_record.media_id,
-        downloader=music_record.downloader,
-        hashes=music_record.hashes,
-        torrent_name=music_record.torrent_name,
-        source=music_record.source,
-        subscription_id=music_record.subscription_id,
-        payload=music_record.payload,
+        pending_key=pending_record.pending_key,
+        target_key=pending_record.target_key,
+        submitted_at=pending_record.submitted_at,
+        expires_at=pending_record.expires_at,
+        media_type=pending_record.media_type,
+        title=pending_record.title,
+        year=pending_record.year,
+        media_source=pending_record.media_source,
+        media_id=pending_record.media_id,
+        downloader=pending_record.downloader,
+        hashes=pending_record.hashes,
+        torrent_name=pending_record.torrent_name,
+        source=pending_record.source,
+        subscription_id=pending_record.subscription_id,
+        payload=pending_record.payload,
     )
-    chain._persist_pending_write(write_obj, music_record)
+    chain._persist_pending_write(write_obj, pending_record)
     assert len(chain.list_pending_downloads(subscription_id=55)) == 1
     assert chain.list_pending_downloads(target_keys=["电影:tmdb:1"]) == []
 
@@ -1115,17 +1065,16 @@ def test_pending_fallback_cache_and_third_party_list_torrents_reconcile():
     chain.list_torrents = MagicMock(return_value=[SimpleNamespace(hash="f" * 40, downloader="custom-dl")])
     settled = chain.reconcile_pending_downloads()
     assert len(settled.confirmed) == 1
-    assert settled.confirmed[0].context.music_track_keys == ["01-track"]
     assert settled.confirmed[0].context.subscription_download == {"priority": 1}
     chain._settle_download_success.assert_called_once()
     assert chain.list_pending_downloads() == []
 
     # clear_pending_downloads_for_media 清理兜底缓存，REJECTED 核对结果立即释放。
-    chain._persist_pending_write(write_obj, music_record)
-    assert chain.clear_pending_downloads_for_media(music_media) == 1
+    chain._persist_pending_write(write_obj, pending_record)
+    assert chain.clear_pending_downloads_for_media(pending_media) == 1
     assert chain.clear_pending_downloads_for_media(None) == 0
 
-    chain._persist_pending_write(write_obj, music_record)
+    chain._persist_pending_write(write_obj, pending_record)
     chain.confirm_pending_download = MagicMock(
         return_value=PendingDownloadCheckResult(
             status=PendingDownloadCheckStatus.REJECTED,
@@ -1393,9 +1342,9 @@ def test_batch_reconciles_confirmed_and_pending_tv_across_same_and_other_sources
     run._apply_confirmed_tv_pending(bad_record, deduct_missing=True)
 
 
-def test_selection_movie_music_governance_reports_confirmed_and_pending_blocks():
+def test_selection_movie_governance_reports_confirmed_and_pending_blocks():
     """
-    电影与音乐候选命中刚确认转正或仍在待确认保护期的记录时，向治理器报告 rejected 并跳过提交。
+    电影候选命中刚确认转正或仍在待确认保护期的记录时，向治理器报告 rejected 并跳过提交。
     """
     from app.application.download.pending import ConfirmedPendingDownload
 
@@ -1444,7 +1393,7 @@ def test_selection_movie_music_governance_reports_confirmed_and_pending_blocks()
     chain.download_single = MagicMock()
     downloaded: list[Context] = []
 
-    chain._download_movie_music_candidates(
+    chain._download_movie_candidates(
         contexts=[Context(meta_info=None, media_info=None, torrent_info=None), ctx_confirmed, ctx_pending],
         downloaded_list=downloaded,
         active_failure_records={},

@@ -328,9 +328,6 @@ class Jellyfin:
             elif library.get("CollectionType") == "tvshows":
                 library_type = MediaType.TV.value
                 link = f"{self._playhost or self._host}web/index.html#!/tv.html?topParentId={library.get('Id')}"
-            elif library.get("CollectionType") in ("music", "musicvideos"):
-                library_type = MediaType.MUSIC.value
-                link = f"{self._playhost or self._host}web/index.html#!/music.html?topParentId={library.get('Id')}"
             elif library.get("CollectionType") in ("boxsets", "books", "playlists"):
                 library_type = MediaType.UNKNOWN.value
                 collection_type = library.get("CollectionType")
@@ -369,11 +366,7 @@ class Jellyfin:
                     type=library_type,
                     item_count=self.get_items_count(
                         library.get("Id"),
-                        include_item_types=(
-                            "MusicAlbum"
-                            if library_type == MediaType.MUSIC.value
-                            else ("BoxSet" if library_type == "合集" else "Movie,Series")
-                        ),
+                        include_item_types="BoxSet" if library_type == "合集" else "Movie,Series",
                         user_id=user if user_token else None,
                         user_token=user_token,
                     )
@@ -564,7 +557,7 @@ class Jellyfin:
         而用户级 `Users/{user}/Items` 查询会折叠版本，与 Jellyfin 页面显示一致。
         仅在用户视图不可用或没有可识别媒体库时回退到 `Items/Counts`。
 
-        :return: 电影、剧集、单集及音乐数量统计；未配置服务或查询失败时返回空统计
+        :return: 电影、剧集及单集数量统计；未配置服务或查询失败时返回空统计
         """
         if not self._host or not self._apikey:
             return _SchemaStatistic()
@@ -583,8 +576,6 @@ class Jellyfin:
                     movie_count=result.get("MovieCount") or 0,
                     tv_count=result.get("SeriesCount") or 0,
                     episode_count=result.get("EpisodeCount") or 0,
-                    music_count=result.get("MusicAlbumCount") or result.get("AlbumCount")
-                    or result.get("SongCount") or 0,
                 )
             else:
                 logger.error("Items/Counts 未获取到返回数据")
@@ -607,7 +598,7 @@ class Jellyfin:
         librarys = self.__get_jellyfin_librarys()
         if not librarys:
             return None
-        movie_count = tv_count = episode_count = music_count = 0
+        movie_count = tv_count = episode_count = 0
         has_known_library = False
         for library in librarys:
             library_id = library.get("Id")
@@ -621,12 +612,9 @@ class Jellyfin:
                 has_known_library = True
                 tv_count += self.get_items_count(library_id, include_item_types="Series") or 0
                 episode_count += self.get_items_count(library_id, include_item_types="Episode") or 0
-            elif collection_type in ("music", "musicvideos"):
-                has_known_library = True
-                music_count += self.get_items_count(library_id, include_item_types="MusicAlbum") or 0
         return _SchemaStatistic(
             movie_count=movie_count, tv_count=tv_count,
-            episode_count=episode_count, music_count=music_count,
+            episode_count=episode_count,
         ) if has_known_library else None
 
     def __get_jellyfin_series_id_by_name(
@@ -722,49 +710,6 @@ class Jellyfin:
             logger.error("连接Items出错：" + str(e))
             return None
         return None
-
-    def get_music(
-        self,
-        title: Optional[str] = None,
-        artist: Optional[str] = None,
-        album: Optional[str] = None,
-        *,
-        query: Optional[MediaServerQueryOptions] = None,
-    ) -> List[_SchemaMediaServerItem]:
-        """
-        按歌曲、艺术家和专辑关键词搜索音乐候选。
-
-        此方法负责候选搜索与统一模型转换，不执行歌曲或专辑名称的精确匹配。
-
-        :param title: 可选歌曲标题
-        :param artist: 可选艺术家名称
-        :param album: 可选专辑名称
-        :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        :return: 最多 20 个专辑或歌曲候选；查询词为空、配置不完整或请求失败时返回空列表
-        """
-        if not self._host or not self._apikey or not self.user:
-            return []
-        search_term = " ".join(filter(None, [title, artist, album])).strip()
-        if not search_term:
-            return []
-        url = f"{self._host}Users/{self.user}/Items"
-        params = {
-            "IncludeItemTypes": "MusicAlbum,Audio",
-            "Fields": "Album,AlbumArtist,AlbumArtists,Artists,ArtistItems,ChildCount,"
-            "ProviderIds,OriginalTitle,ProductionYear,Path,ParentId",
-            "searchTerm": search_term,
-            "Recursive": "true",
-            "Limit": 20,
-            "api_key": self._apikey,
-        }
-        try:
-            params.update(emby_query_params(query))
-            res = self._request().get_res(url, params)
-            items = res.json().get("Items", []) if res and res.status_code == 200 else []
-            return [item for item in (self.__format_item_info(item) for item in items) if item]
-        except Exception as e:
-            logger.debug(f"查询Jellyfin音乐出错：{e}")
-            return []
 
     def _browse_config(
         self,
@@ -1060,13 +1005,13 @@ class Jellyfin:
         library_id: Optional[str] = None,
     ) -> List[_SchemaMediaServerPlayItem]:
         """
-        通过 Jellyfin Items 搜索接口查询电影、电视剧和可播放音乐单曲。
+        通过 Jellyfin Items 搜索接口查询电影和电视剧。
 
         :param keyword: 搜索关键词
         :param types: 需要搜索的业务类型
         :param limit: 最多返回的条目数量
         :param library_id: 可选媒体库标识限定
-        :return: 带封面、年份或音乐副标题的媒体服务器条目
+        :return: 带封面和年份副标题的媒体服务器条目
         """
         cfg = self._browse_config()
         if not cfg:
@@ -1258,7 +1203,6 @@ class Jellyfin:
     def get_stream_url(
         self,
         item_id: str,
-        item_type: Optional[str],
         media_source_id: Optional[str] = None,
         *,
         play_session_id: Optional[str] = None,
@@ -1268,7 +1212,6 @@ class Jellyfin:
         为原生播放器构造支持 Range 的 Jellyfin 静态文件流地址，支持指定多版本媒体源与会话标识。
 
         :param item_id: Jellyfin 条目标识
-        :param item_type: 媒体服务器返回的条目类型
         :param media_source_id: 可选指定媒体源标识
         :param play_session_id: 可选官方播放会话标识
         :param user_token: 可选用户级访问令牌
@@ -1280,7 +1223,6 @@ class Jellyfin:
         return emby_stream_url(
             cfg,
             item_id,
-            item_type,
             media_source_id=media_source_id,
             play_session_id=play_session_id,
             user_token=user_token,
@@ -1400,7 +1342,7 @@ class Jellyfin:
         不反查已删除条目，也不请求其图片。
 
         :param body: 包含 NotificationType 等字段的 JSON 请求体
-        :return: 统一 Webhook 事件；请求体为空、JSON 无法解析或缺少事件类型时返回 None
+        :return: 统一 Webhook 事件；请求体为空、JSON 无法解析、缺少事件类型或为音频条目时返回 None
         """
         if not body:
             return None
@@ -1414,6 +1356,9 @@ class Jellyfin:
         logger.debug(f"接收到jellyfin webhook：{message}")
         eventType = message.get('NotificationType')
         if not eventType:
+            return None
+        if message.get("ItemType") == 'Audio':
+            # 自用版不处理音乐，音频条目事件直接忽略。
             return None
         eventItem = _SchemaWebhookEventInfo(
             event=eventType,
@@ -1443,11 +1388,6 @@ class Jellyfin:
                 "S" + str(eventItem.season_id),
                 "E" + str(eventItem.episode_id),
                 message.get('Name'))
-        elif message.get("ItemType") == 'Audio':
-            eventItem.item_type = "AUD"
-            eventItem.item_name = message.get('Album')
-            eventItem.overview = message.get('Name')
-            eventItem.item_id = message.get('ItemId')
         else:
             eventItem.item_type = "MOV"
             eventItem.item_name = "%s %s" % (
@@ -1584,8 +1524,7 @@ class Jellyfin:
         params: dict[str, Union[str, int, None]] = {
             "ParentId": parent,
             "api_key": self._apikey,
-            "Fields": "Album,AlbumArtist,AlbumArtists,Artists,ArtistItems,ChildCount,"
-            "ProviderIds,OriginalTitle,ProductionYear,Path,UserDataPlayCount,"
+            "Fields": "ProviderIds,OriginalTitle,ProductionYear,Path,UserDataPlayCount,"
             "UserDataLastPlayedDate,ParentId",
         }
         try:
@@ -1596,7 +1535,7 @@ class Jellyfin:
                 item_type = item["Type"]
                 if "Folder" in item_type or item_type == "BoxSet":
                     yield from self.get_items(item["Id"], **MediaServerQueryOptions.as_kwargs(query))
-                elif item_type in ["Movie", "Series", "MusicAlbum"]:
+                elif item_type in ["Movie", "Series"]:
                     yield self.__format_item_info(item)
         except Exception as e:
             logger.error(f"同步读取 Jellyfin 媒体库 {parent} 出错：{str(e)}")

@@ -25,7 +25,6 @@ from app.agent.policy import (
 from app.agent.policy.api import (
     API_EXTENDED_OPERATION_SPECS,
     API_FIRST_BATCH_OPERATION_SPECS,
-    API_MUSIC_OPERATION_SPECS,
     API_OPERATION_ROUTES,
     API_OPERATION_SPECS,
     API_PARITY_OPERATION_SPECS,
@@ -47,12 +46,11 @@ def test_api_operation_registry_matches_migration_batches() -> None:
     """
     API 操作注册表必须覆盖各迁移批次且每项具有固定路由。
     """
-    assert len(API_FIRST_BATCH_OPERATION_SPECS) == 54
+    assert len(API_FIRST_BATCH_OPERATION_SPECS) == 53
     assert len(API_PARITY_OPERATION_SPECS) == 17
-    assert len(API_MUSIC_OPERATION_SPECS) == 10
     assert len(API_SYSTEM_OPERATION_SPECS) == 7
     assert len(API_EXTENDED_OPERATION_SPECS) == 145
-    assert len(API_OPERATION_SPECS) == 233
+    assert len(API_OPERATION_SPECS) == 222
     assert {spec.operation_id for spec in API_OPERATION_SPECS} == set(API_OPERATION_ROUTES)
     assert {
         "download.list",
@@ -167,39 +165,6 @@ def test_api_tool_message_displays_secret_safe_major_parameters() -> None:
     assert "OPENAI_API_KEY" in secret_message
     assert '"value": "***"' in secret_message
     assert "sk-secret-value" not in secret_message
-
-
-def test_music_operations_expose_bidirectional_artist_album_navigation() -> None:
-    """
-    音乐 Skill 必须完整暴露作品到作者、作者到作品及关联浏览合同。
-    """
-    schema = MoviePilotApiTool(session_id="session", user_id="api_user").get_mcp_input_schema()
-    branches = {
-        item["properties"]["operation_id"]["const"]: item
-        for item in schema["oneOf"]
-    }
-
-    assert {
-        "music.recognize",
-        "music.explore",
-        "music.album.get",
-        "music.album.related",
-        "music.artist.get",
-        "music.artist.albums",
-        "music.artist.related",
-        "music.cache.get",
-        "music.cache.delete",
-        "music.cache.clear",
-    }.issubset(branches)
-    album_path = branches["music.album.get"]["properties"]["path_params"]
-    assert album_path["required"] == ["album_id"]
-    artist_albums = branches["music.artist.albums"]
-    assert artist_albums["properties"]["path_params"]["required"] == ["artist_id"]
-    album_type = artist_albums["properties"]["query"]["properties"]["album_type"]
-    assert "single" in str(album_type)
-    assert branches["music.cache.delete"]["properties"]["path_params"]["required"] == [
-        "cache_key"
-    ]
 
 
 def test_mcp_tools_list_preserves_all_moviepilot_api_operation_branches() -> None:

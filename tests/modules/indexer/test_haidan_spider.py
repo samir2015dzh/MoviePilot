@@ -36,19 +36,9 @@ def haidan_spider(monkeypatch):
     return HaiDanSpider(_build_indexer())
 
 
-def test_music_search_uses_music_categories(haidan_spider):
-    """
-    音乐搜索应提交海胆 HQ Audio 和音乐视频分区。
-    """
-    params = haidan_spider._HaiDanSpider__get_params("张学友", MediaType.MUSIC)
-
-    assert "cat=406%2C408" in params or "cat=406,408" in params
-    assert "401" not in params
-
-
 def test_movie_search_keeps_movie_categories(haidan_spider):
     """
-    电影搜索行为不受音乐分类新增影响。
+    电影搜索应提交电影分区。
     """
     params = haidan_spider._HaiDanSpider__get_params("流浪地球", MediaType.MOVIE)
 
@@ -57,13 +47,11 @@ def test_movie_search_keeps_movie_categories(haidan_spider):
 
 def test_parse_result_reads_item_category(haidan_spider):
     """
-    分类字段取自每条种子，音乐分区应标记为音乐媒体类型。
+    分类字段取自每条种子，并按影视分区标记媒体类型。
     """
     result = {
         "code": 0,
         "data": {
-            "1": {"name": "张学友 - 他在那里 FLAC", "category": 408, "size": "1024"},
-            "2": {"name": "张学友演唱会", "category": 406, "size": "1024"},
             "3": {"name": "流浪地球", "category": 401, "size": "1024"},
             "4": {"name": "剧集 S01", "category": 402, "size": "1024"},
         },
@@ -72,8 +60,6 @@ def test_parse_result_reads_item_category(haidan_spider):
     torrents = haidan_spider._HaiDanSpider__parse_result(result)
 
     assert [torrent["category"] for torrent in torrents] == [
-        MediaType.MUSIC.value,
-        MediaType.MUSIC.value,
         MediaType.MOVIE.value,
         MediaType.TV.value,
     ]

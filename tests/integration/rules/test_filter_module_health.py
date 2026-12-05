@@ -82,8 +82,8 @@ def test_not_running_module_keeps_old_contract() -> None:
     未运行的模块仍保持旧合同，返回 (False, "")。
     """
     manager = ModuleManager()
-    assert manager.get_running_module("NavidromeModule") is None
-    assert manager.test("NavidromeModule") == (False, "")
+    assert manager.get_running_module("UnknownModule") is None
+    assert manager.test("UnknownModule") == (False, "")
 
 
 def test_real_failure_result_still_fails(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -17,7 +17,6 @@ from app.db.oper.query import (
     execute_page,
     literal_contains,
     media_identity_conditions,
-    music_type_condition,
 )
 from app.schemas.query import (
     DownloadHistoryFilter,
@@ -84,12 +83,6 @@ class DownloadHistoryOper(DbOper):
                 )
             if usernames:
                 conditions.append(DownloadHistory.username.in_(usernames))
-            music_condition = music_type_condition(
-                DownloadHistory.music_type,
-                filters.music_type,
-            )
-            if music_condition is not None:
-                conditions.append(music_condition)
 
             count_statement = select(func.count(DownloadHistory.id))
             page_statement = select(DownloadHistory)
@@ -170,21 +163,18 @@ class DownloadHistoryOper(DbOper):
 
     def get_by_media_identity(
             self, media_source: MediaSource, media_id: str,
-            music_type: Optional[str] = None,
     ) -> List[DownloadHistory]:
         """
         按规范媒体身份查询下载记录。
 
         :param media_source: 媒体数据源
         :param media_id: 数据源原生 ID
-        :param music_type: 音乐实体类型
         """
         return self._execute_sync_query(
             lambda session: DownloadHistory.get_by_media_identity(
                 session,
                 media_source=media_source,
                 media_id=media_id,
-                music_type=music_type,
             )
         )
 

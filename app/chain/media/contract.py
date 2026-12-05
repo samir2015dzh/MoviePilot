@@ -2,14 +2,11 @@
 MediaChain 各职责组件的静态组合契约。
 """
 
-from pathlib import Path
-from typing import TYPE_CHECKING, Any, Awaitable, Callable, ClassVar, Literal, Optional, Protocol, TypeVar, Union
+from typing import TYPE_CHECKING, Any, Awaitable, Callable, ClassVar, Optional, Protocol
 
 from app.chain.base import ChainBase
-from app.chain.media.cache import AlbumDirectoryCache
-from app.domain.context import MediaInfo, MusicAlbumInfo, MusicArtistInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.schemas.category import ClassificationSelection
 from app.schemas.types import (
     ChainEventType,
@@ -20,15 +17,6 @@ from app.schemas.types import (
 
 _RecognitionCallback = Callable[[], Optional[MediaInfo]]
 _AsyncRecognitionCallback = Callable[[], Awaitable[Optional[MediaInfo]]]
-_MusicMetadataT = TypeVar("_MusicMetadataT", MusicInfo, MusicAlbumInfo)
-_ClassificationSubjectT = TypeVar(
-    "_ClassificationSubjectT",
-    MediaInfo,
-    MusicInfo,
-    MusicAlbumInfo,
-    MusicArtistInfo,
-)
-_RecognitionPredicate = Callable[[Optional[MediaInfo]], bool]
 _MediaPayload = dict[str, Any]
 
 
@@ -67,7 +55,6 @@ class _ProjectionEventManagerPort(Protocol):
 
 
 if TYPE_CHECKING:
-    from app.application.music.catalog import MusicCatalogService, MusicSourcePort
 
     class _MediaOwnerBase:
         """
@@ -75,19 +62,7 @@ if TYPE_CHECKING:
         """
 
         _video_primary_source: ClassVar[MediaSource]
-        _music_primary_source: ClassVar[MediaSource]
-        _album_dir_cache: ClassVar[AlbumDirectoryCache]
-        _album_match_min_files: ClassVar[int]
-        _music_simplified_text_fields: ClassVar[tuple[str, ...]]
-        _music_simplified_list_fields: ClassVar[tuple[str, ...]]
         eventmanager: _ProjectionEventManagerPort
-
-        @staticmethod
-        def _music_source_chain(media_source: MediaSource) -> Optional[MusicSourcePort]:
-            """
-            解析固定音乐来源链，目录匹配与目录搜索使用同一来源端口。
-            """
-            ...
 
         def run_module(
             self,
@@ -113,12 +88,11 @@ if TYPE_CHECKING:
 
         def _finalize_recognition_result(
             self,
-            mediainfo: Optional[_ClassificationSubjectT],
+            mediainfo: Optional[MediaInfo],
             *,
             effective_override: ClassificationSelection | None = None,
             refresh: bool = False,
-            allow_enrichment: bool = True,
-        ) -> Optional[_ClassificationSubjectT]:
+        ) -> Optional[MediaInfo]:
             """
             通过注入的应用服务分类一个完整识别结果。
             """
@@ -126,12 +100,11 @@ if TYPE_CHECKING:
 
         async def _async_finalize_recognition_result(
             self,
-            mediainfo: Optional[_ClassificationSubjectT],
+            mediainfo: Optional[MediaInfo],
             *,
             effective_override: ClassificationSelection | None = None,
             refresh: bool = False,
-            allow_enrichment: bool = True,
-        ) -> Optional[_ClassificationSubjectT]:
+        ) -> Optional[MediaInfo]:
             """
             通过注入的应用服务异步补充并分类完整识别结果。
             """
@@ -146,7 +119,6 @@ if TYPE_CHECKING:
             episode_group: Optional[str] = None,
             cache: bool = True,
             share_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
         ) -> Optional[MediaInfo]:
             """
             同步执行稳定媒体识别入口。
@@ -162,94 +134,9 @@ if TYPE_CHECKING:
             episode_group: Optional[str] = None,
             cache: bool = True,
             share_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
         ) -> Optional[MediaInfo]:
             """
             异步执行稳定媒体识别入口。
-            """
-            ...
-
-        def recognize_music_from_source(
-            self,
-            media_source: MediaSource,
-            meta: Optional[MetaMusic] = None,
-            media_id: Optional[str] = None,
-            cache: bool = True,
-            music_type: Optional[str] = None,
-        ) -> Optional[MusicInfo]:
-            """
-            同步按固定来源识别音乐实体。
-            """
-            ...
-
-        async def async_recognize_music_from_source(
-            self,
-            media_source: MediaSource,
-            meta: Optional[MetaMusic] = None,
-            media_id: Optional[str] = None,
-            cache: bool = True,
-            music_type: Optional[str] = None,
-        ) -> Optional[MusicInfo]:
-            """
-            异步按固定来源识别音乐实体。
-            """
-            ...
-
-        @classmethod
-        def _simplify_recognized_music_info(cls, info: _MusicMetadataT) -> _MusicMetadataT:
-            """
-            按配置返回简体化音乐信息，专辑详情包含逐曲转换。
-            """
-            ...
-
-        @classmethod
-        def _simplify_recognized_music_mapping(
-            cls,
-            matched: dict[str, MusicInfo],
-        ) -> dict[str, MusicInfo]:
-            """
-            按配置返回简体化音乐目录映射。
-            """
-            ...
-
-        def recognize_music_album_directory(
-            self,
-            path: Union[str, Path],
-            music_release_regions: Optional[list[str]] = None,
-            music_release_scripts: Optional[list[str]] = None,
-            contextual_meta: Optional[MetaMusic] = None,
-            file_paths: Optional[list[Path]] = None,
-        ) -> dict[str, MusicInfo]:
-            """
-            同步识别音乐专辑目录。
-            """
-            ...
-
-        @classmethod
-        def _album_track_map(
-            cls,
-            files: list[Path],
-            metas: list[MetaMusic],
-            album: MusicAlbumInfo,
-            *,
-            allow_title_override: bool = False,
-            track_match: Literal["strict", "fallback_ignore_duration", "ignore_duration", "sequential"] = "strict",
-        ) -> dict[str, MusicInfo]:
-            """
-            将专辑级分类上下文传递给对位曲目。
-            """
-            ...
-
-        async def async_recognize_music_album_directory(
-            self,
-            path: Union[str, Path],
-            music_release_regions: Optional[list[str]] = None,
-            music_release_scripts: Optional[list[str]] = None,
-            contextual_meta: Optional[MetaMusic] = None,
-            file_paths: Optional[list[Path]] = None,
-        ) -> dict[str, MusicInfo]:
-            """
-            异步识别音乐专辑目录。
             """
             ...
 
@@ -259,8 +146,6 @@ if TYPE_CHECKING:
             log_context: str,
             native_fn: _RecognitionCallback,
             plugin_fn: _RecognitionCallback,
-            is_recognized: Optional[_RecognitionPredicate] = None,
-            plugin_event: ChainEventType = ChainEventType.NameRecognize,
         ) -> Optional[MediaInfo]:
             """
             同步选择原生或插件识别结果。
@@ -273,8 +158,6 @@ if TYPE_CHECKING:
             log_context: str,
             native_fn: _AsyncRecognitionCallback,
             plugin_fn: _AsyncRecognitionCallback,
-            is_recognized: Optional[_RecognitionPredicate] = None,
-            plugin_event: ChainEventType = ChainEventType.NameRecognize,
         ) -> Optional[MediaInfo]:
             """
             异步选择原生或插件识别结果。
@@ -288,7 +171,6 @@ if TYPE_CHECKING:
             share_meta: Optional[MetaBase] = None,
             media_source: Optional[MediaSource] = None,
             episode_group: Optional[str] = None,
-            music_type: Optional[str] = None,
         ) -> Optional[MediaInfo]:
             """
             同步请求插件辅助识别。
@@ -302,7 +184,6 @@ if TYPE_CHECKING:
             share_meta: Optional[MetaBase] = None,
             media_source: Optional[MediaSource] = None,
             episode_group: Optional[str] = None,
-            music_type: Optional[str] = None,
         ) -> Optional[MediaInfo]:
             """
             异步请求插件辅助识别。
@@ -316,7 +197,6 @@ if TYPE_CHECKING:
             media_source: Optional[MediaSource] = None,
             episode_group: Optional[str] = None,
             obtain_images: bool = False,
-            music_type: Optional[str] = None,
             *,
             media_id: Optional[str] = None,
         ) -> Optional[MediaInfo]:
@@ -328,7 +208,6 @@ if TYPE_CHECKING:
             :param media_source: 请求级识别来源
             :param episode_group: 需要保留的剧集组
             :param obtain_images: 是否补充媒体图片
-            :param music_type: 音乐实体类型约束
             :param media_id: 已核实的来源原生标识，提供时直接按身份识别
             :return: 符合身份与类型约束的媒体信息，未命中时返回 None
             """
@@ -341,7 +220,6 @@ if TYPE_CHECKING:
             media_source: Optional[MediaSource] = None,
             episode_group: Optional[str] = None,
             obtain_images: bool = False,
-            music_type: Optional[str] = None,
             *,
             media_id: Optional[str] = None,
         ) -> Optional[MediaInfo]:
@@ -353,7 +231,6 @@ if TYPE_CHECKING:
             :param media_source: 请求级识别来源
             :param episode_group: 需要保留的剧集组
             :param obtain_images: 是否补充媒体图片
-            :param music_type: 音乐实体类型约束
             :param media_id: 已核实的来源原生标识，提供时直接按身份识别
             :return: 符合身份与类型约束的媒体信息，未命中时返回 None
             """
@@ -384,23 +261,23 @@ if TYPE_CHECKING:
             """
             ...
 
-        def _music_catalog(self) -> MusicCatalogService:
+        def search(
+            self,
+            title: str,
+            media_source: Optional[MediaSourceSelection] = None,
+        ) -> tuple[Optional[MetaBase], list[MediaInfo]]:
             """
-            提供音乐来源 ABI 的目录适配器。
-            """
-            ...
-
-        def search(self, title: str, media_source: Optional[MediaSourceSelection] = None,
-                   mtype: Optional[MediaType] = None, limit: int = 20) -> tuple[Optional[MetaBase], list[MediaInfo] | list[MusicInfo]]:
-            """
-            通过共用入口搜索所有媒体类型。
+            通过共用入口搜索影视媒体。
             """
             ...
 
-        async def async_search(self, title: str, media_source: Optional[MediaSourceSelection] = None,
-                               mtype: Optional[MediaType] = None, limit: int = 20) -> tuple[Optional[MetaBase], list[MediaInfo] | list[MusicInfo]]:
+        async def async_search(
+            self,
+            title: str,
+            media_source: Optional[MediaSourceSelection] = None,
+        ) -> tuple[Optional[MetaBase], list[MediaInfo]]:
             """
-            通过共用入口异步搜索所有媒体类型。
+            通过共用入口异步搜索影视媒体。
             """
             ...
 

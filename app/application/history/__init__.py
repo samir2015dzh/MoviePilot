@@ -46,7 +46,7 @@ from app.application.history.mutation import (
     TransferHistoryMutationRepository as TransferHistoryMutationRepository,
 )
 from app.application.transfer import history as history_projection
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.foundation.text import cut as jieba_cut
 from app.schemas.common import JsonData
@@ -104,12 +104,11 @@ class DownloadHistorySnapshot:
 
     :param id: 下载历史记录的数据库主键
     :param path: 下载任务的保存路径
-    :param type: 媒体类型，区分电影、电视剧和音乐
+    :param type: 媒体类型，区分电影和电视剧
     :param title: 识别出的标准媒体标题
     :param year: 媒体发行年份；未知时为 None
     :param media_source: 标准媒体来源，与 media_id 配对使用
     :param media_id: 当前来源中的原生媒体标识
-    :param music_type: 音乐实体类型，区分单曲录音与专辑
     :param seasons: 已识别的季号或季范围文本
     :param episodes: 识别出的集号或集范围文本
     :param image: 通知和历史展示使用的图片地址
@@ -123,7 +122,7 @@ class DownloadHistorySnapshot:
     :param username: 触发下载的本地用户名
     :param channel: 触发下载的消息渠道名称
     :param date: 历史记录的时间文本
-    :param note: 冻结的附加 JSON 信息：恢复音乐上下文所需的扩展数据；下载链写入的 ``confirmed_selection``（按下载器
+    :param note: 冻结的附加 JSON 信息：下载链写入的 ``confirmed_selection``（按下载器
         记录已确认需要下载的文件索引区间，同一任务再次受理时读取，见 ``app.domain.torrent.ConfirmedSelection``）
     :param media_category_id: 媒体类别的稳定标识
     :param media_category: 下载时保存的媒体类别路径快照
@@ -141,7 +140,6 @@ class DownloadHistorySnapshot:
     year: Optional[str] = None
     media_source: Optional[MediaSource] = None
     media_id: Optional[str] = None
-    music_type: Optional[str] = None
     seasons: Optional[str] = None
     episodes: Optional[str] = None
     image: Optional[str] = None
@@ -202,12 +200,11 @@ class DownloadHistoryWrite:
     一次下载成功后写入历史所需的完整稳定数据。
 
     :param path: 下载任务的保存路径
-    :param type: 媒体类型，区分电影、电视剧和音乐
+    :param type: 媒体类型，区分电影和电视剧
     :param title: 识别出的标准媒体标题
     :param year: 媒体发行年份；未知时为 None
     :param media_source: 标准媒体来源，与 media_id 配对使用
     :param media_id: 当前来源中的原生媒体标识
-    :param music_type: 音乐实体类型，区分单曲录音与专辑
     :param seasons: 已识别的季号或季范围文本
     :param episodes: 识别出的集号或集范围文本
     :param image: 通知和历史展示使用的图片地址
@@ -221,7 +218,7 @@ class DownloadHistoryWrite:
     :param username: 触发下载的本地用户名
     :param channel: 触发下载的消息渠道名称
     :param date: 历史记录的时间文本
-    :param note: 冻结的附加 JSON 信息：恢复音乐上下文所需的扩展数据；下载链写入的 ``confirmed_selection``（按下载器
+    :param note: 冻结的附加 JSON 信息：下载链写入的 ``confirmed_selection``（按下载器
         记录已确认需要下载的文件索引区间，同一任务再次受理时读取，见 ``app.domain.torrent.ConfirmedSelection``）
     :param media_category_id: 媒体类别的稳定标识
     :param media_category: 下载时保存的媒体类别路径快照
@@ -238,7 +235,6 @@ class DownloadHistoryWrite:
     year: Optional[str] = None
     media_source: Optional[MediaSource] = None
     media_id: Optional[str] = None
-    music_type: Optional[str] = None
     seasons: Optional[str] = None
     episodes: Optional[str] = None
     image: Optional[str] = None
@@ -347,14 +343,12 @@ class DownloadHistoryQueryPort(Protocol):
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: Optional[str] = None,
     ) -> list[DownloadHistorySnapshot]:
         """
         按规范媒体身份返回历史快照。
 
         :param media_source: 标准媒体来源，与 media_id 配对使用
         :param media_id: 当前来源中的原生媒体标识
-        :param music_type: 音乐实体类型筛选；None 不附加该条件
         :return: 匹配媒体身份的全部下载历史快照
         """
         ...
@@ -483,10 +477,9 @@ class ManualTransferHistory:
     :param dest_fileitem: 目标文件项的JSON 快照
     :param downloader: 下载器配置名称
     :param download_hash: 下载器中的任务哈希标识
-    :param type: 媒体类型，区分电影、电视剧和音乐
+    :param type: 媒体类型，区分电影和电视剧
     :param media_source: 标准媒体来源，与 media_id 配对使用
     :param media_id: 当前来源中的原生媒体标识
-    :param music_type: 音乐实体类型，区分单曲录音与专辑
     :param seasons: 已识别的季号或季范围文本
     :param episodes: 识别出的集号或集范围文本
     :param episode_group: 当前媒体使用的剧集组标识
@@ -502,7 +495,6 @@ class ManualTransferHistory:
     type: Optional[str]
     media_source: Optional[MediaSource]
     media_id: Optional[str]
-    music_type: Optional[str]
     seasons: Optional[str]
     episodes: Optional[str]
     episode_group: Optional[str]
@@ -558,7 +550,6 @@ class TransferHistoryLookupService:
             type=record.type,
             media_source=record.media_source,
             media_id=record.media_id,
-            music_type=getattr(record, "music_type", None),
             seasons=record.seasons,
             episodes=record.episodes,
             episode_group=record.episode_group,
@@ -690,7 +681,7 @@ def add_transfer_success(
     fileitem: FileItem,
     mode: str,
     meta: MetaBase,
-    mediainfo: Union[MediaInfo, MusicInfo],
+    mediainfo: MediaInfo,
     transferinfo: TransferInfo,
     downloader: Optional[str] = None,
     download_hash: Optional[str] = None,
@@ -725,7 +716,7 @@ def add_transfer_fail(
     fileitem: FileItem,
     mode: str,
     meta: Optional[MetaBase],
-    mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+    mediainfo: Optional[MediaInfo] = None,
     transferinfo: Optional[TransferInfo] = None,
     downloader: Optional[str] = None,
     download_hash: Optional[str] = None,

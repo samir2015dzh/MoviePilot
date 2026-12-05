@@ -4,7 +4,7 @@
 
 from collections.abc import Iterable, Mapping
 from datetime import datetime
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
+from typing import Any, Dict, List, Optional, Tuple, Union, cast
 
 from app.application.classification.reference import effective_classification_snapshot
 from app.application.download import selection as _download_selection
@@ -26,17 +26,14 @@ from app.chain.subscribe.policy import SubscribePolicyOwner
 from app.domain.context import (
     Context,
     MediaInfo,
-    MusicInfo,
 )
 from app.domain.meta.metabase import MetaBase
-from app.domain.music import music_album_download_matches
 from app.runtime.log import logger
 from app.schemas.common import JsonData
 from app.schemas.event import SubscribeCompletionCheckEventData
 from app.schemas.media import resolve_media_identity
 from app.schemas.mediaserver import NotExistMediaInfo as _SchemaNotExistMediaInfo
 from app.schemas.types import (
-    MUSIC_ENTITY_ALBUM,
     ChainEventType,
     MediaType,
 )
@@ -167,10 +164,6 @@ class SubscribeCompletionOwner(_SubscribeOwnerBase):
                 downloads=downloads,
             )
             subscribe = facts["subscribe"]
-        elif downloads and meta.type == MediaType.MUSIC:
-            apply_update = self._SubscribeChain__apply_subscribe_update
-            update_note = self._SubscribeChain__update_subscribe_note
-            subscribe = _record_music_download_facts(apply_update, update_note, subscribe, downloads, mediainfo)
         elif downloads:
             subscribe = self._SubscribeChain__update_subscribe_note(
                 subscribe=subscribe,
@@ -194,7 +187,6 @@ class SubscribeCompletionOwner(_SubscribeOwnerBase):
             if (
                 (no_lefts and meta.type == MediaType.TV)
                 or (downloads and meta.type == MediaType.MOVIE)
-                or (meta.type == MediaType.MUSIC and self._is_music_download_complete(subscribe, mediainfo, downloads))
                 or force
             ):
                 self._SubscribeChain__finish_subscribe(subscribe=subscribe, meta=meta, mediainfo=mediainfo)
@@ -209,13 +201,6 @@ class SubscribeCompletionOwner(_SubscribeOwnerBase):
                 touch_last_update=bool(downloads),
                 scene="download",
             )
-        if meta.type == MediaType.MUSIC and not self._is_music_download_complete(
-            subscribe,
-            mediainfo,
-            downloads,
-        ):
-            logger.info(f"{mediainfo.title_year} 未下载完整，继续洗版 ...")
-            return
         if self._SubscribeChain__is_best_version_complete(subscribe):
             self._SubscribeChain__finish_subscribe(subscribe=subscribe, meta=meta, mediainfo=mediainfo)
         elif not downloads:
@@ -274,7 +259,7 @@ class SubscribeCompletionOwner(_SubscribeOwnerBase):
             return False
         meta = item.context.meta_info
         mediainfo = item.context.media_info
-        if meta is None or not isinstance(mediainfo, (MediaInfo, MusicInfo)):
+        if meta is None or not isinstance(mediainfo, MediaInfo):
             return False
         if not self._confirmed_pending_matches_subscribe(subscribe, mediainfo):
             return False
@@ -290,7 +275,7 @@ class SubscribeCompletionOwner(_SubscribeOwnerBase):
         self.finish_subscribe_or_not(
             subscribe=subscribe,
             meta=meta,
-            mediainfo=cast(MediaInfo, mediainfo),
+            mediainfo=mediainfo,
             downloads=[item.context],
             lefts=lefts,
         )
@@ -299,7 +284,7 @@ class SubscribeCompletionOwner(_SubscribeOwnerBase):
     @staticmethod
     def _confirmed_pending_matches_subscribe(
         subscribe: SubscriptionSnapshot,
-        mediainfo: MediaInfo | MusicInfo,
+        mediainfo: MediaInfo,
     ) -> bool:
         """
         确认待确认回执对应的媒体身份仍与当前订阅一致，防止订阅被修改为其他作品后误结算。
@@ -314,7 +299,7 @@ class SubscribeCompletionOwner(_SubscribeOwnerBase):
         self,
         subscribe: SubscriptionSnapshot,
         meta: MetaBase,
-        mediainfo: MediaInfo | MusicInfo,
+        mediainfo: MediaInfo,
         item: ConfirmedPendingDownload,
     ) -> Optional[Dict[Union[int, str], Dict[int, _SchemaNotExistMediaInfo]]]:
         """
@@ -396,7 +381,7 @@ class SubscribeCompletionOwner(_SubscribeOwnerBase):
         for context in downloads:
             meta = context.meta_info
             mediainfo = context.media_info
-            if meta is None or not isinstance(mediainfo, (MediaInfo, MusicInfo)):
+            if meta is None or not isinstance(mediainfo, MediaInfo):
                 continue
             subscribe_source, subscribe_media_id = resolve_media_identity(media=subscribe)
             media_source, media_id = resolve_media_identity(media=mediainfo)
@@ -414,10 +399,6 @@ class SubscribeCompletionOwner(_SubscribeOwnerBase):
             elif mediainfo.type == MediaType.MOVIE:
                 # 电影只有一个条目，设置为 [1]
                 items = [1]
-            elif mediainfo.type == MediaType.MUSIC:
-                # 单曲任一成功任务即可完成；专辑由独立音轨事实记录，不写入 note。
-                if getattr(subscribe, "music_type", None) != MUSIC_ENTITY_ALBUM:
-                    items = [1]
             if not items:
                 continue
             # 合并已下载的集数或电影项（去重）
@@ -454,8 +435,8 @@ class SubscribeCompletionOwner(_SubscribeOwnerBase):
         if subscribe.type == MediaType.TV.value:
             logger.info(f"订阅 {subscribe.name} 第{subscribe.season}季 已下载集数：{note}")
             return note
-        # 针对 Movie/Music 类型，直接返回已下载的单项内容
-        if subscribe.type in (MediaType.MOVIE.value, MediaType.MUSIC.value):
+        # 针对 Movie 类型，直接返回已下载的单项内容
+        if subscribe.type == MediaType.MOVIE.value:
             logger.info(f"订阅 {subscribe.name} 已下载内容：{note}")
             return note
         return []
@@ -508,7 +489,7 @@ class SubscribeCompletionOwner(_SubscribeOwnerBase):
         update_data: Dict[str, Any] = {}
 
         for download in downloads:
-            media = cast(Union[MediaInfo, MusicInfo], download.media_info)
+            media = cast(MediaInfo, download.media_info)
             subscribe_identity = resolve_media_identity(media=subscribe)
             media_identity = resolve_media_identity(media=media)
             if subscribe_identity != media_identity:
@@ -692,66 +673,3 @@ class SubscribeCompletionOwner(_SubscribeOwnerBase):
         logger.info(f"订阅 {subscribe_name} 缺失剧集数更新为：{no_exists}")
         return False, no_exists
 
-
-def _record_music_download_facts(
-        apply_update: Callable[..., SubscriptionSnapshot],
-        update_note: Callable[..., SubscriptionSnapshot],
-        subscribe: SubscriptionSnapshot,
-        downloads: Optional[List[Context]],
-        mediainfo: Union[MediaInfo, MusicInfo],
-) -> SubscriptionSnapshot:
-    """
-    合并经专辑身份校验的曲目；仅完整入库证据可调整发行版完成上界。
-    """
-    if not downloads:
-        return subscribe
-    if getattr(subscribe, "music_type", None) != MUSIC_ENTITY_ALBUM:
-        return update_note(subscribe=subscribe, downloads=downloads)
-
-    if not isinstance(mediainfo, MusicInfo):
-        return subscribe
-    downloaded_tracks = {
-        item
-        for item in (getattr(subscribe, "downloaded_tracks", None) or [])
-        if isinstance(item, str) and item
-    }
-    total_tracks = subscribe.total_tracks
-    for context in downloads:
-        media = context.media_info
-        if not media or media.type != MediaType.MUSIC:
-            continue
-        if not music_album_download_matches(mediainfo, context):
-            logger.warning(
-                f"订阅 {subscribe.id} 丢弃专辑曲目事实：目标={resolve_media_identity(media=mediainfo)}，"
-                f"目标发行组={mediainfo.musicbrainz_release_group_id}，发行={mediainfo.musicbrainz_release_id}，"
-                f"资源={resolve_media_identity(media=media)}，发行组={getattr(media, "musicbrainz_release_group_id", None)}，"
-                f"资源发行={getattr(media, "musicbrainz_release_id", None)}，曲目键数={len(context.music_track_keys or [])}"
-            )
-            continue
-        if context.confirmed_full_coverage and context.music_track_keys:
-            # 此标志由入库标签/CUE 的逐盘完整校验产生，不能由种子标题或文件数量设置。
-            total_tracks = len(set(context.music_track_keys))
-            downloaded_tracks = set(context.music_track_keys)
-            break
-        downloaded_tracks.update(
-            item
-            for item in (getattr(context, "music_track_keys", None) or [])
-            if isinstance(item, str) and item
-        )
-    if not downloaded_tracks:
-        return subscribe
-
-    updated = apply_update(
-        subscribe,
-        {
-            "downloaded_tracks": sorted(downloaded_tracks),
-            "total_tracks": total_tracks,
-            "last_update": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        },
-        scene="music_download_tracks",
-    )
-    logger.info(
-        f"订阅 {subscribe.name} 记录已下载专辑曲目："
-        f"{len(downloaded_tracks)}/{total_tracks or 0}"
-    )
-    return updated or subscribe

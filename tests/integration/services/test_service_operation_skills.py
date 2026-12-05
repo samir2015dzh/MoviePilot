@@ -478,14 +478,14 @@ def test_mediaserver_capabilities_are_provider_specific(
     monkeypatch.setattr(
         mediaserver_module,
         "_load_configs",
-        lambda: [_mediaserver_config("navidrome")],
+        lambda: [_mediaserver_config("mediavault")],
     )
 
     result = mediaserver_module.list_capabilities("living-room")
     action_names = {item["action"] for item in result["actions"]}
 
     assert "items.list" in action_names
-    assert "items.music.search" in action_names
+    assert "activity.backdrops" in action_names
     assert "server.users.count" in action_names
     assert "playback.sessions" not in action_names
     assert "metadata.refresh" not in action_names
@@ -538,7 +538,7 @@ def test_mediaserver_argument_validation_reports_nested_errors_before_config_loa
     message = str(error.value)
     assert "未知参数: unexpected" in message
     assert "items[0] 未知字段: extra" in message
-    assert "items[0].type 仅支持: 电影、电视剧、音乐" in message
+    assert "items[0].type 仅支持: 电影、电视剧" in message
     assert "items[0].target_path 必须是 string" in message
     load_configs.assert_not_called()
 
@@ -622,7 +622,7 @@ def test_mediaserver_native_search_and_episode_coverage_use_public_methods(
     原生搜索和剧集覆盖必须落到已审核的 provider 公共方法。
     """
     client = MagicMock()
-    client.get_music.return_value = [{"title": "Track"}]
+    client.get_movies.return_value = [{"title": "Movie"}]
     episode_call = MagicMock(return_value=("series", {1: [1, 2]}))
 
     def get_tv_episodes(
@@ -643,22 +643,22 @@ def test_mediaserver_native_search_and_episode_coverage_use_public_methods(
 
     client.get_tv_episodes = get_tv_episodes
 
-    music = mediaserver_module._search_music(
+    movies = mediaserver_module._dispatch(
         client,
         "emby",
-        {"title": "Track", "artist": "Artist"},
+        "items.movies.search",
+        {"title": "Movie", "year": "2024"},
     )
     episodes = mediaserver_module._season_episodes(
         client,
         {"item_id": "series", "season": 1},
     )
 
-    assert music == [{"title": "Track"}]
+    assert movies == [{"title": "Movie"}]
     assert episodes == ("series", {1: [1, 2]})
-    client.get_music.assert_called_once_with(
-        title="Track",
-        artist="Artist",
-        album=None,
+    client.get_movies.assert_called_once_with(
+        title="Movie",
+        year="2024",
     )
     episode_call.assert_called_once_with(
         item_id="series",

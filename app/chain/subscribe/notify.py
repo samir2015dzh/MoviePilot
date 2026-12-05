@@ -24,7 +24,6 @@ from app.runtime.log import logger
 from app.schemas.common import JsonData
 from app.schemas.message import Message as _SchemaMessage
 from app.schemas.types import (
-    MUSIC_ENTITY_ALBUM,
     ContentType,
     EventType,
     MediaType,
@@ -127,9 +126,6 @@ class SubscribeNotificationOwner(_SubscribeOwnerBase):
         if mtype == MediaType.TV:
             result: Optional[str] = get_chain_runtime_config_snapshot().television_subscribe_url
             return result
-        if mtype == MediaType.MUSIC:
-            result = get_chain_runtime_config_snapshot().music_subscribe_url
-            return result
         result = get_chain_runtime_config_snapshot().movie_subscribe_url
         return result
 
@@ -139,15 +135,12 @@ class SubscribeNotificationOwner(_SubscribeOwnerBase):
         构造保持旧字段和值语义的订阅统计上报。
         """
         mediainfo = context.mediainfo
-        music_type = getattr(mediainfo, "music_type", None)
         return {
             "name": context.title,
             "year": context.year,
             "type": context.metainfo.type.value,
             "media_source": context.media_source,
             "media_id": context.media_id,
-            "music_type": music_type,
-            "total_tracks": getattr(mediainfo, "total_tracks", None) if music_type == MUSIC_ENTITY_ALBUM else None,
             "season": context.season,
             "poster": mediainfo.get_poster_image(),
             "backdrop": mediainfo.get_backdrop_image(),
@@ -332,8 +325,6 @@ class SubscribeNotificationOwner(_SubscribeOwnerBase):
         msgstr = "订阅" if not subscribe.best_version else "洗版"
         if mediainfo.type == MediaType.TV:
             link = self.runtime_config.television_subscribe_url
-        elif mediainfo.type == MediaType.MUSIC:
-            link = self.runtime_config.music_subscribe_url
         else:
             link = self.runtime_config.movie_subscribe_url
 

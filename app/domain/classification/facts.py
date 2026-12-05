@@ -19,64 +19,53 @@ from app.domain.classification.vocabulary import (
 from app.domain.classification.vocabulary import (
     TMDB_GENRE_KEYS as _TMDB_GENRE_KEYS,
 )
-from app.domain.context import MediaInfo, MusicAlbumInfo, MusicArtistInfo, MusicInfo
-from app.domain.meta.metamusic import MetaMusic
-from app.domain.music import music_tags_are_usable
+from app.domain.context import MediaInfo
 from app.schemas.category import (
     ClassificationFacts,
     ClassificationFactValue,
     ClassificationIdentityFacts,
     ClassificationMediaFacts,
     ClassificationMediaType,
-    ClassificationMusicFacts,
 )
 
 # 可以投影为标准分类事实的领域媒体对象。
-ClassificationMedia: TypeAlias = MediaInfo | MusicInfo | MusicAlbumInfo | MusicArtistInfo
+ClassificationMedia: TypeAlias = MediaInfo
 
 
 def build_classification_facts(
     media: ClassificationMedia,
     *,
     extensions: Mapping[str, Mapping[str, ClassificationFactValue]] | None = None,
-    allow_local_music: bool = False,
 ) -> ClassificationFacts:
     """
-    构造标准事实；离线音乐可显式使用完整本地名称，身份保持空值而不伪造 ID。
+    构造标准事实，要求媒体具备完整来源身份。
     """
     media_source = _enum_text(getattr(media, "media_source", None))
     media_id = _optional_text(getattr(media, "media_id", None))
-    local_music = (
-        allow_local_music and not media_source and not media_id
-        and isinstance(media, MusicInfo)
-        and music_tags_are_usable(MetaMusic.from_music_info(media))
-    )
-    if (not media_source or not media_id) and not local_music:
+    if not media_source or not media_id:
         raise ValueError("分类事实要求完整的 media_source 与 media_id")
 
     media_type = _classification_media_type(getattr(media, "type", None))
-    is_music = media_type == "音乐"
     media_facts = ClassificationMediaFacts(
         type=media_type,
         title=_optional_text(getattr(media, "title", None)),
         year=_optional_year(getattr(media, "year", None)),
-        language=None if is_music else _optional_text(getattr(media, "original_language", None)),
-        countries=_music_countries(media) if is_music else _video_countries(media),
+        language=_optional_text(getattr(media, "original_language", None)),
+        countries=_video_countries(media),
         genre_keys=_classification_genre_keys(media),
         genre_names=_genre_names(getattr(media, "genres", None)),
-        adult=None if is_music else _optional_bool(getattr(media, "adult", None)),
-        runtime=None if is_music else _video_runtime(media),
-        content_rating=None if is_music else _optional_text(getattr(media, "content_rating", None)),
-        companies=None if is_music else _named_values(getattr(media, "production_companies", None)),
-        networks=None if is_music else _named_values(getattr(media, "networks", None)),
+        adult=_optional_bool(getattr(media, "adult", None)),
+        runtime=_video_runtime(media),
+        content_rating=_optional_text(getattr(media, "content_rating", None)),
+        companies=_named_values(getattr(media, "production_companies", None)),
+        networks=_named_values(getattr(media, "networks", None)),
     )
     return ClassificationFacts(
         identity=ClassificationIdentityFacts(
             media_source=media_source,
-            media_id=media_id or "",
+            media_id=media_id,
         ),
         media=media_facts,
-        music=_music_facts(media) if is_music else None,
         extensions={
             str(source): {str(key): value for key, value in values.items()}
             for source, values in (extensions or {}).items()
@@ -89,33 +78,9 @@ def _classification_media_type(value: object) -> ClassificationMediaType:
     把领域枚举或字符串归一为分类模型支持的媒体类型。
     """
     normalized = _enum_text(value)
-    if normalized not in {"电影", "电视剧", "音乐"}:
+    if normalized not in {"电影", "电视剧"}:
         raise ValueError(f"不支持的分类媒体类型：{normalized or value}")
     return cast(ClassificationMediaType, normalized)
-
-
-def _music_facts(media: ClassificationMedia) -> ClassificationMusicFacts:
-    """
-    从音乐标准字段构造音乐专用事实，不读取 raw_data。
-    """
-    return ClassificationMusicFacts(
-        entity_type=_optional_text(getattr(media, "music_type", None)),
-        album_type=_optional_text(getattr(media, "album_type", None)),
-        secondary_types=_optional_string_list(getattr(media, "secondary_types", None)),
-        genres=_genre_names(getattr(media, "genres", None)),
-        tags=_optional_string_list(getattr(media, "tags", None)),
-        artists=_optional_string_list(getattr(media, "artists", None)),
-        artist_country=_country_code(getattr(media, "artist_country", None) or getattr(media, "country", None)),
-        release_status=_optional_text(getattr(media, "release_status", None)),
-    )
-
-
-def _music_countries(media: ClassificationMedia) -> list[str] | None:
-    """
-    将音乐艺术家国家作为通用国家事实投影。
-    """
-    country = _country_code(getattr(media, "artist_country", None) or getattr(media, "country", None))
-    return [country] if country else None
 
 
 def _video_countries(media: ClassificationMedia) -> list[str] | None:
@@ -150,7 +115,7 @@ def _video_runtime(media: ClassificationMedia) -> int | None:
 
 def _classification_genre_keys(media: ClassificationMedia) -> list[str] | None:
     """
-    把来源 Genre ID、类型名和音乐流派投影为稳定跨来源键。
+    把来源 Genre ID 和类型名投影为稳定跨来源键。
     """
     values: list[str] = []
     for item in _optional_string_list(getattr(media, "classification_genre_keys", None)) or []:

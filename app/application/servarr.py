@@ -64,14 +64,12 @@ class ServarrAsyncSubscriptionRepository(Protocol):
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: Optional[str] = None,
     ) -> list[Any]:
         """
         按媒体身份读取订阅。
 
         :param media_source: 统一媒体身份的数据来源
         :param media_id: 对应来源的原生媒体标识
-        :param music_type: 音乐实体类型过滤；None 不限定类型，recording 兼容未标记类型的旧单曲记录
         :return: 匹配该媒体身份的订阅记录列表，无匹配时为空列表
         """
         ...
@@ -82,7 +80,6 @@ class ServarrAsyncSubscriptionRepository(Protocol):
         media_id: str,
         season: Optional[int] = None,
         episode_group: Optional[str] = None,
-        music_type: Optional[str] = None,
         mtype: Optional[str] = None,
     ) -> Optional[Any]:
         """
@@ -92,7 +89,6 @@ class ServarrAsyncSubscriptionRepository(Protocol):
         :param media_id: 对应来源的原生媒体标识
         :param season: 电视剧季号，None 表示不附加季号过滤
         :param episode_group: 剧集组标识，None 只匹配未设置剧集组的记录
-        :param music_type: 音乐实体类型过滤；None 不限定类型，recording 兼容未标记类型的旧单曲记录
         :param mtype: 媒体类型，防止电影和电视剧的同编号冲突
         :return: 满足媒体身份及附加条件的订阅记录，不存在时为 None
         """
@@ -116,14 +112,12 @@ class ServarrSyncSubscriptionRepository(Protocol):
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: Optional[str] = None,
     ) -> list[Any]:
         """
         按媒体身份读取订阅。
 
         :param media_source: 统一媒体身份的数据来源
         :param media_id: 对应来源的原生媒体标识
-        :param music_type: 音乐实体类型过滤；None 不限定类型，recording 兼容未标记类型的旧单曲记录
         :return: 匹配该媒体身份的订阅记录列表，无匹配时为空列表
         """
         ...

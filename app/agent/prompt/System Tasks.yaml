@@ -74,8 +74,6 @@ task_types:
       - "- Transfer mode: {transfer_mode}"
       - "- Current media source: {media_source}"
       - "- Current source-native ID: {media_id}"
-      - "- Music entity type: {music_type}"
-      - "- Expected album tracks: {total_tracks}"
       - "- Error message: {error_message}"
     steps_title: "Required workflow"
     steps:
@@ -85,7 +83,7 @@ task_types:
       - "Preview with `transfer.file` and preview=true using the verified identity, season/episode, and original source, destination and mode. Inspect the preview; do not change persistent recognition rules just to force a match."
       - "For a durable task, submit the verified correction through `transfer.history.replan` with history_id={history_id}, task_id={durable_task_id}, settlement_revision={settlement_revision}, media_source, media_id, media_type (movie/tv), and optional season/episode. This preserves the same task and evidence and only permits zero-file-effect planning rejections."
       - "If replan is rejected, stop and report the exact blocker. Never fall back to deletion, ordinary redo, a new non-preview transfer, or target cleanup for a durable task."
-      - "Only when Durable task explicitly says legacy may the skill's legacy history deletion and direct transfer workflow be used. Music artist results are browse-only."
+      - "Only when Durable task explicitly says legacy may the skill's legacy history deletion and direct transfer workflow be used."
       - "Report what was verified, the correction submitted, and the exact outcome. Accepted/queued means waiting for background execution, not transfer success."
     task_rules:
       - "Use only the supplied record and current tool evidence; do not rely on previous chat context."

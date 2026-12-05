@@ -16,7 +16,7 @@ from app.application.download.classification import (
     resolve_download_source_classification,
 )
 from app.application.history import DownloadHistorySnapshot
-from app.domain.context import MusicInfo
+from app.domain.context import MediaInfo
 from app.schemas.download import DownloadSourceClassificationRequest
 from app.schemas.system import TransferDirectoryConf
 from app.schemas.transfer import DownloaderTorrent
@@ -27,14 +27,14 @@ HASH = "a" * 40
 
 def _history(**overrides: object) -> DownloadHistorySnapshot:
     """
-    构造含稳定音乐分类快照的下载历史。
+    构造含稳定影视分类快照的下载历史。
     """
     values = {
         "id": 1,
-        "path": "/volume1/UT/Musics/Example",
-        "type": MediaType.MUSIC.value,
+        "path": "/volume1/UT/Movies/Example",
+        "type": MediaType.MOVIE.value,
         "title": "Example",
-        "media_category": "Album",
+        "media_category": "外语电影",
     }
     values.update(overrides)
     return DownloadHistorySnapshot(**values)
@@ -46,7 +46,7 @@ def test_resolve_source_classification_uses_task_root_and_history_category(monke
     """
     directory = TransferDirectoryConf(
         storage="local",
-        download_path="/volume1/UT/Musics",
+        download_path="/volume1/UT/Movies",
         download_category_folder=True,
     )
     helper = MagicMock()
@@ -54,7 +54,7 @@ def test_resolve_source_classification_uses_task_root_and_history_category(monke
     helper.has_fixed_category.return_value = False
     helper.resolve_media_category.return_value = SimpleNamespace(
         usable=True,
-        path=("Album",),
+        path=("外语电影",),
     )
     monkeypatch.setattr(
         classification_module,
@@ -63,15 +63,15 @@ def test_resolve_source_classification_uses_task_root_and_history_category(monke
     )
 
     plan = resolve_download_source_classification(
-        DownloaderTorrent(hash=HASH, save_path="/volume1/UT/Musics"),
+        DownloaderTorrent(hash=HASH, save_path="/volume1/UT/Movies"),
         _history(),
         directory_helper=helper,
     )
 
     assert plan == DownloadSourceClassificationPlan(
-        current_save_path="/volume1/UT/Musics",
-        target_save_path="/volume1/UT/Musics/Album",
-        category="Album",
+        current_save_path="/volume1/UT/Movies",
+        target_save_path="/volume1/UT/Movies/外语电影",
+        category="外语电影",
         changed=True,
     )
 
@@ -85,20 +85,20 @@ def test_task_path_matching_prefers_the_deepest_configured_download_root(monkeyp
         download_path="/downloads",
         download_category_folder=True,
     )
-    music = TransferDirectoryConf(
+    movies = TransferDirectoryConf(
         storage="local",
-        download_path="/downloads/music",
+        download_path="/downloads/movies",
         download_category_folder=True,
     )
     helper = DirectoryHelper(classification_resolver=MagicMock())
-    monkeypatch.setattr(helper, "get_download_dirs", lambda: [generic, music])
+    monkeypatch.setattr(helper, "get_download_dirs", lambda: [generic, movies])
 
     matched = helper.get_download_dir_by_task_path(
-        MusicInfo(title="Example", category="Album"),
-        "/downloads/music/Album",
+        MediaInfo(type=MediaType.MOVIE, title="Example", category="外语电影"),
+        "/downloads/movies/外语电影",
     )
 
-    assert matched is music
+    assert matched is movies
 
 
 def test_source_classification_preview_has_no_downloader_side_effect():
@@ -113,15 +113,15 @@ def test_source_classification_preview_has_no_downloader_side_effect():
         update_torrent=update_torrent,
         resolve_plan=lambda _torrent, _history, _category: DownloadSourceClassificationPlan(
             current_save_path="/downloads",
-            target_save_path="/downloads/Album",
-            category="Album",
+            target_save_path="/downloads/外语电影",
+            category="外语电影",
             changed=True,
         ),
     )
 
     result = service.plan(hash_value=HASH)
 
-    assert result["target_save_path"] == "/downloads/Album"
+    assert result["target_save_path"] == "/downloads/外语电影"
     assert result["executed"] is False
     update_torrent.assert_not_called()
 
@@ -138,8 +138,8 @@ def test_source_classification_execute_delegates_location_move_to_downloader():
         update_torrent=update_torrent,
         resolve_plan=lambda _torrent, _history, _category: DownloadSourceClassificationPlan(
             current_save_path="/downloads",
-            target_save_path="/downloads/Album",
-            category="Album",
+            target_save_path="/downloads/外语电影",
+            category="外语电影",
             changed=True,
         ),
     )
@@ -150,7 +150,7 @@ def test_source_classification_execute_delegates_location_move_to_downloader():
     update_torrent.assert_called_once_with(
         hash_string=HASH,
         downloader="qb-main",
-        save_path="/downloads/Album",
+        save_path="/downloads/外语电影",
     )
 
 
@@ -196,10 +196,10 @@ def test_source_classification_accepts_an_enabled_manual_category(monkeypatch):
     helper = MagicMock()
     helper.get_download_dir_by_task_path.return_value = directory
     helper.has_fixed_category.return_value = False
-    helper.classification_category_paths.return_value = (("Album",),)
+    helper.classification_category_paths.return_value = (("外语电影",),)
     helper.resolve_media_category.return_value = SimpleNamespace(
         usable=True,
-        path=("Album",),
+        path=("外语电影",),
     )
     monkeypatch.setattr(
         classification_module,
@@ -210,12 +210,12 @@ def test_source_classification_accepts_an_enabled_manual_category(monkeypatch):
     plan = resolve_download_source_classification(
         DownloaderTorrent(hash=HASH, save_path="/downloads"),
         _history(media_category=None),
-        media_category="Album",
+        media_category="外语电影",
         directory_helper=helper,
     )
 
-    assert plan.target_save_path == "/downloads/Album"
-    assert plan.category == "Album"
+    assert plan.target_save_path == "/downloads/外语电影"
+    assert plan.category == "外语电影"
 
 
 def test_source_classification_rejects_an_unknown_manual_category():
@@ -223,7 +223,7 @@ def test_source_classification_rejects_an_unknown_manual_category():
     手动分类不能成为绕过活动策略校验的任意子目录。
     """
     helper = MagicMock()
-    helper.classification_category_paths.return_value = (("Album",),)
+    helper.classification_category_paths.return_value = (("外语电影",),)
 
     with pytest.raises(ValueError, match="不存在、已停用或与媒体类型不匹配"):
         resolve_download_source_classification(
@@ -252,8 +252,8 @@ async def test_classify_source_endpoint_preserves_preview_mode(monkeypatch):
             "hash": HASH,
             "downloader": "qb-main",
             "current_save_path": "/downloads",
-            "target_save_path": "/downloads/Album",
-            "category": "Album",
+            "target_save_path": "/downloads/外语电影",
+            "category": "外语电影",
             "changed": True,
             "executed": False,
         }
@@ -273,6 +273,6 @@ async def test_classify_source_endpoint_preserves_preview_mode(monkeypatch):
     )
 
     assert response.success is True
-    assert response.data["target_save_path"] == "/downloads/Album"
+    assert response.data["target_save_path"] == "/downloads/外语电影"
     assert response.data["executed"] is False
     organize.assert_called_once_with(HASH, payload, chain, media_chain)

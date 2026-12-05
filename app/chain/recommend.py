@@ -1,5 +1,5 @@
 """
-影视和音乐推荐聚合、分页缓存与定期刷新。
+影视推荐聚合、分页缓存与定期刷新。
 """
 
 from typing import Any, Callable, List, Optional, Protocol, Sequence, TypeVar
@@ -11,19 +11,13 @@ from app.application.image import ImageHelper
 from app.chain.bangumi import BangumiChain
 from app.chain.base import ChainBase
 from app.chain.douban import DoubanChain
-from app.chain.listenbrainz import ListenBrainzChain
 from app.chain.tmdb import TmdbChain
-from app.domain.context import MusicInfo
 from app.foundation.singleton import Singleton
 from app.runtime.cache import cached, fresh
 from app.runtime.execution import log_execution_time
 from app.runtime.log import logger
 from app.runtime.stop import runtime_stop_state
-from app.schemas.media import normalize_media_source
 from app.schemas.types import (
-    MUSIC_ENTITY_ALBUM,
-    MUSIC_ENTITY_RECORDING,
-    MediaSource,
     MediaType,
 )
 
@@ -83,44 +77,6 @@ class RecommendChain(ChainBase, metaclass=Singleton):
     recommend_cache_region = "recommend"
 
     @staticmethod
-    def _music_chart_request(
-            range_name: str,
-            page: int,
-            count: int,
-            entity: str,
-    ) -> dict[str, Any]:
-        """
-        构造同步和异步榜单入口共用的 ListenBrainz 请求。
-        """
-        return {
-            "range_name": range_name,
-            "page": page,
-            "count": count,
-            "entity": entity,
-        }
-
-    @staticmethod
-    def _music_discover_request(
-            page: int,
-            count: int,
-            entity: str,
-            mode: str,
-            tags: str,
-            sort: str,
-    ) -> dict[str, Any]:
-        """
-        构造同步和异步豆瓣音乐发现入口共用的请求。
-        """
-        return {
-            "page": page,
-            "count": count,
-            "entity": entity,
-            "mode": mode,
-            "tags": tags,
-            "sort": sort,
-        }
-
-    @staticmethod
     def _tmdb_discover_request(
             mtype: MediaType,
             sort_by: Optional[str],
@@ -169,13 +125,6 @@ class RecommendChain(ChainBase, metaclass=Singleton):
         }
 
     @staticmethod
-    def _supports_music_source(media_source: MediaSource) -> bool:
-        """
-        判断推荐发现是否支持请求中的音乐数据源。
-        """
-        return normalize_media_source(media_source) == MediaSource.DoubanMusic
-
-    @staticmethod
     def _serialize_medias(
             medias: Optional[Sequence[Any]],
     ) -> list[dict[str, Any]]:
@@ -200,138 +149,6 @@ class RecommendChain(ChainBase, metaclass=Singleton):
         normalized_count = count or 30
         start = (normalized_page - 1) * normalized_count
         return cls._serialize_medias(medias[start:start + normalized_count])
-
-    def music_chart(
-            self,
-            range_name: str,
-            page: int = 1,
-            count: int = 30,
-            sort_by: str = "listen_count.desc",
-            min_listen_count: int = 0,
-            with_cover: bool = False,
-            entity: str = MUSIC_ENTITY_RECORDING,
-    ) -> list[MusicInfo]:
-        """
-        读取 ListenBrainz 音乐榜单并应用推荐筛选与排序。
-        """
-        request = self._music_chart_request(range_name, page, count, entity)
-        results = ListenBrainzChain().music_chart(**request)
-        return self._filter_music_candidates(
-            results,
-            count=count,
-            sort_by=sort_by,
-            min_listen_count=min_listen_count,
-            with_cover=with_cover,
-        )
-
-    async def async_music_chart(
-            self,
-            range_name: str,
-            page: int = 1,
-            count: int = 30,
-            sort_by: str = "listen_count.desc",
-            min_listen_count: int = 0,
-            with_cover: bool = False,
-            entity: str = MUSIC_ENTITY_RECORDING,
-    ) -> list[MusicInfo]:
-        """
-        异步读取 ListenBrainz 音乐榜单并应用推荐筛选与排序。
-        """
-        request = self._music_chart_request(range_name, page, count, entity)
-        results = await ListenBrainzChain().async_music_chart(**request)
-        return self._filter_music_candidates(
-            results,
-            count=count,
-            sort_by=sort_by,
-            min_listen_count=min_listen_count,
-            with_cover=with_cover,
-        )
-
-    async def async_music_fresh_releases(
-            self,
-            days: int = 14,
-            sort: str = "release_date",
-            past: bool = True,
-            future: bool = True,
-            page: int = 1,
-            count: int = 30,
-            with_cover: bool = False,
-    ) -> list[MusicInfo]:
-        """
-        异步读取 ListenBrainz 新发行专辑并应用封面筛选。
-        """
-        results = await ListenBrainzChain().async_music_fresh_releases(
-            days=days,
-            sort=sort,
-            past=past,
-            future=future,
-            page=page,
-            count=count,
-        )
-        return self._filter_music_candidates(
-            results,
-            count=count,
-            with_cover=with_cover,
-        )
-
-    def music_discover(
-            self,
-            media_source: MediaSource,
-            page: int = 1,
-            count: int = 30,
-            entity: str = MUSIC_ENTITY_ALBUM,
-            mode: str = "chart",
-            tags: str = "",
-            sort: str = "U",
-    ) -> list[MusicInfo]:
-        """
-        按固定音乐来源读取发现内容，当前支持豆瓣音乐。
-        """
-        if not self._supports_music_source(media_source):
-            return []
-        request = self._music_discover_request(page, count, entity, mode, tags, sort)
-        return DoubanChain().music_discover(**request)
-
-    async def async_music_discover(
-            self,
-            media_source: MediaSource,
-            page: int = 1,
-            count: int = 30,
-            entity: str = MUSIC_ENTITY_ALBUM,
-            mode: str = "chart",
-            tags: str = "",
-            sort: str = "U",
-    ) -> list[MusicInfo]:
-        """
-        异步按固定音乐来源读取发现内容，当前支持豆瓣音乐。
-        """
-        if not self._supports_music_source(media_source):
-            return []
-        request = self._music_discover_request(page, count, entity, mode, tags, sort)
-        return await DoubanChain().async_music_discover(**request)
-
-    @staticmethod
-    def _filter_music_candidates(
-            candidates: list[MusicInfo],
-            count: int,
-            sort_by: Optional[str] = None,
-            min_listen_count: int = 0,
-            with_cover: bool = False,
-    ) -> list[MusicInfo]:
-        """
-        按热度和封面条件筛选音乐推荐，并限制返回数量。
-        """
-        results = [
-            info for info in candidates
-            if (info.listen_count or 0) >= max(0, min_listen_count)
-            and (not with_cover or bool(info.cover_url))
-        ]
-        if sort_by:
-            results.sort(
-                key=lambda info: info.listen_count or 0,
-                reverse=sort_by != "listen_count.asc",
-            )
-        return results[:max(1, count)]
 
     def refresh_recommend(
             self,
@@ -360,8 +177,6 @@ class RecommendChain(ChainBase, metaclass=Singleton):
             self.douban_tv_animation,
             self.douban_movie_hot,
             self.douban_tv_hot,
-            self.music_weekly,
-            self.music_douban,
         ]
 
         recommends = []
@@ -474,38 +289,6 @@ class RecommendChain(ChainBase, metaclass=Singleton):
             release_date, page,
         )
         return self._serialize_medias(TmdbChain().tmdb_discover(**request))
-
-    @log_execution_time(logger=logger)
-    @_cached_recommendation(ttl=recommend_ttl, region=recommend_cache_region)
-    def music_weekly(self, page: Optional[int] = 1, count: Optional[int] = 30) -> List[dict[str, Any]]:
-        """
-        返回 ListenBrainz 本周全站热门音乐。
-        """
-        medias = self.music_chart(
-            range_name="this_week",
-            page=page or 1,
-            count=count or 30,
-            entity=MUSIC_ENTITY_ALBUM,
-        )
-        return self._serialize_medias(medias)
-
-    @log_execution_time(logger=logger)
-    @_cached_recommendation(ttl=recommend_ttl, region=recommend_cache_region)
-    def music_douban(
-            self,
-            page: Optional[int] = 1,
-            count: Optional[int] = 30,
-    ) -> List[dict[str, Any]]:
-        """
-        返回豆瓣音乐官方新碟榜。
-        """
-        medias = self.music_discover(
-            media_source=MediaSource.DoubanMusic,
-            page=page or 1,
-            count=count or 30,
-            entity=MUSIC_ENTITY_ALBUM,
-        )
-        return self._serialize_medias(medias)
 
     @log_execution_time(logger=logger)
     @_cached_recommendation(ttl=recommend_ttl, region=recommend_cache_region)
@@ -718,38 +501,6 @@ class RecommendChain(ChainBase, metaclass=Singleton):
             "async_movie_showing", page=page, count=count
         )
         return self._serialize_medias(movies)
-
-    @log_execution_time(logger=logger)
-    @_cached_recommendation(ttl=recommend_ttl, region=recommend_cache_region)
-    async def async_music_weekly(self, page: Optional[int] = 1, count: Optional[int] = 30) -> List[dict[str, Any]]:
-        """
-        异步返回 ListenBrainz 本周全站热门音乐。
-        """
-        medias = await self.async_music_chart(
-            range_name="this_week",
-            page=page or 1,
-            count=count or 30,
-            entity=MUSIC_ENTITY_ALBUM,
-        )
-        return self._serialize_medias(medias)
-
-    @log_execution_time(logger=logger)
-    @_cached_recommendation(ttl=recommend_ttl, region=recommend_cache_region)
-    async def async_music_douban(
-            self,
-            page: Optional[int] = 1,
-            count: Optional[int] = 30,
-    ) -> List[dict[str, Any]]:
-        """
-        异步返回豆瓣音乐官方新碟榜。
-        """
-        medias = await self.async_music_discover(
-            media_source=MediaSource.DoubanMusic,
-            page=page or 1,
-            count=count or 30,
-            entity=MUSIC_ENTITY_ALBUM,
-        )
-        return self._serialize_medias(medias)
 
     @log_execution_time(logger=logger)
     @_cached_recommendation(ttl=recommend_ttl, region=recommend_cache_region)

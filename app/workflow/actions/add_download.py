@@ -13,7 +13,6 @@ from app.chain.media import MediaChain
 from app.domain.context import Context as DownloadContext
 from app.domain.context import MediaInfo as DownloadMediaInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.metainfo import MetaInfo
 from app.runtime.log import logger
 from app.runtime.stop import runtime_stop_state
@@ -215,29 +214,24 @@ class AddDownloadAction(BaseAction):
         domain_meta_info: MetaBase | None = None
         meta_data = context_data.get("meta_info")
         if isinstance(meta_data, dict):
-            meta_type = meta_data.get("type")
-            if meta_type == MediaType.MUSIC.value:
-                domain_meta_info = MetaMusic.from_dict(meta_data)
-            else:
-                title = meta_data.get("org_string") or meta_data.get("title") or torrent_data.get("title")
-                video_meta_info = MetaInfo(
-                    title=title if isinstance(title, str) else "",
-                    subtitle=meta_data.get("subtitle"),
-                    mtype=MediaType(meta_type) if meta_type else None,
-                )
-                for item in fields(video_meta_info):
-                    if item.name not in meta_data:
-                        continue
-                    value = meta_data[item.name]
-                    if item.name == "type" and value:
-                        value = MediaType(value)
-                    if item.name == "title" and value is None:
-                        continue
-                    setattr(video_meta_info, item.name, value)
-                name = meta_data.get("name")
-                if isinstance(name, str) and name:
-                    video_meta_info.name = name
-                domain_meta_info = video_meta_info
+            title = meta_data.get("org_string") or meta_data.get("title") or torrent_data.get("title")
+            video_meta_info = MetaInfo(
+                title=title if isinstance(title, str) else "",
+                subtitle=meta_data.get("subtitle"),
+            )
+            for item in fields(video_meta_info):
+                if item.name not in meta_data:
+                    continue
+                value = meta_data[item.name]
+                if item.name == "type" and value:
+                    value = MediaType(value)
+                if item.name == "title" and value is None:
+                    continue
+                setattr(video_meta_info, item.name, value)
+            name = meta_data.get("name")
+            if isinstance(name, str) and name:
+                video_meta_info.name = name
+            domain_meta_info = video_meta_info
 
         return DownloadContext(
             meta_info=domain_meta_info,
@@ -250,5 +244,4 @@ class AddDownloadAction(BaseAction):
             match_status=context.match_status,
             match_reason=context.match_reason,
             confirmed_full_coverage=bool(context.confirmed_full_coverage),
-            music_track_keys=list(context.music_track_keys) if context.music_track_keys else None,
         )

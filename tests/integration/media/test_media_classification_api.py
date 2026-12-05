@@ -42,7 +42,6 @@ from app.schemas.category import (
     ClassificationCondition,
     ClassificationFacts,
     ClassificationFieldDefinition,
-    ClassificationMusicFacts,
     ClassificationPolicy,
     ClassificationPolicyPublishRequest,
     ClassificationPolicyRollbackRequest,
@@ -176,11 +175,6 @@ def _facts(
     """
     构造预览和影响分析使用的最小标准事实。
     """
-    music = (
-        ClassificationMusicFacts(entity_type="album")
-        if media_type == "音乐"
-        else None
-    )
     return ClassificationFacts.model_validate(
         {
             "identity": {
@@ -192,7 +186,6 @@ def _facts(
                 "title": title,
                 "year": year,
             },
-            "music": music,
         }
     )
 
@@ -315,7 +308,7 @@ async def test_impact_and_preview_prepare_candidate_facts_independently(
     assert impact.changes[0].candidate.recommended.category_id == "movie.cn"
     assert preview.result.recommended.category_id == "movie.cn"
     recognize.assert_awaited_once_with(
-        media_source=MediaSource.TMDB, media_id="535167", mtype=MediaType.MOVIE, music_type=None,
+        media_source=MediaSource.TMDB, media_id="535167", mtype=MediaType.MOVIE,
     )
     assert source.origin_country == []
     assert service.active() == active
@@ -333,7 +326,6 @@ def test_field_catalog_exposes_typed_options_and_server_limits() -> None:
     assert [(option.value, option.label) for option in media_type.options] == [
         ("电影", "电影"),
         ("电视剧", "电视剧"),
-        ("音乐", "音乐"),
     ]
     assert catalog.limits.max_condition_depth == 3
     assert catalog.limits.max_conditions_per_rule == 30
@@ -439,9 +431,9 @@ def test_preview_returns_condition_path_and_structured_missing_fact_warning() ->
     assert evaluation.warnings[0].source == "themoviedb"
 
 
-def test_preview_selected_media_uses_complete_movie_and_music_details() -> None:
+def test_preview_selected_media_uses_complete_movie_details() -> None:
     """
-    选择搜索结果后应直接使用影视和音乐的完整标准字段进行预览。
+    选择搜索结果后应直接使用影视的完整标准字段进行预览。
     """
     analysis = ClassificationAnalysisService(_service())
 
@@ -472,41 +464,6 @@ def test_preview_selected_media_uses_complete_movie_and_music_details() -> None:
     assert movie.facts.media.genre_keys == ["science_fiction"]
     assert movie.facts.media.genre_names == ["科幻"]
     assert movie.facts.media.content_rating == "R"
-
-    music = analysis.preview(
-        ClassificationPreviewRequest(
-            input={
-                "kind": "media",
-                "media": {
-                    "media_source": "musicbrainz",
-                    "media_id": "release-1",
-                    "type": "音乐",
-                    "music_type": "album",
-                    "title": "现场专辑",
-                    "album": "现场专辑",
-                    "album_type": "album",
-                    "secondary_types": ["Live"],
-                    "year": 2020,
-                    "genres": ["摇滚"],
-                    "tags": ["现场"],
-                    "artists": ["示例乐队"],
-                    "artist_country": "英国",
-                    "release_status": "official",
-                },
-            }
-        )
-    )
-
-    assert music.facts.identity.media_id == "release-1"
-    assert music.facts.media.type == "音乐"
-    assert music.facts.media.countries == ["GB"]
-    assert music.facts.media.genre_keys == ["rock"]
-    assert music.facts.music is not None
-    assert music.facts.music.entity_type == "album"
-    assert music.facts.music.secondary_types == ["Live"]
-    assert music.facts.music.genres == ["摇滚"]
-    assert music.facts.music.tags == ["现场"]
-    assert music.facts.music.artists == ["示例乐队"]
 
 
 # pytest 动态装饰器的类型无法由当前检查配置完整推断。
@@ -555,12 +512,11 @@ async def test_recent_history_samples_are_bounded_deduplicated_and_honest() -> N
                     ),
                     TransferHistorySnapshot(
                         id=4,
-                        type="音乐",
-                        title="专辑",
+                        type="电视剧",
+                        title="剧集",
                         year="2023",
-                        media_source=MediaSource.MusicBrainz,
-                        media_id="album-1",
-                        music_type="album",
+                        media_source=MediaSource.TMDB,
+                        media_id="20",
                         date="2026-09-02 09:00:00",
                     ),
                 ]
@@ -573,9 +529,7 @@ async def test_recent_history_samples_are_bounded_deduplicated_and_honest() -> N
 
     assert batch.scanned_count == 4
     assert batch.skipped_count == 2
-    assert [item.media.title for item in batch.facts] == ["较新", "专辑"]
-    assert batch.facts[1].music is not None
-    assert batch.facts[1].music.entity_type == "album"
+    assert [item.media.title for item in batch.facts] == ["较新", "剧集"]
     assert "仅稳定保存" in batch.warnings[0]
 
 
@@ -718,10 +672,9 @@ async def test_impact_analysis_checks_revision_and_preserves_statistics() -> Non
     samples = [
         _facts(),
         _facts(
-            media_source="musicbrainz",
-            media_id="album-1",
-            media_type="音乐",
-            title="专辑",
+            media_id="20",
+            media_type="电视剧",
+            title="剧集",
             year=2023,
         ),
     ]
@@ -779,7 +732,7 @@ async def test_new_api_returns_structured_conflict_and_validation_data() -> None
     assert cast(dict[str, object], conflict_payload["data"])["current_revision"] == 1
 
     invalid = _candidate_policy()
-    invalid.fallbacks.pop("音乐")
+    invalid.fallbacks.pop("电视剧")
     rejected = await classification_endpoint.publish_policy(
         ClassificationPolicyPublishRequest(
             expected_revision=1,

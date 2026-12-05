@@ -1279,7 +1279,7 @@ def test_traditional_media_interaction_enforces_member_scopes_and_owner_username
     monkeypatch.setattr("app.chain.interaction.MediaChain.search", media_search)
     monkeypatch.setattr("app.chain.interaction.DownloadChain.download_single", download_single)
     monkeypatch.setattr("app.chain.interaction.DownloadChain.get_no_exists_info", Mock(return_value=(False, {})))
-    monkeypatch.setattr("app.chain.music_interaction.subscribe.SubscribeChain.add", subscribe_add)
+    monkeypatch.setattr("app.chain.interaction.SubscribeChain.add", subscribe_add)
 
     # 缺少 search 能力时拒绝搜索。
     assert interaction.handle_text_interaction(

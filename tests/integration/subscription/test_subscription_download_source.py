@@ -68,14 +68,13 @@ def test_submission_type_uses_selected_episode_facts(values, selected, kind, ini
     }
 
 
-@pytest.mark.parametrize("media_type", ["电影", "音乐"])
 @pytest.mark.parametrize("priority", [None, 0, 50])
-def test_non_tv_submission_uses_existing_version(media_type, priority):
+def test_movie_submission_uses_existing_version(priority):
     """
-    电影和音乐也区分首次订阅与已有版本升级，零基线不冒充升级事实。
+    电影也区分首次订阅与已有版本升级，零基线不冒充升级事实。
     """
     context = _context([])
-    subscribe = SubscriptionSnapshot(id=17, name="Demo", type=media_type, best_version=1, current_priority=priority)
+    subscribe = SubscriptionSnapshot(id=17, name="Demo", type="电影", best_version=1, current_priority=priority)
     annotate_subscription_download(subscribe, context)
     assert context.subscription_download["submission_type"] == ("upgrade" if priority else "initial")
 

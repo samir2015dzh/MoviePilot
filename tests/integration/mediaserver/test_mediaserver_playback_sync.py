@@ -1,5 +1,5 @@
 """
-验证原生播放器与媒体服务器（Emby / Jellyfin / Plex / 极影视 / 绿联 / Navidrome）
+验证原生播放器与媒体服务器（Emby / Jellyfin / Plex / 极影视 / 绿联）
 实时播放会话、进度同步兜底、同源流头透传、凭据加密绑定与辅助认证自动捕获。
 """
 
@@ -29,7 +29,6 @@ from app.modules._base.plexbrowse import (
     plex_prepare_playback_session,
     plex_report_progress_detail,
 )
-from app.modules.navidrome.navidrome import Navidrome
 from app.modules.plex.plex import Plex
 from app.schemas.event import AuthCredentials
 from app.schemas.mediaserver import MediaServerItem
@@ -125,7 +124,7 @@ def test_emby_session_mode_lifecycle_self_heal_and_401_fallback() -> None:
     assert 'DeviceId="client-abc"' in session["stream_headers"]["X-Emby-Authorization"]
 
     stream_url = emby_stream_url(
-        cfg, "item-1", "Movie", media_source_id="src-4k", play_session_id="emby-official-sid", user_token="user-tok-123"
+        cfg, "item-1", media_source_id="src-4k", play_session_id="emby-official-sid", user_token="user-tok-123"
     )
     assert stream_url is not None
     assert "PlaySessionId=emby-official-sid" in stream_url
@@ -302,80 +301,6 @@ def test_plex_direct_timeline_and_scrobble_without_fetch_item() -> None:
     assert captured[0][1]["playbackTime"] == 120_000
     assert captured[0][2]["X-Plex-Session-Identifier"] == session["play_session_id"]
     assert captured[1][0] == "http://plex.local:32400/:/scrobble"
-
-
-def test_navidrome_subsonic_scrobble_now_playing_and_threshold() -> None:
-    """验证 Navidrome 起播发送 submission=false、中途心跳不刷屏、完播达标发送 submission=true。"""
-    client = object.__new__(Navidrome)
-    client.user = "music_user"
-    calls: list[tuple[str, dict[str, Any]]] = []
-
-    def _fake_call(method: str, **kwargs: Any) -> dict[str, Any]:
-        calls.append((method, kwargs))
-        return {"status": "ok"}
-
-    client._call = _fake_call  # type: ignore[method-assign]
-
-    started = client.report_progress("song-1", position_ms=0, duration_ms=200_000, state="started")
-    assert started["reported"] is True
-    assert started["started_sent"] is True
-    assert calls[-1] == ("scrobble", {"id": "song-1", "submission": "false"})
-
-    mid = client.report_progress("song-1", position_ms=40_000, duration_ms=200_000, state="playing", started_reported=True)
-    assert mid["reported"] is True
-    assert len(calls) == 1  # 中途不刷屏
-
-    stopped = client.report_progress(
-        "song-1", position_ms=120_000, duration_ms=200_000, state="stopped", started_reported=True
-    )
-    assert stopped["reported"] is True
-    assert stopped["scrobbled"] is True
-    assert calls[-1][0] == "scrobble"
-    assert calls[-1][1]["submission"] == "true"
-    assert calls[-1][1]["id"] == "song-1"
-
-
-@pytest.mark.parametrize(
-    ("position_ms", "duration_ms", "playback_time_ms", "should_scrobble"),
-    [
-        pytest.param(480_000, 600_000, 2_000, False, id="seek-ahead"),
-        pytest.param(250_000, None, 0, False, id="reported-zero"),
-        pytest.param(10_000, 180_000, 90_000, True, id="elapsed-half"),
-        pytest.param(10_000, 900_000, 240_000, True, id="elapsed-four-minutes"),
-        pytest.param(250_000, None, None, True, id="legacy-position"),
-    ],
-)
-def test_navidrome_scrobble_prefers_elapsed_listening_time(
-    monkeypatch: pytest.MonkeyPatch,
-    position_ms: int,
-    duration_ms: Optional[int],
-    playback_time_ms: Optional[int],
-    should_scrobble: bool,
-) -> None:
-    """
-    有累计播放时长时按实际收听计次；拖动进度条不算收听，旧客户端仍可按位置估算。
-    """
-    client = object.__new__(Navidrome)
-    client.user = "music_user"
-    request = Mock(return_value={"status": "ok"})
-    monkeypatch.setattr(client, "_call", request)
-
-    result = client.report_progress(
-        "song-1",
-        position_ms=position_ms,
-        duration_ms=duration_ms,
-        state="stopped",
-        playback_time_ms=playback_time_ms,
-    )
-
-    assert result["reported"] is True
-    assert result["scrobbled"] is should_scrobble
-    if should_scrobble:
-        request.assert_called_once()
-        assert request.call_args.args == ("scrobble",)
-        assert request.call_args.kwargs["submission"] == "true"
-    else:
-        request.assert_not_called()
 
 
 def test_upstream_stream_strips_extra_headers_on_cross_origin_redirect(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -715,7 +640,6 @@ def test_account_binding_endpoints_and_auxiliary_auth_capture(
     configs = [
         MediaServerConf(name="客厅 Emby", type="emby", enabled=True, config={"host": "http://emby.local"}),
         MediaServerConf(name="主 Plex", type="plex", enabled=True, config={"host": "http://plex.local"}),
-        MediaServerConf(name="音乐库", type="navidrome", enabled=True, config={"host": "http://navi.local"}),
     ]
     chain = Mock()
     chain.authenticate_user.side_effect = lambda server, **kwargs: (
@@ -759,13 +683,12 @@ def test_account_binding_endpoints_and_auxiliary_auth_capture(
     app.dependency_overrides[api_verify_token] = lambda: TokenPayload(sub=7, username="alice")
 
     with TestClient(app) as client:
-        # 1. 初始状态：Emby 为 userdata/unbound，Plex 为 session/unbound，Navidrome 为 scrobble/builtin
+        # 1. 初始状态：Emby 为 userdata/unbound，Plex 为 session/unbound
         initial = client.get("/api/v1/mediaserver/account-bindings").json()["data"]
         by_name = {entry["server"]: entry for entry in initial}
         assert by_name["客厅 Emby"]["sync_mode"] == "userdata"
         assert by_name["客厅 Emby"]["status"] == "unbound"
         assert by_name["主 Plex"]["sync_mode"] == "session"
-        assert by_name["音乐库"]["status"] == "builtin"
 
         # 2. 绑定 Emby 账号：密码不落库，令牌加密落库且响应中绝不回显令牌
         bind_resp = client.post(
@@ -976,16 +899,6 @@ def test_build_client_playback_routes_security_and_classification() -> None:
     assert plex_routes[0].probe_url == "https://plex.example.com/identity"
     assert plex_routes[0].headers["X-Plex-Token"] == "plex-user-tok"
     assert plex_routes[0].headers["X-Plex-Client-Identifier"] == "cid-1"
-
-    # 5. Navidrome 不下发直连凭据路由
-    navi_routes = playback_app.build_client_playback_routes(
-        content_url="https://mp.example.com/api/v1/mediaserver/stream?itemid=song-1",
-        server_type="navidrome",
-        server_config={"host": "http://192.168.1.20:4533"},
-        upstream_stream_url="http://192.168.1.20:4533/rest/stream?id=song-1",
-        user_token="anything",
-    )
-    assert [r.kind for r in navi_routes] == ["mp_proxy"]
 
 
 def test_mediaserver_chain_playback_and_auth_methods(monkeypatch: pytest.MonkeyPatch) -> None:

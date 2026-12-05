@@ -16,11 +16,11 @@ REST route does not add an MCP operation, and requests without explicit bounds r
 
 ### `subscription.add`
 `POST /api/v1/subscribe/`; policy effect: `reversible_write`.
-Purpose: 创建一个电影、电视剧或音乐订阅。
+Purpose: 创建一个电影或电视剧订阅。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
 - `query`: none
-- `body`: `audio_format` (string|null): 音频格式正则，如 FLAC|ALAC; `audio_quality` (string|null): 音乐音质等级，可用 | 组合 hires/lossless/lossy; `backdrop` (string|null): 背景图; `best_version` (integer|null): 是否洗版; `best_version_full` (integer|null): 是否只洗全集整包; `classification_policy_revision` (integer|null): 历史执行时分类策略版本，活动订阅中为空; `classification_rule_id` (string|null): 历史命中的分类规则标识，活动订阅中为空; `classification_source` (string|null): 历史最终分类来源，活动订阅中为空; `completed_episode` (integer|null): 已完成集数; `completed_tracks` (integer|null): 已累计下载曲目数，仅由后端根据专辑音轨事实派生; `current_audio_format` (string|null): 当前音乐版本格式; `current_bit_depth` (integer|null): 当前音乐版本位深（bit）; `current_bitrate` (integer|null): 当前音乐版本码率（bps）; `current_priority` (integer|null): 当前优先级; `current_sample_rate` (integer|null): 当前音乐版本采样率（Hz）; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `downloader` (string|null): 下载器; `effect` (string|null): 特效; `episode_group` (string|null): 剧集组; `episode_priority` (object|null): 洗版时已下载剧集的优先级状态; `exclude` (string|null): 排除; `execution_status` (SubscriptionExecutionStatus|null): 当前搜索或下载执行状态，只用于响应投影; `filter` (string|null): 过滤规则; `filter_groups` (array<string>|null): 过滤规则组; `id` (integer|null): 记录标识; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `lack_episode` (integer|null; default `0`): 缺失集数; `last_search` (string|null): 最近一次主动搜索开始时间，仅供读取; `last_update` (string|null): 最后更新时间; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `min_bit_depth` (integer|null): 最低位深（bit）; `min_bitrate` (integer|null): 最低码率（bps）; `min_sample_rate` (integer|null): 最低采样率（Hz）; `music_type` (string|null): 音乐实体类型：recording 单曲、album 专辑; `name` (string|null): 订阅名称; `note` (array<integer>|null): 附加信息; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `save_path` (string|null): 保存路径; `search_imdbid` (integer|null; default `0`): 是否使用 imdbid 搜索; `search_interval` (integer|null): 定时搜索间隔（小时）；空值跟随系统设置; `season` (integer|null): 季号; `sites` (array<integer>|null): 订阅站点; `start_episode` (integer|null; default `0`): 开始集数; `state` (string|null): 状态：N-新建， R-订阅中; `total_episode` (integer|null; default `0`): 总集数; `total_tracks` (integer|null): 专辑预期总曲目数; `type` (string|null): 订阅类型 电影/电视剧; `username` (string|null): 订阅用户; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
+- `body`: `backdrop` (string|null): 背景图; `best_version` (integer|null): 是否洗版; `best_version_full` (integer|null): 是否只洗全集整包; `classification_policy_revision` (integer|null): 历史执行时分类策略版本，活动订阅中为空; `classification_rule_id` (string|null): 历史命中的分类规则标识，活动订阅中为空; `classification_source` (string|null): 历史最终分类来源，活动订阅中为空; `completed_episode` (integer|null): 已完成集数; `current_priority` (integer|null): 当前优先级; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `downloader` (string|null): 下载器; `effect` (string|null): 特效; `episode_group` (string|null): 剧集组; `episode_priority` (object|null): 洗版时已下载剧集的优先级状态; `exclude` (string|null): 排除; `execution_status` (SubscriptionExecutionStatus|null): 当前搜索或下载执行状态，只用于响应投影; `filter` (string|null): 过滤规则; `filter_groups` (array<string>|null): 过滤规则组; `id` (integer|null): 记录标识; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `lack_episode` (integer|null; default `0`): 缺失集数; `last_search` (string|null): 最近一次主动搜索开始时间，仅供读取; `last_update` (string|null): 最后更新时间; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `name` (string|null): 订阅名称; `note` (array<integer>|null): 附加信息; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `save_path` (string|null): 保存路径; `search_imdbid` (integer|null; default `0`): 是否使用 imdbid 搜索; `search_interval` (integer|null): 定时搜索间隔（小时）；空值跟随系统设置; `season` (integer|null): 季号; `sites` (array<integer>|null): 订阅站点; `start_episode` (integer|null; default `0`): 开始集数; `state` (string|null): 状态：N-新建， R-订阅中; `total_episode` (integer|null; default `0`): 总集数; `type` (string|null): 订阅类型 电影/电视剧; `username` (string|null): 订阅用户; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
 
 ### `subscription.delete`
 `DELETE /api/v1/subscribe/{subscribe_id}`; policy effect: `destructive_write`.
@@ -35,7 +35,7 @@ Identity scope: `bound_user`; required role: `user`.
 Purpose: 删除当前用户可访问且匹配规范媒体身份的订阅。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `media_id*` (string): 来源原生媒体标识，始终与搜索返回的精确 media_source 配对。
-- `query`: `media_source*` (MediaSource): 元数据来源标识，保留与 media_id 一同返回的精确值。; `music_type` (string|null): 音乐身份层级：按操作支持范围选择 recording、album 或 artist。; `season` (integer|null): 媒体、搜索、订阅或整理操作使用的季号。
+- `query`: `media_source*` (MediaSource): 元数据来源标识，保留与 media_id 一同返回的精确值。; `season` (integer|null): 媒体、搜索、订阅或整理操作使用的季号。
 - `body`: none
 
 ### `subscription.execution.cancel`
@@ -73,10 +73,10 @@ Identity scope: `bound_user`; required role: `user`.
 
 ### `subscription.find`
 `GET /api/v1/subscribe/media/{media_id}`; policy effect: `safe_read`.
-Purpose: 按规范媒体身份和可选季查找一个可访问订阅。 For movies and TV, if exact identity misses and mtype is supplied, first confirm cross-source subscriptions through a shared TMDB identity, preserving season, episode group and owner boundaries. If projection fails and title is supplied, retain the type/title/year fallback as a display hint. An exact year ranks first; a subscription with no year may match when the card has a year, while a card with no year only matches a subscription with no year. Music uses exact identity only.
+Purpose: 按规范媒体身份和可选季查找一个可访问订阅。 For movies and TV, if exact identity misses and mtype is supplied, first confirm cross-source subscriptions through a shared TMDB identity, preserving season, episode group and owner boundaries. If projection fails and title is supplied, retain the type/title/year fallback as a display hint. An exact year ranks first; a subscription with no year may match when the card has a year, while a card with no year only matches a subscription with no year.
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `media_id*` (string): 来源原生媒体标识，始终与搜索返回的精确 media_source 配对。
-- `query`: `episode_group` (string|null): 用于其他剧集排序方式的 TMDB 剧集组标识。; `media_source*` (MediaSource): 元数据来源标识，保留与 media_id 一同返回的精确值。; `mtype` (MediaType|null): 操作要求的媒体类型或订阅历史分类。; `music_type` (string|null): 音乐身份层级：按操作支持范围选择 recording、album 或 artist。; `season` (integer|null): 媒体、搜索、订阅或整理操作使用的季号。; `title` (string|null): 操作使用的媒体、种子、订阅或历史标题。; `year` (string|null): 用于区分同名媒体的发行或首映年份。
+- `query`: `episode_group` (string|null): 用于其他剧集排序方式的 TMDB 剧集组标识。; `media_source*` (MediaSource): 元数据来源标识，保留与 media_id 一同返回的精确值。; `mtype` (MediaType|null): 操作要求的媒体类型或订阅历史分类。; `season` (integer|null): 媒体、搜索、订阅或整理操作使用的季号。; `title` (string|null): 操作使用的媒体、种子、订阅或历史标题。; `year` (string|null): 用于区分同名媒体的发行或首映年份。
 - `body`: none
 
 ### `subscription.follow.add`
@@ -110,7 +110,7 @@ Purpose: 根据共享订阅定义创建一个本地订阅。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
 - `query`: none
-- `body`: `audio_format` (string|null): 音频格式; `audio_quality` (string|null): 音乐音质等级; `backdrop` (string|null): 背景图; `count` (integer|null; default `0`): 复用人次; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `effect` (string|null): 特效; `episode_group` (string|null): 自定义剧集组; `exclude` (string|null): 排除; `id` (integer|null): 分享ID; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `min_bit_depth` (integer|null): 最低位深（bit）; `min_bitrate` (integer|null): 最低码率（bps）; `min_sample_rate` (integer|null): 最低采样率（Hz）; `music_type` (string|null): 音乐实体类型：recording 单曲、album 专辑; `name` (string|null): 订阅名称; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `season` (integer|null): 季号; `share_comment` (string|null): 分享说明; `share_title` (string|null): 分享标题; `share_uid` (string|null): 分享人唯一ID; `share_user` (string|null): 分享人; `subscribe_id` (integer|null): 订阅ID; `total_episode` (integer|null; default `0`): 总集数; `total_tracks` (integer|null): 专辑预期总曲目数; `type` (string|null): 订阅类型 电影/电视剧; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
+- `body`: `backdrop` (string|null): 背景图; `count` (integer|null; default `0`): 复用人次; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `effect` (string|null): 特效; `episode_group` (string|null): 自定义剧集组; `exclude` (string|null): 排除; `id` (integer|null): 分享ID; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `name` (string|null): 订阅名称; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `season` (integer|null): 季号; `share_comment` (string|null): 分享说明; `share_title` (string|null): 分享标题; `share_uid` (string|null): 分享人唯一ID; `share_user` (string|null): 分享人; `subscribe_id` (integer|null): 订阅ID; `total_episode` (integer|null; default `0`): 总集数; `type` (string|null): 订阅类型 电影/电视剧; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
 
 ### `subscription.get`
 `GET /api/v1/subscribe/{subscribe_id}`; policy effect: `safe_read`.
@@ -204,7 +204,7 @@ Purpose: 把一个可访问订阅发布到 MoviePilot 分享服务。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
 - `query`: none
-- `body`: `audio_format` (string|null): 音频格式; `audio_quality` (string|null): 音乐音质等级; `backdrop` (string|null): 背景图; `count` (integer|null; default `0`): 复用人次; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `effect` (string|null): 特效; `episode_group` (string|null): 自定义剧集组; `exclude` (string|null): 排除; `id` (integer|null): 分享ID; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `min_bit_depth` (integer|null): 最低位深（bit）; `min_bitrate` (integer|null): 最低码率（bps）; `min_sample_rate` (integer|null): 最低采样率（Hz）; `music_type` (string|null): 音乐实体类型：recording 单曲、album 专辑; `name` (string|null): 订阅名称; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `season` (integer|null): 季号; `share_comment` (string|null): 分享说明; `share_title` (string|null): 分享标题; `share_uid` (string|null): 分享人唯一ID; `share_user` (string|null): 分享人; `subscribe_id` (integer|null): 订阅ID; `total_episode` (integer|null; default `0`): 总集数; `total_tracks` (integer|null): 专辑预期总曲目数; `type` (string|null): 订阅类型 电影/电视剧; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
+- `body`: `backdrop` (string|null): 背景图; `count` (integer|null; default `0`): 复用人次; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `effect` (string|null): 特效; `episode_group` (string|null): 自定义剧集组; `exclude` (string|null): 排除; `id` (integer|null): 分享ID; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `name` (string|null): 订阅名称; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `season` (integer|null): 季号; `share_comment` (string|null): 分享说明; `share_title` (string|null): 分享标题; `share_uid` (string|null): 分享人唯一ID; `share_user` (string|null): 分享人; `subscribe_id` (integer|null): 订阅ID; `total_episode` (integer|null; default `0`): 总集数; `type` (string|null): 订阅类型 电影/电视剧; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
 
 ### `subscription.share.delete`
 `DELETE /api/v1/subscribe/share/{share_id}`; policy effect: `external_side_effect`.
@@ -242,12 +242,12 @@ Identity scope: `bound_user`; required role: `user`.
 
 ### `subscription.update`
 `PUT /api/v1/subscribe/`; policy effect: `reversible_write`.
-Purpose: 更新一个已有电影、电视剧或音乐订阅。
+Purpose: 更新一个已有电影或电视剧订阅。
 Identity scope: `bound_user`; required role: `user`.
-- Omitted fields keep their stored values. Send JSON `null` to clear `custom_words`, `keyword`, `save_path`, `episode_group`, `downloader`, `min_bitrate`, `min_bit_depth`, `min_sample_rate`, `filter`, `include`, `exclude`, `quality`, `resolution`, `effect`, `audio_quality`, or `audio_format`. Form submissions using `""` for these fields are also accepted as explicit clearing. Nonempty strings are preserved without trimming, and numeric `0` remains a value. Name, type, season, and episode counts retain their existing normalization; submit `media_source` and `media_id` together when changing or clearing media identity.
+- Omitted fields keep their stored values. Send JSON `null` to clear `custom_words`, `keyword`, `save_path`, `episode_group`, `downloader`, `filter`, `include`, `exclude`, `quality`, `resolution`, or `effect`. Form submissions using `""` for these fields are also accepted as explicit clearing. Nonempty strings are preserved without trimming, and numeric `0` remains a value. Name, type, season, and episode counts retain their existing normalization; submit `media_source` and `media_id` together when changing or clearing media identity.
 - `path_params`: none
 - `query`: none
-- `body`: `audio_format` (string|null): 音频格式正则，如 FLAC|ALAC; `audio_quality` (string|null): 音乐音质等级，可用 | 组合 hires/lossless/lossy; `backdrop` (string|null): 背景图; `best_version` (integer|null): 是否洗版; `best_version_full` (integer|null): 是否只洗全集整包; `classification_policy_revision` (integer|null): 历史执行时分类策略版本，活动订阅中为空; `classification_rule_id` (string|null): 历史命中的分类规则标识，活动订阅中为空; `classification_source` (string|null): 历史最终分类来源，活动订阅中为空; `completed_episode` (integer|null): 已完成集数; `completed_tracks` (integer|null): 已累计下载曲目数，仅由后端根据专辑音轨事实派生; `current_audio_format` (string|null): 当前音乐版本格式; `current_bit_depth` (integer|null): 当前音乐版本位深（bit）; `current_bitrate` (integer|null): 当前音乐版本码率（bps）; `current_priority` (integer|null): 当前优先级; `current_sample_rate` (integer|null): 当前音乐版本采样率（Hz）; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `downloader` (string|null): 下载器; `effect` (string|null): 特效; `episode_group` (string|null): 剧集组; `episode_priority` (object|null): 洗版时已下载剧集的优先级状态; `exclude` (string|null): 排除; `execution_status` (SubscriptionExecutionStatus|null): 当前搜索或下载执行状态，只用于响应投影; `filter` (string|null): 过滤规则; `filter_groups` (array<string>|null): 过滤规则组; `id` (integer|null): 记录标识; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `lack_episode` (integer|null; default `0`): 缺失集数; `last_search` (string|null): 最近一次主动搜索开始时间，仅供读取; `last_update` (string|null): 最后更新时间; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `min_bit_depth` (integer|null): 最低位深（bit）; `min_bitrate` (integer|null): 最低码率（bps）; `min_sample_rate` (integer|null): 最低采样率（Hz）; `music_type` (string|null): 音乐实体类型：recording 单曲、album 专辑; `name` (string|null): 订阅名称; `note` (array<integer>|null): 附加信息; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `save_path` (string|null): 保存路径; `search_imdbid` (integer|null; default `0`): 是否使用 imdbid 搜索; `search_interval` (integer|null): 定时搜索间隔（小时）；空值跟随系统设置; `season` (integer|null): 季号; `sites` (array<integer>|null): 订阅站点; `start_episode` (integer|null; default `0`): 开始集数; `state` (string|null): 状态：N-新建， R-订阅中; `total_episode` (integer|null; default `0`): 总集数; `total_tracks` (integer|null): 专辑预期总曲目数; `type` (string|null): 订阅类型 电影/电视剧; `username` (string|null): 订阅用户; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
+- `body`: `backdrop` (string|null): 背景图; `best_version` (integer|null): 是否洗版; `best_version_full` (integer|null): 是否只洗全集整包; `classification_policy_revision` (integer|null): 历史执行时分类策略版本，活动订阅中为空; `classification_rule_id` (string|null): 历史命中的分类规则标识，活动订阅中为空; `classification_source` (string|null): 历史最终分类来源，活动订阅中为空; `completed_episode` (integer|null): 已完成集数; `current_priority` (integer|null): 当前优先级; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `downloader` (string|null): 下载器; `effect` (string|null): 特效; `episode_group` (string|null): 剧集组; `episode_priority` (object|null): 洗版时已下载剧集的优先级状态; `exclude` (string|null): 排除; `execution_status` (SubscriptionExecutionStatus|null): 当前搜索或下载执行状态，只用于响应投影; `filter` (string|null): 过滤规则; `filter_groups` (array<string>|null): 过滤规则组; `id` (integer|null): 记录标识; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `lack_episode` (integer|null; default `0`): 缺失集数; `last_search` (string|null): 最近一次主动搜索开始时间，仅供读取; `last_update` (string|null): 最后更新时间; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `name` (string|null): 订阅名称; `note` (array<integer>|null): 附加信息; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `save_path` (string|null): 保存路径; `search_imdbid` (integer|null; default `0`): 是否使用 imdbid 搜索; `search_interval` (integer|null): 定时搜索间隔（小时）；空值跟随系统设置; `season` (integer|null): 季号; `sites` (array<integer>|null): 订阅站点; `start_episode` (integer|null; default `0`): 开始集数; `state` (string|null): 状态：N-新建， R-订阅中; `total_episode` (integer|null; default `0`): 总集数; `type` (string|null): 订阅类型 电影/电视剧; `username` (string|null): 订阅用户; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
 
 ### `subscription.user.list`
 `GET /api/v1/subscribe/user/{username}`; policy effect: `safe_read`.
@@ -268,7 +268,6 @@ This category document is self-contained: the shared models below are included s
 - `field_sources` (object): 跨来源补充事实到实际 provider 的映射
 - `identity*` (ClassificationIdentityFacts): 分类事实使用的稳定来源原生媒体身份。
 - `media*` (ClassificationMediaFacts): 分类预览使用的媒体元数据输入。
-- `music` (ClassificationMusicFacts|null): 音乐专用事实
 
 ### `ClassificationFactsPreviewInput`
 直接提供给分类预览的规范化事实。
@@ -300,17 +299,6 @@ This category document is self-contained: the shared models below are included s
 - `kind` (string=media; default `media`): 预览输入类型
 - `media*` (object): 从媒体搜索结果选择的媒体信息
 
-### `ClassificationMusicFacts`
-自动分类规则使用的音乐专用事实。
-- `album_type` (string|null): 专辑主类型
-- `artist_country` (string|null): 艺术家国家或地区
-- `artists` (array<string>|null): 艺术家名称
-- `entity_type` (string|null): 音乐实体类型
-- `genres` (array<string>|null): 标准化音乐流派
-- `release_status` (string|null): 发行状态
-- `secondary_types` (array<string>|null): 专辑副类型
-- `tags` (array<string>|null): 数据源音乐标签
-
 ### `ClassificationPolicy-Input`
 完整且带版本的自动媒体分类策略。
 - `categories` (array<ClassificationCategory>): 稳定分类定义列表
@@ -338,7 +326,7 @@ This category document is self-contained: the shared models below are included s
 - `path` (string|null; default `/`): 文件路径
 - `pickcode` (string|null): 115 文件下载提取码
 - `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None
-- `storage` (string|null; default `local`): 存储类型，默认 local 表示本地存储
+- `storage` (string|null; default `local`): 存储实例 ID 或旧类型别名，默认 local 表示本地存储
 - `thumbnail` (string|null): 缩略图
 - `type` (string|null): 条目类型，dir 表示目录，file 表示文件
 - `url` (string|null): 访问地址
@@ -371,7 +359,7 @@ This runtime model has no directly writable fields.
 
 ### `TorrentInfo`
 搜索返回的一个候选种子。
-- `category` (string|null): 种子分类 电影/电视剧/音乐
+- `category` (string|null): 种子分类 电影/电视剧
 - `date_elapsed` (string|null): 已过时间
 - `description` (string|null): 种子副标题
 - `downloadvolumefactor` (number|null): 下载统计倍率，例如 0 表示免费下载、0.5 表示按一半下载量计入统计

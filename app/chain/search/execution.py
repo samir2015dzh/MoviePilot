@@ -14,7 +14,7 @@ from app.application.subscription.sitebudget import SubscriptionSiteBudget
 from app.chain.media import MediaChain
 from app.chain.search.contract import _SearchOwnerBase
 from app.chain.search.plan import SearchPlanOwner
-from app.domain.context import Context, MediaInfo, MusicInfo, TorrentInfo
+from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.metainfo import MetaInfo
 from app.runtime.execution import run_in_threadpool
 from app.runtime.log import logger
@@ -26,7 +26,7 @@ class MediaSearchPlan:
     """
     冻结搜索业务输入，媒体类型只在关键词和匹配策略中产生差异。
 
-    :param mediainfo: 已确定目标身份的影视或音乐信息，执行时复制后补全细节
+    :param mediainfo: 已确定目标身份的影视信息，执行时复制后补全细节
     :param keyword: 用户指定搜索词，None 时由目标媒体名称生成
     :param no_exists: 按媒体键和季号组织的缺失集数范围，None 表示未限制缺集
     :param sites: 限定搜索的站点主键；None 或空列表使用系统配置的搜索站点
@@ -34,12 +34,11 @@ class MediaSearchPlan:
     :param area: 站点搜索区域，默认 title；imdbid 使用 IMDb 标识查询
     :param custom_words: 本轮标题解析使用的自定义识别词，None 表示未额外提供
     :param filter_params: 质量、分辨率等附加过滤条件，None 表示不附加条件
-    :param include_candidates: 是否保留尚未确定精确匹配的候选资源，默认只保留已确认结果
     :param candidate_filter: 匹配后对候选上下文列表施加的额外筛选函数，None 表示不额外筛选
     :param rule_groups_signature: 动态规则选择的稳定快照，用于判断已保存搜索检查点是否失效
     """
 
-    mediainfo: MediaInfo | MusicInfo
+    mediainfo: MediaInfo
     keyword: Optional[str] = None
     no_exists: Optional[Dict[str, Dict[int, NotExistMediaInfo]]] = None
     sites: Optional[List[int]] = None
@@ -47,7 +46,6 @@ class MediaSearchPlan:
     area: Optional[str] = "title"
     custom_words: Optional[List[str]] = None
     filter_params: Optional[Dict[str, str]] = None
-    include_candidates: bool = False
     candidate_filter: Optional[Callable[[List[Context]], List[Context]]] = None
     rule_groups_signature: Optional[Any] = None
 
@@ -101,7 +99,7 @@ def _keyword_delay(owner: _SearchOwnerBase, search_count: int) -> int:
 
 
 def _query_keywords(
-    owner: _SearchOwnerBase, plan: MediaSearchPlan, mediainfo: MediaInfo | MusicInfo, keywords: List[str],
+    owner: _SearchOwnerBase, plan: MediaSearchPlan, mediainfo: MediaInfo, keywords: List[str],
 ) -> List[str]:
     """
     订阅按 IMDb ID 查询时只执行一轮，避免每个别名被投影成相同请求。
@@ -111,7 +109,7 @@ def _query_keywords(
     return keywords
 
 
-def _result_params(plan: MediaSearchPlan, mediainfo: MediaInfo | MusicInfo,
+def _result_params(plan: MediaSearchPlan, mediainfo: MediaInfo,
                    torrents: List[TorrentInfo], season_episodes: Any, counts: Counter[str]) -> Dict[str, Any]:
     """
     为每次完整过滤建立统一参数，计数只描述当前累计候选而不重复叠加。
@@ -121,14 +119,14 @@ def _result_params(plan: MediaSearchPlan, mediainfo: MediaInfo | MusicInfo,
         "torrents": torrents, "mediainfo": mediainfo, "keyword": plan.keyword,
         "rule_groups": plan.rule_groups, "season_episodes": season_episodes,
         "custom_words": plan.custom_words, "filter_params": plan.filter_params,
-        "include_candidates": plan.include_candidates, "diagnostics": counts,
+        "diagnostics": counts,
         "candidate_filter": plan.candidate_filter,
     }
 
 
 def _search_resolution(owner: _SearchOwnerBase, plan: MediaSearchPlan) -> Generator[_SearchStep, Any, _SearchOutcome]:
     """
-    统一准备、换词、最终过滤和提前停止，音乐没有独立的搜索循环。
+    统一准备、换词、最终过滤和提前停止。
     """
     mediainfo = SearchPlanOwner._prepare_media_input(owner._copy_media_input(plan.mediainfo))
     logger.info(f"开始搜索资源，关键词：{plan.keyword or mediainfo.title} ...")
@@ -139,12 +137,9 @@ def _search_resolution(owner: _SearchOwnerBase, plan: MediaSearchPlan) -> Genera
         if not mediainfo:
             return _SearchOutcome([], recognition_failed=True)
     mediainfo = (yield _SearchStep("supplement", {"mediainfo": mediainfo})) or mediainfo
-    prepare_params = {
-        "mediainfo": mediainfo, "keyword": plan.keyword, "no_exists": plan.no_exists,
-    }
-    if plan.include_candidates:
-        prepare_params["include_candidates"] = True
-    season_episodes, keywords = owner._prepare_params(**prepare_params)
+    season_episodes, keywords = owner._prepare_params(
+        mediainfo=mediainfo, keyword=plan.keyword, no_exists=plan.no_exists,
+    )
     activity = current_activity_run()
     previous_discovered = activity.counts["discovered"] if activity else 0
     torrents: List[TorrentInfo] = []
@@ -171,12 +166,12 @@ def _search_resolution(owner: _SearchOwnerBase, plan: MediaSearchPlan) -> Genera
     return _SearchOutcome(contexts, candidate_count=len(torrents), counts=dict(counts))
 
 
-def _candidate_contexts(mediainfo: MediaInfo | MusicInfo, torrents: List[TorrentInfo]) -> List[Context]:
+def _candidate_contexts(torrents: List[TorrentInfo]) -> List[Context]:
     """
     原始预览仅展示资源自身解析信息，不提前绑定未经匹配的目标媒体。
     """
     return [Context(
-        meta_info=MetaInfo(title=torrent.title or "", subtitle=torrent.description, mtype=mediainfo.type),
+        meta_info=MetaInfo(title=torrent.title or "", subtitle=torrent.description),
         torrent_info=torrent, resource_source="search", media_info_is_target=False,
         match_status="candidate", match_reason="unverified",
     ) for torrent in torrents]
@@ -263,7 +258,7 @@ class SearchExecutionOwner:
                     batch.extend(items)
                     raw_count += len(items)
                     if streaming:
-                        previews = await run_in_threadpool(_candidate_contexts, step.params["mediainfo"], items)
+                        previews = await run_in_threadpool(_candidate_contexts, items)
                         yield {
                             **event, "type": "append", "stage": "searching",
                             "items": [context.to_dict() for context in previews],

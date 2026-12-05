@@ -68,13 +68,12 @@ def refresh_chain(monkeypatch):
 
 
 @pytest.mark.parametrize("stype", ["spider", "rss"])
-@pytest.mark.parametrize("category", [MediaType.TV.value, MediaType.MUSIC.value])
-def test_refresh_replaces_download_metadata_without_losing_recognition(refresh_chain, stype, category):
+def test_refresh_replaces_download_metadata_without_losing_recognition(refresh_chain, stype):
     """
     无新资源时也保存最新链接和访问参数，保留媒体识别结果与缓存位置。
     """
     cached = Context(
-        torrent_info=_torrent(category=category),
+        torrent_info=_torrent(category=MediaType.TV.value),
         meta_info=MetaInfo("Series S01E39"),
         media_info=MediaInfo(title="人工校正标题"),
         candidate_recognized=True,
@@ -82,8 +81,7 @@ def test_refresh_replaces_download_metadata_without_losing_recognition(refresh_c
     )
     latest = replace(cached.torrent_info, enclosure=NEW_URL, site_cookie="session=new",
                      site_ua="NewAgent", site_proxy=True, seeders=20)
-    video_file, music_file = refresh_chain.cache_files(stype)
-    cache_file = music_file if category == MediaType.MUSIC.value else video_file
+    cache_file = refresh_chain._cache_file_name(stype)
     refresh_chain.load_cache.side_effect = lambda filename: {"tracker.example": [cached]} if filename == cache_file else {}
     refresh_chain.rss.return_value = [latest]
 
@@ -302,7 +300,6 @@ def test_real_torrent_parse_and_cooldown_follow_final_attempt(monkeypatch, final
     chain.post_message = Mock()
     chain._record_download_failure = Mock()
     chain._apply_resource_download_event = Mock(return_value=(None, None))
-    chain._record_music_album_track_keys = Mock()
     chain._resolve_media_download_dir = Mock(return_value=("local", Path("/downloads"), None))
     chain.search_site_torrents = Mock(return_value=[_torrent(enclosure=NEW_URL)])
     sites = Mock()

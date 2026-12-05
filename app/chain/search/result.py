@@ -12,11 +12,9 @@ from app.application.subscription.activity import current_activity_run
 from app.application.torrent.download import TorrentHelper
 from app.chain.media import MediaChain
 from app.chain.search.contract import _SearchOwnerBase
-from app.domain.context import Context, MediaInfo, MusicInfo, TorrentInfo
+from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.metainfo import MetaInfo
-from app.domain.music import MusicMatch, match_music_resource
 from app.domain.search import SearchResourceEvidence, search_resource_id
 from app.runtime.log import logger
 from app.runtime.progress import ProgressHelper
@@ -37,13 +35,11 @@ class MatchedTorrent:
     :param torrent: 站点或插件返回的原始种子信息
     :param meta: 仅从该资源标题和副标题解析出的媒体元数据
     :param source: 确认匹配采用的证据来源，如标题或媒体身份
-    :param music_match: 音乐候选的匹配状态、理由与证据，非音乐匹配时为 None
     """
 
     torrent: TorrentInfo
     meta: MetaBase
     source: str
-    music_match: Optional[MusicMatch] = None
 
 
 def _site_torrents(torrents: List[TorrentInfo]) -> Dict[SiteKey, List[TorrentInfo]]:
@@ -59,7 +55,7 @@ def _site_torrents(torrents: List[TorrentInfo]) -> Dict[SiteKey, List[TorrentInf
 def _filter_site_torrents(
     owner: _SearchOwnerBase,
     torrents: List[TorrentInfo],
-    mediainfo: MediaInfo | MusicInfo,
+    mediainfo: MediaInfo,
     rule_groups: List[str],
     filter_params: Dict[str, str],
     diagnostics: Counter[str],
@@ -111,7 +107,7 @@ def _filter_site_torrents(
 def _filter_torrents(
     owner: _SearchOwnerBase,
     torrents: List[TorrentInfo],
-    mediainfo: MediaInfo | MusicInfo,
+    mediainfo: MediaInfo,
     rule_groups: List[str],
     filter_params: Dict[str, str],
     progress: ProgressHelper,
@@ -145,7 +141,7 @@ def _filter_torrents(
     return [torrent for torrent in torrents if id(torrent) in retained_ids]
 
 
-def _torrent_meta(torrent: TorrentInfo, custom_words: List[str], mediainfo: MediaInfo | MusicInfo) -> MetaBase:
+def _torrent_meta(torrent: TorrentInfo, custom_words: List[str]) -> MetaBase:
     """
     解析一条资源的元数据，并记录识别词改写结果。
     """
@@ -153,7 +149,6 @@ def _torrent_meta(torrent: TorrentInfo, custom_words: List[str], mediainfo: Medi
         title=torrent.title or "",
         subtitle=torrent.description,
         custom_words=custom_words,
-        mtype=mediainfo.type,
     )
     if torrent.title != meta.org_string:
         logger.info(f"种子名称应用识别词后发生改变：{torrent.title} => {meta.org_string}")
@@ -234,20 +229,14 @@ def _match_source(
 
 def _match_torrents(
     torrents: List[TorrentInfo],
-    mediainfo: MediaInfo | MusicInfo,
+    mediainfo: MediaInfo,
     season_episodes: Dict[int, List[int]],
     custom_words: List[str],
     progress: ProgressHelper,
-    include_candidates: bool,
     diagnostics: Counter[str],
 ) -> List[MatchedTorrent]:
     """
     按输入顺序匹配资源，并复用同名候选的识别结果。
-
-    显式人工候选模式会保留全部音乐匹配结论，包括被自动匹配拒绝的资源；
-    这些资源在上下文投影时不会绑定目标媒体，只能由用户确认后继续操作。
-
-    :param include_candidates: 是否保留供用户人工确认的非精确音乐候选
     """
     logger.info(f"开始匹配结果 类型：{(mediainfo.type or MediaType.UNKNOWN).value}，标题：{mediainfo.title}，别名：{mediainfo.names}")
     progress.update(value=51, text=f"开始匹配，总 {len(torrents)} 个资源 ...")
@@ -264,24 +253,13 @@ def _match_torrents(
         if not torrent.title:
             diagnostics["title_missing"] += 1
             continue
-        meta = _torrent_meta(torrent=torrent, custom_words=custom_words, mediainfo=mediainfo)
+        meta = _torrent_meta(torrent=torrent, custom_words=custom_words)
         if season_episodes and not TorrentHelper.match_season_episodes(
             torrent=torrent,
             meta=meta,
             season_episodes=season_episodes,
         ):
             diagnostics["scope_mismatch"] += 1
-            continue
-        if isinstance(mediainfo, MusicInfo):
-            match = match_music_resource(
-                mediainfo, torrent.title, torrent.description, torrent.category,
-                meta=cast(MetaMusic, meta),
-            )
-            diagnostics[match.reason] += 1
-            if match.status == "exact" or include_candidates:
-                matches.append(MatchedTorrent(torrent, meta, "title", match))
-            else:
-                logger.debug(f"音乐资源 {torrent.site_name} - {torrent.title} 未通过匹配：{match.reason}")
             continue
         source = _match_source(
             torrent=torrent,
@@ -300,7 +278,7 @@ def _match_torrents(
     return matches
 
 
-def _context_media(mediainfo: MediaInfo | MusicInfo) -> MediaInfo | MusicInfo:
+def _context_media(mediainfo: MediaInfo) -> MediaInfo:
     """
     复制并裁剪上下文媒体信息，避免修改调用方持有的目标对象。
     """
@@ -309,7 +287,7 @@ def _context_media(mediainfo: MediaInfo | MusicInfo) -> MediaInfo | MusicInfo:
     return context_media
 
 
-def _build_contexts(matches: List[MatchedTorrent], mediainfo: MediaInfo | MusicInfo) -> List[Context]:
+def _build_contexts(matches: List[MatchedTorrent], mediainfo: MediaInfo) -> List[Context]:
     """
     将匹配结果投影为搜索上下文。
     """
@@ -317,14 +295,14 @@ def _build_contexts(matches: List[MatchedTorrent], mediainfo: MediaInfo | MusicI
     return [
         Context(
             torrent_info=match.torrent,
-            media_info=context_media if match.music_match is None or match.music_match.status == "exact" else None,
+            media_info=context_media,
             meta_info=match.meta,
             resource_source="search",
             match_source=match.source,
             candidate_recognized=False,
-            media_info_is_target=match.music_match is None or match.music_match.status == "exact",
-            match_status="exact" if match.music_match is None or match.music_match.status == "exact" else "candidate",
-            match_reason=match.music_match.reason if match.music_match else "matched",
+            media_info_is_target=True,
+            match_status="exact",
+            match_reason="matched",
         )
         for match in matches
     ]
@@ -401,7 +379,7 @@ class SearchResultOwner(_SearchOwnerBase):
             key = SearchResultOwner._resource_identity(torrent)
             record = cache.get(key)
             if record is None or record["targets"] is None:
-                meta = _torrent_meta(torrent=torrent, custom_words=custom_words, mediainfo=mediainfo)
+                meta = _torrent_meta(torrent=torrent, custom_words=custom_words)
                 source = _match_source(
                     torrent, meta, mediainfo, disambiguation, season_episodes=season_episodes,
                 ) if torrent.title else None
@@ -457,13 +435,12 @@ class SearchResultOwner(_SearchOwnerBase):
     def _parse_result(
         self,
         torrents: List[TorrentInfo],
-        mediainfo: MediaInfo | MusicInfo,
+        mediainfo: MediaInfo,
         keyword: Optional[str] = None,
         rule_groups: Optional[List[str]] = None,
         season_episodes: Optional[Dict[int, List[int]]] = None,
         custom_words: Optional[List[str]] = None,
         filter_params: Optional[Dict[str, str]] = None,
-        include_candidates: bool = False,
         diagnostics: Optional[Counter[str]] = None,
         candidate_filter: Optional[Callable[[List[Context]], List[Context]]] = None,
     ) -> List[Context]:
@@ -510,7 +487,6 @@ class SearchResultOwner(_SearchOwnerBase):
                 season_episodes=season_episodes or {},
                 custom_words=custom_words or [],
                 progress=progress,
-                include_candidates=include_candidates,
                 diagnostics=counts,
             )
             contexts = _build_contexts(matches=matches, mediainfo=mediainfo)
@@ -520,7 +496,6 @@ class SearchResultOwner(_SearchOwnerBase):
                 counts["caller_filter"] += before_filter - len(contexts)
             progress.update(value=99, text=f"正在对 {len(contexts)} 个资源进行排序，请稍候...")
             contexts = TorrentHelper.sort_torrents(contexts)
-            contexts.sort(key=lambda context: not context.media_info_is_target)
             before_deduplication = len(contexts)
             contexts = self._remove_duplicate(contexts)
             if duplicates := before_deduplication - len(contexts):

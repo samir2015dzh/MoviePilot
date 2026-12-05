@@ -45,10 +45,10 @@ Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/wo
 | Package | Responsibility and Ownership Boundary |
 | --- | --- |
 | `app/foundation/` | Generic reflection, collection/text/time utilities and pure helpers independent of MoviePilot state |
-| `app/domain/` | Pure business rules — `meta/` and `metainfo.py` (title/release recognition), `projection/` (immutable TMDB/Douban/Bangumi/AniList to `MediaInfo` mappers imported directly by host callers instead of legacy `MediaInfo` setters), media identity source policy (`media.py`), music release/disc/cover rules (`music.py`), torrent identity and episode file selection (`torrent.py`), search collection rules (`search.py`), `classification/`, `plugin.py` and `chat.py` |
+| `app/domain/` | Pure business rules — `meta/` and `metainfo.py` (title/release recognition), `projection/` (immutable TMDB/Douban/Bangumi/AniList to `MediaInfo` mappers imported directly by host callers instead of legacy `MediaInfo` setters), media identity source policy (`media.py`), torrent identity and episode file selection (`torrent.py`), search collection rules (`search.py`), `classification/`, `plugin.py` and `chat.py` |
 | `app/application/` | Typed use-case services, deeply frozen snapshots and port `Protocol` definitions (`subscription/`, `history/`, `transfer/`, `download/`, `search/`, `site/`, `plugin/`, `security/`, `server/`, `chain/`, `outbox.py`, `agent.py`, `workflow.py`, `scheduling.py`, `commands.py`, `system.py`, `network.py`, `notification.py`, `mediaserver.py`, `rss.py`, `rules.py`) |
-| `app/chain/` | Shared workflow orchestrators (`subscribe/`, `download/`, `transfer/`, `search/`, `media/` same-named packages plus focused chains and `_recognition.py`, `_messaging.py`, `_interaction.py`, `_music.py` mixins) |
-| `app/modules/` | Pluggable downloaders, media servers, metadata/lyrics sources, indexers, notifications and `filemanager` storages (shared boilerplate templates live in `app/modules/_base/`) |
+| `app/chain/` | Shared workflow orchestrators (`subscribe/`, `download/`, `transfer/`, `search/`, `media/` same-named packages plus focused chains and `_recognition.py`, `_messaging.py`, `_interaction.py` mixins) |
+| `app/modules/` | Pluggable downloaders, media servers, metadata sources, indexers, notifications and `filemanager` storages (shared boilerplate templates live in `app/modules/_base/`) |
 | `app/adapters/` | Technical I/O boundaries — `cache/backends.py` (Redis/file), `network/` (HTTP, browser, WebPush), `web/` (dynamic plugin route registry, correlation, priority, security and monitoring middleware/endpoints), `observability/` (telemetry exporters), `system/` (plugin package/dependency/health managers, resource installer, `rust.py` `moviepilot_rust` bridge, `code/`, display, timeout-guarded `fsproxy.py`) and `external/` (market transport, WeChat crypto and vendor clients) |
 | `app/db/` | `models/` (SQLAlchemy entities, `load_all_models()` explicit registration and `_identity.py` mapper normalization), `oper/` (entity data access), and `adapters/` (short-UoW repository, staging, `chain.py` settlement and Outbox implementations) |
 | `app/runtime/` | `config.py` / `settings.py`, `log.py` (dependency leaf), `cache.py`, `stop.py` (`StopState`), `tasks.py` (`TaskRegistry`), `execution.py` (`OwnedThreadPoolExecutor`), `correlation.py`, `topology.py`, `event/` bus owners, `extensions/` (`module/`, `plugin/`, `resource.py`) and `compat/` |
@@ -109,7 +109,7 @@ Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/wo
   `app/startup/initializers/scheduler.py` injects callable-only
   `SchedulerServices` and the `AgentTask` repository before lifecycle start.
 - Underscore files in `app/chain/` (`_recognition.py`, `_messaging.py`,
-  `_interaction.py`, `_music.py`) are feature mixins declaring minimal host
+  `_interaction.py`) are feature mixins declaring minimal host
   contracts via `app/chain/_contracts.py` rather than standalone chains.
 - Same-named orchestration packages (`transfer/`, `subscribe/`, `download/`,
   `search/`, `media/`) keep class identity and event wrappers on `facade.py` and
@@ -307,7 +307,7 @@ Event producer and consumer facts are collected solely by
 | `app/application/transfer/` & `db/adapters/transfer/` | Durable transfer admission (`admission.py`), step execution (`execution.py`), atomic settlement (`db/adapters/chain.py`) and lease-fenced execution ports |
 | `app/application/subscription/` & `db/adapters/subscription.py` | Frozen subscription/history DTOs, media translation (`write.py`) and short-session/caller-Session repositories |
 | `app/application/history/` & `db/adapters/history/` | Frozen download/transfer history snapshots and query/write/staging ports |
-| `app/application/search/session.py` & `chain/search/` | Page-checkpoint search session ports, `SearchChain` facade and shared media/music execution |
+| `app/application/search/session.py` & `chain/search/` | Page-checkpoint search session ports, `SearchChain` facade and shared media execution |
 | `app/application/agent.py` & `app/agent/` | Agent facade, `AgentManager`, `graph.py` resource cache, session/task/lifecycle/shell/terminal owners and `llm/` (`provider.py`, `helper.py`) |
 | `app/application/system.py` & `network.py` | System settings/update/log/Wiki use cases and SSRF-guarded network-test catalog |
 

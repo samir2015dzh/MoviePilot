@@ -9,8 +9,6 @@ from pydantic import BaseModel, Discriminator, Field, PrivateAttr, RootModel, Ta
 from app.schemas.category import ClassificationFactValue, ClassificationResult
 from app.schemas.common import JsonData
 from app.schemas.media import OptionalMediaIdentityMixin
-from app.schemas.music import MusicArtistInfo as _MusicArtistInfo
-from app.schemas.music import MusicInfo, MusicMeta
 from app.schemas.types import MediaSource
 from app.schemas.types import MediaType as _MediaType
 
@@ -25,7 +23,7 @@ class MetaInfo(OptionalMediaIdentityMixin, BaseModel):
     org_string: Optional[str] = Field(default=None, description="原字符串")
     title: Optional[str] = Field(default=None, description="原标题")
     subtitle: Optional[str] = Field(default=None, description="副标题")
-    type: Optional[str] = Field(default=None, description="类型 电影、电视剧、音乐")
+    type: Optional[str] = Field(default=None, description="类型 电影、电视剧")
     name: Optional[str] = Field(default=None, description="名称")
     cn_name: Optional[str] = Field(default=None, description="识别的中文名")
     en_name: Optional[str] = Field(default=None, description="识别的英文名")
@@ -409,7 +407,7 @@ class TorrentInfo(OptionalMediaIdentityMixin, BaseModel):
     hit_and_run: Optional[bool] = Field(default=False, description="种子是否存在下载后做种义务")
     labels: Optional[list[str]] = Field(default_factory=list, description="种子标签")
     pri_order: Optional[int] = Field(default=0, description="种子优先级")
-    category: Optional[str] = Field(default=None, description="种子分类 电影/电视剧/音乐")
+    category: Optional[str] = Field(default=None, description="种子分类 电影/电视剧")
     volume_factor: Optional[str] = Field(default=None, description="促销")
     freedate_diff: Optional[str] = Field(default=None, description="剩余免费时间")
 
@@ -448,8 +446,8 @@ class Context(BaseModel):
     """
     上下文。
     """
-    meta_info: Optional[Union[MusicMeta, MetaInfo]] = Field(default=None, description="元数据")
-    media_info: Optional[Union[MusicInfo, MediaInfo]] = Field(default=None, description="媒体信息")
+    meta_info: Optional[MetaInfo] = Field(default=None, description="元数据")
+    media_info: Optional[MediaInfo] = Field(default=None, description="媒体信息")
     torrent_info: Optional[TorrentInfo] = Field(default=None, description="种子信息")
     resource_source: Optional[str] = Field(default="unknown", description="候选资源来源：rss、spider、search、unknown")
     match_source: Optional[str] = Field(default="unknown", description="候选匹配来源：MediaSource 枚举值、title、unknown")
@@ -460,7 +458,6 @@ class Context(BaseModel):
     confirmed_full_coverage: Optional[bool] = Field(default=False, description="下载层确认候选资源覆盖完整目标范围，供订阅事实写入判断整包资源")
     subscription_download: Optional[Dict[str, JsonData]] = Field(default=None, description="本次订阅提交类型、全集洗版模式及新增和升级集数；旧记录或非订阅下载为空")
     origin_media: Optional[Dict[str, JsonData]] = Field(default=None, description="主身份转换为 TMDB 前保留的原媒体来源与原生标识；未转换时为空")
-    music_track_keys: Optional[List[str]] = Field(default=None, description="下载层从种子文件清单提取的稳定音轨键，供专辑订阅跨轮次累计下载进度")
 
 
 class MediaPerson(BaseModel):
@@ -494,51 +491,26 @@ class MediaPerson(BaseModel):
     relation: Optional[str] = Field(default=None, description="人物或艺人与当前条目的关系")
 
 
-def _media_result_kind(value: Any) -> str:
-    """
-    按稳定字段区分音乐、人物与影视/合集结果。
-    """
-    if isinstance(value, BaseModel):
-        value = value.model_dump()
-    if isinstance(value, dict):
-        if value.get("type") == "音乐" or "music_type" in value:
-            return "music"
-        if "source" in value and "media_source" not in value:
-            return "person"
-    return "media"
-
-
 def _media_search_result_kind(value: Any) -> str:
     """
-    按搜索结果的稳定字段区分音乐艺术家、音乐、影视人物与媒体。
+    按搜索结果的稳定字段区分影视人物与媒体。
     """
     if isinstance(value, BaseModel):
         value = value.model_dump()
     if isinstance(value, dict):
-        # 旧音乐搜索仍可能以 MusicInfo(title) 表示艺术家；canonical MusicArtistInfo
-        # 带有 name 字段，只有这种结果进入人物/艺术家响应分支。
-        if value.get("music_type") == "artist" and "name" in value:
-            return "music_artist"
-        if value.get("type") == "音乐" or "music_type" in value:
-            return "music"
         if "source" in value and "media_source" not in value:
             return "person"
     return "media"
 
 
-MediaDetailResult = Annotated[
-    Union[
-        Annotated[MusicInfo, Tag("music")],
-        Annotated[MediaInfo, Tag("media")],
-    ],
-    Discriminator(_media_result_kind),
-]
+MediaDetailResult = MediaInfo
+"""
+媒体详情接口的响应模型。
+"""
 
 
 MediaSearchResult = Annotated[
     Union[
-        Annotated[_MusicArtistInfo, Tag("music_artist")],
-        Annotated[MusicInfo, Tag("music")],
         Annotated[MediaPerson, Tag("person")],
         Annotated[MediaInfo, Tag("media")],
     ],
@@ -548,5 +520,5 @@ MediaSearchResult = Annotated[
 
 class MediaSearchResults(RootModel[List[MediaSearchResult]]):
     """
-    媒体、音乐、合集、影视人物与音乐艺术家的统一搜索结果列表。
+    媒体、合集与影视人物的统一搜索结果列表。
     """

@@ -12,7 +12,6 @@ from pathlib import Path
 
 from app.chain.base import ChainBase
 from app.chain.media import MediaChain
-from app.chain.media.cache import AlbumDirectoryCache
 from app.foundation.singleton import Singleton
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -36,7 +35,6 @@ def test_media_package_exposes_only_stable_chain_facade() -> None:
     assert module.MediaChain is MediaChain
     assert not {
         "MediaCatalogOwner",
-        "MediaMusicOwner",
         "MediaProjectionOwner",
         "MediaRecognitionOwner",
         "MediaSearchOwner",
@@ -81,15 +79,6 @@ def test_media_chain_preserves_class_identity_mro_and_pickle_contract() -> None:
     assert vars(restored) == {}
 
 
-def test_media_chain_preserves_shared_facade_state_contract() -> None:
-    """
-    跨 owner 共享状态必须仍由唯一稳定门面集中持有。
-    """
-    assert isinstance(MediaChain._album_dir_cache, AlbumDirectoryCache)
-    assert MediaChain._album_dir_cache_max == 128
-    assert MediaChain._album_match_min_files == 2
-
-
 def test_media_chain_preserves_official_plugin_method_contracts() -> None:
     """
     锁定官方插件真实调用的同步、异步方法参数合同。
@@ -103,14 +92,11 @@ def test_media_chain_preserves_official_plugin_method_contracts() -> None:
         ("episode_group", None),
         ("cache", True),
         ("share_meta", None),
-        ("music_type", None),
     )
     assert _parameter_contract(MediaChain.search) == (
         ("self", inspect.Parameter.empty),
         ("title", inspect.Parameter.empty),
         ("media_source", None),
-        ("mtype", None),
-        ("limit", 20),
     )
     assert _parameter_contract(MediaChain.async_search) == _parameter_contract(MediaChain.search)
     assert inspect.iscoroutinefunction(MediaChain.async_search)
@@ -136,10 +122,7 @@ def test_media_chain_uses_named_owner_package_without_legacy_source() -> None:
     assert not (PROJECT_ROOT / "app" / "chain" / "media.py").exists()
     assert {path.name for path in MEDIA_PACKAGE.glob("*.py")} == {
         "__init__.py",
-        "album.py",
         "auxiliary.py",
-        "cache.py",
-        "catalog.py",
         "contract.py",
         "facade.py",
         "path.py",

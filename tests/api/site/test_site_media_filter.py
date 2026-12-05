@@ -16,13 +16,11 @@ from app.schemas.types import MediaType
 @pytest.mark.parametrize(
     ("indexer", "media_type", "expected"),
     [
-        ({"media_type": "music"}, MediaType.MUSIC, True),
-        ({"media_type": "music"}, MediaType.MOVIE, False),
-        ({"category": {"music": [{"id": "3"}]}}, MediaType.MUSIC, True),
-        ({"category": {"music": [{"id": "3"}]}}, MediaType.TV, False),
+        ({"media_type": "tv"}, MediaType.TV, True),
+        ({"media_type": "tv"}, MediaType.MOVIE, False),
+        ({"category": {"movie": [{"id": "1"}]}}, MediaType.TV, False),
         ({"category": {"movie": [{"id": "1"}]}}, MediaType.MOVIE, True),
         ({"category": {}}, MediaType.MOVIE, True),
-        ({"category": {}}, MediaType.MUSIC, False),
     ],
 )
 def test_indexer_supports_requested_media_type(indexer, media_type, expected):
@@ -35,9 +33,8 @@ def test_indexer_supports_requested_media_type(indexer, media_type, expected):
 @pytest.mark.parametrize(
     ("media_type", "expected_ids"),
     [
-        ("music", [2, 3]),
         ("movie", [1, 3, 4]),
-        ("tv", [4]),
+        ("tv", [2, 3, 4]),
     ],
 )
 def test_read_sites_by_media_type_filters_configured_active_sites(monkeypatch, media_type, expected_ids):
@@ -46,17 +43,17 @@ def test_read_sites_by_media_type_filters_configured_active_sites(monkeypatch, m
     """
     sites = [
         SimpleNamespace(id=1, domain="movie.example", is_active=True),
-        SimpleNamespace(id=2, domain="music.example", is_active=True),
+        SimpleNamespace(id=2, domain="tv.example", is_active=True),
         SimpleNamespace(id=3, domain="mixed.example", is_active=True),
         SimpleNamespace(id=4, domain="generic.example", is_active=True),
         SimpleNamespace(id=5, domain="inactive.example", is_active=False),
     ]
     indexers = [
         {"id": 1, "category": {"movie": [{"id": "1"}]}},
-        {"id": 2, "media_type": "music"},
-        {"id": 3, "category": {"movie": [{"id": "1"}], "music": [{"id": "3"}]}},
+        {"id": 2, "media_type": "tv"},
+        {"id": 3, "category": {"movie": [{"id": "1"}], "tv": [{"id": "3"}]}},
         {"id": 4, "category": {}},
-        {"id": 5, "media_type": "music"},
+        {"id": 5, "media_type": "tv"},
     ]
 
     async def list_sites_from_query(**filters):
@@ -90,7 +87,7 @@ def test_read_sites_by_media_type_filters_configured_active_sites(monkeypatch, m
     assert [site.id for site in result] == expected_ids
     list_sites.assert_awaited_once_with(
         is_active=True,
-        site_ids=expected_ids if media_type != "music" else [2, 3, 5],
+        site_ids=expected_ids if media_type != "tv" else [2, 3, 4, 5],
         domains=[],
         page=None,
         count=None,

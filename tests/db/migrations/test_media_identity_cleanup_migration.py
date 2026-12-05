@@ -22,11 +22,6 @@ PREFIXED_IDENTITIES = (
     ("anilist", "anilist"),
     ("imdb", "imdb"),
     ("tvdb", "tvdb"),
-    ("musicbrainz", "musicbrainz"),
-    ("theaudiodb", "theaudiodb"),
-    ("audio_db", "theaudiodb"),
-    ("doubanmusic", "doubanmusic"),
-    ("douban_music", "doubanmusic"),
     ("bilibili", "bilibili"),
     ("mangguodiscover", "mangguodiscover"),
     ("mango_tv", "mangguodiscover"),
@@ -176,8 +171,8 @@ def test_cleanup_migration_keeps_one_complete_identity_and_drops_legacy_columns(
             },
             {
                 "id": 6,
-                "media_source": " MusicBrainz ",
-                "media_id": " release-group-1 ",
+                "media_source": " Bangumi ",
+                "media_id": " 12345 ",
                 "tmdbid": None,
                 "doubanid": None,
                 "mediaid": None,
@@ -250,7 +245,7 @@ def test_cleanup_migration_keeps_one_complete_identity_and_drops_legacy_columns(
             "douban", "1295644",
         )
         assert (subscribe_rows[5]["media_source"], subscribe_rows[5]["media_id"]) == (
-            "musicbrainz", "release-group-1",
+            "bangumi", "12345",
         )
         assert (subscribe_rows[6]["media_source"], subscribe_rows[6]["media_id"]) == (
             "acme.video", "custom-7",
@@ -351,8 +346,8 @@ def test_cleanup_migration_rejects_invalid_database_identity_pairs(monkeypatch) 
             {"name": "empty", "media_source": None, "media_id": None},
             {
                 "name": "valid",
-                "media_source": "musicbrainz",
-                "media_id": "release-group-1",
+                "media_source": "bangumi",
+                "media_id": "12345",
             },
         ])
 

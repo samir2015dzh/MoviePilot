@@ -9,26 +9,14 @@ import copy
 import threading
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Any, ClassVar, Generator, Optional, Protocol, TypeVar, cast
+from typing import Any, ClassVar, Generator, Optional, Protocol, cast
 
 from app.application.configuration import get_configured_system_config
-from app.application.music.observation import music_recognition_needs_confirmation
 from app.chain._contracts import ChainRuntimeMixinHost
 from app.domain.context import (
     MediaInfo,
-    MusicAlbumInfo,
-    MusicArtistInfo,
-    MusicInfo,
 )
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
-from app.domain.music import (
-    music_album_matches,
-    music_artist_matches,
-    music_title_matches,
-    music_version_matches,
-    music_year_matches,
-)
 from app.runtime.cache import async_fresh, fresh
 from app.runtime.events import Event
 from app.runtime.execution import run_in_threadpool
@@ -36,14 +24,6 @@ from app.runtime.log import logger
 from app.schemas.category import ClassificationSelection
 from app.schemas.media import normalize_media_source, resolve_media_identity
 from app.schemas.types import ChainEventType, MediaSource, MediaType, SystemConfigKey
-
-_ClassificationSubjectT = TypeVar(
-    "_ClassificationSubjectT",
-    MediaInfo,
-    MusicInfo,
-    MusicAlbumInfo,
-    MusicArtistInfo,
-)
 
 
 class RecognitionSharePort(Protocol):
@@ -54,7 +34,7 @@ class RecognitionSharePort(Protocol):
     def report_recognize_share(
             self,
             meta: Optional[MetaBase],
-            mediainfo: Optional[MediaInfo | MusicInfo],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> bool:
         """
@@ -70,7 +50,7 @@ class RecognitionSharePort(Protocol):
     async def async_report_recognize_share(
             self,
             meta: Optional[MetaBase],
-            mediainfo: Optional[MediaInfo | MusicInfo],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> bool:
         """
@@ -88,7 +68,6 @@ class RecognitionSharePort(Protocol):
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
         """
         同步查询共享识别结果。
@@ -96,7 +75,6 @@ class RecognitionSharePort(Protocol):
         :param meta: 用于构造查询线索的本地元数据，None 表示未提供
         :param mtype: 限定的媒体类型，None 时由元数据推断
         :param keyword_meta: 未被本地修正覆盖的原始标题线索，None 时使用 meta
-        :param music_type: 限定音乐实体类型，None 时按元数据或服务默认规则选择
         :return: 共享服务返回的媒体身份字典，查询无有效结果时为 None
         """
         ...
@@ -106,7 +84,6 @@ class RecognitionSharePort(Protocol):
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
         """
         异步查询共享识别结果。
@@ -114,7 +91,6 @@ class RecognitionSharePort(Protocol):
         :param meta: 用于构造查询线索的本地元数据，None 表示未提供
         :param mtype: 限定的媒体类型，None 时由元数据推断
         :param keyword_meta: 未被本地修正覆盖的原始标题线索，None 时使用 meta
-        :param music_type: 限定音乐实体类型，None 时按元数据或服务默认规则选择
         :return: 共享服务返回的媒体身份字典，查询无有效结果时为 None
         """
         ...
@@ -199,7 +175,6 @@ class _RecognitionPlan:
     :param episode_group: 电视剧剧集组标识，None 表示未指定
     :param cache: 是否允许复用识别缓存
     :param share_meta: 保留原始查询线索的共享识别元数据，None 时未单独提供
-    :param music_type: 音乐实体类型，None 时沿用模块默认规则
     :param identity_valid: 显式媒体身份是否完整有效，无效时拒绝继续识别
     """
 
@@ -210,14 +185,13 @@ class _RecognitionPlan:
     episode_group: Optional[str]
     cache: bool
     share_meta: Optional[MetaBase]
-    music_type: Optional[str]
     identity_valid: bool
 
     def module_kwargs(self) -> dict[str, Any]:
         """
         生成原生模块识别所需的稳定参数。
         """
-        kwargs: dict[str, Any] = {
+        return {
             "meta": self.meta,
             "mtype": self.mtype,
             "media_source": self.media_source,
@@ -225,22 +199,16 @@ class _RecognitionPlan:
             "episode_group": self.episode_group,
             "cache": self.cache,
         }
-        if self.music_type is not None:
-            kwargs["music_type"] = self.music_type
-        return kwargs
 
     def share_query_kwargs(self) -> dict[str, Any]:
         """
         生成共享识别查询参数，保持原始关键字与规范媒体类型。
         """
-        kwargs: dict[str, Any] = {
+        return {
             "meta": self.meta,
             "mtype": self.mtype,
             "keyword_meta": self.share_meta,
         }
-        if self.music_type is not None:
-            kwargs["music_type"] = self.music_type
-        return kwargs
 
     def shared_module_kwargs(
             self,
@@ -249,7 +217,7 @@ class _RecognitionPlan:
         """
         把共享识别身份投影为第二次原生模块识别参数。
         """
-        kwargs: dict[str, Any] = {
+        return {
             "meta": self.meta,
             "mtype": shared_params.get("mtype") or self.mtype,
             "media_source": shared_params.get("media_source"),
@@ -257,10 +225,6 @@ class _RecognitionPlan:
             "episode_group": self.episode_group,
             "cache": self.cache,
         }
-        shared_music_type = shared_params.get("music_type") or self.music_type
-        if shared_music_type is not None:
-            kwargs["music_type"] = shared_music_type
-        return kwargs
 
 
 @dataclass(frozen=True, slots=True)
@@ -273,15 +237,15 @@ class _RecognitionOutcome:
     :param has_identity: 当前候选是否具备规范化来源和媒体标识
     """
 
-    candidate: Optional[MediaInfo | MusicInfo]
-    fallback: Optional[MediaInfo | MusicInfo]
+    candidate: Optional[MediaInfo]
+    fallback: Optional[MediaInfo]
     has_identity: bool
 
     @classmethod
     def decide(
             cls,
-            candidate: Optional[MediaInfo | MusicInfo],
-            fallback: Optional[MediaInfo | MusicInfo] = None,
+            candidate: Optional[MediaInfo],
+            fallback: Optional[MediaInfo] = None,
     ) -> "_RecognitionOutcome":
         """
         按规范媒体身份决定终态，并稳定保留最早的有效回退结果。
@@ -295,7 +259,7 @@ class _RecognitionOutcome:
         )
 
     @property
-    def result(self) -> Optional[MediaInfo | MusicInfo]:
+    def result(self) -> Optional[MediaInfo]:
         """
         返回已识别终态，未命中远端身份时返回保留的回退结果。
         """
@@ -311,44 +275,6 @@ class _RecognitionOutcome:
             and self.candidate
             and not getattr(self.candidate, "recognize_cache_hit", False)
         )
-
-
-def _shared_music_candidate_matches(
-        plan: _RecognitionPlan,
-        candidate: Optional[MediaInfo | MusicInfo],
-) -> bool:
-    """
-    共享音乐身份必须与本地文本证据一致，避免同名曲目跨艺人污染。
-
-    共享服务只提供远端身份，第二次原生查询能够证明这个身份存在，却不能
-    证明它属于当前文件。影视共享命中仍保持原有行为；音乐录音则至少核验
-    文件标签或目录上下文提供的艺人、曲名和录音版本。
-    """
-    if not isinstance(plan.meta, MetaMusic) or not isinstance(candidate, MusicInfo):
-        return True
-    if plan.meta.artists and not music_artist_matches(candidate, plan.meta.artists):
-        return False
-    if plan.meta.title and not music_title_matches(candidate, plan.meta.title):
-        return False
-    if plan.meta.album and candidate.album and not music_album_matches(candidate, plan.meta.album):
-        return False
-    return music_version_matches(candidate, plan.meta) and music_year_matches(candidate, plan.meta)
-
-
-def _validate_shared_music_candidate(
-        plan: _RecognitionPlan,
-        candidate: Optional[MediaInfo | MusicInfo],
-) -> Optional[MediaInfo | MusicInfo]:
-    """
-    校验共享音乐候选；冲突时记录原因并回退到本地识别结果。
-    """
-    if _shared_music_candidate_matches(plan, candidate):
-        return candidate
-    logger.warning(
-        "共享音乐识别候选与本地艺人、曲名或版本证据冲突，已忽略："
-        f"{getattr(candidate, 'artist', None)} - {getattr(candidate, 'title', None)}"
-    )
-    return None
 
 
 class _RecognitionAction(Enum):
@@ -388,20 +314,16 @@ class _RecognitionStep:
 @dataclass(frozen=True, slots=True)
 class _PluginRecognitionPlan:
     """
-    冻结插件补充识别的事件类型、载荷与结果解析上下文。
+    冻结插件补充识别的载荷与结果解析上下文。
 
     :param payload: 交给插件辅助识别事件的媒体上下文
     :param fallback: 插件未产生有效身份时保留的原始候选，允许为 None
-    :param is_music: 是否按音乐事件和结果协议解析
     :param mtype: 原始请求限定的媒体类型，None 表示未限定
-    :param music_type: 音乐实体类型，None 表示未指定
     """
 
     payload: dict[str, Any]
-    fallback: Optional[MediaInfo | MusicInfo]
-    is_music: bool
+    fallback: Optional[MediaInfo]
     mtype: Optional[MediaType]
-    music_type: Optional[str]
 
 
 class _RecognitionFinalizationOwner:
@@ -411,14 +333,13 @@ class _RecognitionFinalizationOwner:
 
     def _finalize_recognition_result(
         self,
-        mediainfo: Optional[_ClassificationSubjectT],
+        mediainfo: Optional[MediaInfo],
         *,
         effective_override: ClassificationSelection | None = None,
         refresh: bool = False,
-        allow_enrichment: bool = True,
-    ) -> Optional[_ClassificationSubjectT]:
+    ) -> Optional[MediaInfo]:
         """
-        统一复制并分类结果，离线整理可禁止外部补充而不绕过用户分类规则。
+        统一复制并分类完整识别结果。
         """
         if mediainfo is None:
             return None
@@ -426,25 +347,23 @@ class _RecognitionFinalizationOwner:
         if service is None:
             return mediainfo
         return cast(
-            _ClassificationSubjectT,
+            MediaInfo,
             service.finalize(
                 mediainfo,
                 effective_override=effective_override,
                 refresh=refresh,
-                **({"allow_enrichment": False} if not allow_enrichment else {}),
             ),
         )
 
     async def _async_finalize_recognition_result(
         self,
-        mediainfo: Optional[_ClassificationSubjectT],
+        mediainfo: Optional[MediaInfo],
         *,
         effective_override: ClassificationSelection | None = None,
         refresh: bool = False,
-        allow_enrichment: bool = True,
-    ) -> Optional[_ClassificationSubjectT]:
+    ) -> Optional[MediaInfo]:
         """
-        异步复制并分类结果，保留调用方禁止外部补充的离线约束。
+        异步复制并分类完整识别结果。
         """
         if mediainfo is None:
             return None
@@ -452,12 +371,11 @@ class _RecognitionFinalizationOwner:
         if service is None:
             return mediainfo
         return cast(
-            _ClassificationSubjectT,
+            MediaInfo,
             await service.async_finalize(
                 mediainfo,
                 effective_override=effective_override,
                 refresh=refresh,
-                **({"allow_enrichment": False} if not allow_enrichment else {}),
             ),
         )
 
@@ -487,7 +405,6 @@ class _RecognitionPlanningMixin:
             episode_group: Optional[str],
             cache: bool,
             share_meta: Optional[MetaBase],
-            music_type: Optional[str],
     ) -> _RecognitionPlan:
         """
         规范请求级来源和显式身份，并生成同步、异步共用的识别计划。
@@ -514,7 +431,7 @@ class _RecognitionPlanningMixin:
                 not planned_type
                 and not (planned_source and resolved_id)
                 and meta
-                and meta.type in (MediaType.TV, MediaType.MOVIE, MediaType.MUSIC)
+                and meta.type in (MediaType.TV, MediaType.MOVIE)
         ):
             planned_type = meta.type
         return _RecognitionPlan(
@@ -525,7 +442,6 @@ class _RecognitionPlanningMixin:
             episode_group=planned_episode_group,
             cache=cache,
             share_meta=share_meta or meta,
-            music_type=music_type,
             identity_valid=identity_valid,
         )
 
@@ -583,7 +499,7 @@ class RecognitionMixin:
     def _update_local_recognize_cache(
             self,
             meta: Optional[MetaBase],
-            mediainfo: Optional[MediaInfo | MusicInfo],
+            mediainfo: Optional[MediaInfo],
     ) -> None:
         """
         共享识别成功后回填本地识别缓存，避免名称负缓存导致后续重复回查共享。
@@ -599,7 +515,7 @@ class RecognitionMixin:
     async def _async_update_local_recognize_cache(
             self,
             meta: Optional[MetaBase],
-            mediainfo: Optional[MediaInfo | MusicInfo],
+            mediainfo: Optional[MediaInfo],
     ) -> None:
         """
         异步回填本地识别缓存。
@@ -659,7 +575,7 @@ class RecognitionMixin:
             plan: _RecognitionPlan,
             use_share: bool,
     ) -> Generator[
-        _RecognitionStep, Any, Optional[MediaInfo | MusicInfo]
+        _RecognitionStep, Any, Optional[MediaInfo]
     ]:
         """
         生成双 ABI 共用的识别状态机，仅把实际 I/O 留给入口外壳。
@@ -677,12 +593,9 @@ class RecognitionMixin:
                 "media_source": plan.media_source,
                 "media_id": plan.media_id,
                 "mediainfo": mediainfo,
-                "music_type": plan.music_type,
             },
         )
         outcome = _RecognitionOutcome.decide(mediainfo)
-        if music_recognition_needs_confirmation(outcome.result):
-            return outcome.result
         if outcome.has_identity:
             if cls._can_report_media_recognize_share(plan) and outcome.should_report:
                 yield _RecognitionStep(
@@ -707,7 +620,6 @@ class RecognitionMixin:
                     kwargs=plan.shared_module_kwargs(shared_params),
                     cache=plan.cache,
                 )
-                mediainfo = _validate_shared_music_candidate(plan, mediainfo)
                 outcome = _RecognitionOutcome.decide(mediainfo, outcome.fallback)
                 if outcome.has_identity:
                     yield _RecognitionStep(
@@ -808,7 +720,6 @@ class RecognitionMixin:
             episode_group: Optional[str] = None,
             cache: bool = True,
             share_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[MediaInfo]:
         """
         识别媒体信息，不含Fanart图片
@@ -820,7 +731,6 @@ class RecognitionMixin:
         :param media_id: 数据源原生ID，必须与media_source成对提供
         :param episode_group: 剧集组
         :param cache:    是否使用缓存
-        :param music_type: 音乐实体类型，显式音乐 ID 必须据此区分单曲与专辑
         :return: 识别的媒体信息，包括剧集信息
         """
         plan = self._build_recognition_plan(
@@ -831,7 +741,6 @@ class RecognitionMixin:
             episode_group=episode_group,
             cache=cache,
             share_meta=share_meta,
-            music_type=music_type,
         )
         if not plan.identity_valid:
             logger.warning("媒体识别需要同时提供有效的 media_source 和 media_id")
@@ -847,7 +756,6 @@ class RecognitionMixin:
             episode_group: Optional[str] = None,
             cache: bool = True,
             share_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[MediaInfo]:
         """
         识别媒体信息，不含Fanart图片（异步版本）
@@ -859,7 +767,6 @@ class RecognitionMixin:
         :param media_id: 数据源原生ID，必须与media_source成对提供
         :param episode_group: 剧集组
         :param cache:    是否使用缓存
-        :param music_type: 音乐实体类型，显式音乐 ID 必须据此区分单曲与专辑
         :return: 识别的媒体信息，包括剧集信息
         """
         plan = self._build_recognition_plan(
@@ -870,7 +777,6 @@ class RecognitionMixin:
             episode_group=episode_group,
             cache=cache,
             share_meta=share_meta,
-            music_type=music_type,
         )
         if not plan.identity_valid:
             logger.warning("媒体识别需要同时提供有效的 media_source 和 media_id")
@@ -883,24 +789,10 @@ class RecognitionMixin:
             mtype: Optional[MediaType],
             media_source: Optional[MediaSource | str],
             media_id: Optional[str],
-            is_music: bool,
-            music_type: Optional[str] = None,
     ) -> dict[str, Any]:
         """
-        构造媒体识别链式事件的已知要素载荷，供插件匹配媒体信息；影视与音乐统一协议，
-        仅要素字段随媒体类型不同
+        构造媒体识别链式事件的已知要素载荷，供插件匹配媒体信息
         """
-        if is_music:
-            return {
-                "title": getattr(meta, "title", None),
-                "artists": list(getattr(meta, "artists", None) or []),
-                "album": getattr(meta, "album", None),
-                "year": getattr(meta, "year", None),
-                "isrc": getattr(meta, "isrc", None),
-                "media_source": media_source,
-                "media_id": media_id,
-                "music_type": music_type,
-            }
         return {
             "title": getattr(meta, "title", None) or getattr(meta, "name", None),
             "year": getattr(meta, "year", None),
@@ -914,13 +806,10 @@ class RecognitionMixin:
     def _media_info_from_plugin(
             cls,
             event_data: object,
-            is_music: bool,
             mtype: Optional[MediaType] = None,
-            music_type: Optional[str] = None,
-    ) -> Optional[MediaInfo | MusicInfo]:
+    ) -> Optional[MediaInfo]:
         """
-        解析插件返回的媒体信息，缺少数据源或身份字段的结果不采信；
-        音乐构造 MusicInfo，影视构造 MediaInfo
+        解析插件返回的媒体信息，缺少数据源或身份字段的结果不采信
         """
         if not isinstance(event_data, dict):
             return None
@@ -931,21 +820,7 @@ class RecognitionMixin:
             logger.warn("插件返回的媒体信息缺少数据源，忽略 ...")
             return None
         try:
-            if is_music:
-                if not plugin_info.get("media_id"):
-                    logger.warn("插件返回的音乐媒体信息缺少媒体ID，忽略 ...")
-                    return None
-                music_info = MusicInfo.from_dict(plugin_info)
-                if not music_info.media_source or not music_info.media_id:
-                    return None
-                if music_type and music_info.music_type != music_type:
-                    logger.warn(
-                        f"插件返回的音乐实体类型为 {music_info.music_type}，"
-                        f"与请求的 {music_type} 不一致，忽略 ..."
-                    )
-                    return None
-                return music_info
-            # 影视：插件未提供类型时使用请求推断的类型
+            # 插件未提供类型时使用请求推断的类型
             if not plugin_info.get("type") and mtype:
                 plugin_info = {**plugin_info, "type": mtype}
             media_info = MediaInfo()
@@ -953,7 +828,7 @@ class RecognitionMixin:
         except Exception as err:
             logger.warn(f"插件返回的媒体信息格式错误：{err}")
             return None
-        # 影视与音乐统一要求远端身份，无身份的结果不采信，避免未验证结果进入识别管线
+        # 要求远端身份，无身份的结果不采信，避免未验证结果进入识别管线
         if not media_info.media_source or not cls._media_info_has_identity(media_info):
             logger.warn("插件返回的媒体信息缺少远端身份，忽略 ...")
             return None
@@ -961,7 +836,7 @@ class RecognitionMixin:
 
     @staticmethod
     def _media_info_has_identity(
-            mediainfo: Optional[MediaInfo | MusicInfo],
+            mediainfo: Optional[MediaInfo],
     ) -> bool:
         """
         判断媒体信息是否具备完整的规范媒体身份。
@@ -974,34 +849,26 @@ class RecognitionMixin:
             mtype: Optional[MediaType],
             media_source: Optional[MediaSource | str],
             media_id: Optional[str],
-            mediainfo: Optional[MediaInfo | MusicInfo],
-            music_type: Optional[str],
+            mediainfo: Optional[MediaInfo],
     ) -> Optional[_PluginRecognitionPlan]:
         """
         为缺少规范身份的候选结果生成插件补充识别计划。
         """
-        if _RecognitionOutcome.decide(mediainfo).has_identity or music_recognition_needs_confirmation(mediainfo):
+        if _RecognitionOutcome.decide(mediainfo).has_identity:
             return None
-        is_music = (
-            isinstance(meta, MetaMusic)
-            or mtype == MediaType.MUSIC
-            or isinstance(mediainfo, MusicInfo)
-        )
         return _PluginRecognitionPlan(
             payload=self._media_recognize_plugin_payload(
-                meta, mtype, media_source, media_id, is_music, music_type
+                meta, mtype, media_source, media_id
             ),
             fallback=mediainfo,
-            is_music=is_music,
             mtype=mtype,
-            music_type=music_type,
         )
 
     def _apply_plugin_recognition_result(
             self,
             plan: _PluginRecognitionPlan,
             result: Optional[Event],
-    ) -> Optional[MediaInfo | MusicInfo]:
+    ) -> Optional[MediaInfo]:
         """
         解析插件事件结果；无响应或非法身份时稳定保留原候选。
         """
@@ -1009,9 +876,7 @@ class RecognitionMixin:
             return plan.fallback
         plugin_info = self._media_info_from_plugin(
             result.event_data or {},
-            plan.is_music,
             plan.mtype,
-            plan.music_type,
         )
         if not plugin_info:
             return plan.fallback
@@ -1026,11 +891,10 @@ class RecognitionMixin:
             mtype: Optional[MediaType],
             media_source: Optional[MediaSource | str],
             media_id: Optional[str],
-            mediainfo: Optional[MediaInfo | MusicInfo],
-            music_type: Optional[str] = None,
-    ) -> Optional[MediaInfo | MusicInfo]:
+            mediainfo: Optional[MediaInfo],
+    ) -> Optional[MediaInfo]:
         """
-        媒体识别插件补充（影视与音乐统一）：原生模块未给出带远端身份的结果时，
+        媒体识别插件补充：原生模块未给出带远端身份的结果时，
         广播媒体识别链式事件，允许插件（如第三方媒体源）按已知要素匹配并返回标准信息
         """
         plan = self._build_plugin_recognition_plan(
@@ -1039,19 +903,13 @@ class RecognitionMixin:
             media_source=media_source,
             media_id=media_id,
             mediainfo=mediainfo,
-            music_type=music_type,
         )
         if plan is None:
             return mediainfo
-        event_type = (
-            ChainEventType.MusicMediaRecognize
-            if plan.is_music
-            else ChainEventType.MediaRecognize
-        )
-        if not self.eventmanager.check(event_type):
+        if not self.eventmanager.check(ChainEventType.MediaRecognize):
             return mediainfo
         result: Event = self.eventmanager.send_event(
-            event_type,
+            ChainEventType.MediaRecognize,
             plan.payload,
         )
         return self._apply_plugin_recognition_result(plan, result)
@@ -1061,11 +919,10 @@ class RecognitionMixin:
             mtype: Optional[MediaType],
             media_source: Optional[MediaSource | str],
             media_id: Optional[str],
-            mediainfo: Optional[MediaInfo | MusicInfo],
-            music_type: Optional[str] = None,
-    ) -> Optional[MediaInfo | MusicInfo]:
+            mediainfo: Optional[MediaInfo],
+    ) -> Optional[MediaInfo]:
         """
-        媒体识别插件补充的异步版本，影视与音乐统一流程
+        媒体识别插件补充的异步版本
         """
         plan = self._build_plugin_recognition_plan(
             meta=meta,
@@ -1073,19 +930,13 @@ class RecognitionMixin:
             media_source=media_source,
             media_id=media_id,
             mediainfo=mediainfo,
-            music_type=music_type,
         )
         if plan is None:
             return mediainfo
-        event_type = (
-            ChainEventType.MusicMediaRecognize
-            if plan.is_music
-            else ChainEventType.MediaRecognize
-        )
-        if not self.eventmanager.check(event_type):
+        if not self.eventmanager.check(ChainEventType.MediaRecognize):
             return mediainfo
         result: Event = await self.eventmanager.async_send_event(
-            event_type,
+            ChainEventType.MediaRecognize,
             plan.payload,
         )
         return self._apply_plugin_recognition_result(plan, result)

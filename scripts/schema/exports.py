@@ -30,7 +30,6 @@ SCHEMA_MODULES = (
     "mediaserver",
     "message",
     "mfa",
-    "music",
     "monitoring",
     "notification",
     "plugin",

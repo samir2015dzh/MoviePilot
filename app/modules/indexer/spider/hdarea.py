@@ -150,7 +150,7 @@ class HDAreaSpider:
         category = indexer.get("category") or {}
         self._categories = {
             media_type: [str(item["id"]) for item in category.get(key) or []]
-            for media_type, key in ((MediaType.MOVIE, "movie"), (MediaType.TV, "tv"), (MediaType.MUSIC, "music"))
+            for media_type, key in ((MediaType.MOVIE, "movie"), (MediaType.TV, "tv"))
         }
         self._rate_site = {key: indexer.get(key) for key in
                            ("id", "domain", "limit_seconds", "limit_interval", "limit_count")}
@@ -190,7 +190,7 @@ class HDAreaSpider:
         if keyword:
             params["imdb" if re.fullmatch(r"tt\d+", keyword) else "keyword"] = keyword
         categories = cat
-        if not categories and mtype in (MediaType.MOVIE, MediaType.TV, MediaType.MUSIC):
+        if not categories and mtype in (MediaType.MOVIE, MediaType.TV):
             categories = ",".join(self._categories.get(mtype) or [])
         if categories:
             params["cat"] = categories

@@ -13,12 +13,11 @@ from app.chain.search.result import _torrent_meta
 from app.chain.search.subtitle import SearchSubtitleOwner
 from app.chain.subscribe.match import _should_reparse_torrent_meta
 from app.domain import metainfo as metainfo_module
-from app.domain.context import MediaInfo, SubtitleInfo, TorrentInfo
+from app.domain.context import SubtitleInfo, TorrentInfo
 from app.domain.meta import words as words_module
 from app.domain.meta.metabase import MetaBase
 from app.domain.meta.words import WordsMatcher, resolve_custom_words
 from app.runtime.config import settings
-from app.schemas.types import MediaType
 
 TITLE = "LINK CLICK S03 2021 2160p WEB-DL H.265 AAC-HHWEB"
 SUBTITLE = "时光代理人 / Link Click III 第三季 | 第06集"
@@ -92,7 +91,6 @@ def test_custom_words_fallback_matches_across_parsers(
         meta = _torrent_meta(
             TorrentInfo(title=TITLE, description=SUBTITLE),
             custom_words=custom_words,
-            mediainfo=MediaInfo(type=MediaType.TV),
         )
     elif entry == "subtitle":
         meta = SearchSubtitleOwner._build_subtitle_meta(

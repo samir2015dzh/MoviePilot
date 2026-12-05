@@ -1,7 +1,7 @@
 """
 订阅表与订阅历史表的查询行为。
 
-订阅身份由「来源 + 原生 ID + 季 + 剧集组 + 音乐实体」五项共同确定，任意一项在查询里
+订阅身份由「来源 + 原生 ID + 季 + 剧集组」四项共同确定，任意一项在查询里
 丢失都会造成误判：判为已存在则新订阅被拒绝，判为不存在则同一部剧被重复订阅。
 这些都不会抛异常，只能靠对真实数据的断言暴露。
 """
@@ -31,14 +31,14 @@ def _track(db):
 
 def _sub(name: str, media_id: str = "9001", season: int = 1, episode_group: str = None,
          state: str = "N", username: str = "alice", mtype: str = None,
-         music_type: str = None, date: str = "2026-08-13 10:00:00") -> Subscribe:
+         date: str = "2026-08-13 10:00:00") -> Subscribe:
     """
     构造一条订阅记录。
     """
     return Subscribe(name=name, type=mtype or MediaType.TV.value, state=state,
                      media_source=TMDB, media_id=media_id, season=season,
                      episode_group=episode_group, username=username,
-                     music_type=music_type, date=date)
+                     date=date)
 
 
 # --------------------------------------------------------------------------- #
@@ -181,20 +181,6 @@ def test_exists_rejects_blank_media_id(db, media_id):
     db.add(_sub("有订阅"))
 
     assert Subscribe.exists(db.session, MediaSource.TMDB, media_id, season=1) is None
-
-
-def test_exists_treats_recording_as_matching_null_music_type(db):
-    """
-    单曲订阅要兼容历史上未写 music_type 的行。
-
-    老数据的 music_type 为空，若严格相等匹配会被判为不存在，用户会重复订阅同一首歌。
-    """
-    db.add(_sub("老单曲", media_id="mb-1", season=None, music_type=None,
-                mtype=MediaType.MUSIC.value))
-
-    found = Subscribe.exists(db.session, MediaSource.TMDB, "mb-1", music_type="recording")
-
-    assert found is not None and found.name == "老单曲"
 
 
 def test_exists_by_username_scopes_to_owner(db):

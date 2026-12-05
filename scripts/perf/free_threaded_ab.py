@@ -526,7 +526,6 @@ def run_application(accelerator):
     """
     configure_recognition_runtime(
         media_extensions_provider=lambda: (),
-        audio_extensions_provider=lambda: (),
         accelerator=accelerator,
     )
     started = time.perf_counter()

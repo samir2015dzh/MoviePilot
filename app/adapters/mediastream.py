@@ -22,7 +22,6 @@ from app.schemas.file import FileItem as _SchemaFileItem
 from app.schemas.mediaserver import MediaServerSubtitleTrack as _SchemaMediaServerSubtitleTrack
 
 _STREAM_CHUNK_SIZE = 256 * 1024
-_AUDIO_STREAM_CHUNK_SIZE = 64 * 1024
 _STRM_MAX_BYTES = 16 * 1024
 _STREAM_MAX_REDIRECTS = 5
 # 跨源 302 重定向时允许保留的非敏感请求头，保证 302 网关签链 UA 与 CDN 取流 UA 一致
@@ -36,44 +35,6 @@ _VIDEO_EXTENSIONS = frozenset(
         ".mpeg", ".mpg", ".mts", ".mxf", ".ogv", ".ts", ".vob", ".webm", ".wmv",
     }
 )
-_AUDIO_EXTENSIONS = frozenset(
-    {
-        ".aac", ".ac3", ".aif", ".aifc", ".aiff", ".alac", ".amr", ".ape", ".caf", ".dff",
-        ".dsf", ".flac", ".m4a", ".m4b", ".m4p", ".mid", ".midi", ".mka", ".mp3", ".mpc",
-        ".oga", ".ogg", ".opus", ".pcm", ".tak", ".tta", ".wav", ".wma", ".wv",
-    }
-)
-_AUDIO_MIME_TYPES = {
-    ".aac": "audio/aac",
-    ".ac3": "audio/ac3",
-    ".aif": "audio/aiff",
-    ".aifc": "audio/aiff",
-    ".aiff": "audio/aiff",
-    ".alac": "audio/mp4",
-    ".amr": "audio/amr",
-    ".ape": "audio/x-ape",
-    ".caf": "audio/x-caf",
-    ".dff": "audio/x-dff",
-    ".dsf": "audio/x-dsf",
-    ".flac": "audio/flac",
-    ".m4a": "audio/mp4",
-    ".m4b": "audio/mp4",
-    ".m4p": "audio/mp4",
-    ".mid": "audio/midi",
-    ".midi": "audio/midi",
-    ".mka": "audio/x-matroska",
-    ".mp3": "audio/mpeg",
-    ".mpc": "audio/x-musepack",
-    ".oga": "audio/ogg",
-    ".ogg": "audio/ogg",
-    ".opus": "audio/ogg",
-    ".pcm": "audio/L16",
-    ".tak": "audio/x-tak",
-    ".tta": "audio/x-tta",
-    ".wav": "audio/wav",
-    ".wma": "audio/x-ms-wma",
-    ".wv": "audio/x-wavpack",
-}
 _SUBTITLE_EXTENSIONS = frozenset({".ass", ".smi", ".srt", ".ssa", ".sub", ".sup", ".vtt"})
 _SUBTITLE_MIME_TYPES = {
     ".ass": "text/x-ssa",
@@ -83,7 +44,6 @@ _SUBTITLE_MIME_TYPES = {
     ".sub": "application/octet-stream",
     ".sup": "application/octet-stream",
     ".vtt": "text/vtt",
-    ".lrc": "text/plain; charset=utf-8",
 }
 
 
@@ -98,13 +58,12 @@ def _file_ticket_cipher() -> Fernet:
     return Fernet(key)
 
 
-def _create_file_stream_ticket(path: Path, user_id: int, media_type: str = "video") -> str:
+def _create_file_stream_ticket(path: Path, user_id: int) -> str:
     """
     创建带用途、加密路径和过期时间的短期单文件播放标识。
 
     :param path: 已通过文件管理权限检查的本地媒体或 STRM 文件
     :param user_id: 签发票据的当前用户主键
-    :param media_type: 原生播放器应使用的媒体类型
     :return: 不暴露服务器路径的 URL 安全票据标识
     :raises HTTPException: 路径超出安全票据长度或无法解析时
     """
@@ -121,7 +80,6 @@ def _create_file_stream_ticket(path: Path, user_id: int, media_type: str = "vide
     payload = json.dumps(
         {
             "purpose": "media-file",
-            "media_type": media_type,
             "path": str(resolved),
             "user_id": user_id,
             "device": file_stat.st_dev,
@@ -172,31 +130,14 @@ def _resolve_file_stream_ticket(item_id: str, user_id: Optional[int]) -> Path:
     return path
 
 
-def _file_stream_ticket_media_type(item_id: str) -> str:
-    """
-    读取已认证单文件票据中用于播放器呈现的音视频类型。
-
-    :param item_id: 已通过 `_resolve_file_stream_ticket` 校验的票据
-    :return: `audio` 或兼容旧票据的 `video`
-    """
-    token = item_id.removeprefix(_FILE_TICKET_PREFIX)
-    token += "=" * (-len(token) % 4)
-    try:
-        payload = json.loads(_file_ticket_cipher().decrypt(token.encode("ascii")))
-    except (InvalidToken, ValueError, json.JSONDecodeError):
-        return "video"
-    return "audio" if isinstance(payload, dict) and payload.get("media_type") == "audio" else "video"
-
-
 def _create_storage_file_stream_ticket(
-    fileitem: _SchemaFileItem, user_id: int, media_type: str = "video", *, storage_type: Optional[str] = None,
+    fileitem: _SchemaFileItem, user_id: int, *, storage_type: Optional[str] = None,
 ) -> str:
     """
     为远端存储（SMB / OpenList / 阿里云盘 / 115 等）媒体文件创建带用途和有效期的加密播放票据。
 
     :param fileitem: 已通过管理权限与存储存在性校验的远端文件项
     :param user_id: 签发票据的当前用户主键
-    :param media_type: 原生播放器使用的媒体类型（video / audio）
     :param storage_type: 已配置实例的冻结提供方类型；旧的无配置插件票据可省略
     :return: URL 安全的 `file.` 票据标识
     :raises HTTPException: 路径无效或序列化超限时
@@ -221,7 +162,6 @@ def _create_storage_file_stream_ticket(
     payload = json.dumps(
         {
             "purpose": "storage-file",
-            "media_type": media_type,
             "user_id": user_id,
             "fileitem": compact_item,
             **({"storage_type": storage_type} if storage_type is not None else {}),
@@ -234,15 +174,15 @@ def _create_storage_file_stream_ticket(
 
 def _resolve_storage_file_stream_ticket(
     item_id: str, user_id: Optional[int], *, validate_storage: Optional[Callable[[str, str], bool]] = None,
-) -> Optional[tuple[_SchemaFileItem, str]]:
+) -> Optional[_SchemaFileItem]:
     """
-    若票据属于远端存储文件票据（`purpose="storage-file"`），校验并还原 `(FileItem, media_type)`；
+    若票据属于远端存储文件票据（`purpose="storage-file"`），校验并还原文件项；
     若属于本地文件票据则返回 None，交由 `_resolve_file_stream_ticket` 处理。
 
     :param item_id: 加密票据标识
     :param user_id: 当前认证用户
     :param validate_storage: 宿主账号与冻结类型的实时验证端口；纯解码调用可省略
-    :return: 已认证的文件与媒体类型，非远端票据返回 None
+    :return: 已认证的文件项，非远端票据返回 None
     :raises HTTPException: 票据无效、过期或账号不再匹配时返回不存在
     """
     token = item_id.removeprefix(_FILE_TICKET_PREFIX)
@@ -267,8 +207,7 @@ def _resolve_storage_file_stream_ticket(
         or (validate_storage is not None and not validate_storage(raw_item["storage"], storage_type))
     ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="未找到已入库媒体")
-    media_type = "audio" if payload.get("media_type") == "audio" else "video"
-    return _SchemaFileItem(**raw_item), media_type
+    return _SchemaFileItem(**raw_item)
 
 
 def _is_file_stream_ticket(item_id: str) -> bool:
@@ -607,38 +546,6 @@ def _find_subtitle_path(video_path: Path, subtitle_id: str) -> Path:
     return subtitle_path
 
 
-def _find_lyrics_path(audio_path: Path) -> Optional[Path]:
-    """
-    查找音频同目录中仅文件主名相同的 LRC 歌词。
-
-    :param audio_path: 音频文件或 STRM 文件路径
-    :return: 位于媒体目录内的同名 LRC 路径；不存在或目录外链接时返回 None
-    """
-    try:
-        candidates = sorted(audio_path.parent.iterdir(), key=lambda candidate: candidate.name.casefold())
-    except OSError:
-        return None
-    for candidate in candidates:
-        if (
-            candidate.suffix.casefold() == ".lrc"
-            and candidate.stem.casefold() == audio_path.stem.casefold()
-            and candidate.is_file()
-            and _is_sidecar_in_media_directory(audio_path, candidate)
-        ):
-            return candidate
-    return None
-
-
-def _is_audio_path(path: Path) -> bool:
-    """
-    根据媒体条目的扩展名判断其是否属于受支持的本地音频格式。
-
-    :param path: 媒体或 STRM 文件路径
-    :return: 扩展名属于音频集合时返回 True
-    """
-    return path.suffix.casefold() in _AUDIO_EXTENSIONS
-
-
 def _parse_range_header(range_header: Optional[str], size: int) -> tuple[int, int, int]:
     """
     将单个 HTTP 字节范围转换为起点、终点和响应状态。
@@ -690,7 +597,6 @@ def _seekable_stream_response(
     """
     将任意支持 `seek`/`read`/`close` 的二进制只读流（本地文件、SMB 共享文件等）按 HTTP Range 分块输出。
 
-    - 音频文件显式返回 IANA MIME 并采用 64KB 分片，便于移动端播放器边缓冲边播放；
     - 支持 `HEAD` 元数据/Range 探测请求。
     """
     try:
@@ -710,10 +616,8 @@ def _seekable_stream_response(
     suffix = Path(filename).suffix.casefold()
     content_type = (
         _SUBTITLE_MIME_TYPES.get(suffix)
-        or _AUDIO_MIME_TYPES.get(suffix)
         or mimetypes.guess_type(filename)[0]
     )
-    chunk_size = _AUDIO_STREAM_CHUNK_SIZE if suffix in _AUDIO_EXTENSIONS else _STREAM_CHUNK_SIZE
 
     if head_only:
         stream.close()
@@ -732,7 +636,7 @@ def _seekable_stream_response(
         try:
             stream.seek(start)
             while remaining > 0:
-                chunk = stream.read(min(chunk_size, remaining))
+                chunk = stream.read(min(_STREAM_CHUNK_SIZE, remaining))
                 if not chunk:
                     break
                 remaining -= len(chunk)
@@ -757,7 +661,6 @@ def _file_stream_response(
     """
     以有界内存和 HTTP Range 语义读取本地媒体或字幕文件。
 
-    - 对音频显式返回标准 IANA MIME 类型并采用较小分片（64KB），便于移动端播放器在无后缀流 URL 下立即边加载边播放；
     - 支持 `HEAD` 元数据探测请求，仅返回长度、MIME 与 Range 头而不读取文件内容。
 
     :param path: 已由媒体服务器条目或同名字幕发现的本地文件

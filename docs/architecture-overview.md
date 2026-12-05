@@ -13,7 +13,7 @@
 
 ## 一、系统概述
 
-MoviePilot 覆盖影视与音乐媒体的自动化管理，实现**订阅、搜索、下载、文件整理、元数据刮削、
+MoviePilot 覆盖影视媒体的自动化管理，实现**订阅、搜索、下载、文件整理、元数据刮削、
 媒体库刷新与消息通知**的全流程自动化。后端基于 FastAPI，前端基于 Vue 3（独立仓库），
 同时对外提供 REST API、MCP 工具调用端点（`/api/v1/mcp`）与 OpenAI / Anthropic 兼容协议端点，
 内置 AI Agent 支持自然语言操控系统。
@@ -394,7 +394,7 @@ flowchart TB
   `source.py` 留存。`SearchChain` 的 provider 列表和流式入口共享同一批次事实，搜索状态仍由
   `application/search/state.py` 唯一拥有。
 - `app/chain/` 中下划线前缀文件（`_recognition.py`、`_messaging.py`、`_interaction.py`、
-  `_music.py`、`_transfer.py`）是 `ChainBase` 的功能域 Mixin，不是独立 Chain。
+  `_transfer.py`）是 `ChainBase` 的功能域 Mixin，不是独立 Chain。
 - 需要斜杠命令交互的 Chain 继承 `InteractionChainMixin`，只实现 `_interaction_handler`。
 
 ### 5.3 Event 模式：跨切面事件
@@ -415,8 +415,8 @@ collector 只接受 canonical `eventmanager`、`EventManager()` 及其有限别�
 `register`/`add_event_listener`；当前宿主有 18 个静态注册点，另保留 1 个由工作流配置驱动的
 真实动态注册。`app/plugins/**` 插件副本不进入宿主事实。
 
-生产者与消费者共用 `scripts/architecture/event_facts.py` 这一份逐调用事实源。当前宿主有 78 个
-生产调用，其中 76 个静态解析为 78 个事件引用，`Command.send_plugin_event` 的插件事件类型和
+生产者与消费者共用 `scripts/architecture/event_facts.py` 这一份逐调用事实源。当前宿主有 74 个
+生产调用，其中 72 个静态解析为 72 个事件引用，`Command.send_plugin_event` 的插件事件类型和
 `dispatch_event_handler` 的持久事件恢复类型保持动态；后者只接受 `DURABLE_EVENT_TOPICS`
 登记的事件。20 个消费注册中 19 个静态、1 个动态。生成的
 `runtime-contract-baseline.json` 保存 line-free 事实、数量和枚举索引；人工维护的
@@ -427,8 +427,8 @@ collector 只接受 canonical `eventmanager`、`EventManager()` 及其有限别�
 from app.sdk.events import snapshot_event_data
 
 snapshot = snapshot_event_data(event.event_type, event.event_data)
-if snapshot.valid and snapshot.payload.context.media_info.type == "音乐":
-    music_type = snapshot.payload.context.media_info.music_type
+if snapshot.valid and snapshot.payload.context.media_info.type == "电影":
+    tmdb_id = snapshot.payload.context.media_info.tmdb_id
 ```
 
 ```mermaid
@@ -606,7 +606,7 @@ flowchart LR
   业务工作流仍由对应 Chain 执行（如媒体交互的业务部分在 `MediaInteractionChain`）。
 - 该包不作为推荐给插件直接使用的公开 SDK。
 
-### 6.5 搜索分页与音乐识别
+### 6.5 搜索分页
 
 - **分页搜索**：`chain/search/` 的 `facade.py` 保留公开入口，`manual.py`、`scan.py` 与
   `pagination.py` 协调分页；`application/search/state.py` 拥有搜索状态，`session.py` 定义
@@ -616,11 +616,6 @@ flowchart LR
   `schemas/search.py` 定义可选诊断合同；不保存原始错误或凭据。`state.py` 经注入缓存端口
   按认证用户一次写入完整参数、结果和诊断，API 不拼接旧全局散键；普通搜索以空诊断
   发布自己的完整记录，避免显示其它请求的过滤说明。
-- **音乐识别**：`application/audio.py` 读取本地标签与 CUE，`domain/meta/` 和音乐领域规则解释
-  文件名、标签、目录、艺人、发行与曲目身份；`application/music/recognition.py` 经注入的
-  来源 Port 有界回退，`observation.py` 记录本次来源结果和共享预算。Domain 不持有来源客户端。
-  `chain/transfer/music.py` 负责批次准入与目录共识，`chain/subscribe/music.py` 使用下载/整理历史
-  对账专辑入库事实；匹配不到唯一身份时保留歧义保护。
 
 ### 6.6 站点协议分发
 
@@ -850,14 +845,14 @@ flowchart LR
 
 | 指标 | 当前值 |
 |---|---:|
-| Python 模块 | 1221 |
-| 内部导入边 | 10,881 |
+| Python 模块 | 1181 |
+| 内部导入边 | 10,273 |
 | 非平凡 SCC | 1（29 个模块的 TMDB vendor 精确 containment） |
 | Application / Chain 具体 Adapter 直连 | 0 / 0 |
 | Direct egress | 52（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |
-| Module Contract V2 spec | 253（其中 239 个方法进入 `run_module` 观察面） |
-| Event Contract | 54 |
-| Event producer / consumer | 77（75 静态、2 动态）/ 19（18 静态、1 动态） |
+| Module Contract V2 spec | 235（其中 221 个方法进入 `run_module` 观察面） |
+| Event Contract | 52 |
+| Event producer / consumer | 74（72 静态、2 动态）/ 20（19 静态、1 动态） |
 | Model/Oper 自动事务与自建 Session | 0 |
 | 组合根外 `SystemConfigOper()` | 0 |
 

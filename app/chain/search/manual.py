@@ -105,7 +105,7 @@ class _ManualPage:
         持有本轮搜索计划和页摘要，候选只由事件编排层顺序收集。
         """
         self.owner, self.plan, self.raw_title = owner, plan, raw_title
-        self.media = cast(MediaInfo, plan.mediainfo)
+        self.media = plan.mediainfo
         self.sources = SearchSources(owner, plan)
         self.torrents: list[TorrentInfo] = []
         self.search_id = search_id
@@ -216,7 +216,7 @@ class _ManualPage:
         """
         标题预览复用过滤，精确搜索先显示未匹配候选，最终整页统一校验。
         """
-        return self.results(torrents) if self.raw_title else _candidate_contexts(self.media, torrents)
+        return self.results(torrents) if self.raw_title else _candidate_contexts(torrents)
 
 
 async def _read_pages(

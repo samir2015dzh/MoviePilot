@@ -622,10 +622,8 @@ def classification_field_options(field_id: str) -> list[ClassificationFieldOptio
     genre_names = {value: key for key, value in GENRE_KEY_ALIASES.items() if not key.isascii()}
     catalogs = {
         "media.countries": COUNTRY_NAMES,
-        "music.artist_country": COUNTRY_NAMES,
         "media.language": LANGUAGE_NAMES,
         "media.genre_keys": genre_names,
-        "music.entity_type": {"recording": "歌曲", "album": "专辑", "artist": "艺术家"},
     }
     return [ClassificationFieldOption(value=value, label=label) for value, label in catalogs.get(field_id, {}).items()]
 
@@ -634,36 +632,6 @@ def classification_source_options(field_id: str) -> dict[str, list[Classificatio
     """
     来源原始风格沿用发现页候选，开放标签不伪装成完整枚举。
     """
-    music_catalogs = {
-        "music.album_type": {"Album": "专辑", "Single": "单曲", "EP": "迷你专辑", "Broadcast": "广播", "Other": "其他"},
-        "music.secondary_types": {
-            value: value
-            for value in (
-                "Compilation",
-                "Soundtrack",
-                "Spokenword",
-                "Interview",
-                "Audiobook",
-                "Audio drama",
-                "Live",
-                "Remix",
-                "DJ-mix",
-                "Mixtape/Street",
-            )
-        },
-        "music.release_status": {
-            "Official": "正式发行",
-            "Promotion": "宣传发行",
-            "Bootleg": "非官方发行",
-            "Pseudo-Release": "伪发行",
-        },
-    }
-    if field_id in music_catalogs:
-        return {
-            "musicbrainz": [
-                ClassificationFieldOption(value=value, label=label) for value, label in music_catalogs[field_id].items()
-            ],
-        }
     if field_id != "media.genre_names":
         return {}
     genres = {

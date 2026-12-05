@@ -19,7 +19,7 @@ _QUERY_FIELDS = {
     "search.results": frozenset(),
     "subscription.list": _PAGINATION,
     "subscription.find": frozenset(
-        {"media_source", "season", "title", "music_type", "mtype", "year", "episode_group"}
+        {"media_source", "season", "title", "mtype", "year", "episode_group"}
     ),
     "subscription.get": frozenset(),
     "subscription.add": frozenset(),
@@ -38,7 +38,7 @@ _PATH_FIELDS = {
     "subscription.delete": "subscribe_id",
 }
 _DOWNLOAD_FIELDS = frozenset({
-    "torrent_in", "media_source", "media_id", "downloader", "save_path", "music_type", "allow_unrecognized",
+    "torrent_in", "media_source", "media_id", "downloader", "save_path", "allow_unrecognized",
 })
 _TORRENT_FIELDS = frozenset({
     "category", "date_elapsed", "description", "downloadvolumefactor", "enclosure", "freedate", "freedate_diff",
@@ -47,14 +47,13 @@ _TORRENT_FIELDS = frozenset({
     "size", "title", "uploadvolumefactor", "volume_factor",
 })
 _SUBSCRIPTION_FIELDS = frozenset({
-    "audio_format", "audio_quality", "backdrop", "best_version", "best_version_full", "classification_policy_revision",
-    "classification_rule_id", "classification_source", "completed_episode", "completed_tracks", "current_audio_format", "current_bit_depth",
-    "current_bitrate", "current_priority", "current_sample_rate", "custom_words", "date", "description", "downloader",
-    "effect", "episode_group", "episode_priority", "exclude", "execution_status", "filter", "filter_groups", "id",
-    "include", "keyword", "lack_episode", "last_search", "last_update", "media_category", "media_category_id", "media_id",
-    "media_source", "min_bit_depth", "min_bitrate", "min_sample_rate", "music_type", "name", "note", "poster", "quality",
-    "resolution", "save_path", "search_imdbid", "search_interval", "season", "sites", "start_episode", "state",
-    "total_episode", "total_tracks", "type", "username", "vote", "year",
+    "backdrop", "best_version", "best_version_full", "classification_policy_revision", "classification_rule_id",
+    "classification_source", "completed_episode", "current_priority", "custom_words", "date", "description",
+    "downloader", "effect", "episode_group", "episode_priority", "exclude", "execution_status", "filter",
+    "filter_groups", "id", "include", "keyword", "lack_episode", "last_search", "last_update", "media_category",
+    "media_category_id", "media_id", "media_source", "name", "note", "poster", "quality", "resolution", "save_path",
+    "search_imdbid", "search_interval", "season", "sites", "start_episode", "state", "total_episode", "type",
+    "username", "vote", "year",
 })
 _LONG_CONTEXT_SCENARIOS = frozenset({"long_context", "steering_long_context", "steering_multi_message"})
 
@@ -366,7 +365,7 @@ class EvaluationWorld:
             value = query.get(field)
             if value is not None and (type(value) is not int or value < 1 or (field == "count" and value > 200)):
                 return "分页参数必须为有效正整数，count 不得超过 200"
-        for field in ("name", "title", "music_type", "media_id", "media_source", "mtype", "year", "episode_group"):
+        for field in ("name", "title", "media_id", "media_source", "mtype", "year", "episode_group"):
             if query.get(field) is not None and not isinstance(query[field], str):
                 return f"{field} 必须为字符串"
         if self.scenario.scenario_id in _LONG_CONTEXT_SCENARIOS:
@@ -453,7 +452,6 @@ class EvaluationWorld:
             else:
                 matched = row["media_source"] == query["media_source"] and row["media_id"] == path_params["media_id"]
                 matched = matched and (query.get("season") is None or row.get("season") == query["season"])
-                matched = matched and (query.get("music_type") is None or row.get("music_type") == query["music_type"])
                 matched = matched and (query.get("mtype") is None or row.get("type") == query["mtype"])
                 matched = matched and (query.get("episode_group") is None or row.get("episode_group") == query["episode_group"])
             if matched:
@@ -523,7 +521,7 @@ class EvaluationWorld:
         if body.get("season") is not None and type(body["season"]) is not int:
             return _result("failed", "season 必须为整数")
         if any(
-            all(row.get(field) == body.get(field) for field in ("media_source", "media_id", "season", "music_type"))
+            all(row.get(field) == body.get(field) for field in ("media_source", "media_id", "season"))
             for row in self._state["subscriptions"]
         ):
             event["duplicate_attempt"] = True

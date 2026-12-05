@@ -15,49 +15,6 @@ from app.schemas.transfer import EpisodeFormatRecommendItem, ManualTransferItem
 from app.schemas.types import MediaType
 
 
-def test_manual_music_transfer_forwards_entity_namespace(monkeypatch):
-    """
-    手动音乐整理应把请求选择的单曲或专辑命名空间传入整理链。
-    """
-    captured = {}
-
-    class FakeTransferChain:
-        """
-        记录手动整理 API 向整理链传入的参数。
-        """
-
-        def manual_transfer(self, **kwargs):
-            """
-            保存整理参数并模拟成功。
-            """
-            captured.update(kwargs)
-            return True, ""
-
-    monkeypatch.setattr("app.api.endpoints.transfer.TransferChain", FakeTransferChain)
-
-    response = manual_transfer(
-        transer_item=ManualTransferItem(
-            fileitem=FileItem(
-                storage="local",
-                path="/downloads/叶惠美",
-                name="叶惠美",
-                type="dir",
-            ),
-            type_name="音乐",
-            media_source="musicbrainz",
-            media_id="977e6978-139d-425c-bb98-6b0c62d1e45e",
-            music_type="album",
-        ),
-        background=True,
-        history_query=SimpleNamespace(get=lambda _history_id: None),
-        _="token",
-    )
-
-    assert response.success is True
-    assert captured["music_type"] == "album"
-    assert captured["sync_extra_files"] is True
-
-
 def test_manual_transfer_failure_returns_path_stage_and_recovery_action(monkeypatch):
     """
     文件管理器手动整理失败时，应直接返回源路径、失败阶段和恢复动作。
@@ -98,89 +55,6 @@ def test_manual_transfer_failure_returns_path_stage_and_recovery_action(monkeypa
     assert "目标路径：/media/movies" in response.message
     assert "失败阶段：目标存储访问" in response.message
     assert "下一步：检查目标存储连接" in response.message
-
-
-def test_manual_music_directory_defaults_to_album_namespace(monkeypatch):
-    """
-    旧客户端只声明音乐目录时，后端应按整张专辑而不是单曲解释媒体 ID。
-    """
-    captured = {}
-
-    class FakeTransferChain:
-        """
-        记录手动整理调用参数。
-        """
-
-        def manual_transfer(self, **kwargs):
-            """
-            记录音乐目录整理参数，检查默认媒体标识采用专辑命名空间。
-            """
-            captured.update(kwargs)
-            return True, ""
-
-    monkeypatch.setattr("app.api.endpoints.transfer.TransferChain", FakeTransferChain)
-
-    response = manual_transfer(
-        transer_item=ManualTransferItem(
-            fileitem=FileItem(
-                storage="local",
-                path="/downloads/叶惠美",
-                name="叶惠美",
-                type="dir",
-            ),
-            type_name="音乐",
-            media_source="musicbrainz",
-            media_id="977e6978-139d-425c-bb98-6b0c62d1e45e",
-        ),
-        background=True,
-        history_query=SimpleNamespace(get=lambda _history_id: None),
-        _="token",
-    )
-
-    assert response.success is True
-    assert captured["music_type"] == "album"
-
-
-def test_manual_music_file_defaults_to_recording_namespace(monkeypatch):
-    """
-    旧客户端只声明音乐文件时，后端应继续按单曲解释媒体 ID。
-    """
-    captured = {}
-
-    class FakeTransferChain:
-        """
-        记录手动整理调用参数。
-        """
-
-        def manual_transfer(self, **kwargs):
-            """
-            记录音乐单文件整理参数，检查默认媒体标识采用录音命名空间。
-            """
-            captured.update(kwargs)
-            return True, ""
-
-    monkeypatch.setattr("app.api.endpoints.transfer.TransferChain", FakeTransferChain)
-
-    response = manual_transfer(
-        transer_item=ManualTransferItem(
-            fileitem=FileItem(
-                storage="local",
-                path="/downloads/晴天.flac",
-                name="晴天.flac",
-                type="file",
-                extension="flac",
-            ),
-            type_name="音乐",
-            media_source="musicbrainz",
-            media_id="recording-1",
-        ),
-        background=True,
-        history_query=SimpleNamespace(get=lambda _history_id: None),
-        _="token",
-    )
-
-    assert response.success is True
-    assert captured["music_type"] == "recording"
 
 
 def test_manual_transfer_from_history_preserves_download_context(monkeypatch):
@@ -546,148 +420,9 @@ def test_manual_transfer_preview_multi_select_collects_failures(monkeypatch):
     assert resp.data["items"][1]["success"] is False
 
 
-def test_manual_transfer_music_files_share_one_album_batch(monkeypatch):
-    """
-    明确选择音乐类型时，多选音轨应共享专辑批次上下文。
-    """
-    selected_fileitems = [
-        {
-            "storage": "local",
-            "path": f"/downloads/七里香/{index:02d}.flac",
-            "name": f"{index:02d}.flac",
-            "extension": "flac",
-            "type": "file",
-        }
-        for index in (1, 2)
-    ]
-    captured = []
-
-    class FakeTransferChain:
-        """
-        替代整理入口，验证历史记录恢复后的参数而不操作文件。
-        """
-        def manual_transfer(self, **kwargs):
-            """
-            记录音乐文件的批量整理调用，并返回共享专辑目录的预览结果。
-            """
-            captured.append(kwargs)
-            return True, {
-                "summary": {"total": 2, "success": 2, "failed": 0},
-                "items": [
-                    {
-                        "source": item.path,
-                        "target": f"/library/Album/周杰伦/七里香/{item.name}",
-                        "target_dir": "/library/Album/周杰伦/七里香",
-                        "success": True,
-                        "message": "",
-                        "type": "音乐",
-                        "title": "七里香 (2004)",
-                    }
-                    for item in kwargs["selected_fileitems"]
-                ],
-                "message": "",
-            }
-
-    monkeypatch.setattr("app.api.endpoints.transfer.TransferChain", FakeTransferChain)
-    monkeypatch.setattr(
-        "app.api.endpoints.transfer.get_api_runtime_config_snapshot",
-        lambda: SimpleNamespace(audio_extensions=(".flac",), lyrics_extensions=(".lrc",)),
-    )
-
-    resp = manual_transfer(
-        transer_item=ManualTransferItem(
-            fileitems=selected_fileitems,
-            preview=True,
-            type_name="音乐",
-        ),
-        background=False,
-        history_query=SimpleNamespace(get=lambda _history_id: None),
-        _="token",
-    )
-
-    assert resp.success is True
-    assert resp.data["summary"] == {"total": 2, "success": 2, "failed": 0}
-    assert len(captured) == 1
-    assert captured[0]["mtype"].value == "音乐"
-    assert captured[0]["music_type"] == "album"
-    assert [item.path for item in captured[0]["selected_fileitems"]] == [
-        item["path"] for item in selected_fileitems
-    ]
-
-
-def test_manual_transfer_music_companions_share_one_batch(monkeypatch):
-    """
-    音轨、歌词和封面一起显式选择时，应共享同一音乐批次而非逐文件请求。
-    """
-    selected_fileitems = [
-        {
-            "storage": "local",
-            "path": f"/downloads/七里香/{name}",
-            "name": name,
-            "extension": name.rsplit(".", 1)[-1],
-            "type": "file",
-        }
-        for name in ("01.flac", "02.flac", "01.lrc", "02.lrc", "folder.jpg")
-    ]
-    captured = []
-
-    class FakeTransferChain:
-        """
-        记录带音乐旁挂文件的批量整理调用。
-        """
-
-        def manual_transfer(self, **kwargs):
-            """
-            返回当前批次中每个文件的成功预览项。
-            """
-            captured.append(kwargs)
-            selected = kwargs["selected_fileitems"]
-            return True, {
-                "summary": {"total": len(selected), "success": len(selected), "failed": 0},
-                "items": [
-                    {
-                        "source": item.path,
-                        "source_storage": item.storage,
-                        "target": f"/library/七里香/{item.name}",
-                        "target_dir": "/library/七里香",
-                        "success": True,
-                        "message": "",
-                    }
-                    for item in selected
-                ],
-                "message": "",
-            }
-
-    monkeypatch.setattr("app.api.endpoints.transfer.TransferChain", FakeTransferChain)
-    monkeypatch.setattr(
-        "app.api.endpoints.transfer.get_api_runtime_config_snapshot",
-        lambda: SimpleNamespace(audio_extensions=(".flac",), lyrics_extensions=(".lrc",)),
-    )
-
-    resp = manual_transfer(
-        transer_item=ManualTransferItem(
-            fileitems=selected_fileitems,
-            preview=True,
-            type_name="音乐",
-        ),
-        background=False,
-        history_query=SimpleNamespace(get=lambda _history_id: None),
-        _="token",
-    )
-
-    assert resp.success is True
-    assert resp.data["summary"] == {"total": 5, "success": 5, "failed": 0}
-    assert len(captured) == 1
-    assert captured[0]["music_type"] == "album"
-    assert captured[0]["sync_extra_files"] is True
-    assert [item.path for item in captured[0]["selected_fileitems"]] == [
-        item["path"] for item in selected_fileitems
-    ]
-
-
 def test_manual_transfer_video_companions_share_one_batch(monkeypatch):
     """
-    影视主文件、字幕、歌词和标准封面显式选择时应共享同一整理批次。
+    影视主文件、字幕和标准封面显式选择时应共享同一整理批次。
     """
     selected_fileitems = [
         {
@@ -697,7 +432,7 @@ def test_manual_transfer_video_companions_share_one_batch(monkeypatch):
             "extension": name.rsplit(".", 1)[-1],
             "type": "file",
         }
-        for name in ("Test.Show.S01E01.mkv", "Test.Show.S01E01.srt", "Test.Show.S01E01.lrc", "folder.jpg")
+        for name in ("Test.Show.S01E01.mkv", "Test.Show.S01E01.srt", "folder.jpg")
     ]
     captured = []
 
@@ -734,7 +469,6 @@ def test_manual_transfer_video_companions_share_one_batch(monkeypatch):
         lambda: SimpleNamespace(
             video_extensions=(".mkv",),
             subtitle_extensions=(".srt",),
-            lyrics_extensions=(".lrc",),
             audio_extensions=(".flac",),
         ),
     )
@@ -751,210 +485,12 @@ def test_manual_transfer_video_companions_share_one_batch(monkeypatch):
     )
 
     assert response.success is True
-    assert response.data["summary"] == {"total": 4, "success": 4, "failed": 0}
+    assert response.data["summary"] == {"total": 3, "success": 3, "failed": 0}
     assert len(captured) == 1
     assert captured[0]["mtype"] is MediaType.TV
     assert captured[0]["sync_extra_files"] is True
     assert [item.path for item in captured[0]["selected_fileitems"]] == [
         item["path"] for item in selected_fileitems
-    ]
-
-
-def test_manual_transfer_auto_audio_selection_uses_single_file_flow(monkeypatch):
-    """
-    自动类型下多选音频仍逐文件识别，避免数量改变音乐分类结果。
-    """
-    selected_fileitems = [
-        FileItem(
-            storage="local",
-            path=f"/downloads/爱像太平洋/{index:02d}.flac",
-            name=f"{index:02d}.flac",
-            extension="flac",
-            type="file",
-        )
-        for index in (2, 3)
-    ]
-    captured = []
-
-    class FakeTransferChain:
-        """
-        记录自动多选请求是否保留逐文件识别语义。
-        """
-
-        def manual_transfer(self, **kwargs):
-            """
-            返回当前文件的一条成功预览。
-            """
-            captured.append(kwargs)
-            fileitem = kwargs["fileitem"]
-            return True, {
-                "summary": {"total": 1, "success": 1, "failed": 0},
-                "items": [{
-                    "source": fileitem.path,
-                    "target": f"/library/合辑/{fileitem.name}",
-                    "target_dir": "/library/合辑",
-                    "success": True,
-                }],
-                "message": "",
-            }
-
-    monkeypatch.setattr("app.api.endpoints.transfer.TransferChain", FakeTransferChain)
-    monkeypatch.setattr(
-        "app.api.endpoints.transfer.get_api_runtime_config_snapshot",
-        lambda: SimpleNamespace(audio_extensions=(".flac",), lyrics_extensions=(".lrc",)),
-    )
-
-    response = manual_transfer(
-        transer_item=ManualTransferItem(
-            fileitems=selected_fileitems,
-            preview=True,
-            type_name="自动",
-        ),
-        background=False,
-        history_query=SimpleNamespace(get=lambda _history_id: None),
-        _="token",
-    )
-
-    assert response.success is True
-    assert response.data["summary"] == {"total": 2, "success": 2, "failed": 0}
-    assert len(captured) == 2
-    assert [call["fileitem"].path for call in captured] == [
-        item.path for item in selected_fileitems
-    ]
-    assert all(call["mtype"] is None for call in captured)
-    assert all(call["music_type"] is None for call in captured)
-    assert all("selected_fileitems" not in call for call in captured)
-
-
-def test_manual_transfer_music_batch_ignores_non_disc_alternate_directory(monkeypatch):
-    """
-    根目录已有完整专辑时，不得把“附加原版”等任意子目录当成第二张碟。
-    """
-    selected_fileitems = [
-        {
-            "storage": "local",
-            "path": path,
-            "name": path.rsplit("/", 1)[-1],
-            "extension": "flac",
-            "type": "file",
-        }
-        for path in (
-            "/downloads/七里香/01.flac",
-            "/downloads/七里香/02.flac",
-            "/downloads/七里香/附加原版/01.flac",
-            "/downloads/七里香/附加原版/02.flac",
-        )
-    ]
-    captured = []
-
-    class FakeTransferChain:
-        """
-        替代整理入口，验证历史记录恢复后的参数而不操作文件。
-        """
-        def manual_transfer(self, **kwargs):
-            """
-            记录音乐批次的选中内容，模拟整理成功以检查无关目录已被排除。
-            """
-            captured.append(kwargs)
-            return True, {
-                "summary": {"total": 2, "success": 2, "failed": 0},
-                "items": [],
-                "message": "",
-            }
-
-    monkeypatch.setattr("app.api.endpoints.transfer.TransferChain", FakeTransferChain)
-    monkeypatch.setattr(
-        "app.api.endpoints.transfer.get_api_runtime_config_snapshot",
-        lambda: SimpleNamespace(audio_extensions=(".flac",), lyrics_extensions=(".lrc",)),
-    )
-
-    response = manual_transfer(
-        transer_item=ManualTransferItem(
-            fileitems=selected_fileitems,
-            preview=True,
-            type_name="音乐",
-        ),
-        background=False,
-        history_query=SimpleNamespace(get=lambda _history_id: None),
-        _="token",
-    )
-
-    assert response.success is True
-    assert len(captured) == 1
-    assert [item.path for item in captured[0]["selected_fileitems"]] == [
-        "/downloads/七里香/01.flac",
-        "/downloads/七里香/02.flac",
-    ]
-
-
-def test_manual_transfer_history_ids_share_one_music_album_batch(monkeypatch):
-    """
-    多选整理历史应先还原文件集合，再以一个专辑批次进入整理链。
-    """
-    paths = (
-        "/downloads/七里香/01.flac",
-        "/downloads/七里香/02.flac",
-        "/downloads/七里香/附加原版/01.flac",
-        "/downloads/七里香/附加原版/02.flac",
-    )
-    histories = {
-        index: SimpleNamespace(
-            status=1,
-            mode="copy",
-            src_fileitem={
-                "storage": "local",
-                "path": path,
-                "name": path.rsplit("/", 1)[-1],
-                "extension": "flac",
-                "type": "file",
-            },
-            dest_fileitem=None,
-        )
-        for index, path in enumerate(paths, start=41)
-    }
-    captured = []
-
-    class FakeTransferChain:
-        """
-        替代整理入口，验证历史记录恢复后的参数而不操作文件。
-        """
-        def manual_transfer(self, **kwargs):
-            """
-            按历史记录选中的文件数生成预览统计，检查音乐文件共享同一批次。
-            """
-            captured.append(kwargs)
-            selected = kwargs["selected_fileitems"]
-            return True, {
-                "summary": {"total": len(selected), "success": len(selected), "failed": 0},
-                "items": [],
-                "message": "",
-            }
-
-    monkeypatch.setattr("app.api.endpoints.transfer.TransferChain", FakeTransferChain)
-    monkeypatch.setattr(
-        "app.api.endpoints.transfer.get_api_runtime_config_snapshot",
-        lambda: SimpleNamespace(audio_extensions=(".flac",), lyrics_extensions=(".lrc",)),
-    )
-
-    response = manual_transfer(
-        transer_item=ManualTransferItem(
-            logids=list(histories),
-            preview=True,
-            reorganize=True,
-            type_name="音乐",
-        ),
-        background=False,
-        history_query=SimpleNamespace(get=histories.get),
-        _="token",
-    )
-
-    assert response.success is True
-    assert len(captured) == 1
-    assert captured[0]["mtype"].value == "音乐"
-    assert captured[0]["music_type"] == "album"
-    assert [item.path for item in captured[0]["selected_fileitems"]] == [
-        "/downloads/七里香/01.flac",
-        "/downloads/七里香/02.flac",
     ]
 
 

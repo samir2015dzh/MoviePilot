@@ -107,7 +107,7 @@ def test_system_module_settings_uses_backend_catalog_and_persisted_switch():
             "name": "豆瓣",
             "name_i18n": "Douban",
             "name_key": "system.modules.DoubanModule.name",
-            "description_i18n": "Douban data source for movie, TV, and music identification, search, and discovery lists.",
+            "description_i18n": "Douban data source for movie and TV identification, search, and discovery lists.",
             "description_key": "system.modules.DoubanModule.description",
             "enabled": False,
         }

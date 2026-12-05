@@ -3,7 +3,7 @@
 """
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import Mock, patch
 
 import pytest
 from fastapi import FastAPI
@@ -11,10 +11,9 @@ from fastapi.testclient import TestClient
 
 from app.api.dependencies.auth import get_current_active_user
 from app.api.endpoints import media as media_endpoint
-from app.api.endpoints.media import recognize_file, scrape
-from app.domain.context import Context, MediaInfo, MusicInfo
+from app.api.endpoints.media import scrape
+from app.domain.context import Context, MediaInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.schemas.file import FileItem
 from app.schemas.types import MediaSource, MediaType
 
@@ -30,10 +29,8 @@ def test_scrape_uses_explicit_media_source_and_id() -> None:
 
     scraping_chain = Mock()
     scraping_chain.scrape_metadata.return_value = (True, "刮削完成")
-    with patch("app.api.endpoints.media.MediaChain", return_value=chain) as mock_chain, \
+    with patch("app.api.endpoints.media.MediaChain", return_value=chain), \
             patch("app.api.endpoints.media.ScrapingChain", return_value=scraping_chain):
-        # mkv 非音频文件，需显式关闭 Mock 的 is_audio_path 避免误入音乐分支
-        mock_chain.is_audio_path.return_value = False
         result = scrape(
             fileitem=fileitem,
             storage="alist",
@@ -71,10 +68,8 @@ def test_scrape_keeps_automatic_recognition_compatible() -> None:
 
     scraping_chain = Mock()
     scraping_chain.scrape_metadata.return_value = (True, "刮削完成")
-    with patch("app.api.endpoints.media.MediaChain", return_value=chain) as mock_chain, \
+    with patch("app.api.endpoints.media.MediaChain", return_value=chain), \
             patch("app.api.endpoints.media.ScrapingChain", return_value=scraping_chain):
-        # mkv 非音频文件，需显式关闭 Mock 的 is_audio_path 避免误入音乐分支
-        mock_chain.is_audio_path.return_value = False
         result = scrape(
             fileitem=fileitem,
             storage="alist",
@@ -145,8 +140,6 @@ def _post_scrape_as(monkeypatch, current_user):
     以指定登录用户经真实路由提交刮削请求，返回响应和被替换的媒体链、刮削链。
     """
     media_chain = Mock()
-    # mkv 非音频文件，需显式关闭 Mock 的 is_audio_path 避免误入音乐分支
-    media_chain.is_audio_path.return_value = False
     media_chain.return_value.recognize_by_path.return_value = Context(
         meta_info=MetaBase("Test Show S01E01"),
         media_info=MediaInfo(title="测试剧集", type=MediaType.TV),
@@ -208,165 +201,3 @@ def test_source_media_id_validator_rejects_zero_for_every_source(
     全部固定媒体来源都应把零值原生 ID 视为无效身份。
     """
     assert not media_endpoint._is_valid_source_media_id(media_source, "0")
-
-
-def test_recognize_file_routes_audio_to_music_chain() -> None:
-    """
-    文件管理识别音频文件时应经统一路径识别入口返回音乐专属上下文。
-    """
-    chain = Mock()
-    chain.async_recognize_by_path = AsyncMock(
-        return_value=Context(
-            meta_info=MetaMusic(title="晴天", artists=["周杰伦"]),
-            media_info=MusicInfo(
-                media_source="musicbrainz",
-                media_id="977e6978-139d-425c-bb98-6b0c62d1e45e",
-                title="晴天",
-                artists=["周杰伦"],
-            ),
-        )
-    )
-
-    import asyncio
-
-    with patch("app.api.endpoints.media.MediaChain", return_value=chain):
-        result = asyncio.run(recognize_file(path="/music/晴天.flac", _=Mock()))
-
-    assert result["meta_info"]["type"] == "音乐"
-    assert result["media_info"]["title"] == "晴天"
-    chain.async_recognize_by_path.assert_awaited_once_with(
-        "/music/晴天.flac", media_source=None
-    )
-
-
-def test_scrape_music_uses_musicbrainz_uuid_and_music_scraper() -> None:
-    """
-    手动音乐刮削应接受 MusicBrainz UUID 并经统一识别入口后写入音乐标签。
-    """
-    fileitem = FileItem(storage="local", path="/music/晴天.flac", type="file")
-    info = MusicInfo(
-        media_source="musicbrainz",
-        media_id="977e6978-139d-425c-bb98-6b0c62d1e45e",
-        title="晴天",
-    )
-    media_chain = Mock()
-    media_chain.recognize_media.return_value = info
-    scraping_chain = Mock()
-    scraping_chain.scrape_music_metadata.return_value = (True, "已刮削 1 个音频文件")
-
-    with patch("app.api.endpoints.media.MediaChain", return_value=media_chain), \
-            patch("app.api.endpoints.media.ScrapingChain", return_value=scraping_chain):
-        result = scrape(
-            fileitem=fileitem,
-            storage="local",
-            media_source="musicbrainz",
-            media_id="977e6978-139d-425c-bb98-6b0c62d1e45e",
-            type_name=MediaType.MUSIC,
-            music_type="recording",
-            _=Mock(),
-        )
-
-    assert result.success is True
-    media_chain.recognize_media.assert_called_once_with(
-        media_source="musicbrainz",
-        media_id="977e6978-139d-425c-bb98-6b0c62d1e45e",
-        mtype=MediaType.MUSIC,
-        music_type="recording",
-    )
-    scraping_chain.scrape_music_metadata.assert_called_once_with(
-        fileitem=fileitem,
-        mediainfo=info,
-        overwrite=True,
-        media_source="musicbrainz",
-    )
-
-
-def test_scrape_music_without_source_keeps_automatic_recognition() -> None:
-    """
-    未选择音乐源时刮削入口应传递空来源，让底层比较全部识别源。
-    """
-    fileitem = FileItem(storage="local", path="/music/晴天.flac", type="file")
-    media_chain = Mock()
-    scraping_chain = Mock()
-    scraping_chain.scrape_music_metadata.return_value = (True, "已刮削 1 个音频文件")
-
-    with patch("app.api.endpoints.media.MediaChain", return_value=media_chain), \
-            patch("app.api.endpoints.media.ScrapingChain", return_value=scraping_chain):
-        result = scrape(
-            fileitem=fileitem,
-            storage="local",
-            type_name=MediaType.MUSIC,
-            _=Mock(),
-        )
-
-    assert result.success is True
-    scraping_chain.scrape_music_metadata.assert_called_once_with(
-        fileitem=fileitem,
-        mediainfo=None,
-        overwrite=True,
-        media_source=None,
-    )
-
-
-def test_scrape_music_album_forwards_album_namespace() -> None:
-    """
-    手动专辑刮削必须把 Release Group ID 标记为 album。
-    """
-    fileitem = FileItem(storage="local", path="/music/叶惠美", type="dir")
-    info = MusicInfo(
-        media_source="musicbrainz",
-        media_id="977e6978-139d-425c-bb98-6b0c62d1e45e",
-        music_type="album",
-        title="叶惠美",
-    )
-    media_chain = Mock()
-    media_chain.recognize_media.return_value = info
-    scraping_chain = Mock()
-    scraping_chain.scrape_music_metadata.return_value = (True, "已刮削专辑")
-
-    with patch("app.api.endpoints.media.MediaChain", return_value=media_chain), \
-            patch("app.api.endpoints.media.ScrapingChain", return_value=scraping_chain):
-        result = scrape(
-            fileitem=fileitem,
-            storage="local",
-            media_source="musicbrainz",
-            media_id="977e6978-139d-425c-bb98-6b0c62d1e45e",
-            type_name=MediaType.MUSIC,
-            music_type="album",
-            _=Mock(),
-        )
-
-    assert result.success is True
-    assert media_chain.recognize_media.call_args.kwargs["music_type"] == "album"
-
-
-def test_scrape_music_accepts_douban_recording_composite_id() -> None:
-    """
-    豆瓣音乐曲目 ID 使用“专辑ID:曲序”时应通过入口校验。
-    """
-    fileitem = FileItem(storage="local", path="/music/晴天.flac", type="file")
-    info = MusicInfo(
-        media_source="doubanmusic",
-        media_id="1401853:3",
-        music_type="recording",
-        title="晴天",
-    )
-    media_chain = Mock()
-    media_chain.recognize_media.return_value = info
-    scraping_chain = Mock()
-    scraping_chain.scrape_music_metadata.return_value = (True, "已刮削 1 个音频文件")
-
-    with patch("app.api.endpoints.media.MediaChain", return_value=media_chain), \
-            patch("app.api.endpoints.media.ScrapingChain", return_value=scraping_chain):
-        result = scrape(
-            fileitem=fileitem,
-            storage="local",
-            media_source="doubanmusic",
-            media_id="1401853:3",
-            type_name=MediaType.MUSIC,
-            music_type="recording",
-            _=Mock(),
-        )
-
-    assert result.success is True
-    assert media_chain.recognize_media.call_args.kwargs["media_id"] == "1401853:3"

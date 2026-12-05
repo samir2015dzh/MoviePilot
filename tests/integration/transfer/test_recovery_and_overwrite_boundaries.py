@@ -56,7 +56,7 @@ def test_batch_retransfer_restores_only_common_episode_group(groups, expected):
     """
     histories = [SimpleNamespace(status=True, mode="copy", src_fileitem={"path": f"/{index}"},
                                  type="电视剧", media_source="themoviedb", media_id="123",
-                                 music_type=None, downloader=None, download_hash=None, episode_group=group)
+                                 downloader=None, download_hash=None, episode_group=group)
                  for index, group in enumerate(groups)]
     request = ManualTransferItem(logids=list(range(len(groups))), from_history=True)
     result = restore_manual_transfer_history_batch(request, SimpleNamespace(get=lambda identifier: histories[identifier]))

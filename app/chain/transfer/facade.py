@@ -48,8 +48,8 @@ class TransferChain(
         """
         为整理 mixin 提供可替换的媒体识别构造点。
         """
-        from . import filter as transfer_filter
-        factory = getattr(transfer_filter, "MediaChain", None) or MediaChain
+        from . import execution as transfer_execution
+        factory = getattr(transfer_execution, "MediaChain", None) or MediaChain
         return factory()
 
     @classmethod
@@ -75,7 +75,6 @@ class TransferChain(
         "TRANSFER_THREADS",
         "RMT_MEDIAEXT",
         "RMT_SUBEXT",
-        "RMT_LYRICSEXT",
         "RMT_AUDIOEXT",
     }
 

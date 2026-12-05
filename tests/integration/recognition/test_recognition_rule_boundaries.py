@@ -14,7 +14,6 @@ from app.api.endpoints import media as media_endpoint
 from app.api.endpoints import recommend
 from app.application import rules
 from app.application.classification.configuration import build_default_classification_policy
-from app.chain.media import MediaChain
 from app.chain.scraping import ScrapingChain, ScrapingConfig
 from app.chain.tmdb import TmdbChain
 from app.domain.classification.evaluator import ClassificationEvaluator
@@ -28,23 +27,10 @@ from app.modules.douban.apiv2 import DoubanApi
 from app.modules.filter import FilterModule
 from app.modules.imdb import ImdbModule
 from app.modules.imdb.api import ImdbEpisode, ImdbTitle
-from app.modules.musicbrainz import MusicBrainzModule
 from app.modules.themoviedb.tmdbapi import TmdbApi
 from app.schemas.category import ClassificationCategory, ClassificationRule
 from app.schemas.file import FileItem
 from app.schemas.types import MediaSource, MediaType
-
-
-def test_album_signature_preserves_case_sensitive_track_paths(tmp_path) -> None:
-    """
-    同大小、同时间戳的大小写重命名必须使旧路径缓存失效。
-    """
-    old = tmp_path / "track.flac"
-    old.write_bytes(b"isolated-audio")
-    first = MediaChain._album_directory_signature(tmp_path, [old])
-    new = old.rename(tmp_path / "Track.flac")
-    second = MediaChain._album_directory_signature(tmp_path, [new])
-    assert first != second
 
 
 def test_fin_partial_range_uses_count_in_real_size_filter(monkeypatch) -> None:
@@ -96,14 +82,6 @@ def test_wallpaper_without_any_backdrop_is_bounded(monkeypatch) -> None:
     chain.tmdb_trending = lambda: [info]
     monkeypatch.setattr("app.chain.tmdb.random.choice", Mock(side_effect=[info, AssertionError("重复抽取空背景图")]))
     assert chain.get_random_wallpager() is None
-
-
-@pytest.mark.parametrize("title", ["Single Ladies", "The Album", "EP Collection"])
-def test_musicbrainz_preserves_natural_release_title_words(title) -> None:
-    """
-    真实作品名称中的发行词不被当作资源规格全局剥离。
-    """
-    assert MusicBrainzModule._search_title(title) == title
 
 
 def _classification_policy(field, operator, value, *, aliases=None):
@@ -234,22 +212,6 @@ async def test_douban_failed_detail_does_not_poison_recovery(monkeypatch, asynch
         api.clear_cache()
 
 
-@pytest.mark.asyncio
-async def test_unified_music_search_can_return_second_page(monkeypatch) -> None:
-    """
-    音乐来源请求足够的候选，统一接口再对完整集合分页。
-    """
-    async def search(**kwargs):
-        """
-        按真实请求上限返回候选，以核对接口的第二页切片。
-        """
-        return [SimpleNamespace(to_dict=lambda i=i: {"title": f"Song {i}", "year": "2024"})
-                for i in range(min(kwargs["limit"], 6))]
-    monkeypatch.setattr(media_endpoint, "MediaChain", lambda: SimpleNamespace(async_search_music=search))
-    result = await media_endpoint.search(title="Review", type="music", page=2, count=2, media_source=())
-    assert [item["title"] for item in result] == ["Song 2", "Song 3"]
-
-
 def test_imdb_episode_nfo_has_episode_identity() -> None:
     """
     两个单集各自使用 IMDb 原生身份，不能写入同一剧集主 ID。
@@ -276,12 +238,11 @@ def test_manual_scrape_propagates_rejection_and_failed_upload(monkeypatch, tmp_p
     path = tmp_path / ("Review" + extension)
     path.write_bytes(b"review-fixture")
     chain = object.__new__(ScrapingChain)
-    config = SimpleNamespace(audio_extensions=(".flac",), video_extensions=(".mkv",))
+    config = SimpleNamespace(video_extensions=(".mkv",))
     monkeypatch.setattr(ScrapingChain, "runtime_config", PropertyMock(return_value=config))
     info = MediaInfo(media_source=MediaSource.TMDB, media_id="1", type=MediaType.MOVIE, title="Review")
     provider = Mock(return_value=SimpleNamespace(
         recognize_media=lambda **_kwargs: info, obtain_images=lambda **_kwargs: info))
-    provider.is_audio_path.return_value = False
     monkeypatch.setattr(media_endpoint, "MediaChain", provider)
     monkeypatch.setattr(media_endpoint, "ScrapingChain", lambda: chain)
     upload = Mock(return_value=None)
@@ -307,7 +268,7 @@ def test_directory_scrape_propagates_child_upload_failure(monkeypatch, tmp_path)
     note.write_text("isolated-note")
     chain = object.__new__(ScrapingChain)
     monkeypatch.setattr(ScrapingChain, "runtime_config", PropertyMock(return_value=SimpleNamespace(
-        audio_extensions=(".flac",), video_extensions=(".mkv",))))
+        video_extensions=(".mkv",))))
     directory = FileItem(storage="local", type="dir", path=tmp_path.as_posix())
     children = [FileItem(storage="local", type="file", path=path.as_posix()) for path in (note, video)]
     chain.storagechain = SimpleNamespace(

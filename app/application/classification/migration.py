@@ -65,7 +65,6 @@ _MEDIA_KEYS: Final[dict[ClassificationMediaType, LegacyMediaKey]] = {
 _COMMON_FALLBACKS: Final[dict[ClassificationMediaType, str]] = {
     "电影": "movie.uncategorized",
     "电视剧": "tv.uncategorized",
-    "音乐": "music.uncategorized",
 }
 
 

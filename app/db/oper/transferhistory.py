@@ -21,7 +21,6 @@ from app.db.oper.query import (
     execute_page,
     literal_contains,
     media_identity_conditions,
-    music_type_condition,
     required_media_identity_conditions,
 )
 from app.schemas.query import (
@@ -139,12 +138,6 @@ class TransferHistoryOper(DbOper):
                             TransferHistory.status.is_(None),
                         )
                     )
-            music_condition = music_type_condition(
-                TransferHistory.music_type,
-                filters.music_type,
-            )
-            if music_condition is not None:
-                conditions.append(music_condition)
 
             count_statement = select(func.count(TransferHistory.id))
             page_statement = select(TransferHistory)
@@ -422,9 +415,9 @@ class TransferHistoryOper(DbOper):
             lambda session: TransferHistory.async_statistic(session, days)
         )
 
-    def monthly_media_statistics(self) -> tuple[int, int, int, int]:
+    def monthly_media_statistics(self) -> tuple[int, int, int]:
         """
-        统计本月成功整理的电影、剧集、单集和音乐数量。
+        统计本月成功整理的电影、剧集和单集数量。
         """
         return self._execute_sync_query(
             TransferHistory.monthly_media_statistics

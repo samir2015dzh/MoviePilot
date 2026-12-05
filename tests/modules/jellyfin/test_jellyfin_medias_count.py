@@ -86,7 +86,7 @@ def test_medias_count_buckets_by_collection_type():
         "Items": [
             {"Id": "lib-movie", "CollectionType": "movies"},
             {"Id": "lib-tv", "CollectionType": "tvshows"},
-            {"Id": "lib-music", "CollectionType": "music"},
+            {"Id": "lib-books", "CollectionType": "books"},
             {"Id": None, "CollectionType": "movies"},
         ]
     }
@@ -141,7 +141,6 @@ def test_medias_count_falls_back_when_collection_type_missing():
         "MovieCount": 8,
         "SeriesCount": 3,
         "EpisodeCount": 24,
-        "MusicAlbumCount": 11,
     }
 
     with patch("app.modules.jellyfin.jellyfin.RequestUtils") as request_utils_cls:
@@ -153,7 +152,6 @@ def test_medias_count_falls_back_when_collection_type_missing():
     assert stat.movie_count == 8
     assert stat.tv_count == 3
     assert stat.episode_count == 24
-    assert stat.music_count == 11
     assert [call.args[0] for call in request_utils_cls.return_value.get_res.call_args_list] == [
         "http://media.local/Users/user-id/Views",
         "http://media.local/Items/Counts",

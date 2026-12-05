@@ -268,7 +268,7 @@ def test_emby_browse_filters_detail_seasons_episodes_and_subtitles() -> None:
     assert sub_url == "http://emby.test/emby/Videos/ep-1/src-4k/Subtitles/3/Stream.srt?api_key=test-key"
     assert emby_subtitle_url(cfg, "ep-1", "invalid.srt") is None
 
-    stream_url = emby_stream_url(cfg, "ep-1", "Episode", media_source_id="src-4k")
+    stream_url = emby_stream_url(cfg, "ep-1", media_source_id="src-4k")
     assert stream_url is not None
     assert "MediaSourceId=src-4k" in stream_url
 
@@ -685,42 +685,14 @@ def test_vyo_browse_detail_seasons_episodes_and_search() -> None:
 
 def test_module_wrappers_chain_and_webhook_schema_contracts(monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    验证 Navidrome、Plex、TrimeMedia 模块封装、MediaServerChain 调度及 WebhookEventInfo 身份迁移。
+    验证 Plex、TrimeMedia 模块封装、MediaServerChain 调度及 WebhookEventInfo 身份迁移。
     """
-    from app.modules.navidrome import NavidromeModule
     from app.modules.plex import PlexModule
-    from app.modules.plex.plex import Plex
     from app.modules.trimemedia.module import TrimeMediaModule
     from app.schemas.mediaserver import MediaServerPlayItem, WebhookEventInfo
     from app.schemas.types import MediaSource, MediaType
 
-    # NavidromeModule 浏览、筛选项、详情、曲目与定向搜索
-    nav_item = MediaServerBrowseItem(item_id="al-1", title="专辑A", item_type="MusicAlbum")
-    nav_page = MediaServerBrowsePage(items=[nav_item], total_count=1, start_index=0, limit=10, has_more=False)
-    nav_detail = MediaServerItemDetail(item_id="al-1", title="专辑A", item_type="MusicAlbum")
-    nav_play = MediaServerPlayItem(id="tr-1", item_id="tr-1", title="歌曲A", type=MediaType.MUSIC.value)
-    nav_service = SimpleNamespace(
-        browse_items=Mock(return_value=nav_page),
-        get_filter_options=Mock(return_value=MediaServerFilterOptions(genres=["Pop"])),
-        get_item_detail=Mock(return_value=nav_detail),
-        get_season_episodes=Mock(return_value=[nav_item]),
-        search_library=Mock(return_value=[nav_play]),
-    )
-    nav_mod = NavidromeModule()
-    monkeypatch.setattr(nav_mod, "get_instance", lambda name=None: nav_service if name == "nav" else None)
-    monkeypatch.setattr(nav_mod, "get_instances", lambda: {"nav": nav_service})
-
-    assert nav_mod.mediaserver_browse_items("missing") is None
-    assert nav_mod.mediaserver_browse_items("nav").items[0].server == "nav"
-    assert nav_mod.mediaserver_filter_options("nav").genres == ["Pop"]
-    assert nav_mod.mediaserver_item_detail("missing", "al-1") is None
-    assert nav_mod.mediaserver_item_detail("nav", "al-1").server == "nav"
-    assert nav_mod.mediaserver_season_episodes("missing", "al-1") is None
-    assert nav_mod.mediaserver_season_episodes("nav", "al-1")[0].server == "nav"
-    assert nav_mod.mediaserver_search("歌", [MediaType.MOVIE.value], 5) == []
-    assert nav_mod.mediaserver_search("歌", [MediaType.MUSIC.value], 5, server="nav", library_id="1")[0].server == "nav"
-
-    # PlexModule / Plex 按库搜索、流媒体源透传与音乐轨道搜索
+    # PlexModule / Plex 按库搜索与流媒体源透传
     plex_play = MediaServerPlayItem(id="10", item_id="10", title="电影A", type=MediaType.MOVIE.value)
     plex_service = SimpleNamespace(
         search_library_items=Mock(return_value=[plex_play]),
@@ -732,30 +704,6 @@ def test_module_wrappers_chain_and_webhook_schema_contracts(monkeypatch: pytest.
     assert plex_mod.mediaserver_search("电", [MediaType.MOVIE.value], 5, server="plex", library_id="2")[0].server == "plex"
     assert plex_mod.mediaserver_stream_url("plex", "10", "series") is None
     assert plex_mod.mediaserver_stream_url("plex", "10", "movie", media_source_id="p1") == "http://plex.test/part/1"
-
-    plex_client = Plex.__new__(Plex)
-    plex_client._host = "http://plex.test"
-    plex_client._token = "tok"
-    track_obj = SimpleNamespace(
-        type="track",
-        ratingKey="t-1",
-        title="曲目一",
-        grandparentTitle="歌手",
-        parentTitle="专辑",
-        thumbUrl="/thumb/1",
-        year=2022,
-    )
-    music_lib = SimpleNamespace(type="artist")
-    plex_client._plex = SimpleNamespace(
-        library=SimpleNamespace(
-            sectionByID=Mock(return_value=SimpleNamespace(search=Mock(return_value=[]))),
-            sections=Mock(return_value=[music_lib]),
-        )
-    )
-    plex_client._disable_auto_reload = Mock()
-    plex_client._search_music_library = Mock(return_value=[track_obj])
-    music_found = plex_client.search_library_items("曲", [MediaType.MOVIE.value, MediaType.MUSIC.value], 5, library_id="2")
-    assert len(music_found) == 1 and "X-Plex-Token=tok" in (music_found[0].image or "")
 
     # TrimeMediaModule 定向实例搜索
     trime_service = SimpleNamespace(search_library=Mock(return_value=[plex_play]))

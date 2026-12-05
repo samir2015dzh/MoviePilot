@@ -374,8 +374,6 @@ class TheMovieDbModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         """
         统一验证识别身份并生成不含客户端状态的执行计划。
         """
-        if mtype == MediaType.MUSIC or getattr(meta, "type", None) == MediaType.MUSIC:
-            return None
         if media_source and media_source != MediaSource.TMDB:
             return None
         if media_id is not None and (media_source != MediaSource.TMDB or not str(media_id).isdigit()):

@@ -63,7 +63,6 @@ _COMMON_INDEXER = {
     "category": {
         "movie": [{"id": 1}],
         "tv": [{"id": 2}],
-        "music": [{"id": 3}],
     },
 }
 
@@ -514,17 +513,17 @@ def test_yema_sync_async_entries_share_request_plan_and_result_finalizer(
     monkeypatch.setattr(RequestUtils, "post_res", sync_request)
     monkeypatch.setattr(AsyncRequestUtils, "post_res", async_request)
 
-    sync_result = spider.search(keyword="Movie", mtype=MediaType.MUSIC, page=2)
+    sync_result = spider.search(keyword="Movie", mtype=MediaType.TV, page=2)
     async_result = asyncio.run(
-        spider.async_search(keyword="Movie", mtype=MediaType.MUSIC, page=2)
+        spider.async_search(keyword="Movie", mtype=MediaType.TV, page=2)
     )
 
-    expected_plan = {"keyword": "Movie", "mtype": MediaType.MUSIC, "page": 2, "cat": None}
+    expected_plan = {"keyword": "Movie", "mtype": MediaType.TV, "page": 2, "cat": None}
     assert sync_result == async_result == (False, [{"title": "projected"}])
     assert prepare == [expected_plan, expected_plan]
     assert finalized == [
-        [("sync", 8), ("sync", 16)],
-        [("async", 8), ("async", 16)],
+        [("sync", category) for category in (5, 6, 13, 14, 15, 17)],
+        [("async", category) for category in (5, 6, 13, 14, 15, 17)],
     ]
 
 
@@ -608,7 +607,7 @@ def test_site_spider_sync_async_share_admission_and_decoding(monkeypatch):
     assert sync_result == async_result == [{"title": "encoded-body"}]
     assert parsed == ["encoded-body", "encoded-body"]
 
-    rejected = SiteSpider(indexer={**indexer, "media_type": "music"}, mtype=MediaType.MOVIE)
+    rejected = SiteSpider(indexer={**indexer, "media_type": "tv"}, mtype=MediaType.MOVIE)
     assert rejected.get_torrents() == []
     assert asyncio.run(rejected.async_get_torrents()) == []
 

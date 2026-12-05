@@ -21,12 +21,12 @@ def test_statistics_distinguishes_unknown_episodes_from_zero(episode_counts, exp
     缺少媒体服务、未知集数和已知零集数应保持不同返回语义。
     """
     rows = None if episode_counts is None else [
-        Statistic(movie_count=2, tv_count=None, music_count=1, user_count=None, episode_count=count)
+        Statistic(movie_count=2, tv_count=None, user_count=None, episode_count=count)
         for count in episode_counts
     ]
     provide_statistics = Mock(return_value=rows)
     monthly_statistics = Mock(return_value=TransferHistoryMonthlyStatistics(
-        movies=10, tv_shows=20, episodes=30, music=40,
+        movies=10, tv_shows=20, episodes=30,
     ))
     service = DashboardQueryService(
         repository=SimpleNamespace(monthly_media_statistics=monthly_statistics),
@@ -37,10 +37,9 @@ def test_statistics_distinguishes_unknown_episodes_from_zero(episode_counts, exp
 
     assert result.episode_count == expected_episodes
     assert result.movie_count == 2 * len(rows or [])
-    assert result.music_count == len(rows or [])
     assert result.tv_count == result.user_count == 0
     assert (result.movie_count_month, result.tv_count_month,
-            result.episode_count_month, result.music_count_month) == (10, 20, 30, 40)
+            result.episode_count_month) == (10, 20, 30)
     assert rows is None or [row.episode_count for row in rows] == episode_counts
     provide_statistics.assert_called_once_with("选定媒体库")
     monthly_statistics.assert_called_once_with()

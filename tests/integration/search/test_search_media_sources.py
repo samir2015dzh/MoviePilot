@@ -49,7 +49,6 @@ def test_resolve_anilist_search_params_preserves_identity() -> None:
         search_endpoint._resolve_media_search_params(
             MediaSource.AniList,
             "154587",
-            media_type=MediaType.TV,
         )
     )
 
@@ -92,67 +91,6 @@ def test_resource_search_rejects_invalid_identity_before_chain(
     assert not response.success
     assert response.message == "媒体ID格式无效"
     search_chain.assert_not_called()
-
-
-@pytest.mark.parametrize(
-    ("media_source", "media_id"),
-    [
-        (MediaSource.MusicBrainz, "release-group-1"),
-        (MediaSource.TheAudioDB, "2109619"),
-        (MediaSource.DoubanMusic, "1401853"),
-    ],
-)
-def test_resource_search_forwards_music_identity(
-        monkeypatch,
-        media_source: MediaSource,
-        media_id: str,
-) -> None:
-    """
-    音乐资源搜索应传递统一身份及音乐实体类型。
-    """
-    captured = {}
-
-    class FakeTorrent:
-        """
-        提供资源搜索响应需要的最小种子对象。
-        """
-
-        @staticmethod
-        def to_dict() -> dict:
-            """
-            返回可序列化的测试种子。
-            """
-            return {"title": "Album result"}
-
-    class FakeSearchChain:
-        """
-        记录精确资源搜索收到的参数。
-        """
-
-        async def async_search_by_id(self, **kwargs):
-            """
-            保存搜索参数并返回单条测试结果。
-            """
-            captured.update(kwargs)
-            return [FakeTorrent()]
-
-    monkeypatch.setattr(search_endpoint, "SearchChain", FakeSearchChain)
-
-    response = asyncio.run(
-        search_endpoint.search_by_id(
-            media_id=media_id,
-            media_source=media_source,
-            mtype="music",
-            music_type="album",
-            _=None,
-        )
-    )
-
-    assert response.success
-    assert captured["media_source"] == media_source
-    assert captured["media_id"] == media_id
-    assert captured["mtype"] == MediaType.MUSIC
-    assert captured["music_type"] == "album"
 
 
 def test_subtitle_search_forwards_anilist_identity(monkeypatch) -> None:

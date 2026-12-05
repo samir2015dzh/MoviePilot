@@ -11,10 +11,9 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Generator, List, Optional, Tuple, Union
 from urllib.parse import quote_plus, urlencode
 
-from plexapi.audio import Album, Artist, Track
 from plexapi.base import PlexPartialObject
 from plexapi.exceptions import NotFound
-from plexapi.library import Library, LibrarySection
+from plexapi.library import Library
 from plexapi.myplex import MyPlexAccount
 from plexapi.server import PlexServer
 from plexapi.video import Episode, Movie, Season, Show
@@ -127,25 +126,6 @@ class Plex:
         """
         if query is not None and query.fields is not None and isinstance(item, PlexPartialObject):
             item._autoReload = False
-
-    def _search_music_library(
-        self,
-        library: LibrarySection,
-        title: str,
-        query: Optional[MediaServerQueryOptions],
-    ) -> list[Any]:
-        """
-        显式精简音乐查询通过 fetchItems.params 发送，避免被 search 误当成筛选字段。
-
-        :param library: 待搜索的 Plex 音乐库
-        :param title: 音乐搜索词
-        :param query: 可选内容投影；默认选项保留原搜索方法
-        :return: 服务端返回的音乐候选
-        """
-        if query is None or query.fields is None:
-            return list(library.search(title=title))
-        key = library._buildSearchKey(title=title, includeGuids=query.includes(MediaServerField.IDENTITY))
-        return list(library.fetchItems(key, params=self._query_params(query.with_fields(MediaServerField.MUSIC))))
 
     def __init__(self, host: Optional[str] = None, token: Optional[str] = None, play_host: Optional[str] = None,
                  sync_libraries: Optional[list[str]] = None, timeout: Optional[int] = 30, **kwargs: Any) -> None:
@@ -408,7 +388,7 @@ class Plex:
         分集优先使用父级封面；结果最多缓存一天，供媒体库卡片展示。
 
         :param library_key: Plex 媒体库标识
-        :param mtype: Plex 搜索类型值：1 为电影，2 为剧集，8 为音乐
+        :param mtype: Plex 搜索类型值：1 为电影，2 为剧集
         :param server_identity: 服务地址与令牌摘要，只用于隔离缓存，不保存原始凭据
         :return: 带生效令牌的本地图片 URL 列表；SDK 未连接时返回 None
         """
@@ -462,7 +442,7 @@ class Plex:
         _token: Optional[str] = None,
     ) -> Optional[List[_SchemaMediaServerLibrary]]:
         """
-        刷新媒体库目录，并转换支持的电影、剧集和音乐库。
+        刷新媒体库目录，并转换支持的电影和剧集库。
 
         :param hidden: 是否隐藏未选入同步范围的库；默认返回全部支持的媒体库
         :param query: 可选查询内容投影，省略时保留原有请求和返回内容
@@ -505,9 +485,6 @@ class Plex:
             elif library.type == "show":
                 library_type = MediaType.TV.value
                 mtype = 2
-            elif library.type in ("artist", "music"):
-                library_type = MediaType.MUSIC.value
-                mtype = 8
             else:
                 continue
             image_list = (
@@ -548,14 +525,14 @@ class Plex:
 
     def get_medias_count(self) -> _SchemaStatistic:
         """
-        统计同步范围内的电影、电视剧、分集与音乐条目数量。
+        统计同步范围内的电影、电视剧与分集条目数量。
 
         :return: 统一统计对象；SDK 未连接时返回空统计，SDK 查询异常向调用方传播
         """
         if not self._plex:
             return _SchemaStatistic()
         sections = self._plex.library.sections()
-        movie_count = tv_count = episode_count = music_count = 0
+        movie_count = tv_count = episode_count = 0
         # 媒体库白名单
         allow_library = [str(lib.id) for lib in self.get_librarys(hidden=True) or []]
         for sec in sections:
@@ -566,13 +543,10 @@ class Plex:
             if sec.type == "show":
                 tv_count += sec.totalSize
                 episode_count += sec.totalViewSize(libtype="episode")
-            if sec.type in ("artist", "music"):
-                music_count += sec.totalSize
         return _SchemaStatistic(
             movie_count=movie_count,
             tv_count=tv_count,
             episode_count=episode_count,
-            music_count=music_count,
         )
 
     def get_movies(
@@ -636,68 +610,6 @@ class Plex:
                 )
             )
         return ret_movies
-
-    def get_music(
-        self,
-        title: Optional[str] = None,
-        artist: Optional[str] = None,
-        album: Optional[str] = None,
-        *,
-        query: Optional[MediaServerQueryOptions] = None,
-    ) -> List[_SchemaMediaServerItem]:
-        """
-        在音乐库中按专辑、歌曲或艺术家名称搜索候选。
-
-        此方法不做名称精确匹配，由上层音乐匹配服务核对候选。
-
-        :param title: 歌曲标题；未提供专辑名时作为查询词
-        :param artist: 艺术家名称；没有专辑名和歌曲标题时作为查询词
-        :param album: 专辑名称，优先作为查询词
-        :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        :return: 统一音乐候选列表；未连接或查询词为空时返回空列表，查询中途失败时保留已取得的候选
-        """
-        if not self._plex:
-            return []
-        search_term = album or title or artist
-        if not search_term:
-            return []
-        results: List[_SchemaMediaServerItem] = []
-        try:
-            for library in self._plex.library.sections():
-                if library.type not in ("artist", "music"):
-                    continue
-                for item in self._search_music_library(library, search_term, query):
-                    self._disable_auto_reload(item, query)
-                    item_type = getattr(item, "type", None)
-                    if item_type == "track":
-                        item_artist = getattr(item, "grandparentTitle", None)
-                        item_album = getattr(item, "parentTitle", None)
-                    else:
-                        item_artist = getattr(item, "parentTitle", None)
-                        item_album = getattr(item, "title", None) if item_type == "album" else None
-                    item_id = getattr(item, "ratingKey", None) or getattr(item, "key", None)
-                    results.append(
-                        _SchemaMediaServerItem(
-                            server="plex",
-                            library=library.key,
-                            item_id=str(item_id) if item_id is not None else None,
-                            item_type=item_type or MediaType.MUSIC.value,
-                            title=getattr(item, "title", None),
-                            original_title=getattr(item, "title", None),
-                            year=getattr(item, "year", None),
-                            path=getattr(item, "file", None)
-                            if query is None or query.includes(MediaServerField.PATH)
-                            else None,
-                            note={
-                                "artist": item_artist,
-                                "album": item_album,
-                                "song_count": getattr(item, "leafCount", None),
-                            },
-                        )
-                    )
-        except Exception as e:
-            logger.debug(f"查询Plex音乐出错：{e}")
-        return results
 
     def _browse_client(self, user_token: Optional[str]) -> Any:
         """
@@ -959,13 +871,13 @@ class Plex:
         library_id: Optional[str] = None,
     ) -> List[_SchemaMediaServerPlayItem]:
         """
-        通过 Plex Library 搜索接口查询电影、电视剧和音乐单曲。
+        通过 Plex Library 搜索接口查询电影和电视剧。
 
         :param keyword: 搜索关键词
         :param types: 需要搜索的业务类型
         :param limit: 最多返回的条目数量
         :param library_id: 可选限定媒体库数字标识
-        :return: 带封面、年份或音乐副标题的 Plex 条目
+        :return: 带封面和年份副标题的 Plex 条目
         """
         if not self._plex or not keyword.strip():
             return []
@@ -1001,66 +913,7 @@ class Plex:
                 )
                 if len(results) >= limit:
                     return results
-        if MediaType.MUSIC.value in types:
-            self._append_music_search_items(
-                keyword=keyword.strip(),
-                limit=limit,
-                seen=seen,
-                results=results,
-            )
         return results
-
-    def _append_music_search_items(
-        self,
-        keyword: str,
-        limit: int,
-        seen: set[str],
-        results: list[_SchemaMediaServerPlayItem],
-    ) -> None:
-        """
-        从 Plex 音乐媒体库检索单曲并追加到统一搜索结果。
-
-        :param keyword: 已去空白的搜索关键词
-        :param limit: 结果总数上限，达到后提前结束
-        :param seen: 已收录条目标识集合，用于去重
-        :param results: 待追加的统一可播放条目列表
-        """
-        if not self._plex:
-            return
-        image_query = MediaServerQueryOptions(
-            fields=frozenset({MediaServerField.IMAGES, MediaServerField.MUSIC})
-        )
-        for library in self._plex.library.sections():
-            if library.type not in ("artist", "music"):
-                continue
-            for item in self._search_music_library(library, keyword, image_query):
-                if getattr(item, "type", None) != "track":
-                    continue
-                item_id = str(getattr(item, "ratingKey", None) or getattr(item, "key", "") or "")
-                title = getattr(item, "title", None)
-                if not item_id or not title or item_id in seen:
-                    continue
-                seen.add(item_id)
-                self._disable_auto_reload(item, image_query)
-                artist = getattr(item, "grandparentTitle", None)
-                album = getattr(item, "parentTitle", None)
-                image = getattr(item, "thumbUrl", None) or getattr(item, "parentThumb", None)
-                if image and not str(image).startswith(("http://", "https://")):
-                    image = f"{self._host.rstrip('/')}/{str(image).lstrip('/')}?X-Plex-Token={self._token}"
-                results.append(
-                    _SchemaMediaServerPlayItem(
-                        id=item_id,
-                        item_id=item_id,
-                        title=title,
-                        subtitle=" · ".join(str(value) for value in (artist, album) if value) or None,
-                        year=getattr(item, "year", None),
-                        type=MediaType.MUSIC.value,
-                        image=image,
-                        server_type="plex",
-                    )
-                )
-                if len(results) >= limit:
-                    return
 
     def get_tv_episodes(
         self,
@@ -1469,7 +1322,7 @@ class Plex:
 
     def __fetch_item(
         self, item_id: Union[int, str], *, query: Optional[MediaServerQueryOptions] = None
-    ) -> Union[Movie, Show, Season, Episode, Artist, Album, Track]:
+    ) -> Union[Movie, Show, Season, Episode]:
         """
         根据给定的item_id获取媒体项。
 
@@ -1488,7 +1341,7 @@ class Plex:
         params = self._query_params(query)
         if query is not None and query.fields is not None:
             params["includeGuids"] = str(int(query.includes(MediaServerField.IDENTITY)))
-        item: Union[Movie, Show, Season, Episode, Artist, Album, Track] = self._plex.fetchItem(
+        item: Union[Movie, Show, Season, Episode] = self._plex.fetchItem(
             item_id, **({"params": params} if params else {})
         )
         self._disable_auto_reload(item, query)
@@ -1496,12 +1349,12 @@ class Plex:
 
     def __build_media_server_item(
         self,
-        item: Union[Movie, Show, Season, Episode, Artist, Album, Track, None],
+        item: Union[Movie, Show, Season, Episode, None],
         *,
         query: Optional[MediaServerQueryOptions] = None,
     ) -> Optional[_SchemaMediaServerItem]:
         """
-        按 Plex 条目实际具备的字段构造媒体信息，兼容艺人、专辑和曲目。
+        按 Plex 条目实际具备的字段构造媒体信息。
 
         :param item: Plex媒体项目
         :param query: 可选查询内容投影，省略时保留原有请求和返回内容
@@ -1823,7 +1676,7 @@ class Plex:
             return None
         try:
             item = self.__fetch_item(item_id)
-            if not isinstance(item, (Movie, Episode, Track)):
+            if not isinstance(item, (Movie, Episode)):
                 return None
             parts = list(item.iterParts())
             selected = next(

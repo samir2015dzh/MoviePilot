@@ -49,7 +49,7 @@ from app.chain.storage import StorageChain
 from app.chain.transfer.contract import _TransferOwnerBase
 from app.chain.transfer.format import build_failure_notification
 from app.domain import episode as episode_rules
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.runtime.locks import downloader_task_locks
 from app.runtime.log import logger
@@ -251,7 +251,7 @@ class TransferSettlementOwner(_TransferOwnerBase):
         返回当前整理结果应持久化的 topic 与兼容事件类型。
         """
         if success:
-            if self._is_primary_media_file(task.fileitem, task.mediainfo):
+            if self._is_media_file(task.fileitem):
                 return TRANSFER_COMPLETED_TOPIC, EventType.TransferComplete
             if self._is_subtitle_file(task.fileitem):
                 return (
@@ -316,7 +316,7 @@ class TransferSettlementOwner(_TransferOwnerBase):
                     downloader=task.downloader,
                     download_hash=task.download_hash,
                     meta=cast(MetaBase, task.meta),
-                    mediainfo=cast(Union[MediaInfo, MusicInfo], task.mediainfo),
+                    mediainfo=cast(MediaInfo, task.mediainfo),
                     transferinfo=transferinfo,
                     transfer_history_oper=staging,
                 )
@@ -416,7 +416,7 @@ class TransferSettlementOwner(_TransferOwnerBase):
         ret_status = True
         ret_message = ""
         meta = cast(MetaBase, task.meta)
-        mediainfo = cast(Union[MediaInfo, MusicInfo], task.mediainfo)
+        mediainfo = cast(MediaInfo, task.mediainfo)
         transfer_mode = transferinfo.transfer_type or ""
 
         def __notify() -> None:
@@ -885,8 +885,7 @@ class TransferSettlementOwner(_TransferOwnerBase):
         "已整理"必须对应实际扫描过的那批文件：
         - 发现变化后保留扫描记录、不删除：同一任务这一轮可能还有别的整理回调（例如同一种子的其他文件
           稍后整理完成，或"补打已整理"），删掉记录的话它们会退回"没有记录"的处理，把没整理过的新文件
-          标成已整理。记录只在下一轮扫描时被新值覆盖，或在成功写入"已整理"后删除；例外是本轮有已下完的文件因依赖
-          未下完而延期（见 ``_TransferCandidatePlanner.deferred_items``）：规划时即删除记录，按下面"没有扫描记录"处理；
+          标成已整理。记录只在下一轮扫描时被新值覆盖，或在成功写入"已整理"后删除；
         - 没有扫描记录（重启后回放的整理任务、手动整理等）时无法核实。任务在下载器整理轮询范围内的，
           按"已变化"处理不打标签，下一轮轮询会重新扫描、记录选中大小，跳过已整理过的文件后再打标签；
           不在轮询范围内的，标签不影响轮询（轮询本来就扫不到它），沿用原有判断，照常打标签供其他

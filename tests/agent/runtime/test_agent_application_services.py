@@ -14,7 +14,6 @@ import app.application.plugin.management as plugin_management
 import app.application.settings as settings_module
 from app.application.configuration import SystemConfigWriteResult
 from app.application.download.tasks import DownloadTaskMutationService, DownloadTaskService
-from app.application.music.projection import simplify_music_album, simplify_music_artist, simplify_music_info
 from app.application.plugin.data import (
     DeletePluginDataCommand,
     PluginDataQueryService,
@@ -25,7 +24,6 @@ from app.application.plugin.data import (
     plugin_data_value_type,
 )
 from app.application.security.secrets import is_secret_setting_key
-from app.domain.context import MusicAlbumInfo, MusicArtistInfo, MusicInfo, MusicRelease
 from app.domain.projection.douban import project as project_douban
 from app.schemas.rule import CustomRule, FilterRuleGroup
 from app.schemas.types import EventType, MediaSource, SystemConfigKey
@@ -636,27 +634,10 @@ def test_command_application_facade_and_dispatch(monkeypatch):
         command_application.get_command_object()
 
 
-def test_music_projection_and_domain_projection():
+def test_douban_domain_projection():
     """
-    音乐和豆瓣投影应保留稳定身份并裁剪大字段。
+    豆瓣投影应保留稳定身份并裁剪大字段。
     """
-    track = MusicInfo(
-        media_source=MediaSource.MusicBrainz, media_id="track", title="Track", artists=["Artist"], year=2024
-    )
-    assert simplify_music_info(track)["title"] == "Track"
-    album = MusicAlbumInfo(
-        media_source=MediaSource.MusicBrainz,
-        media_id="album",
-        title="Album",
-        artists=["Artist"],
-        tracks=[track] * 3,
-        releases=[MusicRelease(media_id="release", title="Release")],
-    )
-    assert simplify_music_album(album, track_limit=2)["tracks_truncated"] is True
-    artist = MusicArtistInfo(
-        media_source=MediaSource.MusicBrainz, media_id="artist", name="Artist", raw_data={"secret": 1}
-    )
-    assert simplify_music_artist(artist)["subscribable"] is False
     projected = project_douban(
         {}, {"id": "1", "title": "Movie", "subtype": "movie", "rating": {"value": 8.5}, "pic": {"large": "poster"}}
     )

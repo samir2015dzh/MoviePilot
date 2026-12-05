@@ -9,22 +9,14 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app.domain.context import MediaInfo, MusicAlbumInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.modules.anilist import AniListModule
 from app.modules.bangumi import BangumiModule
 from app.modules.douban import DoubanModule
 from app.modules.imdb import ImdbModule
 from app.modules.imdb.api import ImdbAka, ImdbApi, ImdbTitle
-from app.modules.musicbrainz import MusicBrainzModule
-from app.modules.theaudiodb import TheAudioDbModule
-from app.schemas.types import (
-    MUSIC_ENTITY_ALBUM,
-    MUSIC_ENTITY_RECORDING,
-    MediaSource,
-    MediaType,
-)
+from app.schemas.types import MediaSource, MediaType
 
 
 def _meta(
@@ -58,24 +50,6 @@ def _signature(media: Optional[MediaInfo]) -> Optional[tuple[Any, ...]]:
     )
 
 
-def _music_signature(music: Optional[MusicInfo]) -> Optional[tuple[Any, ...]]:
-    """
-    提取音乐识别双 ABI 必须一致的来源、身份和展示字段。
-    """
-    if music is None:
-        return None
-    return (
-        music.media_source,
-        music.media_id,
-        music.music_type,
-        music.title,
-        tuple(music.artists),
-        music.album,
-        music.album_id,
-        music.track_number,
-    )
-
-
 def _anilist_info() -> dict:
     """
     构造可覆盖识别与搜索投影的 AniList 详情。
@@ -102,7 +76,6 @@ def _anilist_info() -> dict:
         (MediaSource.AniList, None, _meta("Frieren"), None, True),
         (MediaSource.Douban, "154587", None, None, False),
         (MediaSource.AniList, "invalid", None, None, False),
-        (MediaSource.AniList, None, _meta("Music", media_type=MediaType.MUSIC), None, False),
     ],
 )
 def test_anilist_recognition_sync_async_parity(
@@ -157,7 +130,6 @@ def _bangumi_info() -> dict:
         (MediaSource.Bangumi, None, _meta("葬送的芙莉莲"), None, True),
         (MediaSource.TMDB, "400602", None, None, False),
         (MediaSource.Bangumi, "invalid", None, None, False),
-        (MediaSource.Bangumi, None, _meta("Music", media_type=MediaType.MUSIC), None, False),
     ],
 )
 def test_bangumi_recognition_sync_async_parity(
@@ -239,7 +211,6 @@ def _imdb_module(title: ImdbTitle, alias: str = "绝命毒师") -> ImdbModule:
         (MediaSource.IMDb, None, _meta("绝命毒师", year="2008"), None, True),
         (MediaSource.TMDB, "tt0903747", None, None, False),
         (MediaSource.IMDb, "0903747", None, None, False),
-        (MediaSource.IMDb, None, _meta("Music", media_type=MediaType.MUSIC), None, False),
     ],
 )
 def test_imdb_recognition_sync_async_parity(
@@ -367,149 +338,3 @@ def test_douban_video_recognition_sync_async_decision_parity(
     else:
         module.douban_info.assert_not_called()
         module.async_douban_info.assert_not_awaited()
-
-
-def test_douban_music_candidate_sync_async_decision_parity() -> None:
-    """
-    豆瓣音乐标题、艺术家和曲目候选选择仅由共享决策完成。
-    """
-    search_payload = {
-        "items": [{
-            "target_type": "music",
-            "target": {
-                "id": "1401853",
-                "title": "范特西",
-                "card_subtitle": "周杰伦 / 2001",
-            },
-        }]
-    }
-    detail_payload = {
-        "id": "1401853",
-        "title": "范特西",
-        "singer": [{"name": "周杰伦"}],
-        "songs": [{
-            "title": "爱在西元前",
-            "track_number": 1,
-            "artist_names": ["周杰伦"],
-        }],
-    }
-    module = DoubanModule()
-    module.doubanapi = Mock()
-    module.doubanapi.music_search.return_value = deepcopy(search_payload)
-    module.doubanapi.music_detail.return_value = deepcopy(detail_payload)
-    module.doubanapi.async_music_search = AsyncMock(
-        return_value=deepcopy(search_payload)
-    )
-    module.doubanapi.async_music_detail = AsyncMock(
-        return_value=deepcopy(detail_payload)
-    )
-    meta = MetaMusic(
-        title="爱在西元前",
-        album="范特西",
-        artists=["周杰伦"],
-    )
-
-    sync_result = module.recognize_media(
-        meta=meta,
-        mtype=MediaType.MUSIC,
-        media_source=MediaSource.DoubanMusic,
-        music_type=MUSIC_ENTITY_RECORDING,
-    )
-    async_result = asyncio.run(
-        module.async_recognize_media(
-            meta=meta,
-            mtype=MediaType.MUSIC,
-            media_source=MediaSource.DoubanMusic,
-            music_type=MUSIC_ENTITY_RECORDING,
-        )
-    )
-
-    assert _music_signature(sync_result) == _music_signature(async_result)
-    assert sync_result and sync_result.media_id == "1401853:1"
-    module.doubanapi.music_search.assert_called_once_with(
-        keyword="范特西", count=20
-    )
-    module.doubanapi.async_music_search.assert_awaited_once_with(
-        keyword="范特西", count=20
-    )
-
-
-def test_musicbrainz_candidate_sync_async_decision_parity() -> None:
-    """
-    MusicBrainz 候选选择和兜底决策一致，仅检索 I/O 不同。
-    """
-    wrong = MusicInfo(
-        media_source=MediaSource.MusicBrainz,
-        media_id="wrong",
-        title="晴天",
-        artists=["其他歌手"],
-    )
-    expected = MusicInfo(
-        media_source=MediaSource.MusicBrainz,
-        media_id="recording-1",
-        title="晴天",
-        artists=["周杰伦"],
-        album="叶惠美",
-        album_id="album-1",
-    )
-    module = MusicBrainzModule()
-    module.cache = None
-    module._search_recordings = Mock(return_value=[wrong, expected])
-    module._async_search_recordings = AsyncMock(return_value=[wrong, expected])
-    module._search_albums = Mock(return_value=[])
-    module._async_search_albums = AsyncMock(return_value=[])
-    meta = MetaMusic(title="晴天", artists=["周杰伦"], album="叶惠美")
-
-    sync_result = module.recognize_media(meta=meta, cache=False)
-    async_result = asyncio.run(module.async_recognize_media(meta=meta, cache=False))
-
-    assert _music_signature(sync_result) == _music_signature(async_result)
-    assert sync_result and sync_result.media_id == "recording-1"
-    module._search_recordings.assert_called_once_with(meta, limit=10, require_match=True)
-    module._async_search_recordings.assert_awaited_once_with(meta, limit=10, require_match=True)
-    module._search_albums.assert_not_called()
-    module._async_search_albums.assert_not_awaited()
-
-
-def test_theaudiodb_album_candidate_sync_async_decision_parity() -> None:
-    """
-    TheAudioDB 专辑实体准入、候选选择和结果投影在双 ABI 下应一致。
-    """
-    album = MusicAlbumInfo(
-        media_source=MediaSource.TheAudioDB,
-        media_id="2109619",
-        title="Parachutes",
-        artists=["Coldplay"],
-    )
-    module = TheAudioDbModule()
-    module._search_tracks = Mock(return_value=[])
-    module._async_search_tracks = AsyncMock(return_value=[])
-    module._search_albums = Mock(return_value=[album])
-    module._async_search_albums = AsyncMock(return_value=[album])
-    meta = MetaMusic(
-        title="Parachutes",
-        album="Parachutes",
-        artists=["Coldplay"],
-    )
-
-    sync_result = module.recognize_media(
-        meta=meta,
-        mtype=MediaType.MUSIC,
-        media_source=MediaSource.TheAudioDB,
-        music_type=MUSIC_ENTITY_ALBUM,
-    )
-    async_result = asyncio.run(
-        module.async_recognize_media(
-            meta=meta,
-            mtype=MediaType.MUSIC,
-            media_source=MediaSource.TheAudioDB,
-            music_type=MUSIC_ENTITY_ALBUM,
-        )
-    )
-
-    assert _music_signature(sync_result) == _music_signature(async_result)
-    assert sync_result and sync_result.media_id == "2109619"
-    module._search_tracks.assert_not_called()
-    module._async_search_tracks.assert_not_awaited()
-    module._search_albums.assert_called_once_with(meta)
-    module._async_search_albums.assert_awaited_once_with(meta)

@@ -23,7 +23,6 @@ class YemaSpider:
     _size = 40
     _movie_category = [4]
     _tv_category = [5, 6, 13, 14, 15, 17]
-    _music_category = [8, 16]
 
     _labels = {
         "1": "禁转",
@@ -157,14 +156,12 @@ class YemaSpider:
         """
         返回当前媒体类型需要分别查询的站点分类。
 
-        YemaPT 分类参数不支持数组，音乐需要分别查询音频音乐和 MV/演唱会分类。
+        YemaPT 分类参数不支持数组，多个分类需要分别查询。
         """
         if mtype == MediaType.MOVIE:
             return list(self._movie_category)
         if mtype == MediaType.TV:
             return list(self._tv_category)
-        if mtype == MediaType.MUSIC:
-            return list(self._music_category)
         return [None]
 
     @staticmethod
@@ -202,8 +199,6 @@ class YemaSpider:
                 category = MediaType.TV.value
             elif category_value in self._movie_category:
                 category = MediaType.MOVIE.value
-            elif category_value in self._music_category:
-                category = MediaType.MUSIC.value
             else:
                 category = MediaType.UNKNOWN.value
 

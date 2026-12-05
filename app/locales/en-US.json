@@ -5,10 +5,6 @@
         "name": "Bangumi",
         "description": "Bangumi anime data source for media identification, search, and discovery."
       },
-      "AmllModule": {
-        "name": "AMLL TTML",
-        "description": "Uses AMLL TTML as a lyrics source for music scraping."
-      },
       "AniListModule": {
         "name": "AniList",
         "description": "AniList anime data source for media identification, search, and discovery."
@@ -19,7 +15,7 @@
       },
       "DoubanModule": {
         "name": "Douban",
-        "description": "Douban data source for movie, TV, and music identification, search, and discovery lists."
+        "description": "Douban data source for movie and TV identification, search, and discovery lists."
       },
       "EmbyModule": {
         "name": "Emby",
@@ -49,10 +45,6 @@
         "name": "Site Indexer",
         "description": "Indexes sites and searches resources, supplying parsed results to download workflows."
       },
-      "ListenBrainzModule": {
-        "name": "ListenBrainz",
-        "description": "Supplies ListenBrainz charts and recommendation data for the music discovery page."
-      },
       "JellyfinModule": {
         "name": "Jellyfin",
         "description": "Media-server adapter that synchronizes Jellyfin libraries and runs refresh or playback actions."
@@ -60,14 +52,6 @@
       "VyoModule": {
         "name": "Vyo",
         "description": "Media-server adapter that connects to Vyo (the built-in media service of Muvyo) and synchronizes its library."
-      },
-      "LrclibModule": {
-        "name": "LRCLIB",
-        "description": "Looks up LRCLIB lyrics during music scraping."
-      },
-      "MusicBrainzModule": {
-        "name": "MusicBrainz",
-        "description": "Core music identification data source for music search, recordings, releases, artists, and metadata."
       },
       "PlexModule": {
         "name": "Plex",
@@ -116,10 +100,6 @@
       "TheTvDbModule": {
         "name": "TheTvDb",
         "description": "TheTvDb data source for TV identification and auxiliary metadata."
-      },
-      "TheAudioDbModule": {
-        "name": "TheAudioDB",
-        "description": "TheAudioDB auxiliary data source for music identification and artist search."
       },
       "TransmissionModule": {
         "name": "Transmission",
@@ -172,7 +152,6 @@
     "暂无到期订阅，无需搜索": "No subscriptions are due for search",
     "调用工具失败": "Tool call failed",
     "无效的媒体来源": "Invalid media source",
-    "该媒体来源不支持此音乐接口": "This media source is not supported by this music endpoint",
     "媒体来源和媒体 ID 必须同时提供": "Media source and media ID must be provided together",
     "media_source 和 media_id 必须同时提供": "media_source and media_id must be provided together",
     "新增订阅时必须同时提供有效的 media_source 和 media_id": "A valid media_source and media_id must be provided together when creating a subscription",
@@ -188,14 +167,6 @@
     "网络请求失败": "Network request failed",
     "TMDB请求失败": "TMDB request failed",
     "无效的媒体类型": "Invalid media type",
-    "ListenBrainz 来源只支持音乐媒体类型": "The ListenBrainz source only supports music media",
-    "无效的音乐实体类型": "Invalid music entity type",
-    "无效的榜单周期": "Invalid chart range",
-    "无效的榜单排序": "Invalid chart sort order",
-    "新发行结果只支持专辑": "Fresh release results only support albums",
-    "无效的新发行排序": "Invalid fresh release sort order",
-    "past 和 future 不能同时为 false": "past and future cannot both be false",
-    "音乐推荐需使用 ListenBrainz 来源": "Music recommendations require a ListenBrainz source",
     "directory_type 无效": "Invalid directory_type",
     "存储配置项必须是对象": "Each storage configuration must be an object",
     "存储实例 ID 必须是 1 至 48 位字母、数字、点、下划线或连字符": "A storage instance ID must contain 1 to 48 letters, numbers, dots, underscores, or hyphens",
@@ -235,19 +206,6 @@
     "订阅资源检查正在进行，本次不再重复开始": "A subscription resource check is already in progress. This run will not start again",
     "无法识别媒体信息": "Unable to recognize media information",
     "未识别到媒体信息": "Unable to recognize media information",
-    "未识别到音乐信息": "Unable to recognize music information",
-    "未识别到专辑信息": "Unable to recognize album information",
-    "具体发行版仅支持 MusicBrainz 专辑": "Exact release selection is only supported for MusicBrainz albums",
-    "指定音乐发行版需要 MusicBrainz 专辑来源、Release Group ID 和 music_type=album": "Selecting a music release requires a MusicBrainz album, a Release Group ID and music_type=album",
-    "音乐发行版不能用于影视整理": "Music release selection cannot be used to organize movies or TV series",
-    "指定音乐发行版需要 MusicBrainz 专辑身份": "Selecting a music release requires a MusicBrainz album identity",
-    "指定发行版需要读取本地音频并对齐曲目，请先将所选音乐下载到本地": "Exact release selection requires local audio for track alignment. Download the selected music locally first",
-    "未能读取所选发行版的曲目，或该版不属于所选专辑，请核对发行 ID 后重试": "The selected release tracks could not be read, or the release does not belong to the selected album. Check the Release ID and retry",
-    "未识别到艺术家信息": "Unable to recognize artist information",
-    "音乐实体类型无效，仅支持 recording 或 album": "Invalid music entity type; only recording or album is supported",
-    "音乐下载只能使用音乐元数据源": "Music downloads can only use music metadata sources",
-    "艺术家合集只能使用音乐元数据源": "Artist collections can only use music metadata sources",
-    "音乐重新识别只能使用音乐元数据源": "Music re-identification can only use music metadata sources",
     "读取数据库备份列表失败，请查看日志": "Failed to load database backups. Check the logs for details",
     "创建数据库备份失败，请查看日志": "Failed to create the database backup. Check the logs for details",
     "已有数据库备份任务正在执行": "A database backup task is already in progress",
@@ -272,10 +230,6 @@
     "刮削路径无效": "Scraping path is invalid",
     "指定媒体ID时必须同时指定媒体数据源": "The media source must be specified together with the media ID",
     "媒体ID格式无效": "Invalid media ID format",
-    "MusicBrainz 只能用于音乐刮削": "MusicBrainz can only be used for music scraping",
-    "音乐元数据源只能用于音乐刮削": "Music metadata sources can only be used for music scraping",
-    "艺术家合集任务添加失败": "Failed to add the artist collection download task",
-    "刮削失败，无法识别音乐信息": "Scraping failed: unable to recognize music information",
     "刮削失败，无法识别媒体信息": "Scraping failed: unable to recognize media information",
     "刮削路径不存在": "Scraping path does not exist",
     "保存成功": "Saved successfully",
@@ -286,10 +240,8 @@
     "未配置媒体服务器": "Media server is not configured",
     "未找到播放地址": "Playback URL not found",
     "未找到已入库媒体": "Library media item was not found",
-    "未找到已入库音乐": "Library music item was not found",
     "未找到已入库电视剧": "Library TV episode was not found",
     "未找到外挂字幕": "External subtitle was not found",
-    "未找到音乐歌词": "Music lyrics were not found",
     "未找到同名字幕": "No matching subtitle was found",
     "媒体文件不可读取": "Media file is not readable",
     "媒体文件路径无效": "Media file path is invalid",
@@ -310,7 +262,6 @@
     "STRM 上游重定向次数过多": "The STRM source returned too many redirects",
     "STRM 上游媒体读取失败": "Failed to read media from the STRM source",
     "STRM 上游不支持 Range，无法提供可靠跳转": "The STRM source does not support Range requests, so reliable seeking is unavailable",
-    "该音乐格式不支持在线播放": "This music format cannot be streamed",
     "仅支持本地媒体文件": "Only local media files are supported",
     "仅支持媒体文件": "Only media files are supported",
     "该文件格式不支持在线播放": "This file format cannot be streamed",
@@ -400,9 +351,6 @@
     "TheMovieDb 识别缓存不存在": "TheMovieDb recognition cache does not exist",
     "TheMovieDb 识别缓存删除成功": "TheMovieDb recognition cache deleted successfully",
     "TheMovieDb 识别缓存清理完成": "TheMovieDb recognition cache cleanup completed",
-    "音乐识别缓存不存在": "Music recognition cache does not exist",
-    "音乐识别缓存删除成功": "Music recognition cache deleted successfully",
-    "音乐识别缓存清理完成": "Music recognition cache cleanup completed",
     "重新识别完成": "Re-recognition completed",
     "未识别到新名称": "Unable to recognize new name",
     "缺少参数": "Missing parameters",

@@ -55,7 +55,6 @@ def _project_history(record: object) -> DownloadHistorySnapshot:
         year=getattr(record, "year", None),
         media_source=media_source,
         media_id=media_id,
-        music_type=getattr(record, "music_type", None),
         seasons=getattr(record, "seasons", None),
         episodes=getattr(record, "episodes", None),
         image=getattr(record, "image", None),
@@ -186,7 +185,6 @@ class TransactionalDownloadHistoryRepository:
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: Optional[str] = None,
     ) -> list[DownloadHistorySnapshot]:
         """
         按规范媒体身份返回历史快照。
@@ -197,7 +195,6 @@ class TransactionalDownloadHistoryRepository:
                 for record in repository.get_by_media_identity(
                     media_source=media_source,
                     media_id=media_id,
-                    music_type=music_type,
                 )
             ]
         )

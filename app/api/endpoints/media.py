@@ -4,7 +4,6 @@
 
 from pathlib import Path
 from typing import Annotated, Any, List, Optional, Union, cast
-from uuid import UUID
 
 from fastapi import Body, Depends, HTTPException, Query
 from pydantic import BeforeValidator, ValidationError
@@ -40,10 +39,9 @@ from app.application.subscription.query import SubscriptionQueryService
 from app.chain.media import MediaChain
 from app.chain.scraping import ScrapingChain
 from app.chain.tmdb import TmdbChain
-from app.domain.context import Context, MediaInfo, MusicInfo
-from app.domain.media import is_music_media_source, normalize_music_type, parse_media_source_selection
+from app.domain.context import Context, MediaInfo
+from app.domain.media import parse_media_source_selection
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.metainfo import MetaInfo, MetaInfoPath
 from app.schemas.category import CategoryConfig as _SchemaCategoryConfig
 from app.schemas.category import MediaCategoryMap as _SchemaMediaCategoryMap
@@ -60,7 +58,7 @@ from app.schemas.mapping import MediaMapping, MediaMappingMatchQuery, MediaMappi
 from app.schemas.media import MediaStatusQuery, MediaStatusResult, normalize_media_source, resolve_media_identity
 from app.schemas.response import Response as _SchemaResponse
 from app.schemas.token import TokenPayload as _SchemaTokenPayload
-from app.schemas.types import MUSIC_ENTITY_ALBUM, MUSIC_ENTITY_RECORDING, MediaSource, MediaType, MusicEntityType
+from app.schemas.types import MediaSource, MediaType
 
 router = ResponseAPIRouter()
 
@@ -198,17 +196,15 @@ async def _query_media_status(
     metadata = MetaInfo(item.title) if item.title else None
     title = metadata.name if metadata else None
     season = item.season if item.season is not None else metadata.begin_season if metadata else None
-    media_item = None
-    if item.mtype != MediaType.MUSIC:
-        media_item = await library.find_item(
-            title=title, year=item.year, mtype=item.mtype.value if item.mtype else None,
-            media_source=item.media_source, media_id=item.media_id, season=season,
-        )
-        if media_item is None:
-            media_item = await _find_mapped_library_item(item, library, season)
+    media_item = await library.find_item(
+        title=title, year=item.year, mtype=item.mtype.value if item.mtype else None,
+        media_source=item.media_source, media_id=item.media_id, season=season,
+    )
+    if media_item is None:
+        media_item = await _find_mapped_library_item(item, library, season)
     candidates = []
     if item.media_source and item.media_id:
-        candidates = await subscriptions.list_by_media_identity(item.media_source, item.media_id, item.music_type)
+        candidates = await subscriptions.list_by_media_identity(item.media_source, item.media_id)
     accessible = [
         record for record in candidates
         if current_user.is_superuser or (bool(record.username) and record.username == current_user.name)
@@ -254,21 +250,6 @@ _BUILTIN_MEDIA_SOURCES = (
     _SchemaMediaSourceInfo(name="AniList", media_source=MediaSource.AniList),
     _SchemaMediaSourceInfo(name="IMDb", media_source=MediaSource.IMDb),
     _SchemaMediaSourceInfo(name="TVDB", media_source=MediaSource.TVDB),
-    _SchemaMediaSourceInfo(
-        name="MusicBrainz",
-        media_source=MediaSource.MusicBrainz,
-        media_types=[MediaType.MUSIC],
-    ),
-    _SchemaMediaSourceInfo(
-        name="TheAudioDB",
-        media_source=MediaSource.TheAudioDB,
-        media_types=[MediaType.MUSIC],
-    ),
-    _SchemaMediaSourceInfo(
-        name="豆瓣音乐",
-        media_source=MediaSource.DoubanMusic,
-        media_types=[MediaType.MUSIC],
-    ),
 )
 
 _BUILTIN_MEDIA_SOURCE_MODULES = {
@@ -278,9 +259,6 @@ _BUILTIN_MEDIA_SOURCE_MODULES = {
     MediaSource.AniList: "AniListModule",
     MediaSource.IMDb: "ImdbModule",
     MediaSource.TVDB: "TheTvDbModule",
-    MediaSource.MusicBrainz: "MusicBrainzModule",
-    MediaSource.TheAudioDB: "TheAudioDbModule",
-    MediaSource.DoubanMusic: "DoubanModule",
 }
 
 
@@ -349,7 +327,7 @@ def _get_search_result_source(
     obj: Union[_SchemaMediaInfo, _SchemaMediaPerson, dict[str, Any]],
 ) -> Any:
     """
-    读取影视、人物或音乐搜索结果中的媒体来源标识。
+    读取影视或人物搜索结果中的媒体来源标识。
     """
     if isinstance(obj, dict):
         return obj.get("media_source") or obj.get("source")
@@ -374,7 +352,7 @@ def _is_valid_source_media_id(
     media_id: str,
 ) -> bool:
     """
-    按媒体数据源校验原生 ID，并兼容豆瓣音乐的曲目复合 ID。
+    按媒体数据源校验原生 ID。
     """
     normalized_source, normalized_media_id = resolve_media_identity(
         media_source=media_source,
@@ -382,15 +360,6 @@ def _is_valid_source_media_id(
     )
     if not normalized_source or not normalized_media_id:
         return False
-    if normalized_source == MediaSource.MusicBrainz:
-        try:
-            UUID(normalized_media_id)
-            return True
-        except (TypeError, ValueError):
-            return False
-    if normalized_source == MediaSource.DoubanMusic and ":" in normalized_media_id:
-        album_id, track_number = normalized_media_id.split(":", 1)
-        return album_id.isdigit() and track_number.isdigit()
     if normalized_source == MediaSource.IMDb:
         return normalized_media_id.startswith("tt") and normalized_media_id[2:].isdigit()
     return True
@@ -485,9 +454,6 @@ async def recognize(
     """
     # 识别媒体信息，传入临时识别词时优先于系统配置的识别词生效
     metainfo = _build_recognize_metainfo(title, subtitle, custom_words)
-    # 显式音乐来源需要按音乐元数据解析，避免名称测试误入影视识别。
-    if is_music_media_source(media_source) and not isinstance(metainfo, MetaMusic):
-        metainfo = MetaMusic.parse_query(title)
     mediainfo = await MediaChain().async_recognize_by_meta(
         metainfo,
         media_source=media_source,
@@ -522,7 +488,7 @@ async def recognize_file(
     _: _SchemaTokenPayload = Depends(verify_token),
 ) -> Any:
     """
-    根据文件路径识别媒体信息，影视与音乐统一走媒体链路径识别入口
+    根据文件路径识别媒体信息，统一走媒体链路径识别入口
     """
     # 识别媒体信息
     context = await MediaChain().async_recognize_by_path(path, media_source=media_source)
@@ -550,7 +516,7 @@ async def recognize_file2(
 
 @router.get(
     "/search",
-    summary="搜索媒体/人物/艺术家信息",
+    summary="搜索媒体/人物信息",
     response_model=_SchemaMediaSearchResults,
 )
 async def search(
@@ -559,18 +525,16 @@ async def search(
     page: int = 1,
     count: int = 8,
     media_source: MediaSourceQuery = (),
-    music_type: Optional[MusicEntityType] = None,
     _: _SchemaTokenPayload = Depends(verify_token),
 ) -> Any:
     """
-    模糊搜索媒体、合集、影视人物、音乐艺术家或音乐信息列表。
+    模糊搜索媒体、合集或影视人物信息列表。
 
     :param title: 搜索关键词
-    :param type: 搜索类型，支持 media、music、collection、person
+    :param type: 搜索类型，支持 media、collection、person
     :param page: 页码
     :param count: 每页数量
     :param media_source: 请求级搜索数据源枚举；可重复传入，逗号格式仅用于兼容旧客户端
-    :param music_type: 可选音乐实体类型；未指定时音乐搜索仅返回单曲和专辑，显式指定时用于实体选择
     :param _: Token校验
     :return: 搜索结果列表
     """
@@ -585,19 +549,9 @@ async def search(
     source_selection = selected_sources or None
 
     media_chain = MediaChain()
-    is_music = type == "music" or any(is_music_media_source(source) for source in selected_sources)
     if type == "person":
         persons = await media_chain.async_search_persons(name=title, media_source=source_selection)
         result = [_serialize_search_result(person) for person in persons or []]
-    elif is_music:
-        music_types = (music_type,) if music_type else (MUSIC_ENTITY_RECORDING, MUSIC_ENTITY_ALBUM)
-        filtered_music_results = await media_chain.async_search_music(
-            query=title,
-            limit=page * count,
-            media_source=source_selection,
-            music_types=music_types,
-        )
-        result = [media.to_dict() for media in filtered_music_results] if filtered_music_results else []
     elif type == "media":
         _media_meta, medias = await media_chain.async_search(title=title, media_source=source_selection)
         result = [media.to_dict() for media in medias] if medias else []
@@ -641,7 +595,6 @@ def _scrape_impl(
     media_source: Optional[MediaSource] = None,
     media_id: Optional[str] = None,
     type_name: Optional[MediaType] = None,
-    music_type: Optional[str] = None,
     episode_group: Optional[str] = None,
 ) -> Any:
     """
@@ -652,7 +605,6 @@ def _scrape_impl(
     :param media_source: 请求级媒体数据源
     :param media_id: 数据源原生ID
     :param type_name: 媒体类型
-    :param music_type: 音乐实体类型，支持 recording 和 album
     :param episode_group: TMDB 电视剧剧集组
     """
     if not fileitem or not fileitem.path:
@@ -666,44 +618,9 @@ def _scrape_impl(
     if normalized_media_id and not _is_valid_source_media_id(media_source, normalized_media_id):
         return _SchemaResponse(success=False, message="媒体ID格式无效")
 
-    is_music = (
-        type_name == MediaType.MUSIC or is_music_media_source(media_source) or MediaChain.is_audio_path(fileitem.path)
-    )
-    if is_music:
-        if type_name not in (None, MediaType.MUSIC):
-            return _SchemaResponse(success=False, message="音乐元数据源只能用于音乐刮削")
-        music_info: Optional[MusicInfo] = None
-        if normalized_media_id:
-            normalized_music_type = normalize_music_type(
-                music_type or MUSIC_ENTITY_RECORDING,
-                allow_artist=False,
-            )
-            if not normalized_music_type:
-                return _SchemaResponse(
-                    success=False,
-                    message="音乐实体类型无效，仅支持 recording 或 album",
-                )
-            # 音乐与影视共用统一识别入口，按媒体源和原生 ID 恢复音乐详情
-            recognized_music = MediaChain().recognize_media(
-                media_source=media_source or MediaSource.MusicBrainz,
-                media_id=normalized_media_id,
-                mtype=MediaType.MUSIC,
-                music_type=normalized_music_type,
-            )
-            if not isinstance(recognized_music, MusicInfo):
-                return _SchemaResponse(success=False, message="刮削失败，无法识别音乐信息")
-            music_info = recognized_music
-        success, message = ScrapingChain().scrape_music_metadata(
-            fileitem=fileitem,
-            mediainfo=music_info,
-            overwrite=True,
-            media_source=media_source,
-        )
-        return _SchemaResponse(success=success, message=message)
-
     chain = MediaChain()
     meta_info: Optional[MetaBase]
-    media_info: Optional[Union[MediaInfo, MusicInfo]]
+    media_info: Optional[MediaInfo]
     if normalized_media_id:
         meta_info = MetaInfoPath(Path(fileitem.path))
         media_info = chain.recognize_media(
@@ -750,7 +667,6 @@ def scrape(
     media_source: Optional[MediaSource] = None,
     media_id: Optional[str] = None,
     type_name: Optional[MediaType] = None,
-    music_type: Optional[str] = None,
     episode_group: Annotated[
         Optional[str],
         Query(description="TMDB 剧集组编号，用于按指定季集顺序识别电视剧"),
@@ -758,10 +674,7 @@ def scrape(
     _: object = Depends(get_current_active_manage_user),
 ) -> Any:
     """
-    按请求级媒体身份、剧集组和音乐实体设置刮削单项媒体；会覆盖目标目录的图片和 NFO，与文件管理一样要求管理权限。
-
-    专辑曲目标题、艺人和曲序仅在音乐标签策略为覆盖且曲目可靠对位时更新；
-    未匹配或保留的情况通过响应消息说明。
+    按请求级媒体身份和剧集组设置刮削单项媒体；会覆盖目标目录的图片和 NFO，与文件管理一样要求管理权限。
     """
     return _scrape_impl(
         fileitem,
@@ -769,7 +682,6 @@ def scrape(
         media_source,
         media_id,
         type_name,
-        music_type,
         episode_group,
     )
 
@@ -942,7 +854,7 @@ async def detail(
     _: _SchemaTokenPayload = Depends(verify_token),
 ) -> Any:
     """
-    根据媒体来源和原生 ID 查询影视或音乐信息
+    根据媒体来源和原生 ID 查询影视信息
     """
     mtype = MediaType.from_agent(type_name) or MediaType(type_name)
     normalized_source, normalized_media_id = resolve_media_identity(

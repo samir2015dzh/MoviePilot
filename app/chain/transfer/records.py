@@ -3,7 +3,7 @@
 """
 
 from pathlib import Path
-from typing import Callable, Dict, List, Literal, Optional, Tuple, TypeVar, Union, cast
+from typing import Callable, Dict, List, Literal, Optional, Tuple, Union, cast
 
 from app.application.classification.reference import (
     apply_persisted_classification_snapshot,
@@ -26,7 +26,7 @@ from app.chain._contracts import TransferMixinHost
 from app.chain.storage import StorageChain
 from app.chain.subscribe.facade import SubscribeChain
 from app.chain.transfer.contract import _TransferOwnerBase
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.foundation import text as text_tools
 from app.schemas.file import FileItem
@@ -36,13 +36,11 @@ from app.schemas.types import (
 
 from .retry import _request_durable_transfer_retry
 
-TransferMediaT = TypeVar("TransferMediaT", MediaInfo, MusicInfo)
-
 
 def apply_download_history_classification(
-        media: TransferMediaT,
+        media: MediaInfo,
         history: DownloadHistorySnapshot,
-) -> TransferMediaT:
+) -> MediaInfo:
     """
     按下载发生时的分类标量恢复媒体，不读取或解析当前活动策略。
     """
@@ -54,7 +52,7 @@ def apply_download_history_classification(
         source=getattr(history, "classification_source", None),
     )
     restored = apply_persisted_classification_snapshot(media, snapshot)
-    return cast(TransferMediaT, restored or media)
+    return cast(MediaInfo, restored or media)
 
 
 # 字幕文件常见语言、默认和强制标记；匹配主视频时只剥离这些字幕专属尾缀。
@@ -215,7 +213,7 @@ class HistoryMatchMixin(_TransferOwnerBase):
     @staticmethod
     def _is_movie_year_conflict(
             file_meta: MetaBase,
-            media: Union[DownloadHistorySnapshot, MediaInfo, MusicInfo]
+            media: Union[DownloadHistorySnapshot, MediaInfo]
     ) -> bool:
         """
         判断文件名年份是否与已识别电影年份冲突。
@@ -333,11 +331,6 @@ class FileKeyMixin(_TransferOwnerBase):
         """
         if self._is_subtitle_file(extra_fileitem):
             return self._get_subtitle_media_stem(extra_fileitem)
-        if self._is_music_lyrics_file(extra_fileitem):
-            file_name = extra_fileitem.name or Path(extra_fileitem.path or "").name
-            lowered = file_name.casefold()
-            suffix = ".lyricsfile.yaml" if lowered.endswith(".lyricsfile.yaml") else Path(file_name).suffix
-            return file_name[:-len(suffix)].casefold() if suffix else lowered
         return self._get_file_stem(extra_fileitem)
 
     def _get_related_main_file_key(
@@ -351,7 +344,6 @@ class FileKeyMixin(_TransferOwnerBase):
         if not (
                 self._is_subtitle_file(extra_fileitem)
                 or self._is_audio_file(extra_fileitem)
-                or self._is_music_lyrics_file(extra_fileitem)
         ):
             return None
 

@@ -50,7 +50,6 @@ CHANNEL_OPERATION_SCOPES = {
     "media.recognize": "search",
     "search.torrents": "search",
     "download.add": "download",
-    "download.artist_collection": "download",
     "download.history.list": "download",
     "download.tasks.active": "download",
     "download.clients": "download",
@@ -83,13 +82,6 @@ CHANNEL_PUBLIC_OPERATIONS = frozenset(
         "media.episode_groups",
         "media.episode_group.seasons",
         "media.seasons",
-        "music.recognize",
-        "music.explore",
-        "music.album.get",
-        "music.album.related",
-        "music.artist.get",
-        "music.artist.albums",
-        "music.artist.related",
         "recommendation.list",
         "subscription.shares",
         "subscription.popular",
@@ -116,7 +108,6 @@ WEB_PERMISSION_FEATURE_LABELS = {
     "search.resource": "资源搜索",
     "subscribe.movie": "电影订阅",
     "subscribe.tv": "电视剧订阅",
-    "subscribe.music": "音乐订阅",
     "subscribe.calendar": "订阅日历",
     "subscribe.share": "订阅分享",
     "manage.workflow": "工作流",
@@ -132,8 +123,6 @@ _SUBSCRIBE_MEDIA_TYPE_FEATURES = {
     "电影": "subscribe.movie",
     "tv": "subscribe.tv",
     "电视剧": "subscribe.tv",
-    "music": "subscribe.music",
-    "音乐": "subscribe.music",
 }
 
 # 网页登录用户调用白名单业务 API 的最小权限要求。
@@ -146,7 +135,6 @@ WEB_OPERATION_REQUIREMENTS: dict[str, tuple[WebPermissionRequirement, ...]] = {
     "config.public.get": (),
     # 发现与探索
     "recommendation.list": (("discovery", "discovery.recommend"),),
-    "music.explore": (("discovery", "discovery.explore"),),
     "library.latest": (("discovery", None),),
     # 媒体资料查询（发现、搜索、订阅流程均依赖基础识别与详情）
     "media.search": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
@@ -174,12 +162,6 @@ WEB_OPERATION_REQUIREMENTS: dict[str, tuple[WebPermissionRequirement, ...]] = {
     ),
     "media.seasons": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
     "library.exists": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "music.recognize": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "music.album.get": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "music.album.related": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "music.artist.get": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "music.artist.albums": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "music.artist.related": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
     # 搜索、下载与规则读取
     "search.torrents": (("search", "search.resource"),),
     "search.results": (("search", "search.resource"),),
@@ -188,7 +170,6 @@ WEB_OPERATION_REQUIREMENTS: dict[str, tuple[WebPermissionRequirement, ...]] = {
     "subtitle.search.title": (("search", "search.resource"),),
     "subtitle.search.media": (("search", "search.resource"),),
     "download.add": (("search", "search.resource"), ("subscribe", None)),
-    "download.artist_collection": (("search", "search.resource"), ("subscribe", "subscribe.music")),
     "download.clients": (
         ("search", "search.resource"),
         ("subscribe", None),

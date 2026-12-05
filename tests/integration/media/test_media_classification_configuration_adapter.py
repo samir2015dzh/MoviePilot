@@ -92,7 +92,6 @@ def test_old_source_fallback_is_promoted_to_global_fallback() -> None:
             "fallbacks": {
                 "电影": "movie.uncategorized",
                 "电视剧": "tv.uncategorized",
-                "音乐": "music.uncategorized",
             },
             "source_fallbacks": {
                 "themoviedb": {"电视剧": "legacy.tv.uncategorized"},
@@ -125,7 +124,6 @@ def test_old_non_tmdb_source_fallback_becomes_compatibility_rule() -> None:
             "fallbacks": {
                 "电影": "movie.uncategorized",
                 "电视剧": "tv.uncategorized",
-                "音乐": "music.uncategorized",
             },
             "rules": [],
             "source_fallbacks": {

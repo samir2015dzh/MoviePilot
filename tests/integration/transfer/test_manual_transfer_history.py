@@ -179,51 +179,6 @@ def test_manual_transfer_endpoint_passes_reorganize_confirmation(monkeypatch):
     assert captured["reorganize"] is True
 
 
-@pytest.mark.parametrize("cue_enabled", [None, False, True])
-@pytest.mark.parametrize("batch", [False, True])
-@pytest.mark.parametrize("preview", [False, True])
-def test_manual_transfer_endpoint_passes_cue_policy(monkeypatch, cue_enabled, batch, preview):
-    """
-    目录、所选文件、预览及执行均透传本次 CUE 策略，空值保持继承语义。
-    """
-    source = make_fileitem("/downloads/album/track.flac")
-    captured = []
-
-    class _FakeTransferChain:
-        """
-        在整理 API 与链调用边界记录请求策略。
-        """
-
-        def manual_transfer(self, **kwargs):
-            """
-            保留本次策略并返回空预览或执行回执。
-            """
-            captured.append(kwargs)
-            return True, {"summary": {"total": 0, "success": 0, "failed": 0}, "items": []} if preview else ""
-
-    monkeypatch.setattr("app.api.endpoints.transfer.TransferChain", _FakeTransferChain)
-    item = ManualTransferItem(
-        fileitems=[source] if batch else None,
-        **({} if batch else {"fileitem": source.model_copy(update={"path": "/downloads/album", "type": "dir"})}),
-        music_cue_enable=cue_enabled, preview=preview,
-    )
-    response = manual_transfer_endpoint(
-        transer_item=item, background=False, history_query=SimpleNamespace(get=lambda _id: None), _="token",
-    )
-    assert response.success is True
-    assert captured
-    assert all(call["music_cue_enable"] is cue_enabled for call in captured)
-
-
-@pytest.mark.parametrize("value", ["false", "true", 0, 1, [], {}])
-def test_manual_cue_policy_rejects_non_boolean_inputs(value):
-    """
-    请求级开关只接受布尔值或空值，避免字符串假值被当作开启。
-    """
-    with pytest.raises(ValueError):
-        ManualTransferItem(music_cue_enable=value)
-
-
 def test_history_endpoint_reorganize_uses_chain_cleanup(monkeypatch):
     """
     历史 ID 重整应交由整理链清理历史，不能再传入旧目标重复删除。
@@ -1251,33 +1206,3 @@ def test_forced_manual_reorganize_still_removes_history(monkeypatch):
         ("history", history.id),
     ]
     assert planned == [fileitem.path]
-
-
-def test_manual_transfer_music_release_preferences_are_normalized():
-    """
-    手动整理应规范地区和文字代码，并保留用户给出的优先顺序。
-    """
-    item = ManualTransferItem(
-        music_release_regions=["cn", "TW"],
-        music_release_scripts=["hans", "Hant"],
-    )
-
-    assert item.music_release_regions == ["CN", "TW"]
-    assert item.music_release_scripts == ["Hans", "Hant"]
-
-
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
-        ("music_release_regions", ["CHN"]),
-        ("music_release_regions", ["CN", "cn"]),
-        ("music_release_scripts", ["Chinese"]),
-        ("music_release_scripts", ["Hans", "hans"]),
-    ],
-)
-def test_manual_transfer_music_release_preferences_reject_invalid_codes(field, value):
-    """
-    非法或重复的发行偏好不能进入整理链。
-    """
-    with pytest.raises(ValueError):
-        ManualTransferItem(**{field: value})

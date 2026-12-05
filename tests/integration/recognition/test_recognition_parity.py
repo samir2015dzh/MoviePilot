@@ -47,7 +47,6 @@ def _fallback(title: str) -> MediaInfo:
             {
                 "media_source": MediaSource.TMDB,
                 "media_id": "603",
-                "music_type": "recording",
                 "cache": False,
             },
             (MediaSource.TMDB, "603"),

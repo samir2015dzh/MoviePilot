@@ -60,7 +60,7 @@ def test_registration_request_accepts_only_explicit_metadata(mode):
     {"src_storage": ""}, {"title": ""}, {"title": "x" * 513},
     {"src": "/" + "x" * 4096}, {"dest_storage": "x" * 65},
     {"media_id": "x" * 129}, {"download_hash": "x" * 129},
-    {"mode": "softlink"}, {"type": "音乐"}, {"year": "tomorrow"},
+    {"mode": "softlink"}, {"type": "未知类型"}, {"year": "tomorrow"},
     {"media_id": "0"}, {"media_source": None}, {"seasons": "season 1"},
     {"episodes": "E00"}, {"actor_id": 99}, {"origin": "external"},
     {"status": True}, {"src_fileitem": {}}, {"transfer_task_id": "task"},

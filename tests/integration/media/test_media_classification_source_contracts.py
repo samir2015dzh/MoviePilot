@@ -10,11 +10,8 @@ from app.domain.classification.sources import (
     builtin_source_field_support,
 )
 from app.domain.context import MediaInfo
-from app.modules.douban import DoubanModule
 from app.modules.imdb import ImdbModule
 from app.modules.imdb.api import ImdbTitle
-from app.modules.musicbrainz import MusicBrainzModule
-from app.modules.theaudiodb import TheAudioDbModule
 from app.modules.thetvdb import TheTvDbModule
 from app.schemas.category import ClassificationFacts
 from app.schemas.types import MediaSource, MediaType
@@ -217,116 +214,6 @@ def _tvdb_fixtures() -> tuple[ClassificationFacts, ...]:
     return _facts([with_year, without_year])
 
 
-def _musicbrainz_fixtures() -> tuple[ClassificationFacts, ...]:
-    """
-    构造 MusicBrainz 单曲、专辑、艺术家和最小摘要投影。
-    """
-    recording = MusicBrainzModule._recording_to_info(
-        {
-            "id": "recording-1",
-            "title": "Live Song",
-            "genres": [{"name": "Rock", "count": 3}],
-            "first-release-date": "2024-01-02",
-            "releases": [
-                {
-                    "title": "Live Album",
-                    "status": "Official",
-                    "release-group": {
-                        "id": "album-1",
-                        "primary-type": "Album",
-                        "secondary-types": ["Live"],
-                    },
-                }
-            ],
-        }
-    )
-    album = MusicBrainzModule._release_group_to_album(
-        {
-            "id": "album-1",
-            "title": "Live Album",
-            "primary-type": "Album",
-            "secondary-types": ["Live"],
-            "first-release-date": "2024-01-02",
-            "genres": [{"name": "Rock", "count": 4}],
-            "tags": [{"name": "concert", "count": 2}],
-        }
-    )
-    artist = MusicBrainzModule._artist_to_info(
-        {
-            "id": "artist-1",
-            "name": "Example Artist",
-            "country": "GB",
-            "genres": [{"name": "Rock", "count": 4}],
-            "tags": [{"name": "british", "count": 2}],
-        }
-    )
-    minimal = MusicBrainzModule._recording_to_info(
-        {"id": "recording-2", "title": "Summary Song"}
-    )
-    assert recording and album and artist and minimal
-    return _facts([recording, album, artist, minimal])
-
-
-def _theaudiodb_fixtures() -> tuple[ClassificationFacts, ...]:
-    """
-    构造 TheAudioDB 单曲、专辑、艺术家和最小摘要投影。
-    """
-    track = TheAudioDbModule._track_to_info(
-        {
-            "idTrack": "track-1",
-            "strTrack": "Example Track",
-            "strGenre": "Rock",
-            "strStyle": "Pop",
-        }
-    )
-    album = TheAudioDbModule._album_to_info(
-        {
-            "idAlbum": "album-1",
-            "strAlbum": "Example Album",
-            "strReleaseDate": "2023-04-05",
-            "strReleaseFormat": "Album",
-            "strGenre": "Rock",
-            "strStyle": "Pop",
-            "strMood": "Energetic",
-        }
-    )
-    artist = TheAudioDbModule._artist_to_info(
-        {
-            "idArtist": "artist-1",
-            "strArtist": "Example Artist",
-            "strCountry": "United Kingdom",
-            "strGenre": "Rock",
-        }
-    )
-    minimal = TheAudioDbModule._track_to_info(
-        {"idTrack": "track-2", "strTrack": "Summary Track"}
-    )
-    assert track and minimal
-    return _facts([track, album, artist, minimal])
-
-
-def _douban_music_fixtures() -> tuple[ClassificationFacts, ...]:
-    """
-    构造豆瓣音乐搜索摘要、专辑详情和曲目投影。
-    """
-    summary = DoubanModule._build_music_search_results(
-        {"items": [{"id": "album-2", "type": "music", "title": "摘要专辑"}]}
-    )[0]
-    album = DoubanModule._douban_music_to_album(
-        {
-            "id": "album-1",
-            "title": "示例专辑",
-            "pubdate": ["2022-06-01"],
-            "media": ["CD"],
-            "genres": ["摇滚"],
-            "tags": [{"name": "现场"}],
-            "songs": [{"title": "示例歌曲", "track_number": 1}],
-        }
-    )
-    assert album and album.tracks
-    return _facts([summary, album, album.tracks[0]])
-
-
 _SOURCE_FIXTURE_BUILDERS = {
     MediaSource.TMDB.value: _tmdb_fixtures,
     MediaSource.Douban.value: _douban_fixtures,
@@ -334,9 +221,6 @@ _SOURCE_FIXTURE_BUILDERS = {
     MediaSource.AniList.value: _anilist_fixtures,
     MediaSource.IMDb.value: _imdb_fixtures,
     MediaSource.TVDB.value: _tvdb_fixtures,
-    MediaSource.MusicBrainz.value: _musicbrainz_fixtures,
-    MediaSource.TheAudioDB.value: _theaudiodb_fixtures,
-    MediaSource.DoubanMusic.value: _douban_music_fixtures,
 }
 
 
@@ -385,12 +269,12 @@ def test_country_and_genre_normalization_produce_cross_source_keys() -> None:
     来源名称差异必须收敛为稳定国家代码和类型键。
     """
     douban = _douban_fixtures()[0]
-    theaudiodb = _theaudiodb_fixtures()
+    anilist = _anilist_fixtures()
 
     assert douban.media.countries == ["CN"]
     assert douban.media.genre_keys == ["drama", "animation"]
-    assert any(item.media.countries == ["GB"] for item in theaudiodb)
-    assert any(item.media.genre_keys == ["rock", "pop"] for item in theaudiodb)
+    assert any(item.media.countries == ["JP"] for item in anilist)
+    assert any(item.media.genre_keys == ["fantasy", "drama"] for item in anilist)
 
 
 def test_unknown_genre_name_does_not_create_unstable_key() -> None:

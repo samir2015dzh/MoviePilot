@@ -25,10 +25,9 @@ def _make_chain() -> TransferChain:
     chain._scrape_batches = {}
     chain._media_exts = settings.RMT_MEDIAEXT
     chain._subtitle_exts = settings.RMT_SUBEXT
-    chain._lyrics_exts = settings.RMT_LYRICSEXT
     chain._audio_exts = settings.RMT_AUDIOEXT
     chain._allowed_exts = (
-        chain._media_exts + chain._subtitle_exts + chain._lyrics_exts + chain._audio_exts
+        chain._media_exts + chain._subtitle_exts + chain._audio_exts
     )
     chain.jobview = SimpleNamespace(
         finish_task=lambda task: None,
@@ -138,13 +137,6 @@ def test_conflicting_download_history_recognizes_movie_by_file_meta(monkeypatch)
             supplement_tmdb_info=lambda media, _meta: media,
         ),
     )
-    monkeypatch.setattr("app.chain.transfer.filter.MediaChain", lambda: SimpleNamespace(
-        recognize_media=lambda **kwargs: pytest.fail("不应按合集历史 ID 识别"),
-        recognize_by_meta=lambda meta, obtain_images: (
-            recognized_meta.append(meta) or fallback_media
-        ),
-        supplement_tmdb_info=lambda media, _meta: media,
-    ))
     task = TransferTask(
         fileitem=FileItem(
             storage="local",
@@ -224,7 +216,7 @@ def test_movie_collection_conflict_only_drops_automatic_media(
     monkeypatch.setattr("app.chain.transfer.request.MetaInfoPath", lambda *args, **kwargs: file_meta)
 
     # 用真 MediaInfo 而非 SimpleNamespace：它会被装进 TransferTask.mediainfo，
-    # 那个字段已标注为 MusicInfo | MediaInfo，pydantic 会做 isinstance 校验
+    # 那个字段已标注为 MediaInfo，pydantic 会做 isinstance 校验
     conflicting_media = MediaInfo()
     conflicting_media.tmdb_id = 70160
     conflicting_media.type = MediaType.MOVIE

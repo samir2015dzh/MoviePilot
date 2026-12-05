@@ -18,7 +18,7 @@ from app.db.oper.subscribe import SubscribeOper as CanonicalSubscribeOper
 from app.db.oper.subscribehistory import (
     SubscribeHistoryOper as CanonicalSubscribeHistoryOper,
 )
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.schemas.common import JsonData
 
 
@@ -37,7 +37,7 @@ class SubscribeOper(CanonicalSubscribeOper):
     # 旧插件 ABI 以 mediainfo 为首参，故签名有意宽于 canonical Oper。
     def add(  # type: ignore[override]
         self,
-        mediainfo: Optional[MediaInfo | MusicInfo] = None,
+        mediainfo: Optional[MediaInfo] = None,
         **kwargs: Any,
     ) -> tuple[int, str]:
         """
@@ -63,7 +63,7 @@ class SubscribeOper(CanonicalSubscribeOper):
                 **({"after_commit": after_commit} if after_commit is not None else {}),
             )
         return add_subscribe(
-            mediainfo=cast(MediaInfo | MusicInfo, mediainfo),
+            mediainfo=cast(MediaInfo, mediainfo),
             subscribe_oper=cast(SubscriptionWritePort, self),
             **kwargs,
         )
@@ -71,7 +71,7 @@ class SubscribeOper(CanonicalSubscribeOper):
     # 异步入口保留相同的旧插件双签名合同。
     async def async_add(  # type: ignore[override]
         self,
-        mediainfo: Optional[MediaInfo | MusicInfo] = None,
+        mediainfo: Optional[MediaInfo] = None,
         **kwargs: Any,
     ) -> tuple[int, str]:
         """
@@ -97,7 +97,7 @@ class SubscribeOper(CanonicalSubscribeOper):
                 **({"after_commit": after_commit} if after_commit is not None else {}),
             )
         return await async_add_subscribe(
-            mediainfo=cast(MediaInfo | MusicInfo, mediainfo),
+            mediainfo=cast(MediaInfo, mediainfo),
             subscribe_oper=cast(SubscriptionWritePort, self),
             **kwargs,
         )

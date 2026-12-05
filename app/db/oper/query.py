@@ -10,12 +10,12 @@ from collections.abc import Iterable
 from enum import Enum
 from typing import Any, TypeVar
 
-from sqlalchemy import func, or_
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.db.base import Base
 from app.schemas.query import QueryPageRequest, QuerySortDirection
-from app.schemas.types import MEDIA_SOURCE_IDENTIFIER_PATTERN, MUSIC_ENTITY_RECORDING
+from app.schemas.types import MEDIA_SOURCE_IDENTIFIER_PATTERN
 
 ModelT = TypeVar("ModelT", bound=Base)
 
@@ -83,18 +83,6 @@ def required_media_identity_conditions(model: Any) -> list[Any]:
     ]
 
 
-def music_type_condition(column: Any, music_type: str | None) -> Any | None:
-    """
-    兼容未标注音乐类型的历史单曲记录。
-    """
-    music_type = enum_value(music_type)
-    if not music_type:
-        return None
-    if music_type == MUSIC_ENTITY_RECORDING:
-        return or_(column == music_type, column.is_(None))
-    return column == music_type
-
-
 def execute_page(
     session: Session,
     count_statement: Any,
@@ -125,6 +113,5 @@ __all__ = [
     "execute_page",
     "literal_contains",
     "media_identity_conditions",
-    "music_type_condition",
     "required_media_identity_conditions",
 ]

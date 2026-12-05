@@ -1,8 +1,8 @@
 """
 订阅的写入路径：app/application/subscription/write.py 的 add_subscribe / async_add_subscribe。
 
-这两个函数是订阅表的唯一写入口，把 MediaInfo / MusicInfo 翻译成一行订阅：
-标题、年份、类型、海报背景、评分简介、剧集组、音乐实体与曲目数，再叠上
+这两个函数是订阅表的唯一写入口，把 MediaInfo 翻译成一行订阅：
+标题、年份、类型、海报背景、评分简介、剧集组，再叠上
 持久化类型强转（布尔开关转整型、年份转字符串）。字段映射错了不会报错，
 只会让订阅静静地记错——而搜索、洗版、完成判定、去重全都读这张表。
 
@@ -33,7 +33,7 @@ from app.db.adapters.subscription import TransactionalSubscriptionRepository
 from app.db.models.subscribe import Subscribe
 from app.db.oper.subscribe import SubscribeOper
 from app.db.session import SessionFactory, async_session_scope
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.schemas.types import MediaSource, MediaType
 
 
@@ -70,14 +70,6 @@ def _mediainfo(media_id: str, title: str = "识别标题",
     media.poster_path = "https://image.tmdb.org/t/p/original/poster.jpg"
     media.backdrop_path = "https://image.tmdb.org/t/p/original/backdrop.jpg"
     return media
-
-
-def _musicinfo(media_id: str, music_type: str, **kwargs) -> MusicInfo:
-    """
-    构造音乐订阅所需的标准音乐信息。
-    """
-    return MusicInfo(media_source=MediaSource.MusicBrainz, media_id=media_id,
-                     music_type=music_type, **kwargs)
 
 
 def _add(_oper: SubscribeOper, is_async: bool, **kwargs):
@@ -272,7 +264,7 @@ def test_add_normalizes_search_imdbid_to_zero_or_one(db, payloads, is_async,
 @_BOTH_PATHS
 def test_add_converts_numeric_year_to_string(db, payloads, is_async):
     """
-    音乐链路的年份是数字，而 year 列是字符串，建模前必须转换。
+    识别链路的年份可能是数字，而 year 列是字符串，建模前必须转换。
 
     不转在 PostgreSQL 上直接抛类型错误。同样只能在建模入参上验证：
     SQLite 的 TEXT 亲和会把整数 2003 自动存成 '2003'，读回来看不出差别。
@@ -281,7 +273,7 @@ def test_add_converts_numeric_year_to_string(db, payloads, is_async):
     media_id = _media_id(f"year-{is_async}")
 
     sid, _ = _add(oper, is_async,
-                  mediainfo=_musicinfo(media_id, "album", title="叶惠美", year=2003))
+                  mediainfo=_mediainfo(media_id, mtype=MediaType.MOVIE, year=2003))
 
     assert payloads[-1]["year"] == "2003"
     assert type(payloads[-1]["year"]) is str
@@ -301,90 +293,10 @@ def test_add_keeps_missing_year_as_null(db, payloads, is_async):
     media_id = _media_id(f"noyear-{is_async}")
 
     sid, _ = _add(oper, is_async,
-                  mediainfo=_musicinfo(media_id, "album", title="无年份专辑"))
+                  mediainfo=_mediainfo(media_id, mtype=MediaType.MOVIE, year=None))
 
     assert payloads[-1]["year"] is None
     assert _row(db, sid).year is None
-
-
-# --------------------------------------------------------------------------- #
-# 音乐字段
-# --------------------------------------------------------------------------- #
-
-@_BOTH_PATHS
-def test_add_persists_album_entity_and_track_count(db, is_async):
-    """
-    专辑订阅要落实体类型和总曲目数。
-
-    整专完成判定拿 total_tracks 当分母，缺了这条订阅永远判不到完成。
-    """
-    oper = SubscribeOper()
-    media_id = _media_id(f"album-{is_async}")
-
-    sid, _ = _add(oper, is_async,
-                  mediainfo=_musicinfo(media_id, "album", title="叶惠美", total_tracks=11))
-
-    row = _row(db, sid)
-    assert row.type == MediaType.MUSIC.value
-    assert row.music_type == "album"
-    assert row.total_tracks == 11
-    assert row.downloaded_tracks == []
-
-
-@_BOTH_PATHS
-def test_add_drops_track_count_for_single_recording(db, is_async):
-    """
-    单曲订阅只留实体类型，专辑曲目数必须丢弃。
-
-    单曲带着专辑的 total_tracks 会让完成判定把一首歌当整专等，永远不完成。
-    """
-    oper = SubscribeOper()
-    media_id = _media_id(f"recording-{is_async}")
-
-    sid, _ = _add(oper, is_async,
-                  mediainfo=_musicinfo(media_id, "recording", title="晴天", total_tracks=11))
-
-    row = _row(db, sid)
-    assert row.music_type == "recording"
-    assert row.total_tracks is None
-    assert row.downloaded_tracks is None
-
-
-@_BOTH_PATHS
-def test_add_clears_music_fields_for_non_music_media(db, is_async):
-    """
-    非音乐媒体的音乐字段一律置空，调用方传进来的也要被覆盖。
-
-    影视订阅带上 music_type 会被音乐去重逻辑当成音乐实体，造成串号。
-    """
-    oper = SubscribeOper()
-    media_id = _media_id(f"nonmusic-{is_async}")
-
-    sid, _ = _add(oper, is_async, mediainfo=_mediainfo(media_id), season=1,
-                  music_type="album", total_tracks=99)
-
-    row = _row(db, sid)
-    assert row.music_type is None
-    assert row.total_tracks is None
-
-
-@_BOTH_PATHS
-def test_add_persists_music_cover_as_poster_and_backdrop(db, is_async):
-    """
-    音乐订阅的海报与背景都用发行封面。
-
-    音乐没有独立背景图，留空会让订阅卡片在列表里显示成一块空白。
-    """
-    oper = SubscribeOper()
-    media_id = _media_id(f"cover-{is_async}")
-    cover = "https://coverartarchive.org/release-group/example/front-500"
-
-    sid, _ = _add(oper, is_async,
-                  mediainfo=_musicinfo(media_id, "album", title="封面专辑", cover_url=cover))
-
-    row = _row(db, sid)
-    assert row.poster == cover
-    assert row.backdrop == cover
 
 
 # --------------------------------------------------------------------------- #

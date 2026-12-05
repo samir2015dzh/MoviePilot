@@ -525,7 +525,6 @@ def test_stage_add_reuses_explicit_session_without_commit(db, monkeypatch) -> No
     identity = {
         "media_source": str(MediaSource.TMDB),
         "media_id": "arch-221-stage",
-        "music_type": None,
         "season": None,
         "episode_group": None,
     }

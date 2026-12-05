@@ -325,7 +325,7 @@ class JellyfinModule(_MediaServerModuleBase[Jellyfin]):
 
         :param server: Jellyfin 配置名称
         :param item_id: Jellyfin 条目标识
-        :param item_type: 媒体服务器返回的类型，用于选择音频或视频接口
+        :param item_type: 媒体服务器返回的类型，Emby 系静态流接口不区分条目类型
         :param media_source_id: 可选指定的多版本媒体源标识
         :param play_session_id: 可选本次播放会话标识
         :param user_token: 可选用户级访问令牌
@@ -335,7 +335,6 @@ class JellyfinModule(_MediaServerModuleBase[Jellyfin]):
         return (
             server_obj.get_stream_url(
                 str(item_id),
-                item_type,
                 media_source_id=media_source_id,
                 play_session_id=play_session_id,
                 user_token=user_token,

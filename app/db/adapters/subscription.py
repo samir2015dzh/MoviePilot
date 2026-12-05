@@ -91,9 +91,6 @@ def _project_subscription(record: Subscribe) -> SubscriptionSnapshot:
         search_interval=record.search_interval,
         media_source=_media_source(record.media_source),
         media_id=record.media_id,
-        music_type=record.music_type,
-        total_tracks=record.total_tracks,
-        downloaded_tracks=cast(Optional[builtins.list[str]], record.downloaded_tracks),
         season=record.season,
         poster=record.poster,
         backdrop=record.backdrop,
@@ -105,11 +102,6 @@ def _project_subscription(record: Subscribe) -> SubscriptionSnapshot:
         quality=record.quality,
         resolution=record.resolution,
         effect=record.effect,
-        audio_quality=record.audio_quality,
-        audio_format=record.audio_format,
-        min_bitrate=record.min_bitrate,
-        min_bit_depth=record.min_bit_depth,
-        min_sample_rate=record.min_sample_rate,
         total_episode=record.total_episode,
         start_episode=record.start_episode,
         lack_episode=record.lack_episode,
@@ -124,10 +116,6 @@ def _project_subscription(record: Subscribe) -> SubscriptionSnapshot:
         best_version=record.best_version,
         best_version_full=record.best_version_full,
         current_priority=record.current_priority,
-        current_audio_format=record.current_audio_format,
-        current_bitrate=record.current_bitrate,
-        current_bit_depth=record.current_bit_depth,
-        current_sample_rate=record.current_sample_rate,
         episode_priority=cast(Optional[dict[str, int]], record.episode_priority),
         save_path=record.save_path,
         search_imdbid=record.search_imdbid,
@@ -154,8 +142,6 @@ def _project_history(record: SubscribeHistory) -> SubscriptionHistorySnapshot:
         search_interval=record.search_interval,
         media_source=_media_source(record.media_source),
         media_id=record.media_id,
-        music_type=record.music_type,
-        total_tracks=record.total_tracks,
         season=record.season,
         poster=record.poster,
         backdrop=record.backdrop,
@@ -167,11 +153,6 @@ def _project_history(record: SubscribeHistory) -> SubscriptionHistorySnapshot:
         quality=record.quality,
         resolution=record.resolution,
         effect=record.effect,
-        audio_quality=record.audio_quality,
-        audio_format=record.audio_format,
-        min_bitrate=record.min_bitrate,
-        min_bit_depth=record.min_bit_depth,
-        min_sample_rate=record.min_sample_rate,
         total_episode=record.total_episode,
         start_episode=record.start_episode,
         date=record.date,
@@ -180,10 +161,6 @@ def _project_history(record: SubscribeHistory) -> SubscriptionHistorySnapshot:
         best_version=record.best_version,
         best_version_full=record.best_version_full,
         current_priority=record.current_priority,
-        current_audio_format=record.current_audio_format,
-        current_bitrate=record.current_bitrate,
-        current_bit_depth=record.current_bit_depth,
-        current_sample_rate=record.current_sample_rate,
         episode_priority=cast(Optional[dict[str, int]], record.episode_priority),
         save_path=record.save_path,
         search_imdbid=record.search_imdbid,
@@ -365,7 +342,6 @@ class TransactionalSubscriptionRepository(_TransactionalSubscriptionWriter):
                     identity.media_id,
                     identity.season,
                     identity.episode_group,
-                    identity.music_type,
                     identity.type,
                 )
             )
@@ -381,7 +357,6 @@ class TransactionalSubscriptionRepository(_TransactionalSubscriptionWriter):
                 identity.media_id,
                 identity.season,
                 identity.episode_group,
-                identity.music_type,
             )
 
     def get(self, subscribe_id: int) -> Optional[SubscriptionSnapshot]:
@@ -409,7 +384,6 @@ class TransactionalSubscriptionRepository(_TransactionalSubscriptionWriter):
                         media_source=identity.media_source,
                         media_id=identity.media_id,
                         season=identity.season,
-                        music_type=identity.music_type,
                         episode_group=identity.episode_group,
                     )
                 )
@@ -430,7 +404,6 @@ class TransactionalSubscriptionRepository(_TransactionalSubscriptionWriter):
         media_id: str,
         season: Optional[int] = None,
         episode_group: Optional[str] = None,
-        music_type: Optional[str] = None,
         mtype: Optional[str] = None,
     ) -> Optional[SubscriptionSnapshot]:
         """
@@ -446,7 +419,6 @@ class TransactionalSubscriptionRepository(_TransactionalSubscriptionWriter):
                 media_id=media_id,
                 season=season,
                 episode_group=episode_group,
-                music_type=music_type,
                 mtype=mtype,
             )
             return _project_subscription(record) if record is not None else None
@@ -551,7 +523,6 @@ class TransactionalSubscriptionRepository(_TransactionalSubscriptionWriter):
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: Optional[str] = None,
     ) -> builtins.list[SubscriptionSnapshot]:
         """
         异步按规范媒体身份读取订阅快照。
@@ -563,7 +534,7 @@ class TransactionalSubscriptionRepository(_TransactionalSubscriptionWriter):
             """
             读取并在当前 Session 中投影媒体订阅。
             """
-            records = await repository.async_list_by_media_identity(media_source, media_id, music_type)
+            records = await repository.async_list_by_media_identity(media_source, media_id)
             return [_project_subscription(record) for record in records]
 
         return await self._async_read(operation)
@@ -716,7 +687,6 @@ class SessionSubscriptionRepository:
                 identity.media_id,
                 identity.season,
                 identity.episode_group,
-                identity.music_type,
                 identity.type,
             )
         )
@@ -732,7 +702,6 @@ class SessionSubscriptionRepository:
             identity.media_id,
             identity.season,
             identity.episode_group,
-            identity.music_type,
         )
 
     def get_by(
@@ -749,7 +718,6 @@ class SessionSubscriptionRepository:
             media_source=identity.media_source,
             media_id=identity.media_id,
             season=identity.season,
-            music_type=identity.music_type,
             episode_group=identity.episode_group,
         )
         return _project_subscription(record) if record is not None else None
@@ -764,12 +732,11 @@ class SessionSubscriptionRepository:
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: Optional[str] = None,
     ) -> builtins.list[SubscriptionSnapshot]:
         """
         同步按规范媒体身份读取订阅快照。
         """
-        records = self._sync_repository().list_by_media_identity(media_source, media_id, music_type)
+        records = self._sync_repository().list_by_media_identity(media_source, media_id)
         return [_project_subscription(record) for record in records]
 
     async def async_get(self, subscribe_id: int) -> Optional[SubscriptionSnapshot]:
@@ -785,7 +752,6 @@ class SessionSubscriptionRepository:
         media_id: str,
         season: Optional[int] = None,
         episode_group: Optional[str] = None,
-        music_type: Optional[str] = None,
         mtype: Optional[str] = None,
     ) -> Optional[SubscriptionSnapshot]:
         """
@@ -796,7 +762,6 @@ class SessionSubscriptionRepository:
             media_id=media_id,
             season=season,
             episode_group=episode_group,
-            music_type=music_type,
             mtype=mtype,
         )
         return _project_subscription(record) if record is not None else None
@@ -888,12 +853,11 @@ class SessionSubscriptionRepository:
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: Optional[str] = None,
     ) -> builtins.list[SubscriptionSnapshot]:
         """
         异步按规范媒体身份读取订阅快照。
         """
-        records = await self._async_repository().async_list_by_media_identity(media_source, media_id, music_type)
+        records = await self._async_repository().async_list_by_media_identity(media_source, media_id)
         return [_project_subscription(record) for record in records]
 
     async def async_list_by_title(
@@ -1006,7 +970,7 @@ class SessionSubscriptionRepository:
         """
         异步按媒体身份读取去重删除候选。
         """
-        records = await self.async_list_by_media_identity(identity.media_source, identity.media_id, identity.music_type)
+        records = await self.async_list_by_media_identity(identity.media_source, identity.media_id)
         candidates: builtins.list[SubscribeDeletionCandidate] = []
         for snapshot in records:
             if identity.season is not None and snapshot.season != identity.season:

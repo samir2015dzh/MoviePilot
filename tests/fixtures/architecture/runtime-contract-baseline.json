@@ -106,13 +106,6 @@
         "replacement": "app.sdk.media",
         "target": "app.domain.meta.metabase"
       },
-      "app.core.meta.metamusic": {
-        "introduced": "v3.0.0",
-        "is_package": false,
-        "owner": "domain",
-        "replacement": "app.sdk.media",
-        "target": "app.domain.meta.metamusic"
-      },
       "app.core.meta.metavideo": {
         "introduced": "v3.0.0",
         "is_package": false,
@@ -301,13 +294,6 @@
         "owner": "application",
         "replacement": "app.application.messaging.agent",
         "target": "app.application.messaging.agent"
-      },
-      "app.helper.audio": {
-        "introduced": "v3.0.0",
-        "is_package": false,
-        "owner": "application",
-        "replacement": "app.application.audio",
-        "target": "app.application.audio"
       },
       "app.helper.browser": {
         "introduced": "v3.0.0",
@@ -842,45 +828,10 @@
           "target_module": "app.domain.meta.metabase",
           "target_name": "MetaBase"
         },
-        "MetaMusic": {
-          "replacement": "app.sdk.media.MetaMusic",
-          "target_module": "app.domain.meta.metamusic",
-          "target_name": "MetaMusic"
-        },
         "MetaVideo": {
           "replacement": "app.sdk.media.MetaVideo",
           "target_module": "app.domain.meta.metavideo",
           "target_name": "MetaVideo"
-        },
-        "MusicNameContext": {
-          "replacement": "app.sdk.media.MusicNameContext",
-          "target_module": "app.domain.meta.metamusic",
-          "target_name": "MusicNameContext"
-        },
-        "MusicNameParseResult": {
-          "replacement": "app.sdk.media.MusicNameParseResult",
-          "target_module": "app.domain.meta.metamusic",
-          "target_name": "MusicNameParseResult"
-        },
-        "MusicNameParser": {
-          "replacement": "app.sdk.media.MusicNameParser",
-          "target_module": "app.domain.meta.metamusic",
-          "target_name": "MusicNameParser"
-        },
-        "MusicNamePattern": {
-          "replacement": "app.sdk.media.MusicNamePattern",
-          "target_module": "app.domain.meta.metamusic",
-          "target_name": "MusicNamePattern"
-        },
-        "MusicNamePatternMatch": {
-          "replacement": "app.sdk.media.MusicNamePatternMatch",
-          "target_module": "app.domain.meta.metamusic",
-          "target_name": "MusicNamePatternMatch"
-        },
-        "MusicNameRegistry": {
-          "replacement": "app.sdk.media.MusicNameRegistry",
-          "target_module": "app.domain.meta.metamusic",
-          "target_name": "MusicNameRegistry"
         }
       }
     },
@@ -1695,7 +1646,7 @@
     ],
     "dynamic_consumer_count": 1,
     "dynamic_producer_count": 2,
-    "event_count": 55,
+    "event_count": 52,
     "event_index": {
       "ChainEventType.AgentLLMProvider": {
         "consumer_fingerprints": [],
@@ -1707,7 +1658,6 @@
         "consumer_fingerprints": [],
         "producer_fingerprints": [
           "524deb99f3d7e2301ebd614023b6aafaf12309c3c0c05ae61b3fa5b5a2d6cba3",
-          "761d29ec91ac4a6ec6ee888c3a3dfa635aded61aced95ae219276e01aee4ce69",
           "885ffb2c29a8446bd951105d71d693e6f4f542c3b89a1be013fa98f4895375cf",
           "e64eeb42883be9fd166f02765371a2c2c54e0a958c3bea3594295cbca75ee9ae"
         ]
@@ -1734,8 +1684,8 @@
       "ChainEventType.MediaRecognize": {
         "consumer_fingerprints": [],
         "producer_fingerprints": [
-          "a609b9374c11df7adf2c7703e23c79c5ef08960210e0406c397e87e00939a45a",
-          "bd530f99d79885b505eeb0d9102c4e5dd9c94c2ccba6f3edf20a04d78a39dd2c"
+          "22ecef740f8bb66b329dbd47638687fff87ded9552b4d971d2c6bac171ee5219",
+          "a3accfc10323a5b5e22962934673cdf163a29508ffc00370fc27457bbe508b35"
         ]
       },
       "ChainEventType.MediaRecognizeConvert": {
@@ -1743,26 +1693,6 @@
         "producer_fingerprints": [
           "02f231d367d5180f571b06012999ed3a50a9bc901abfd4cee03811754f7df337",
           "48411964b2c0671000333195cbbe60897beceaba98a1c890fee6ed6434fd29f0"
-        ]
-      },
-      "ChainEventType.MusicIdentityResolve": {
-        "consumer_fingerprints": [],
-        "producer_fingerprints": [
-          "de5cd81b0a2f9a1aba3dd02af29a0f038b84886c3342be53c1bb12a55a3e3fb3"
-        ]
-      },
-      "ChainEventType.MusicMediaRecognize": {
-        "consumer_fingerprints": [],
-        "producer_fingerprints": [
-          "a609b9374c11df7adf2c7703e23c79c5ef08960210e0406c397e87e00939a45a",
-          "bd530f99d79885b505eeb0d9102c4e5dd9c94c2ccba6f3edf20a04d78a39dd2c"
-        ]
-      },
-      "ChainEventType.MusicNameRecognize": {
-        "consumer_fingerprints": [],
-        "producer_fingerprints": [
-          "4439a5f0b6b78e9250a60f80e66959c1116b28f83f1554dd40a7a266aabab13e",
-          "44e1b3805d513ac4d3ec199d85ed7c4778ae417e8dd67d85bec965fb54a2f092"
         ]
       },
       "ChainEventType.NameRecognize": {
@@ -2077,11 +2007,11 @@
         ]
       }
     },
-    "fact_count": 98,
+    "fact_count": 94,
     "invalid_consumer_count": 0,
     "invalid_producer_count": 0,
-    "producer_call_count": 78,
-    "producer_event_reference_count": 78,
+    "producer_call_count": 74,
+    "producer_event_reference_count": 72,
     "producers": [
       {
         "caller": "app.agent.orchestrator",
@@ -2267,10 +2197,9 @@
         "caller": "app.chain._recognition",
         "dynamic": false,
         "events": [
-          "ChainEventType.MediaRecognize",
-          "ChainEventType.MusicMediaRecognize"
+          "ChainEventType.MediaRecognize"
         ],
-        "fingerprint": "bd530f99d79885b505eeb0d9102c4e5dd9c94c2ccba6f3edf20a04d78a39dd2c",
+        "fingerprint": "22ecef740f8bb66b329dbd47638687fff87ded9552b4d971d2c6bac171ee5219",
         "invalid": false,
         "method": "async_send_event",
         "qualname": "RecognitionMixin._async_supplement_media_recognize",
@@ -2280,10 +2209,9 @@
         "caller": "app.chain._recognition",
         "dynamic": false,
         "events": [
-          "ChainEventType.MediaRecognize",
-          "ChainEventType.MusicMediaRecognize"
+          "ChainEventType.MediaRecognize"
         ],
-        "fingerprint": "a609b9374c11df7adf2c7703e23c79c5ef08960210e0406c397e87e00939a45a",
+        "fingerprint": "a3accfc10323a5b5e22962934673cdf163a29508ffc00370fc27457bbe508b35",
         "invalid": false,
         "method": "send_event",
         "qualname": "RecognitionMixin._supplement_media_recognize",
@@ -2383,30 +2311,6 @@
         "invalid": false,
         "method": "send_event",
         "qualname": "DownloadTaskOwner._download_file_deleted",
-        "receiver_kind": "injected_event_manager"
-      },
-      {
-        "caller": "app.chain.media.plugin",
-        "dynamic": false,
-        "events": [
-          "ChainEventType.MusicNameRecognize"
-        ],
-        "fingerprint": "4439a5f0b6b78e9250a60f80e66959c1116b28f83f1554dd40a7a266aabab13e",
-        "invalid": false,
-        "method": "async_send_event",
-        "qualname": "MediaPluginOwner._async_recognize_music_help",
-        "receiver_kind": "injected_event_manager"
-      },
-      {
-        "caller": "app.chain.media.plugin",
-        "dynamic": false,
-        "events": [
-          "ChainEventType.MusicNameRecognize"
-        ],
-        "fingerprint": "44e1b3805d513ac4d3ec199d85ed7c4778ae417e8dd67d85bec965fb54a2f092",
-        "invalid": false,
-        "method": "send_event",
-        "qualname": "MediaPluginOwner._recognize_music_help",
         "receiver_kind": "injected_event_manager"
       },
       {
@@ -2587,18 +2491,6 @@
         "invalid": false,
         "method": "async_send_event",
         "qualname": "SubscribeRefreshOwner._SubscribeChain__async_apply_episodes_refresh",
-        "receiver_kind": "canonical_singleton"
-      },
-      {
-        "caller": "app.chain.transfer.music",
-        "dynamic": false,
-        "events": [
-          "ChainEventType.MusicIdentityResolve"
-        ],
-        "fingerprint": "de5cd81b0a2f9a1aba3dd02af29a0f038b84886c3342be53c1bb12a55a3e3fb3",
-        "invalid": false,
-        "method": "send_event",
-        "qualname": "_resolve_plugin_music_identity",
         "receiver_kind": "canonical_singleton"
       },
       {
@@ -2840,18 +2732,6 @@
         "receiver_kind": "canonical_singleton"
       },
       {
-        "caller": "app.modules.navidrome",
-        "dynamic": false,
-        "events": [
-          "ChainEventType.AuthIntercept"
-        ],
-        "fingerprint": "761d29ec91ac4a6ec6ee888c3a3dfa635aded61aced95ae219276e01aee4ce69",
-        "invalid": false,
-        "method": "send_event",
-        "qualname": "NavidromeModule.user_authenticate",
-        "receiver_kind": "canonical_singleton"
-      },
-      {
         "caller": "app.modules.plex",
         "dynamic": false,
         "events": [
@@ -3019,7 +2899,7 @@
       }
     ],
     "static_consumer_count": 19,
-    "static_producer_call_count": 76
+    "static_producer_call_count": 72
   },
   "event_specs": {
     "ChainEventType.AgentLLMProvider": {
@@ -3129,51 +3009,6 @@
       "ordering": "priority_serial",
       "output_contract": null,
       "payload_contract": "MediaRecognizeConvertEventData",
-      "payload_mode": "runtime",
-      "schema_version": 1,
-      "sensitive_fields": [],
-      "validation_mode": "diagnostic",
-      "visibility": "plugin_public"
-    },
-    "ChainEventType.MusicIdentityResolve": {
-      "delivery": "ephemeral",
-      "error_behavior": "stop_chain",
-      "input_contract": "MusicIdentityResolveEventData",
-      "legacy_reason": null,
-      "mode": "chain",
-      "ordering": "priority_serial",
-      "output_contract": null,
-      "payload_contract": "MusicIdentityResolveEventData",
-      "payload_mode": "runtime",
-      "schema_version": 1,
-      "sensitive_fields": [],
-      "validation_mode": "diagnostic",
-      "visibility": "plugin_public"
-    },
-    "ChainEventType.MusicMediaRecognize": {
-      "delivery": "ephemeral",
-      "error_behavior": "stop_chain",
-      "input_contract": "MusicMediaRecognizeEventData",
-      "legacy_reason": null,
-      "mode": "chain",
-      "ordering": "priority_serial",
-      "output_contract": null,
-      "payload_contract": "MusicMediaRecognizeEventData",
-      "payload_mode": "runtime",
-      "schema_version": 1,
-      "sensitive_fields": [],
-      "validation_mode": "diagnostic",
-      "visibility": "plugin_public"
-    },
-    "ChainEventType.MusicNameRecognize": {
-      "delivery": "ephemeral",
-      "error_behavior": "stop_chain",
-      "input_contract": "MusicNameRecognizeEventData",
-      "legacy_reason": null,
-      "mode": "chain",
-      "ordering": "priority_serial",
-      "output_contract": null,
-      "payload_contract": "MusicNameRecognizeEventData",
       "payload_mode": "runtime",
       "schema_version": 1,
       "sensitive_fields": [],
@@ -4586,25 +4421,6 @@
       "timeout_policy": "caller_budget",
       "version": 1
     },
-    "async_identify_music_by_fingerprint": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicFingerprintRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "path"
-      ],
-      "result_contract": "str | None",
-      "result_shape": "string",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
     "async_match_doubaninfo": {
       "aggregation": "first_non_empty",
       "error_policy": "isolate_provider",
@@ -4624,27 +4440,6 @@
       ],
       "result_contract": "dict[str, Any] | None",
       "result_shape": "mapping",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_match_music_album": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicAlbumMatchRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "limit",
-        "meta",
-        "tracks"
-      ],
-      "result_contract": "MusicAlbumInfo | None",
-      "result_shape": "any",
       "supports_async": true,
       "supports_sync": true,
       "timeout_policy": "caller_budget",
@@ -4853,7 +4648,7 @@
         "media_source",
         "name"
       ],
-      "result_contract": "list[MediaPerson | MusicArtistInfo]",
+      "result_contract": "list[MediaPerson]",
       "result_shape": "list",
       "supports_async": true,
       "supports_sync": true,
@@ -6494,25 +6289,6 @@
       "timeout_policy": "caller_budget",
       "version": 1
     },
-    "identify_music_by_fingerprint": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicFingerprintRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "path"
-      ],
-      "result_contract": "str | None",
-      "result_shape": "string",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
     "is_expiring_download_url": {
       "aggregation": "first_non_empty",
       "error_policy": "isolate_provider",
@@ -6699,27 +6475,6 @@
       ],
       "result_contract": "dict[str, Any] | None",
       "result_shape": "mapping",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "match_music_album": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicAlbumMatchRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "limit",
-        "meta",
-        "tracks"
-      ],
-      "result_contract": "MusicAlbumInfo | None",
-      "result_shape": "any",
       "supports_async": true,
       "supports_sync": true,
       "timeout_policy": "caller_budget",
@@ -7505,273 +7260,6 @@
       "timeout_policy": "caller_budget",
       "version": 1
     },
-    "music_album": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicIdentityRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "media_id",
-        "media_source"
-      ],
-      "result_contract": "MusicAlbumInfo | None",
-      "result_shape": "any",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "music_album_related": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicRelatedRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "media_id",
-        "media_source"
-      ],
-      "result_contract": "list[MusicInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "music_artist": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicIdentityRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "media_id",
-        "media_source"
-      ],
-      "result_contract": "MusicArtistInfo | None",
-      "result_shape": "any",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "music_artist_albums": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicArtistAlbumsRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "album_type",
-        "count",
-        "media_id",
-        "media_source",
-        "page"
-      ],
-      "result_contract": "list[MusicInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "music_artist_related": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicRelatedRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "media_id",
-        "media_source"
-      ],
-      "result_contract": "list[MusicArtistInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "music_cache_clear": {
-      "aggregation": "fan_out",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicCacheClearRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": false,
-      "public_to_plugins": true,
-      "required_parameters": [],
-      "result_contract": "None",
-      "result_shape": "any",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "music_cache_delete": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicCacheDeleteRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "cache_key"
-      ],
-      "result_contract": "dict | None",
-      "result_shape": "mapping",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "music_cache_items": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicCacheReadRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [],
-      "result_contract": "list[dict]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "music_chart": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicChartRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "entity",
-        "offset",
-        "range_name"
-      ],
-      "result_contract": "list[MusicInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "music_discover": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicDiscoverRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "entity",
-        "media_source",
-        "mode",
-        "page",
-        "sort",
-        "tags"
-      ],
-      "result_contract": "list[MusicInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "music_fresh_releases": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicFreshReleasesRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "days",
-        "future",
-        "offset",
-        "past",
-        "sort"
-      ],
-      "result_contract": "list[MusicInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "music_lyrics": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicLyricsRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "music"
-      ],
-      "result_contract": "MusicLyrics | None",
-      "result_shape": "any",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "music_lyrics_candidates": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicLyricsRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": false,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "music"
-      ],
-      "result_contract": "list[MusicLyrics]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
     "obtain_images": {
       "aggregation": "pipeline_relay",
       "error_policy": "isolate_provider",
@@ -8134,47 +7622,6 @@
       "timeout_policy": "caller_budget",
       "version": 1
     },
-    "search_music": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicSearchRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "limit",
-        "media_source",
-        "meta"
-      ],
-      "result_contract": "list[MusicInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "search_music_artist_aliases": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "music",
-      "input_contract": "MusicArtistAliasSearchRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "media_source",
-        "name"
-      ],
-      "result_contract": "list[MusicArtistInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
     "search_persons": {
       "aggregation": "ordered_list_merge",
       "error_policy": "isolate_provider",
@@ -8188,7 +7635,7 @@
         "media_source",
         "name"
       ],
-      "result_contract": "list[MediaPerson | MusicArtistInfo]",
+      "result_contract": "list[MediaPerson]",
       "result_shape": "list",
       "supports_async": true,
       "supports_sync": true,
@@ -9131,10 +8578,10 @@
     }
   },
   "run_module": {
-    "call_count": 296,
+    "call_count": 260,
     "dynamic_call_count": 0,
     "dynamic_calls": [],
-    "method_count": 240,
+    "method_count": 221,
     "methods": {
       "anilist_credits": [
         {
@@ -9420,23 +8867,9 @@
           "mode": "async"
         }
       ],
-      "async_identify_music_by_fingerprint": [
-        {
-          "caller": "app.chain.acoustid",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
       "async_match_doubaninfo": [
         {
           "caller": "app.chain.base",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "async_match_music_album": [
-        {
-          "caller": "app.chain.musicbrainz",
           "count": 1,
           "mode": "async"
         }
@@ -9494,16 +8927,6 @@
       "async_recognize_media": [
         {
           "caller": "app.chain._recognition",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.musicbrainz",
           "count": 1,
           "mode": "async"
         }
@@ -10101,13 +9524,6 @@
           "mode": "sync"
         }
       ],
-      "identify_music_by_fingerprint": [
-        {
-          "caller": "app.chain.acoustid",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
       "link_file": [
         {
           "caller": "app.chain.storage",
@@ -10146,13 +9562,6 @@
       "match_doubaninfo": [
         {
           "caller": "app.chain.base",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "match_music_album": [
-        {
-          "caller": "app.chain.musicbrainz",
           "count": 1,
           "mode": "sync"
         }
@@ -10398,147 +9807,6 @@
           "mode": "sync"
         }
       ],
-      "music_album": [
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "sync"
-        },
-        {
-          "caller": "app.chain.musicbrainz",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.musicbrainz",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "music_album_related": [
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.musicbrainz",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "music_artist": [
-        {
-          "caller": "app.chain.musicbrainz",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.musicbrainz",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "music_artist_albums": [
-        {
-          "caller": "app.chain.musicbrainz",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "music_artist_related": [
-        {
-          "caller": "app.chain.musicbrainz",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "music_cache_clear": [
-        {
-          "caller": "app.chain.musicbrainz",
-          "count": 1,
-          "mode": "sync"
-        },
-        {
-          "caller": "app.chain.transfer.retry",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "music_cache_delete": [
-        {
-          "caller": "app.chain.musicbrainz",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "music_cache_items": [
-        {
-          "caller": "app.chain.musicbrainz",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "music_chart": [
-        {
-          "caller": "app.chain.listenbrainz",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.listenbrainz",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "music_discover": [
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "music_fresh_releases": [
-        {
-          "caller": "app.chain.listenbrainz",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "music_lyrics": [
-        {
-          "caller": "app.chain.lyrics",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.lyrics",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "music_lyrics_candidates": [
-        {
-          "caller": "app.chain.lyrics",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.lyrics",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
       "obtain_images": [
         {
           "caller": "app.chain.base",
@@ -10570,16 +9838,6 @@
       "recognize_media": [
         {
           "caller": "app.chain._recognition",
-          "count": 1,
-          "mode": "sync"
-        },
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "sync"
-        },
-        {
-          "caller": "app.chain.musicbrainz",
           "count": 1,
           "mode": "sync"
         }
@@ -10650,35 +9908,6 @@
       "search_medias": [
         {
           "caller": "app.chain.base",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "search_music": [
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "sync"
-        },
-        {
-          "caller": "app.chain.musicbrainz",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.musicbrainz",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "search_music_artist_aliases": [
-        {
-          "caller": "app.chain.musicbrainz",
           "count": 1,
           "mode": "sync"
         }
@@ -11275,11 +10504,6 @@
       },
       {
         "kind": "import",
-        "name": "FileContextSnapshot",
-        "target": "app.schemas.event.FileContextSnapshot"
-      },
-      {
-        "kind": "import",
         "name": "MediaSnapshot",
         "target": "app.schemas.event.MediaSnapshot"
       },
@@ -11292,11 +10516,6 @@
         "kind": "import",
         "name": "MetadataScrapeContractData",
         "target": "app.schemas.event.MetadataScrapeContractData"
-      },
-      {
-        "kind": "import",
-        "name": "MusicIdentityResolveEventData",
-        "target": "app.schemas.event.MusicIdentityResolveEventData"
       },
       {
         "kind": "import",
@@ -11416,16 +10635,6 @@
       },
       {
         "kind": "import",
-        "name": "MUSIC_MEDIA_SOURCES",
-        "target": "app.domain.media.MUSIC_MEDIA_SOURCES"
-      },
-      {
-        "kind": "import",
-        "name": "MUSIC_MEDIA_SOURCE_ORDER",
-        "target": "app.domain.media.MUSIC_MEDIA_SOURCE_ORDER"
-      },
-      {
-        "kind": "import",
         "name": "MediaInfo",
         "target": "app.domain.context.MediaInfo"
       },
@@ -11451,53 +10660,8 @@
       },
       {
         "kind": "import",
-        "name": "MetaMusic",
-        "target": "app.domain.meta.metamusic.MetaMusic"
-      },
-      {
-        "kind": "import",
         "name": "MetaVideo",
         "target": "app.domain.meta.metavideo.MetaVideo"
-      },
-      {
-        "kind": "import",
-        "name": "MusicInfo",
-        "target": "app.domain.context.MusicInfo"
-      },
-      {
-        "kind": "import",
-        "name": "MusicLyrics",
-        "target": "app.domain.context.MusicLyrics"
-      },
-      {
-        "kind": "import",
-        "name": "MusicNameContext",
-        "target": "app.domain.meta.metamusic.MusicNameContext"
-      },
-      {
-        "kind": "import",
-        "name": "MusicNameParseResult",
-        "target": "app.domain.meta.metamusic.MusicNameParseResult"
-      },
-      {
-        "kind": "import",
-        "name": "MusicNameParser",
-        "target": "app.domain.meta.metamusic.MusicNameParser"
-      },
-      {
-        "kind": "import",
-        "name": "MusicNamePattern",
-        "target": "app.domain.meta.metamusic.MusicNamePattern"
-      },
-      {
-        "kind": "import",
-        "name": "MusicNamePatternMatch",
-        "target": "app.domain.meta.metamusic.MusicNamePatternMatch"
-      },
-      {
-        "kind": "import",
-        "name": "MusicNameRegistry",
-        "target": "app.domain.meta.metamusic.MusicNameRegistry"
       },
       {
         "kind": "import",
@@ -11541,11 +10705,6 @@
       },
       {
         "kind": "import",
-        "name": "is_music_media_source",
-        "target": "app.domain.media.is_music_media_source"
-      },
-      {
-        "kind": "import",
         "name": "normalize_media_identity_payload",
         "target": "app.schemas.media.normalize_media_identity_payload"
       },
@@ -11553,11 +10712,6 @@
         "kind": "import",
         "name": "normalize_media_source",
         "target": "app.schemas.media.normalize_media_source"
-      },
-      {
-        "kind": "import",
-        "name": "normalize_music_type",
-        "target": "app.domain.media.normalize_music_type"
       },
       {
         "kind": "import",
@@ -12023,11 +11177,6 @@
         "kind": "import",
         "name": "MediaServerQueryOptions",
         "target": "app.schemas.mediaserver.MediaServerQueryOptions"
-      },
-      {
-        "kind": "import",
-        "name": "MusicMediaServerHelper",
-        "target": "app.application.mediaserver.MusicMediaServerHelper"
       },
       {
         "kind": "import",

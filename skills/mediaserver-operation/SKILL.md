@@ -1,11 +1,11 @@
 ---
 name: mediaserver-operation
-version: 4
+version: 5
 description: >-
   Use this skill when the user asks to inspect, diagnose, or directly operate a
-  configured Emby, Jellyfin, Plex, ZSpace, UGREEN, TrimeMedia, or Navidrome
-  server. It discovers provider capabilities on demand and supports libraries,
-  native movie/music search, episode coverage, recent media, resume state,
+  configured Emby, Jellyfin, Plex, ZSpace, UGREEN, or TrimeMedia server. It
+  discovers provider capabilities on demand and supports libraries,
+  native movie search, episode coverage, recent media, resume state,
   playback sessions, statistics, scans, metadata refreshes, and provider play
   URLs without adding permanent tools.
 allowed-tools: execute_command
@@ -39,7 +39,7 @@ required Python version.
 ## Boundary
 
 - Keep `library.exists` in `moviepilot-api` for canonical duplicate checks. It
-  aggregates configured servers and applies MoviePilot media identity and music
+  aggregates configured servers and applies MoviePilot media identity
   matching rules.
 - Use this Skill for server-native exploration, diagnostics, playback state,
   library browsing, scans, and metadata refreshes.
@@ -165,7 +165,6 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 | `items.detail` | 按服务原生标识读取单个媒体条目。; arguments: `item_id*`, `query` |
 | `items.list` | 分页读取指定媒体库或父条目下的内容。; arguments: `parent`, `offset`, `limit`, `query` |
 | `items.movies.search` | 按标题及可选年份搜索服务中的电影条目。; arguments: `title*`, `year`, `query` |
-| `items.music.search` | 按标题、艺术家或专辑搜索服务中的音乐。; arguments: `title`, `artist`, `album`, `query` |
 | `items.season_episodes` | 读取指定剧集及可选季的现有分集信息。; arguments: `item_id`, `title`, `year`, `season`, `query` |
 | `libraries.list` | 列出可见媒体库。; arguments: `hidden`, `username`, `query` |
 | `library.scan` | 触发媒体库扫描。; arguments: `scan_mode` |
@@ -182,56 +181,48 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 - `remote` (boolean; default `False`): 是否返回可远程访问的服务 URL。
 
 ### `activity.latest`
-读取服务最近添加的媒体条目。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, navidrome, mediavault`.
+读取服务最近添加的媒体条目。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, mediavault`.
 - `limit` (integer; default `50`): 返回条目数量，范围为 1 至 200。
 - `username` (string): 按该用户名读取；Emby、Jellyfin 和 ZSpace 支持。
 - `query` (object): 统一内容投影，如 {"fields":["identity","path"]}；省略或 fields=null 保留原内容，fields=[] 仅取基础信息。
 
 ### `activity.resume`
-读取服务中正在观看或可继续播放的媒体条目。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, navidrome, mediavault`.
+读取服务中正在观看或可继续播放的媒体条目。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, mediavault`.
 - `limit` (integer; default `50`): 返回条目数量，范围为 1 至 200。
 - `username` (string): 按该用户名读取；Emby、Jellyfin 和 ZSpace 支持。
 - `query` (object): 统一内容投影，如 {"fields":["identity","path"]}；省略或 fields=null 保留原内容，fields=[] 仅取基础信息。
 
 ### `capabilities.list`
-列出支持的媒体服务器动作及完整参数契约。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, navidrome, mediavault`.
+列出支持的媒体服务器动作及完整参数契约。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, mediavault`.
 - `action_name` (string): 可选的精确动作名称，填写时只返回该动作的能力契约。
 
 ### `instances.list`
-列出已配置的媒体服务器实例，不返回连接凭据。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, navidrome, mediavault`.
+列出已配置的媒体服务器实例，不返回连接凭据。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, mediavault`.
 - `arguments`: `{}`
 
 ### `items.count`
-统计指定媒体库或父条目下的内容数量。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, navidrome, mediavault`.
-- `parent` (string|integer): 媒体库或父条目标识；Navidrome 可省略并使用 music。
-- Rule: 除 Navidrome 外必须提供 parent；Navidrome 默认使用 music。
+统计指定媒体库或父条目下的内容数量。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, mediavault`.
+- `parent` (string|integer): 媒体库或父条目标识。
+- Rule: 必须提供 parent。
 
 ### `items.detail`
-按服务原生标识读取单个媒体条目。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, navidrome, mediavault`.
+按服务原生标识读取单个媒体条目。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, mediavault`.
 - `item_id*` (string): 所选媒体服务器返回的原生条目标识。
 - `query` (object): 统一内容投影，如 {"fields":["identity","path"]}；省略或 fields=null 保留原内容，fields=[] 仅取基础信息。
 
 ### `items.list`
-分页读取指定媒体库或父条目下的内容。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, navidrome, mediavault`.
-- `parent` (string|integer): 媒体库或父条目标识；Navidrome 可省略并使用 music。
+分页读取指定媒体库或父条目下的内容。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, mediavault`.
+- `parent` (string|integer): 媒体库或父条目标识。
 - `offset` (integer; default `0`): 列表偏移量，从 0 开始。
 - `limit` (integer; default `50`): 返回条目数量，范围为 1 至 200。
 - `query` (object): 统一内容投影，如 {"fields":["identity","path"]}；省略或 fields=null 保留原内容，fields=[] 仅取基础信息。
-- Rule: 除 Navidrome 外必须提供 parent；Navidrome 忽略该参数。
+- Rule: 必须提供 parent。
 
 ### `items.movies.search`
 按标题及可选年份搜索服务中的电影条目。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, mediavault`.
 - `title*` (string): 电影标题。
 - `year` (string|integer): 可选的发行年份。
 - `query` (object): 统一内容投影，如 {"fields":["identity","path"]}；省略或 fields=null 保留原内容，fields=[] 仅取基础信息。
-
-### `items.music.search`
-按标题、艺术家或专辑搜索服务中的音乐。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, navidrome`.
-- `title` (string): 曲目、专辑或音乐条目标题。
-- `artist` (string): 艺术家名称。
-- `album` (string): 专辑名称；须提供 title、artist 或 album。
-- `query` (object): 统一内容投影，如 {"fields":["identity","path"]}；省略或 fields=null 保留原内容，fields=[] 仅取基础信息。
-- Rule: Provide at least one of title, artist, and album.
 
 ### `items.season_episodes`
 读取指定剧集及可选季的现有分集信息。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, mediavault`.
@@ -243,13 +234,13 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 - Rule: Provide at least one of item_id and title.
 
 ### `libraries.list`
-列出可见媒体库。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, navidrome, mediavault`.
+列出可见媒体库。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, mediavault`.
 - `hidden` (boolean; default `False`): 只返回已配置为同步的媒体库。
 - `username` (string): 读取该用户名可见的媒体库；Emby、Jellyfin 和 ZSpace 支持。
 - `query` (object): 统一内容投影，如 {"fields":["identity","path"]}；省略或 fields=null 保留原内容，fields=[] 仅取基础信息。
 
 ### `library.scan`
-触发媒体库扫描。 Effect: `external_side_effect`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, navidrome, mediavault`.
+触发媒体库扫描。 Effect: `external_side_effect`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, mediavault`.
 - `scan_mode` (string|integer): UGREEN 原生扫描模式；其他服务必须省略。
 
 ### `metadata.refresh`
@@ -261,11 +252,11 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 - `arguments`: `{}`
 
 ### `playback.url`
-生成单个条目的服务播放链接。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, navidrome, mediavault`.
+生成单个条目的服务播放链接。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, mediavault`.
 - `item_id*` (string): 所选媒体服务器返回的原生条目标识。
 
 ### `server.statistics`
-读取媒体数量及服务统计。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, navidrome, mediavault`.
+读取媒体数量及服务统计。 Effect: `safe_read`. Providers: `emby, jellyfin, plex, zspace, ugreen, trimemedia, mediavault`.
 - `arguments`: `{}`
 
 ### `server.user.library_folders`
@@ -273,7 +264,7 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 - `arguments`: `{}`
 
 ### `server.users.count`
-读取服务用户数量。 Effect: `safe_read`. Providers: `emby, jellyfin, zspace, ugreen, trimemedia, navidrome, mediavault`.
+读取服务用户数量。 Effect: `safe_read`. Providers: `emby, jellyfin, zspace, ugreen, trimemedia, mediavault`.
 - `arguments`: `{}`
 
 ## Safety And Verification
@@ -289,7 +280,7 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 
 ## Query Content Projection
 
-Emby, Jellyfin, Plex and Navidrome read actions accept an optional `query` object.
+Emby, Jellyfin and Plex read actions accept an optional `query` object.
 Omit it for ZSpace, TrimeMedia, UGREEN and Vyo, whose adapters have not adopted it.
 Omitting `query` or setting `fields` to null preserves the existing content;
 `fields: []` requests only the information required by the operation.
@@ -299,8 +290,8 @@ Omitting `query` or setting `fields` to null preserves the existing content;
 ```
 
 The field groups are `library`, `original_title`, `year`, `identity`, `path`,
-`music`, `user_state`, `images`, `counts` and `link`. Matching and scope checks
-retain their required dependencies, including music album completeness.
+`user_state`, `images`, `counts` and `link`. Matching and scope checks
+retain their required dependencies.
 Adapters translate supported options into remote request parameters. Servers may
 still return default attributes when their protocol cannot select those fields.
 See `docs/media-server-query.md` for the mappings and compatibility limits.

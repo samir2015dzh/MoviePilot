@@ -673,8 +673,7 @@ def manual_reidentify(boundary, db, monkeypatch):
     helper.add_invalid(other.torrent_info.enclosure)
     cache_chain = Mock()
     cache_chain.async_get_torrents = AsyncMock(return_value={"tracker.example": [target]})
-    cache_chain.split_cache_contexts.return_value = ({"tracker.example": [target]}, {})
-    cache_chain.cache_files.return_value = ("video", "music")
+    cache_chain.cache_file = "video"
     cache_chain.async_save_cache = AsyncMock()
     media_chain = SimpleNamespace(async_recognize_media=AsyncMock(return_value=copy.deepcopy(target.media_info)))
     monkeypatch.setattr(torrent_api, "TorrentsChain", lambda: cache_chain)
@@ -1128,7 +1127,6 @@ def test_daily_quota_reaches_notification_and_persisted_cooldown(boundary, monke
     chain.search_site_torrents = Mock()
     chain.download_failure_repository = Mock()
     chain._apply_resource_download_event = Mock(return_value=(None, None))
-    chain._record_music_album_track_keys = Mock()
     chain._resolve_media_download_dir = Mock(return_value=("local", Path("/downloads"), None))
     chain._resolve_indirect_download_url = Mock(return_value=URL)
     enclosure = {"ordinary": URL, "signed": URL + "&t=1&sign=old",

@@ -98,7 +98,6 @@ RETIRED_CANONICAL_FILES = (
     "app/adapters/external/wechat_crypt.py",
     "app/modules/_base/media_auxiliary.py",
     "app/modules/indexer/parser/ipt_project.py",
-    "app/modules/musicbrainz/music_cache.py",
     "app/modules/themoviedb/tmdb_cache.py",
     "app/modules/thetvdb/tvdb_v4_official.py",
     "app/runtime/compat/resource_imports.py",

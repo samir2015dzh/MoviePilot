@@ -3,7 +3,7 @@
 """
 
 from pathlib import Path
-from typing import Any, Callable, Optional, Union, cast
+from typing import Any, Callable, Optional, cast
 
 from app.application.classification.reference import (
     EffectiveClassificationSnapshot,
@@ -15,7 +15,7 @@ from app.application.transfer.workflow import (
     TransferPlanningStateError,
     TransferTask,
 )
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.schemas.file import FileItem
 from app.schemas.system import TransferDirectoryConf
@@ -24,19 +24,19 @@ from app.schemas.tmdb import TmdbEpisode
 MetaSnapshotRestorer = Callable[[Optional[dict[str, Any]], object], MetaBase]
 MediaSnapshotRestorer = Callable[
     [Optional[dict[str, Any]], object],
-    Union[MediaInfo, MusicInfo],
+    MediaInfo,
 ]
 
 
 def _apply_classification_snapshot(
-    media: Union[MediaInfo, MusicInfo],
+    media: MediaInfo,
     snapshot: EffectiveClassificationSnapshot,
-) -> Union[MediaInfo, MusicInfo]:
+) -> MediaInfo:
     """
     把持久分类标量恢复到媒体副本，不重新执行活动策略。
     """
     return cast(
-        Union[MediaInfo, MusicInfo],
+        MediaInfo,
         apply_persisted_classification_snapshot(media, snapshot),
     )
 

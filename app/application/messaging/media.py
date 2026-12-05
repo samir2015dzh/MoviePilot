@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Union
 
 from app.application.messaging.interaction import _ExpiringUserInteractionStore
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.schemas.types import NotificationChannel
 
@@ -29,7 +29,7 @@ class PendingMediaInteraction:
     :param page: 当前候选列表页索引，从 0 开始
     :param title: 当前交互视图的展示标题
     :param meta: 从输入解析出的媒体元信息，尚未识别时为 None
-    :param current_media: 用户当前选定的影视或音乐信息，尚未选择时为 None
+    :param current_media: 用户当前选定的影视信息，尚未选择时为 None
     :param items: 当前阶段供用户选择的候选对象
     :param download_dirs: 可供选择的下载目录列表
     :param pending_download_mode: 待目录选择完成后执行的下载模式，未等待下载时为 None
@@ -50,7 +50,7 @@ class PendingMediaInteraction:
     page: int = 0
     title: str = ""
     meta: Optional[MetaBase] = None
-    current_media: Optional[MediaInfo | MusicInfo] = None
+    current_media: Optional[MediaInfo] = None
     items: List[Any] = field(default_factory=list)
     download_dirs: List[Any] = field(default_factory=list)
     pending_download_mode: Optional[str] = None

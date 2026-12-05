@@ -163,9 +163,9 @@ def test_sync_extra_subtitle_inherits_matching_video_episode(monkeypatch):
     ]
 
 
-def test_sync_extra_lrc_and_cover_follow_video_directory(monkeypatch):
+def test_sync_extra_cover_follows_video_directory(monkeypatch):
     """
-    影视目录中的 LRC 与标准封面应像字幕一样随主视频整理，封面只规划一次。
+    影视目录中的标准封面应像字幕一样随主视频整理，且只规划一次。
     """
     chain = make_transfer_chain()
     planned = []
@@ -174,9 +174,6 @@ def test_sync_extra_lrc_and_cover_follow_video_directory(monkeypatch):
     )
     main_ep2_fileitem = make_fileitem(
         "/downloads/Test Show (2026)/Test.Show.S01E02.2026.mkv"
-    )
-    ep1_lyrics_fileitem = make_fileitem(
-        "/downloads/Test Show (2026)/Test.Show.S01E01.2026.lrc"
     )
     cover_fileitem = make_fileitem("/downloads/Test Show (2026)/folder.jpg")
     parent_fileitem = FileItem(
@@ -192,7 +189,6 @@ def test_sync_extra_lrc_and_cover_follow_video_directory(monkeypatch):
         lambda fileitem, predicate: [
             (main_ep1_fileitem, False),
             (main_ep2_fileitem, False),
-            (ep1_lyrics_fileitem, False),
             (cover_fileitem, False),
         ],
     )
@@ -236,26 +232,9 @@ def test_sync_extra_lrc_and_cover_follow_video_directory(monkeypatch):
     assert errmsg == ""
     assert planned == [
         (main_ep1_fileitem.path, 1),
-        (ep1_lyrics_fileitem.path, 1),
         (cover_fileitem.path, 1),
         (main_ep2_fileitem.path, 2),
     ]
-
-
-def test_transfer_chain_uses_configured_lyrics_extension():
-    """
-    整理链应按运行时歌词后缀配置识别自定义歌词文件。
-    """
-    chain = make_transfer_chain()
-    chain._lyrics_exts = (".lyrics",)
-    lyrics_fileitem = make_fileitem(
-        "/downloads/Test Show (2026)/Test.Show.S01E01.2026.lyrics"
-    )
-
-    assert chain._is_configured_lyrics_file(lyrics_fileitem)
-    assert chain._is_subtitle_file(lyrics_fileitem)
-    assert chain._is_music_lyrics_file(lyrics_fileitem)
-    assert chain._is_allowed_file(lyrics_fileitem)
 
 
 def test_single_subtitle_transfer_reuses_same_name_video_episode(monkeypatch):

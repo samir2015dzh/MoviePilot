@@ -7,7 +7,6 @@ from typing import Any, Optional
 from app.application.transfer.workflow import TransferTask, job_lock
 from app.chain._contracts import TransferMixinHost
 from app.chain.transfer.contract import _TransferOwnerBase
-from app.domain.context import MusicInfo
 from app.runtime.loop import main_loop_registry
 from app.schemas.file import FileItem
 from app.schemas.transfer import TransferInfo
@@ -33,7 +32,7 @@ class ScrapeBatchMixin(_TransferOwnerBase):
                 not task
                 or not transferinfo
                 or not transferinfo.need_scrape
-                or not self._is_primary_media_file(task.fileitem, task.mediainfo)
+                or not self._is_media_file(task.fileitem)
         ):
             return
 
@@ -59,26 +58,15 @@ class ScrapeBatchMixin(_TransferOwnerBase):
             overwrite: bool,
     ) -> dict[str, Any]:
         """
-        构造刮削事件载荷，并为音乐批次保留逐文件身份上下文。
+        构造刮削事件载荷。
         """
-        paths = list(dict.fromkeys(file_list or []))
-        payload: dict[str, Any] = {
+        return {
             "meta": task.meta,
             "mediainfo": task.mediainfo,
             "fileitem": fileitem,
-            "file_list": paths,
+            "file_list": list(dict.fromkeys(file_list or [])),
             "overwrite": overwrite,
         }
-        if isinstance(task.mediainfo, MusicInfo):
-            payload["file_contexts"] = [
-                {
-                    "path": path,
-                    "meta": task.meta,
-                    "mediainfo": task.mediainfo,
-                }
-                for path in paths
-            ]
-        return payload
 
     def _register_scrape_batch_task(self, task: TransferTask) -> None:
         """
@@ -124,7 +112,7 @@ class ScrapeBatchMixin(_TransferOwnerBase):
                 or not task.transfer_batch_id
                 or not transferinfo
                 or not transferinfo.need_scrape
-                or not self._is_primary_media_file(task.fileitem, task.mediainfo)
+                or not self._is_media_file(task.fileitem)
         ):
             return
 
@@ -150,7 +138,6 @@ class ScrapeBatchMixin(_TransferOwnerBase):
                     "meta": task.meta,
                     "mediainfo": task.mediainfo,
                     "files": [],
-                    "file_contexts": {},
                     "overwrite": False,
                 },
             )
@@ -161,12 +148,6 @@ class ScrapeBatchMixin(_TransferOwnerBase):
             for target_file in target_files:
                 if target_file and target_file not in target["files"]:
                     target["files"].append(target_file)
-                if target_file and isinstance(task.mediainfo, MusicInfo):
-                    target["file_contexts"][target_file] = {
-                        "path": target_file,
-                        "meta": task.meta,
-                        "mediainfo": task.mediainfo,
-                    }
 
     def _finish_scrape_batch_task(self, task: TransferTask) -> None:
         """
@@ -210,21 +191,13 @@ class ScrapeBatchMixin(_TransferOwnerBase):
             fileitem = target.get("fileitem")
             if not fileitem:
                 continue
-            file_list = list(dict.fromkeys(target.get("files") or []))
-            file_contexts = target.get("file_contexts") or {}
             payload = {
                 "meta": target.get("meta"),
                 "mediainfo": target.get("mediainfo"),
                 "fileitem": fileitem,
-                "file_list": file_list,
+                "file_list": list(dict.fromkeys(target.get("files") or [])),
                 "overwrite": target.get("overwrite", False),
             }
-            if file_contexts:
-                payload["file_contexts"] = [
-                    file_contexts[path]
-                    for path in file_list
-                    if path in file_contexts
-                ]
             self.eventmanager.send_event(
                 EventType.MetadataScrape,
                 payload,

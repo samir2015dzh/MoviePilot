@@ -19,8 +19,7 @@ from app.application.transfer.notifications import (
     build_transfer_success_group_key,
 )
 from app.chain.transfer.facade import TransferChain
-from app.domain.context import MediaInfo, MusicInfo
-from app.domain.meta.metamusic import MetaMusic
+from app.domain.context import MediaInfo
 from app.domain.metainfo import MetaInfo
 from app.runtime.config import ConfigModel
 from app.runtime.loop import main_loop_registry
@@ -76,14 +75,13 @@ class _Loop:
 
 def _task(number=1, *, batch="batch", username="tester", download_hash="hash"):
     """
-    构造同一专辑内具有不同录音身份的分轨整理任务。
+    构造同一剧集内按集号区分的分集整理任务。
     """
     return TransferTask(
-        fileitem=FileItem(storage="local", path=f"/downloads/Album/{number}.flac", name=f"{number}.flac", extension="flac", type="file", size=100),
-        meta=MetaMusic(title=f"Track {number}", album="Album", track_number=number),
-        mediainfo=MusicInfo(title=f"Track {number}", album="Album", artists=["Artist"], year=2013,
-                            media_source="musicbrainz", media_id=f"recording-{number}", total_tracks=74),
-        target_path=Path("/library/Album"), transfer_batch_id=batch,
+        fileitem=FileItem(storage="local", path=f"/downloads/Show/{number}.mkv", name=f"{number}.mkv", extension="mkv", type="file", size=100),
+        meta=MetaInfo(f"Show S01E{number:02d}"),
+        mediainfo=MediaInfo(title="Show", year="2026", type=MediaType.TV),
+        target_path=Path("/library/Show"), transfer_batch_id=batch,
         download_hash=download_hash, username=username, background=True,
     )
 
@@ -92,10 +90,10 @@ def _result(number=1):
     """
     提供包含真实目标路径的成功结果。
     """
-    path = f"/library/Album/{number}.flac"
+    path = f"/library/Show/{number}.mkv"
     return TransferInfo(
         target_item=FileItem(storage="local", path=path, type="file"),
-        target_diritem=FileItem(storage="local", path="/library/Album", type="dir"),
+        target_diritem=FileItem(storage="local", path="/library/Show", type="dir"),
         file_list_new=[path], file_count=1, total_size=100, need_notify=True,
     )
 
@@ -107,8 +105,7 @@ def chain():
     """
     owner = object.__new__(TransferChain)
     owner.runtime_config = ChainRuntimeConfig(
-        media_extensions=(".flac", ".mkv"),
-        lyrics_extensions=(".lrc",),
+        media_extensions=(".mkv",),
         history_url="https://example.test/history",
     )
     owner.success_notification_aggregator = TransferNotificationAggregator[TransferSuccessNotification]()
@@ -117,7 +114,6 @@ def chain():
     owner._audio_exts = [".flac"]
     owner._media_exts = [".mkv"]
     owner._subtitle_exts = [".srt"]
-    owner._lyrics_exts = [".lrc"]
     owner.eventmanager = Mock()
     yield owner
     owner.success_notification_aggregator.close()
@@ -139,7 +135,7 @@ def test_success_group_isolates_source_destination_and_user(change):
     result = _result()
     modified = _result(2)
     if change == "destination":
-        modified.target_diritem.path = "/library/Other Album"
+        modified.target_diritem.path = "/library/Other Show"
     elif change == "storage":
         modified.target_diritem.storage = "smb"
     else:
@@ -147,9 +143,9 @@ def test_success_group_isolates_source_destination_and_user(change):
     assert build_transfer_success_group_key(first, result) != build_transfer_success_group_key(second, modified)
 
 
-def test_all_74_slow_tracks_wait_for_batch_and_send_once(chain):
+def test_all_74_slow_episodes_wait_for_batch_and_send_once(chain):
     """
-    曲目间隔超过静默窗也不拆批，统计真实文件并以专辑名发送。
+    分集间隔超过静默窗也不拆批，统计真实文件并以剧集名发送。
     """
     tasks = [_task(number) for number in range(1, 75)]
     for task in tasks:
@@ -164,8 +160,7 @@ def test_all_74_slow_tracks_wait_for_batch_and_send_once(chain):
         assert chain.post_message.call_count == (1 if number == 74 else 0)
     message = chain.post_message.call_args.args[0]
     assert message.title is None and message.text is None
-    assert chain.post_message.call_args.kwargs["mediainfo"].album == "Album"
-    assert chain.post_message.call_args.kwargs["mediainfo"].total_tracks == 74
+    assert chain.post_message.call_args.kwargs["mediainfo"].title == "Show"
     assert chain.post_message.call_args.kwargs["transferinfo"].file_count == 74
     assert message.buttons == [[{"text": "查看整理记录", "url": "https://example.test/history"}]]
     assert message.ctype == ContentType.OrganizeSuccess
@@ -191,7 +186,7 @@ def test_single_file_batch_is_immediate_and_keeps_template(chain):
 
 def test_closed_batch_is_required_even_if_work_finishes_while_enumerating(chain):
     """
-    目录枚举期间先完成的曲目要等登记结束，防止过早发送。
+    目录枚举期间先完成的文件要等登记结束，防止过早发送。
     """
     task = _task()
     chain._register_scrape_batch_task(task)
@@ -245,7 +240,7 @@ def test_single_file_workflow_notification_policy(chain, monkeypatch, manual, so
     owner.put_to_queue = enqueue
     loop = _Loop()
     monkeypatch.setattr(type(main_loop_registry), "current", property(lambda _self: loop))
-    source = fileitem if source_type == "file" else FileItem(storage="local", path="/downloads/Album/", type="dir")
+    source = fileitem if source_type == "file" else FileItem(storage="local", path="/downloads/Show/", type="dir")
 
     success, _ = owner.do_transfer(fileitem=source, manual=manual, background=True)
 
@@ -370,16 +365,15 @@ def test_disabled_or_foreground_manual_notifications_remain_silent(chain, notify
     chain.post_message.assert_not_called()
 
 
-@pytest.mark.parametrize("media_type", [MediaType.MOVIE, MediaType.TV, MediaType.MUSIC])
+@pytest.mark.parametrize("media_type", [MediaType.MOVIE, MediaType.TV])
 def test_global_disabled_keeps_legacy_notifications(chain, media_type):
     """
     全局关闭时成功任务不进入新的缓冲，由原有作业通知负责发送。
     """
     chain.runtime_config = replace(chain.runtime_config, transfer_success_notification_aggregation=False)
     task = _task()
-    if media_type != MediaType.MUSIC:
-        task.meta = MetaInfo("Movie 2026" if media_type == MediaType.MOVIE else "Show S01E01")
-        task.mediainfo = MediaInfo(title="Movie" if media_type == MediaType.MOVIE else "Show", year="2026", type=media_type)
+    task.meta = MetaInfo("Movie 2026" if media_type == MediaType.MOVIE else "Show S01E01")
+    task.mediainfo = MediaInfo(title="Movie" if media_type == MediaType.MOVIE else "Show", year="2026", type=media_type)
     chain.notify_successful_transfer(task, _result())
     chain.success_notification_aggregator.close()
     chain.post_message.assert_not_called()
@@ -461,11 +455,11 @@ def test_mixed_outcomes_preserve_each_history_event_and_only_count_success(chain
     assert chain.post_message.call_args.kwargs["transferinfo"].file_count == 2
     assert chain.post_message.call_count == 1
     calls = chain.durable_event_writer.transfer_result.call_args_list
-    assert [call.kwargs["topic"] for call in calls] == ["transfer.completed", "transfer.completed", "transfer.audio.failed"]
+    assert [call.kwargs["topic"] for call in calls] == ["transfer.completed", "transfer.completed", "transfer.failed"]
     for call in calls:
         call.kwargs["publish"]({"test": True})
     assert [call.args[0] for call in chain.eventmanager.send_event.call_args_list] == [
-        EventType.TransferComplete, EventType.TransferComplete, EventType.AudioTransferFailed,
+        EventType.TransferComplete, EventType.TransferComplete, EventType.TransferFailed,
     ]
 
 
@@ -487,7 +481,7 @@ def test_old_callback_cannot_flush_recreated_group():
     callback.assert_called_with(["new"])
 
 
-@pytest.mark.parametrize("media_type", [MediaType.MOVIE, MediaType.TV, MediaType.MUSIC])
+@pytest.mark.parametrize("media_type", [MediaType.MOVIE, MediaType.TV])
 @pytest.mark.parametrize("file_count", [1, 3])
 @pytest.mark.parametrize("debounce", [False, True])
 @pytest.mark.parametrize("history_url", [None, "", "https://example.test/history"])
@@ -497,10 +491,9 @@ def test_success_notifications_render_configured_template(chain, monkeypatch, me
     """
     chain.runtime_config = replace(chain.runtime_config, history_url=history_url)
     template = """{
-        'title': '自定义 {{ title_year }}{% if track_number %} #{{ track_number }}{% endif %}'
+        'title': '自定义 {{ title_year }}'
                  '{% if season_episode %} {{ season_episode }}{% endif %}',
         'text': '{{ type }}|文件={{ file_count }}|大小={{ total_size }}'
-                '{% if total_tracks %}|总曲目={{ total_tracks }}{% endif %}'
                 '|目录={{ __transferinfo__.target_diritem.path }}'
     }"""
     config = Mock()
@@ -514,9 +507,8 @@ def test_success_notifications_render_configured_template(chain, monkeypatch, me
 
     for number in range(1, file_count + 1):
         task = _task(number)
-        if media_type != MediaType.MUSIC:
-            task.meta = MetaInfo("Movie 2026" if media_type == MediaType.MOVIE else f"Show S01E{number:02d}")
-            task.mediainfo = MediaInfo(title="Movie" if media_type == MediaType.MOVIE else "Show", year="2026", type=media_type)
+        task.meta = MetaInfo("Movie 2026" if media_type == MediaType.MOVIE else f"Show S01E{number:02d}")
+        task.mediainfo = MediaInfo(title="Movie" if media_type == MediaType.MOVIE else "Show", year="2026", type=media_type)
         chain._register_scrape_batch_task(task)
         chain._scrape_batches["batch"]["notification_debounce"] = debounce
         chain.notify_successful_transfer(task, _result(number))
@@ -530,16 +522,12 @@ def test_success_notifications_render_configured_template(chain, monkeypatch, me
     chain._dispatch_notification_steps.assert_called_once()
     message = chain._dispatch_notification_steps.call_args.args[0]
     expected_title = {
-        MediaType.MUSIC: "Album (2013)",
         MediaType.MOVIE: "Movie (2026)",
         MediaType.TV: "Show (2026) S01 E01" + ("-E03" if file_count > 1 else ""),
     }[media_type]
     assert message.title == f"自定义 {expected_title}"
     assert message.text.startswith(f"{media_type.value}|文件={file_count}|大小={file_count * 100}.0B")
-    assert message.text.endswith("|目录=/library/Album")
-    if media_type == MediaType.MUSIC:
-        assert "|总曲目=74" in message.text
-        assert "#" not in message.title
+    assert message.text.endswith("|目录=/library/Show")
     assert message.buttons == (
         [[{"text": "查看整理记录", "url": history_url}]] if file_count > 1 and history_url else None
     )
@@ -649,7 +637,7 @@ def test_bluray_directory_transfer_reports_real_size_in_aggregated_notification(
     chain._TransferChain__mark_torrent_completed_if_done = Mock()
     chain._record_scrape_target = Mock()
     chain._send_metadata_scrape_event = Mock()
-    chain._is_primary_media_file = Mock(return_value=True)
+    chain._is_media_file = Mock(return_value=True)
     chain.durable_event_writer = Mock()
     chain.durable_event_writer.transfer_result.return_value = TransferSettlementResult(
         history_id=1, settlement_revision=1, pending_deleted=True,
@@ -697,7 +685,7 @@ def test_non_aggregated_notification_preserves_directory_total_size_when_jobview
     chain._TransferChain__mark_torrent_completed_if_done = Mock()
     chain._record_scrape_target = Mock()
     chain._send_metadata_scrape_event = Mock()
-    chain._is_primary_media_file = Mock(return_value=True)
+    chain._is_media_file = Mock(return_value=True)
     chain.durable_event_writer = Mock()
     chain.durable_event_writer.transfer_result.return_value = TransferSettlementResult(
         history_id=2, settlement_revision=1, pending_deleted=True,

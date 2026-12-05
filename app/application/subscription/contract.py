@@ -11,11 +11,10 @@ from typing import NoReturn, Optional, Protocol, cast
 from uuid import uuid4
 
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.metainfo import MetaInfo
 from app.schemas.common import JsonData
 from app.schemas.media import build_media_key, resolve_media_identity
-from app.schemas.types import MUSIC_ENTITY_ALBUM, MediaSource, MediaType
+from app.schemas.types import MediaSource, MediaType
 
 
 class SubscriptionIdentityConflictError(ValueError):
@@ -40,9 +39,6 @@ _SUBSCRIPTION_FIELDS = frozenset(
         "last_search",
         "media_source",
         "media_id",
-        "music_type",
-        "total_tracks",
-        "downloaded_tracks",
         "season",
         "poster",
         "backdrop",
@@ -54,11 +50,6 @@ _SUBSCRIPTION_FIELDS = frozenset(
         "quality",
         "resolution",
         "effect",
-        "audio_quality",
-        "audio_format",
-        "min_bitrate",
-        "min_bit_depth",
-        "min_sample_rate",
         "total_episode",
         "start_episode",
         "lack_episode",
@@ -72,10 +63,6 @@ _SUBSCRIPTION_FIELDS = frozenset(
         "best_version",
         "best_version_full",
         "current_priority",
-        "current_audio_format",
-        "current_bitrate",
-        "current_bit_depth",
-        "current_sample_rate",
         "episode_priority",
         "save_path",
         "search_imdbid",
@@ -99,7 +86,6 @@ _CLASSIFICATION_HISTORY_FIELDS = frozenset(
 _SUBSCRIPTION_HISTORY_FIELDS = (_SUBSCRIPTION_FIELDS - {
     "lack_episode",
     "note",
-    "downloaded_tracks",
     "state",
     "last_update",
     "last_search",
@@ -184,14 +170,11 @@ class SubscriptionSnapshot:
     :param id: 活动订阅记录主键
     :param name: 订阅目标的媒体名称
     :param year: 媒体发行年份
-    :param type: 媒体类型，区分电影、电视剧和音乐
+    :param type: 媒体类型，区分电影和电视剧
     :param keyword: 搜索关键字
     :param search_interval: 定时搜索间隔（小时）；空值跟随系统设置
     :param media_source: 订阅媒体的标准数据来源，与 media_id 配对使用
     :param media_id: 数据来源中的原生媒体标识
-    :param music_type: 音乐实体类型：recording 单曲、album 专辑
-    :param total_tracks: 专辑预期总曲目数
-    :param downloaded_tracks: 已接受资源中可识别音轨的稳定键，仅在活动订阅中累计
     :param season: 目标季号；不按季区分时为 None
     :param poster: 订阅展示的海报图片地址
     :param backdrop: 订阅展示的背景图片地址
@@ -203,11 +186,6 @@ class SubscriptionSnapshot:
     :param quality: 允许的资源质量或发行类型规则
     :param resolution: 允许的资源分辨率规则
     :param effect: 允许的画面特效规则
-    :param audio_quality: 音乐音质等级，可用 | 组合 hires/lossless/lossy
-    :param audio_format: 音频格式正则，如 FLAC|ALAC
-    :param min_bitrate: 最低码率（bps）
-    :param min_bit_depth: 最低位深（bit）
-    :param min_sample_rate: 最低采样率（Hz）
     :param total_episode: 总集数
     :param start_episode: 开始集数
     :param lack_episode: 缺失集数
@@ -222,10 +200,6 @@ class SubscriptionSnapshot:
     :param best_version: 是否启用更高质量版本替换
     :param best_version_full: 洗版时是否只接受全集整包
     :param current_priority: 当前已接受版本的优先级基线
-    :param current_audio_format: 当前音乐版本格式
-    :param current_bitrate: 当前音乐版本码率（bps）
-    :param current_bit_depth: 当前音乐版本位深（bit）
-    :param current_sample_rate: 当前音乐版本采样率（Hz）
     :param episode_priority: 洗版时已下载剧集的优先级状态
     :param save_path: 订阅指定的下载保存路径
     :param search_imdbid: 是否使用 imdbid 搜索
@@ -246,9 +220,6 @@ class SubscriptionSnapshot:
     search_interval: Optional[int] = None
     media_source: Optional[MediaSource] = None
     media_id: Optional[str] = None
-    music_type: Optional[str] = None
-    total_tracks: Optional[int] = None
-    downloaded_tracks: Optional[builtins.list[str]] = None
     season: Optional[int] = None
     poster: Optional[str] = None
     backdrop: Optional[str] = None
@@ -260,11 +231,6 @@ class SubscriptionSnapshot:
     quality: Optional[str] = None
     resolution: Optional[str] = None
     effect: Optional[str] = None
-    audio_quality: Optional[str] = None
-    audio_format: Optional[str] = None
-    min_bitrate: Optional[int] = None
-    min_bit_depth: Optional[int] = None
-    min_sample_rate: Optional[int] = None
     total_episode: Optional[int] = None
     start_episode: Optional[int] = None
     lack_episode: Optional[int] = None
@@ -279,10 +245,6 @@ class SubscriptionSnapshot:
     best_version: Optional[int] = None
     best_version_full: Optional[int] = None
     current_priority: Optional[int] = None
-    current_audio_format: Optional[str] = None
-    current_bitrate: Optional[int] = None
-    current_bit_depth: Optional[int] = None
-    current_sample_rate: Optional[int] = None
     episode_priority: Optional[dict[str, int]] = None
     save_path: Optional[str] = None
     search_imdbid: Optional[int] = None
@@ -298,7 +260,7 @@ class SubscriptionSnapshot:
         """
         冻结订阅中的全部 JSON 列。
         """
-        for name in ("note", "downloaded_tracks", "sites", "episode_priority", "filter_groups"):
+        for name in ("note", "sites", "episode_priority", "filter_groups"):
             object.__setattr__(self, name, _freeze_json(getattr(self, name)))
 
     def to_dict(self) -> dict[str, JsonData]:
@@ -316,13 +278,11 @@ class SubscriptionHistorySnapshot:
     :param id: 已完成订阅的历史记录主键
     :param name: 订阅目标的媒体名称
     :param year: 媒体发行年份
-    :param type: 媒体类型，区分电影、电视剧和音乐
+    :param type: 媒体类型，区分电影和电视剧
     :param keyword: 搜索关键字
     :param search_interval: 定时搜索间隔（小时）；空值跟随系统设置
     :param media_source: 订阅媒体的标准数据来源，与 media_id 配对使用
     :param media_id: 数据来源中的原生媒体标识
-    :param music_type: 音乐实体类型：recording 单曲、album 专辑
-    :param total_tracks: 专辑预期总曲目数
     :param season: 目标季号；不按季区分时为 None
     :param poster: 订阅展示的海报图片地址
     :param backdrop: 订阅展示的背景图片地址
@@ -334,11 +294,6 @@ class SubscriptionHistorySnapshot:
     :param quality: 允许的资源质量或发行类型规则
     :param resolution: 允许的资源分辨率规则
     :param effect: 允许的画面特效规则
-    :param audio_quality: 音乐音质等级，可用 | 组合 hires/lossless/lossy
-    :param audio_format: 音频格式正则，如 FLAC|ALAC
-    :param min_bitrate: 最低码率（bps）
-    :param min_bit_depth: 最低位深（bit）
-    :param min_sample_rate: 最低采样率（Hz）
     :param total_episode: 总集数
     :param start_episode: 开始集数
     :param date: 订阅创建时的时间文本
@@ -347,10 +302,6 @@ class SubscriptionHistorySnapshot:
     :param best_version: 是否启用更高质量版本替换
     :param best_version_full: 洗版时是否只接受全集整包
     :param current_priority: 当前已接受版本的优先级基线
-    :param current_audio_format: 当前音乐版本格式
-    :param current_bitrate: 当前音乐版本码率（bps）
-    :param current_bit_depth: 当前音乐版本位深（bit）
-    :param current_sample_rate: 当前音乐版本采样率（Hz）
     :param episode_priority: 洗版时已下载剧集的优先级状态
     :param save_path: 订阅指定的下载保存路径
     :param search_imdbid: 是否使用 imdbid 搜索
@@ -373,8 +324,6 @@ class SubscriptionHistorySnapshot:
     search_interval: Optional[int] = None
     media_source: Optional[MediaSource] = None
     media_id: Optional[str] = None
-    music_type: Optional[str] = None
-    total_tracks: Optional[int] = None
     season: Optional[int] = None
     poster: Optional[str] = None
     backdrop: Optional[str] = None
@@ -386,11 +335,6 @@ class SubscriptionHistorySnapshot:
     quality: Optional[str] = None
     resolution: Optional[str] = None
     effect: Optional[str] = None
-    audio_quality: Optional[str] = None
-    audio_format: Optional[str] = None
-    min_bitrate: Optional[int] = None
-    min_bit_depth: Optional[int] = None
-    min_sample_rate: Optional[int] = None
     total_episode: Optional[int] = None
     start_episode: Optional[int] = None
     date: Optional[str] = None
@@ -399,10 +343,6 @@ class SubscriptionHistorySnapshot:
     best_version: Optional[int] = None
     best_version_full: Optional[int] = None
     current_priority: Optional[int] = None
-    current_audio_format: Optional[str] = None
-    current_bitrate: Optional[int] = None
-    current_bit_depth: Optional[int] = None
-    current_sample_rate: Optional[int] = None
     episode_priority: Optional[dict[str, int]] = None
     save_path: Optional[str] = None
     search_imdbid: Optional[int] = None
@@ -437,10 +377,9 @@ class SubscriptionIdentity:
 
     :param media_source: 订阅媒体的标准数据来源，与 media_id 配对使用
     :param media_id: 数据来源中的原生媒体标识
-    :param type: 媒体类型，区分电影、电视剧和音乐
+    :param type: 媒体类型，区分电影和电视剧
     :param season: 目标季号；不按季区分时为 None
     :param episode_group: 剧集组标识；未指定时使用来源默认剧集编排
-    :param music_type: 音乐实体类型：recording 单曲、album 专辑
     """
 
     media_source: MediaSource
@@ -448,7 +387,6 @@ class SubscriptionIdentity:
     type: Optional[str] = None
     season: Optional[int] = None
     episode_group: Optional[str] = None
-    music_type: Optional[str] = None
 
     def to_payload(self) -> dict[str, JsonData]:
         """
@@ -460,7 +398,6 @@ class SubscriptionIdentity:
             "type": self.type,
             "season": self.season,
             "episode_group": self.episode_group,
-            "music_type": self.music_type,
         }
 
 
@@ -733,15 +670,13 @@ class SubscriptionQueryPort(Protocol):
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: Optional[str] = None,
     ) -> builtins.list[SubscriptionSnapshot]:
         """
         异步按规范媒体身份读取订阅快照。
 
         :param media_source: 标准媒体来源，与 media_id 配对使用
         :param media_id: 该媒体来源中的原生标识
-        :param music_type: 音乐实体类型筛选；None 表示不附加实体类型限制
-        :return: 匹配来源身份及音乐实体类型的订阅快照列表
+        :return: 匹配来源身份的订阅快照列表
         """
         ...
 
@@ -1119,22 +1054,6 @@ def build_subscribe_meta(subscribe: SubscriptionSnapshot) -> MetaBase:
     resolved_type = resolve_subscribe_media_type(subscribe.type)
     if subscribe.type and resolved_type is None:
         raise ValueError(f"订阅 #{subscribe.id} 类型错误：{subscribe.type}")
-    if resolved_type == MediaType.MUSIC:
-        is_album = subscribe.music_type == MUSIC_ENTITY_ALBUM
-        music_year: Optional[int] = None
-        if subscribe.year:
-            try:
-                music_year = int(subscribe.year)
-            except ValueError:
-                pass
-        return MetaMusic(
-            title=subscribe.name,
-            album=subscribe.name if is_album else None,
-            year=music_year,
-            total_tracks=subscribe.total_tracks if is_album else None,
-            media_source=subscribe.media_source,
-            media_id=subscribe.media_id,
-        )
     meta = MetaInfo(subscribe.name)
     meta.year = subscribe.year
     meta.begin_season = subscribe.season

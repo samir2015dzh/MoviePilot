@@ -24,7 +24,6 @@ from app.schemas.common import JsonData
 RULE_FIELDS = (
     "include", "exclude", "quality", "resolution", "effect", "sites", "filter_groups",
     "best_version", "best_version_full", "start_episode", "total_episode", "custom_words",
-    "audio_quality", "audio_format", "min_bitrate", "min_bit_depth", "min_sample_rate",
 )
 EDIT_FIELDS = RULE_FIELDS + ("keyword", "search_interval", "state", "downloader", "save_path", "episode_group")
 DETAIL_LIMIT = 100

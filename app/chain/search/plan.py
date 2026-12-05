@@ -9,8 +9,7 @@ from app.application.configuration import (
     get_chain_runtime_config_snapshot,
 )
 from app.chain.search.contract import _SearchOwnerBase
-from app.chain.search.music import SearchMusicOwner
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.metainfo import MetaInfo
 from app.schemas.media import build_media_key, resolve_media_identity
 from app.schemas.mediaserver import NotExistMediaInfo
@@ -58,18 +57,18 @@ class SearchPlanOwner(_SearchOwnerBase):
         }
 
     @staticmethod
-    def _copy_media_input(mediainfo: MediaInfo | MusicInfo) -> MediaInfo | MusicInfo:
+    def _copy_media_input(mediainfo: MediaInfo) -> MediaInfo:
         """
         复制调用方媒体快照，避免搜索归一化污染共享领域对象。
         """
         return deepcopy(mediainfo)
 
     @staticmethod
-    def _prepare_media_input(mediainfo: MediaInfo | MusicInfo) -> MediaInfo | MusicInfo:
+    def _prepare_media_input(mediainfo: MediaInfo) -> MediaInfo:
         """
-        只规范化影视输入的标题和季号，音乐保留其实体字段及原始名称。
+        规范化非 TMDB 影视输入的标题和季号。
         """
-        if not isinstance(mediainfo, MusicInfo) and not mediainfo.tmdb_id:
+        if not mediainfo.tmdb_id:
             meta = MetaInfo(title=mediainfo.title or "")
             mediainfo.title = meta.name
             if meta.begin_season is not None:
@@ -77,24 +76,21 @@ class SearchPlanOwner(_SearchOwnerBase):
         return mediainfo
 
     @staticmethod
-    def _needs_media_details(mediainfo: MediaInfo | MusicInfo) -> bool:
+    def _needs_media_details(mediainfo: MediaInfo) -> bool:
         """
-        音乐已有主名称即可匹配，影视别名为空时仍保留既有详情补全策略。
+        影视别名为空时仍保留既有详情补全策略。
         """
-        return not mediainfo.names and not (isinstance(mediainfo, MusicInfo) and mediainfo.title)
+        return not mediainfo.names
 
     @staticmethod
     def _prepare_params(
-        mediainfo: MediaInfo | MusicInfo,
+        mediainfo: MediaInfo,
         keyword: Optional[str] = None,
         no_exists: Optional[MissingMediaMap] = None,
-        include_candidates: bool = False,
     ) -> Tuple[Optional[SeasonEpisodes], List[str]]:
         """
         准备搜索参数
         """
-        if isinstance(mediainfo, MusicInfo):
-            return None, _limit_search_names(SearchMusicOwner._music_keywords(mediainfo, keyword, include_candidates), keyword)
         media_source, media_id = resolve_media_identity(media=mediainfo)
         mediakey = build_media_key(media_source, media_id)
         if no_exists and no_exists.get(mediakey):

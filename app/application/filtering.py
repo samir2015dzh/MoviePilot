@@ -30,10 +30,8 @@ MEDIA_TYPE_ALIASES = {
     "tv": "电视剧",
     "series": "电视剧",
     "show": "电视剧",
-    "music": "音乐",
     "电影": "电影",
     "电视剧": "电视剧",
-    "音乐": "音乐",
 }
 
 RULE_STRING_SYNTAX = {
@@ -85,8 +83,8 @@ def normalize_media_type(value: Optional[str]) -> Optional[str]:
     if not value:
         return None
     normalized = MEDIA_TYPE_ALIASES.get(value.lower(), value)
-    if normalized not in {"电影", "电视剧", "音乐"}:
-        raise ValueError("media_type 仅支持 '电影'、'电视剧'、'音乐'、'movie'、'tv' 或 'music'")
+    if normalized not in {"电影", "电视剧"}:
+        raise ValueError("media_type 仅支持 '电影'、'电视剧'、'movie' 或 'tv'")
     return normalized
 
 

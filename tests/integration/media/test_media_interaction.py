@@ -1,5 +1,5 @@
 """
-验证消息渠道中的媒体候选交互、音乐命令和能力回退。
+验证消息渠道中的媒体候选交互和能力回退。
 """
 
 from dataclasses import replace
@@ -16,9 +16,8 @@ from app.application.messaging.plugin import (
 )
 from app.chain.interaction import MediaInteractionChain
 from app.chain.message import MessageChain
-from app.domain.context import Context, MediaInfo, MusicInfo, TorrentInfo
+from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.metainfo import MetaInfo
 from app.runtime.events import EventManager
 
@@ -26,8 +25,6 @@ from app.runtime.events import EventManager
 from app.schemas import IncomingMessage, TransferDirectoryConf  # pylint: disable=no-name-in-module
 from app.schemas.mediaserver import NotExistMediaInfo
 from app.schemas.types import (
-    MUSIC_ENTITY_ALBUM,
-    MUSIC_ENTITY_RECORDING,
     EventType,
     MediaSource,
     MediaType,
@@ -65,270 +62,6 @@ def _build_meta(name: str) -> MetaBase:
     meta.name = name
     meta.begin_season = 1
     return meta
-
-
-@pytest.mark.parametrize(
-    ("text", "action", "query"),
-    [
-        ("音乐 搜索 周杰伦 晴天", "MusicSearch", "周杰伦 晴天"),
-        ("搜歌 周杰伦 晴天", "MusicSearch", "周杰伦 晴天"),
-        ("下载音乐 周杰伦 晴天", "MusicReSearch", "周杰伦 晴天"),
-        ("订阅音乐 周杰伦 晴天", "MusicSubscribe", "周杰伦 晴天"),
-        ("音乐 洗版 周杰伦 晴天", "MusicReSubscribe", "周杰伦 晴天"),
-    ],
-)
-def test_resolve_explicit_music_message_actions(text, action, query):
-    """
-    显式音乐前缀应路由到相应音乐操作并保留检索词。
-    """
-    assert MediaInteractionChain._resolve_action(text) == (action, query)
-
-
-def test_message_routes_music_search_when_agent_is_disabled():
-    """
-    未启用智能助手时，消息渠道音乐搜索应创建音乐候选交互。
-    """
-    chain = MessageChain()
-    chain.runtime_config = replace(chain.runtime_config, ai_agent_enable=False)
-    candidates = [
-        MusicInfo(
-            media_source=MediaSource.MusicBrainz,
-            media_id="recording-1",
-            title="晴天",
-            artists=["周杰伦"],
-        ),
-        MusicInfo(
-            media_source=MediaSource.MusicBrainz,
-            media_id="album-1",
-            music_type=MUSIC_ENTITY_ALBUM,
-            title="叶惠美",
-            artists=["周杰伦"],
-        ),
-    ]
-
-    with (
-        patch(
-            "app.chain.interaction.MediaChain.search_music",
-            return_value=candidates,
-        ) as search_music,
-        patch(
-            "app.chain.interaction.MediaInteractionChain._render_interaction"
-        ),
-    ):
-        chain._handle_message_core(
-            channel=NotificationChannel.Wechat,
-            source="wechat-test",
-            userid="music-user",
-            username="tester",
-            text="音乐 搜索 周杰伦 晴天",
-        )
-
-    search_music.assert_called_once_with(
-        query="周杰伦 晴天",
-        limit=20,
-        music_types=(MUSIC_ENTITY_RECORDING, MUSIC_ENTITY_ALBUM),
-    )
-    request = media_interaction_manager.get_by_user("music-user")
-    assert request is not None
-    assert request.action == "MusicSearch"
-    assert request.keyword == "周杰伦 晴天"
-    assert request.items == candidates
-
-
-def test_music_candidates_are_presented_as_text_for_plain_message_channel():
-    """
-    不支持媒体卡片的消息渠道应以编号文本展示单曲和专辑候选。
-    """
-    chain = MediaInteractionChain()
-    request = media_interaction_manager.create_or_replace(
-        user_id="music-user",
-        channel=NotificationChannel.Wechat,
-        source="wechat-test",
-        username="tester",
-        action="MusicSearch",
-        keyword="周杰伦 晴天",
-        title="周杰伦 晴天",
-        meta=MetaMusic.parse_query("周杰伦 晴天"),
-        items=[
-            MusicInfo(title="晴天", artists=["周杰伦"]),
-            MusicInfo(
-                music_type=MUSIC_ENTITY_ALBUM,
-                title="叶惠美",
-                artists=["周杰伦"],
-            ),
-        ],
-    )
-
-    with patch.object(chain, "post_message") as post_message:
-        chain._post_medias_message(
-            request=request,
-            channel=NotificationChannel.Wechat,
-            source="wechat-test",
-            userid="music-user",
-        )
-
-    notification = post_message.call_args.args[0]
-    assert "请回复对应数字选择" in notification.title
-    assert notification.buttons is None
-    assert notification.parse_mode == ""
-    assert "1. [单曲] 晴天 — 周杰伦" in notification.text
-    assert "2. [专辑] 叶惠美 — 周杰伦" in notification.text
-
-
-@pytest.mark.parametrize("channel", [NotificationChannel.Wechat, NotificationChannel.Telegram])
-def test_music_torrents_show_original_titles_and_keep_selection(channel):
-    """
-    音乐资源选择显示原始音乐标题，并保留当前渠道的序号或按钮操作。
-    """
-    chain = MediaInteractionChain()
-    album = MusicInfo(
-        media_source=MediaSource.MusicBrainz,
-        media_id="album-1",
-        music_type=MUSIC_ENTITY_ALBUM,
-        title="叶惠美",
-        artists=["周杰伦"],
-    )
-    request = media_interaction_manager.create_or_replace(
-        user_id="music-user",
-        channel=channel,
-        source="music-test",
-        username="tester",
-        action="MusicReSearch",
-        keyword="周杰伦 叶惠美",
-        title="叶惠美",
-        meta=MetaMusic.parse_query("周杰伦 叶惠美"),
-        items=[],
-    )
-    request.current_media = album
-    request.phase = "torrent"
-    request.items = [
-        Context(
-            media_info=album,
-            meta_info=MetaMusic.parse_resource("周杰伦 - 叶惠美 FLAC 24bit 96kHz"),
-            torrent_info=TorrentInfo(
-                title="周杰伦 - 叶惠美 FLAC 24bit 96kHz",
-                site_name="TestSite",
-                size=1024,
-                seeders=10,
-            ),
-        )
-    ]
-
-    with (
-        patch.object(chain, "post_message") as post_message,
-        patch.object(chain, "post_torrents_message") as post_torrents_message,
-    ):
-        chain._post_torrents_message(
-            request=request,
-            channel=channel,
-            source="music-test",
-            userid="music-user",
-        )
-
-    notification = post_message.call_args.args[0]
-    assert "1.【TestSite】周杰伦 - 叶惠美 FLAC 24bit 96kHz" in notification.text
-    assert notification.parse_mode == ""
-    assert notification.link == chain.runtime_config.resource_url
-    assert "0: 自动选择" in notification.title or notification.buttons
-    if notification.buttons:
-        assert any(
-            button["callback_data"].endswith(":download:1")
-            for row in notification.buttons for button in row
-        )
-    post_torrents_message.assert_not_called()
-
-
-def test_music_subscription_selection_preserves_selected_music_type():
-    """
-    选择音乐专辑创建订阅时应将实体类型传给订阅链。
-    """
-    chain = MediaInteractionChain()
-    album = MusicInfo(
-        media_source=MediaSource.MusicBrainz,
-        media_id="album-1",
-        music_type=MUSIC_ENTITY_ALBUM,
-        title="叶惠美",
-        artists=["周杰伦"],
-    )
-    request = media_interaction_manager.create_or_replace(
-        user_id="music-user",
-        channel=NotificationChannel.Wechat,
-        source="wechat-test",
-        username="tester",
-        action="MusicSubscribe",
-        keyword="周杰伦 叶惠美",
-        title="叶惠美",
-        meta=MetaMusic.parse_query("周杰伦 叶惠美"),
-        items=[album],
-    )
-
-    with (
-        patch(
-            "app.chain.interaction.DownloadChain.get_no_exists_info",
-            return_value=(False, None),
-        ),
-        patch("app.chain.interaction.SubscribeChain.add") as add_subscribe,
-        patch.object(chain.user_repository, "find_name_by_bindings", return_value=None),
-    ):
-        chain.handle_text_interaction(
-            channel=NotificationChannel.Wechat,
-            source="wechat-test",
-            userid="music-user",
-            username="tester",
-            text="1",
-        )
-
-    assert request.current_media is album
-    assert add_subscribe.call_args.kwargs["music_type"] == MUSIC_ENTITY_ALBUM
-
-
-def test_auto_download_fallback_subscription_preserves_music_type():
-    """
-    音乐自动下载未完成时补建订阅应保留单曲或专辑实体类型。
-    """
-    chain = MediaInteractionChain()
-    album = MusicInfo(
-        media_source=MediaSource.MusicBrainz,
-        media_id="album-1",
-        music_type=MUSIC_ENTITY_ALBUM,
-        title="叶惠美",
-        artists=["周杰伦"],
-    )
-    request = media_interaction_manager.create_or_replace(
-        user_id="music-user",
-        channel=NotificationChannel.Wechat,
-        source="wechat-test",
-        username="tester",
-        action="MusicSearch",
-        keyword="周杰伦 叶惠美",
-        title="叶惠美",
-        meta=MetaMusic.parse_query("周杰伦 叶惠美"),
-        items=[album],
-    )
-    request.current_media = album
-
-    with (
-        patch(
-            "app.chain.interaction.DownloadChain.get_no_exists_info",
-            return_value=(False, None),
-        ),
-        patch(
-            "app.chain.interaction.DownloadChain.batch_download",
-            return_value=([], [object()]),
-        ),
-        patch("app.chain.interaction.SubscribeChain.add") as add_subscribe,
-        patch.object(chain.user_repository, "find_name_by_bindings", return_value=None),
-    ):
-        chain._auto_download(
-            request=request,
-            cache_list=[],
-            channel=NotificationChannel.Wechat,
-            source="wechat-test",
-            userid="music-user",
-            username="tester",
-        )
-
-    assert add_subscribe.call_args.kwargs["music_type"] == MUSIC_ENTITY_ALBUM
 
 
 def _build_context(title: str = "星际穿越") -> Context:
@@ -2512,7 +2245,7 @@ def test_auto_download_converts_douban_tv_batch_and_remaps_no_exists_key():
         }
     )
     candidate = Context(
-        meta_info=MetaInfo("Hacks.E01-E09.1080p", mtype=MediaType.TV),
+        meta_info=MetaInfo("Hacks.E01-E09.1080p"),
         media_info=douban_tv,
         torrent_info=TorrentInfo(title="Hacks.E01-E09.1080p"),
     )
@@ -2524,7 +2257,7 @@ def test_auto_download_converts_douban_tv_batch_and_remaps_no_exists_key():
         action="Search",
         keyword="绝望写手",
         title="绝望写手 第三季",
-        meta=MetaInfo("绝望写手", mtype=MediaType.TV),
+        meta=MetaInfo("绝望写手"),
         items=[candidate],
     )
     request.current_media = douban_tv
@@ -2594,7 +2327,7 @@ def test_auto_download_keeps_origin_identity_when_tmdb_seasons_incompatible():
         }
     )
     candidate = Context(
-        meta_info=MetaInfo("Hacks.S03E01-E09.1080p", mtype=MediaType.TV),
+        meta_info=MetaInfo("Hacks.S03E01-E09.1080p"),
         media_info=douban_tv,
         torrent_info=TorrentInfo(title="Hacks.S03E01-E09.1080p"),
     )
@@ -2606,7 +2339,7 @@ def test_auto_download_keeps_origin_identity_when_tmdb_seasons_incompatible():
         action="Search",
         keyword="绝望写手",
         title="绝望写手",
-        meta=MetaInfo("绝望写手", mtype=MediaType.TV),
+        meta=MetaInfo("绝望写手"),
         items=[candidate],
     )
     request.current_media = douban_tv

@@ -29,7 +29,7 @@ class FilterRuleGroup(BaseModel):
 
     name: Optional[str] = _Field(default=None, description="名称")
     rule_string: Optional[str] = _Field(default=None, description="规则串")
-    media_type: Optional[str] = _Field(default=None, description="适用媒体类型 None-全部 电影/电视剧/音乐")
+    media_type: Optional[str] = _Field(default=None, description="适用媒体类型 None-全部 电影/电视剧")
     category: Optional[str] = _Field(default=None, description="适用媒体类别 None-全部 对应二级分类")
 
 

@@ -270,9 +270,9 @@ MP 曾确认选中（下载历史 note 中的 `confirmed_selection`）、现在�
 操作持有 `downloader_task_locks`，见 `tests/runtime/concurrency/test_runtime_keyed_locks.py` 与 `tests/integration/download/test_download_task_service.py`。
 
 只选中部分文件的任务进入下载器整理轮询时逐文件确认，附上下载器报告未下完的文件（相对任务内容路径），整理时跳过，
-蓝光原盘盘内有未完成文件时整盘跳过；音频同目录的 CUE 未下完时该目录的音频本轮延期，同时本轮不写“已整理”。读不到
+蓝光原盘盘内有未完成文件时整盘跳过，同时本轮不写“已整理”。读不到
 文件状态或路径对应不上时本轮不整理。打“已整理”前确认选中部分已下完、选中大小与交给整理时一致；移动整理后删除任务前
-确认任务目录里没有未整理的媒体文件。见 `tests/chain/transfer/test_transfer_downloader_storage.py`、`tests/integration/music/test_music_cue.py`、
+确认任务目录里没有未整理的媒体文件。见 `tests/chain/transfer/test_transfer_downloader_storage.py`、
 `tests/integration/transfer/test_transfer_mark_torrent_completed.py` 与 `tests/chain/transfer/test_transfer_torrent_cleanup.py`。rTorrent 按
 `d.is_partially_done` 合成完成标记（进度仍按全部数据计算），添加前按 hash 预查，校验期间按运行处理，恢复时补
 `d.resume`，见 `tests/modules/rtorrent/test_rtorrent_responses.py`；这些命令按文档实现，尚未在真实 rTorrent 实例上验证。
@@ -284,15 +284,7 @@ MP 曾确认选中（下载历史 note 中的 `confirmed_selection`）、现在�
 重复添加及响应丢失后的重试不会被宿主误当作可以暂停重选的新任务。
 
 `tests/integration/download/test_download_category.py` 从真实下载链经过 qBittorrent 模块和客户端，在 SDK 边界检查
-音乐缺分类时使用“音乐”、已有分类优先，以及自动管理开关和指定路径的传递。
-覆盖豆瓣音乐、MusicBrainz、无显式身份、专辑、单曲与艺术家合集，且下载器分类兜底不回写媒体信息。
-
-`tests/integration/music/test_music_bilingual_matching.py` 在 Python/Rust 解析、同步/异步/流式搜索和订阅复核中，
-验证双语作品名及艺人署名只有在括号两侧均属于同一实体的可信名称时才匹配；
-未知别名、副标题、不同录音版本及歌曲所属专辑继续保留各自的身份边界。
-
-`tests/application/music/test_artist_names.py` 和 `tests/db/adapters/test_music_artist_alias_repository.py`
-覆盖可选规范名解析、同名冲突、MusicBrainz ID 精确查询、别名持久化、每批查询预算及繁简处理顺序；未确认或服务不可用时保留原署名。
+已有分类优先，以及自动管理开关和指定路径的传递。
 
 `tests/chain/subscription/test_subscribe_media_id_conflict.py` 与 `tests/integration/subscription/test_subscribe_type_conflict.py` 验证
 订阅候选已识别出的媒体来源、ID 或类型冲突时直接拒绝，不以标题、别名或年份覆盖身份。
@@ -403,12 +395,6 @@ HTML `Request frequency limit, please try in N seconds` 按 N 秒冷却整个站
 测试覆盖十二轮无需要集或无法识别集数、缺集变化后的即时选中、站点与凭据隔离，
 以及完整包和拆包保留每日限流原因并采用 24 小时冷却。缓存不保存缺集判断，
 当前识别词和允许集数仍在每批重新应用。
-
-## CUE 内容签名回归
-
-`tests/integration/music/test_album_cue_cache_signature.py` 在同步及异步目录识别中等长改写真实 CUE 文件，
-恢复原 mtime，断言重新请求专辑匹配且使用新曲目。夹具使用不登记单例的专用真实 owner
-和私有目录缓存，不替换已有 MediaChain 实例或类缓存。
 
 ## 自隔离：用了什么，就还原什么
 

@@ -18,8 +18,6 @@ class MediaType(str, Enum):
     源目录整理测试使用的媒体类型。
     """
 
-    # 音乐资源。
-    MUSIC = "音乐"
     # 电影资源。
     MOVIE = "电影"
     # 电视剧资源。
@@ -40,8 +38,8 @@ class MediaSource(str, Enum):
     媒体识别测试支持的外部来源。
     """
 
-    # 音乐专辑和艺术家识别来源。
-    MusicBrainz = "musicbrainz"
+    # 影视识别来源。
+    TMDB = "themoviedb"
 
 
 directory_module = ModuleType("app.application.directory")
@@ -53,15 +51,12 @@ configuration_module.get_configured_system_config = lambda: {
 }
 metabase_module = ModuleType("app.domain.meta.metabase")
 metabase_module.MetaBase = object
-metamusic_module = ModuleType("app.domain.meta.metamusic")
-metamusic_module.MetaMusic = NS(parse_query=lambda _value: NS())
 metainfo_module = ModuleType("app.domain.metainfo")
 metainfo_module.MetaInfo = lambda **_kwargs: NS()
 types_module = ModuleType("app.schemas.types")
 types_module.MediaSource = MediaSource
 types_module.MediaType = MediaType
 types_module.SystemConfigKey = SystemConfigKey
-types_module.MUSIC_ARTIST_COLLECTION_CATEGORY = "Artist Collection"
 
 with patch.dict(
     sys.modules,
@@ -69,7 +64,6 @@ with patch.dict(
         "app.application.configuration": configuration_module,
         "app.application.directory": directory_module,
         "app.domain.meta.metabase": metabase_module,
-        "app.domain.meta.metamusic": metamusic_module,
         "app.domain.metainfo": metainfo_module,
         "app.schemas.types": types_module,
     },
@@ -85,7 +79,7 @@ with patch.dict(
 @pytest.fixture
 def source_context(monkeypatch):
     """
-    构造音乐下载记录和下载器替身，每个用例独立维护目录配置。
+    构造电影下载记录和下载器替身，每个用例独立维护目录配置。
 
     :param monkeypatch: 恢复共享替身模块中的目录帮助器
     :return: 包含请求、媒体、下载器和业务链替身的测试上下文
@@ -100,10 +94,9 @@ def source_context(monkeypatch):
         execute=False,
         mode="recognize",
         target_path=None,
-        type_name="音乐",
+        type_name="电影",
         media_source=None,
         media_id=None,
-        music_type="album",
         episode_group=None,
         media_category=None,
         smart_rename=True,
@@ -114,41 +107,35 @@ def source_context(monkeypatch):
     )
     source_context.history = NS(
         downloader="qb",
-        type="音乐",
+        type="电影",
         media_source=None,
         media_id=None,
-        music_type=None,
         media_category=None,
         episode_group=None,
-        torrent_name="Karen Mok - Loving Gaze 2002",
+        torrent_name="Inception 2010",
         torrent_description=None,
-        title="含情脉脉",
+        title="盗梦空间",
     )
     source_context.torrent = NS(
         hash=source_context.hash_value,
         downloader="qb",
-        title="Karen Mok - Loving Gaze 2002",
-        save_path="/volume1/UT/Musics",
-        content_path="/volume1/UT/Musics/Karen Mok - Loving Gaze 2002 FLAC",
+        title="Inception 2010",
+        save_path="/volume1/UT/Movies",
+        content_path="/volume1/UT/Movies/Inception.2010.1080p.BluRay",
         path=None,
     )
     source_context.media = NS(
-        type=MediaType.MUSIC,
-        album_type="Album",
-        secondary_types=["Compilation"],
-        classification_path=("Album", "Compilation"),
-        album="含情脉脉",
-        title="含情脉脉",
-        album_artist="莫文蔚",
-        artist="莫文蔚",
-        year="2002",
-        media_source="musicbrainz",
-        media_id="release-group-id",
+        type=MediaType.MOVIE,
+        category="外语电影",
+        title="盗梦空间",
+        year="2010",
+        media_source="themoviedb",
+        media_id="27205",
     )
     source_context.media_chain = Mock()
     source_context.media_chain.recognize_by_meta.return_value = source_context.media
     source_context.qbc = Mock()
-    source_context.torrent_files = [NS(name="Karen Mok - Loving Gaze 2002 FLAC/01.flac")]
+    source_context.torrent_files = [NS(name="Inception.2010.1080p.BluRay/Inception.2010.1080p.BluRay.mkv")]
     module = NS(
         get_instance=lambda _name: NS(qbc=source_context.qbc),
         torrent_files=lambda **_kwargs: source_context.torrent_files,
@@ -161,8 +148,8 @@ def source_context(monkeypatch):
     directory_module.DirectoryHelper.return_value.get_download_dirs.return_value = [
         NS(
             storage="local",
-            download_path="/volume1/UT/Musics",
-            media_type="音乐",
+            download_path="/volume1/UT/Movies",
+            media_type="电影",
             media_category="",
             download_type_folder=False,
             download_category_folder=True,
@@ -170,13 +157,9 @@ def source_context(monkeypatch):
         )
     ]
     directory_module.DirectoryHelper.return_value.classification_category_paths.return_value = (
-        ("Album",),
-        ("Album", "Compilation"),
-        ("EP",),
+        ("外语电影",),
+        ("华语电影",),
         ("Action",),
-    )
-    directory_module.DirectoryHelper.return_value.resolve_media_category.side_effect = lambda media: NS(
-        path=getattr(media, "classification_path", ())
     )
 
     return source_context
@@ -197,42 +180,24 @@ def _preview(source_context):
     )
 
 
-def test_music_effective_classification_path_drives_source_directory(source_context) -> None:
+def test_recognized_category_drives_source_directory(source_context) -> None:
     """
-    音乐完整分类路径决定源目录层级。
+    识别结果的媒体类别决定源目录层级。
     """
     result = _preview(source_context)
-    assert result["category"] == "Album/Compilation"
-    assert result["secondary_categories"] == ["Compilation"]
-    assert result["target_save_path"] == "/volume1/UT/Musics/Album/Compilation"
+    assert result["category"] == "外语电影"
+    assert result["target_save_path"] == "/volume1/UT/Movies/外语电影"
 
 
-def test_music_category_falls_back_to_primary_type_without_classification(source_context) -> None:
+def test_category_falls_back_to_history_without_recognized_category(source_context) -> None:
     """
-    没有完整分类时回退到音乐主类型。
+    识别结果缺少类别时回退到下载历史记录的媒体类别。
     """
-    source_context.media.classification_path = ()
+    source_context.media.category = None
+    source_context.history.media_category = "华语电影"
     result = _preview(source_context)
-    assert result["category"] == "Album"
-    assert result["target_save_path"] == "/volume1/UT/Musics/Album"
-
-
-def test_artist_collection_uses_one_dedicated_source_category(source_context) -> None:
-    """
-    艺术家合集统一使用专用目录分类。
-    """
-    source_context.request.music_type = "artist"
-    source_context.history.music_type = "artist"
-    source_context.media.music_type = "artist"
-    source_context.media.name = "许嵩"
-    source_context.media.classification_path = ("未分类",)
-    source_context.torrent.title = "许嵩[2006-2022]录音室专辑合集"
-
-    result = _preview(source_context)
-
-    assert result["category"] == "Artist Collection"
-    assert result["target_save_path"] == "/volume1/UT/Musics/Artist Collection"
-    assert result["proposed_root_name"] == "许嵩 - 艺术家合集"
+    assert result["category"] == "华语电影"
+    assert result["target_save_path"] == "/volume1/UT/Movies/华语电影"
 
 
 def test_preview_is_read_only_and_includes_qb_root_rename(source_context) -> None:
@@ -240,7 +205,7 @@ def test_preview_is_read_only_and_includes_qb_root_rename(source_context) -> Non
     预览仅返回根目录改名计划，不执行下载器写入。
     """
     result = _preview(source_context)
-    assert result["proposed_root_name"] == "莫文蔚 - 含情脉脉 (2002)"
+    assert result["proposed_root_name"] == "盗梦空间 (2010)"
     assert result["rename_required"]
     source_context.chain.update_torrent.assert_not_called()
     source_context.qbc.torrents_rename_folder.assert_not_called()
@@ -271,13 +236,13 @@ def test_confirmed_execution_uses_qb_rename_then_set_location(source_context) ->
     assert result["relocated"]
     source_context.qbc.torrents_rename_folder.assert_called_once_with(
         torrent_hash=source_context.hash_value,
-        old_path="Karen Mok - Loving Gaze 2002 FLAC",
-        new_path="莫文蔚 - 含情脉脉 (2002)",
+        old_path="Inception.2010.1080p.BluRay",
+        new_path="盗梦空间 (2010)",
     )
     source_context.chain.update_torrent.assert_called_once_with(
         hash_string=source_context.hash_value,
         downloader="qb",
-        save_path="/volume1/UT/Musics/Album/Compilation",
+        save_path="/volume1/UT/Movies/外语电影",
     )
 
 
@@ -286,11 +251,11 @@ def test_manual_directory_without_rename_skips_recognition(source_context) -> No
     手动目录且关闭智能改名时跳过媒体识别。
     """
     source_context.request.mode = "manual"
-    source_context.request.target_path = "/volume1/UT/Musics/EP"
+    source_context.request.target_path = "/volume1/UT/Movies/华语电影"
     source_context.request.smart_rename = False
     result = _preview(source_context)
     assert not result["recognized"]
-    assert result["target_save_path"] == "/volume1/UT/Musics/EP"
+    assert result["target_save_path"] == "/volume1/UT/Movies/华语电影"
     source_context.media_chain.recognize_by_meta.assert_not_called()
 
 
@@ -310,8 +275,8 @@ def test_failed_relocation_rolls_back_root_rename(source_context) -> None:
     assert source_context.qbc.torrents_rename_folder.call_count == 2
     source_context.qbc.torrents_rename_folder.assert_called_with(
         torrent_hash=source_context.hash_value,
-        old_path="莫文蔚 - 含情脉脉 (2002)",
-        new_path="Karen Mok - Loving Gaze 2002 FLAC",
+        old_path="盗梦空间 (2010)",
+        new_path="Inception.2010.1080p.BluRay",
     )
 
 
@@ -328,9 +293,9 @@ def test_dotted_folder_name_is_not_treated_as_a_file(source_context) -> None:
     """
     含点号的目录名仍按目录处理。
     """
-    folder = "Eagles.2011 - Hotel California SACD"
-    source_context.torrent.content_path = f"/volume1/UT/Musics/{folder}"
-    source_context.torrent_files = [NS(name=f"{folder}/01.dsf"), NS(name=f"{folder}/02.dsf")]
+    folder = "The.Matrix.1999.1080p.BluRay"
+    source_context.torrent.content_path = f"/volume1/UT/Movies/{folder}"
+    source_context.torrent_files = [NS(name=f"{folder}/movie.mkv"), NS(name=f"{folder}/sample.mkv")]
     result = _preview(source_context)
     assert result["current_root_name"] == folder
     assert result["rename_supported"]
@@ -340,8 +305,8 @@ def test_single_file_task_is_not_treated_as_a_folder(source_context) -> None:
     """
     单文件任务不能作为目录重命名。
     """
-    source_context.torrent.content_path = "/volume1/UT/Musics/Hotel California.dsf"
-    source_context.torrent_files = [NS(name="Hotel California.dsf")]
+    source_context.torrent.content_path = "/volume1/UT/Movies/Inception.2010.mkv"
+    source_context.torrent_files = [NS(name="Inception.2010.mkv")]
     with pytest.raises(ValueError, match="单文件或散列文件"):
         _preview(source_context)
 
@@ -352,7 +317,7 @@ def test_changing_source_does_not_reuse_history_media_id(source_context) -> None
     """
     source_context.history.media_source = "other-source"
     source_context.history.media_id = "other-id"
-    source_context.request.media_source = MediaSource.MusicBrainz
+    source_context.request.media_source = MediaSource.TMDB
     _preview(source_context)
     source_context.media_chain.recognize_media.assert_not_called()
     source_context.media_chain.recognize_by_meta.assert_called_once()
@@ -370,26 +335,26 @@ def test_manual_category_must_exist_in_active_policy(source_context) -> None:
         _preview(source_context)
 
 
-def test_active_manual_category_overrides_recognized_music_category(source_context) -> None:
+def test_active_manual_category_overrides_recognized_category(source_context) -> None:
     """
-    有效的手动分类覆盖音乐识别结果。
+    有效的手动分类覆盖识别结果。
     """
-    source_context.request.media_category = "EP"
+    source_context.request.media_category = "华语电影"
     result = _preview(source_context)
-    assert result["category"] == "EP"
-    assert result["target_save_path"] == "/volume1/UT/Musics/EP"
+    assert result["category"] == "华语电影"
+    assert result["target_save_path"] == "/volume1/UT/Movies/华语电影"
 
 
 def test_windows_downloader_paths_are_parsed_by_path_style(source_context) -> None:
     """
     按下载器路径格式解析 Windows 路径并统一输出分隔符。
     """
-    folder = "Eagles.2011 - Hotel California SACD"
+    folder = "The.Matrix.1999.1080p.BluRay"
     source_context.torrent.save_path = r"D:\Downloads"
     source_context.torrent.content_path = rf"D:\Downloads\{folder}"
-    source_context.torrent_files = [NS(name=f"{folder}/01.dsf"), NS(name=f"{folder}/02.dsf")]
+    source_context.torrent_files = [NS(name=f"{folder}/movie.mkv"), NS(name=f"{folder}/sample.mkv")]
     directory_module.DirectoryHelper.return_value.get_download_dirs.return_value[0].download_path = "D:/Downloads"
     result = _preview(source_context)
     assert result["current_save_path"] == "D:/Downloads"
-    assert result["target_save_path"] == "D:/Downloads/Album/Compilation"
+    assert result["target_save_path"] == "D:/Downloads/外语电影"
     assert result["current_root_name"] == folder

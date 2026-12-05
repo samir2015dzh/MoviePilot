@@ -160,20 +160,20 @@ def test_scrape_file_keeps_workflow_action_context(monkeypatch):
     assert scraped == [("/library/movie.mkv", "meta", "media")]
 
 
-def test_scrape_file_does_not_cache_failed_music_scrape(monkeypatch):
+def test_scrape_file_does_not_cache_failed_scrape(monkeypatch):
     """
-    音乐刮削失败时工作流必须计为失败，不能写入成功缓存。
+    刮削失败时工作流必须计为失败，不能写入成功缓存。
     """
     saved_cache = []
 
     class FakeStorageChain:
         """
-        模拟存在的音乐文件。
+        模拟存在的媒体文件。
         """
 
         def exists(self, fileitem):
             """
-            模拟音乐文件存在，避免存储检查掩盖刮削失败场景。
+            模拟媒体文件存在，避免存储检查掩盖刮削失败场景。
             """
             return True
 
@@ -184,20 +184,20 @@ def test_scrape_file_does_not_cache_failed_music_scrape(monkeypatch):
 
         def recognize_by_path(self, path, obtain_images=False):
             """
-            返回音乐识别结果，进入歌词保存失败的刮削分支。
+            返回识别结果，进入 NFO 保存失败的刮削分支。
             """
-            return SimpleNamespace(meta_info="music-meta", media_info="music")
+            return SimpleNamespace(meta_info="meta", media_info="media")
 
     class FakeScrapingChain:
         """
-        模拟音乐产物写入失败。
+        模拟刮削产物写入失败。
         """
 
         def scrape_metadata(self, fileitem, meta=None, mediainfo=None):
             """
-            模拟歌词保存失败，检查该失败不会被缓存为成功刮削。
+            模拟 NFO 保存失败，检查该失败不会被缓存为成功刮削。
             """
-            return False, "歌词保存失败"
+            return False, "NFO 保存失败"
 
     monkeypatch.setattr(scrape_file_module, "StorageChain", FakeStorageChain)
     monkeypatch.setattr(scrape_file_module, "MediaChain", FakeMediaChain)
@@ -218,13 +218,13 @@ def test_scrape_file_does_not_cache_failed_music_scrape(monkeypatch):
         lambda self, workflow_id, data: saved_cache.append(data),
     )
 
-    action = ScrapeFileAction("scrape-music")
+    action = ScrapeFileAction("scrape-failed")
     action.execute(
         workflow_id=1,
         params={},
         context=ActionContext(
             fileitems=[
-                FileItem(path="/library/晴天.flac", storage="local", type="file")
+                FileItem(path="/library/movie.mkv", storage="local", type="file")
             ]
         ),
     )
@@ -412,29 +412,29 @@ def test_add_download_only_lack_handles_schema_metainfo(monkeypatch):
     assert [d.download_id for d in result.downloads] == ["hash-Show S01E03", "hash-Show Ep04"]
 
 
-def test_add_download_converts_workflow_music_context_to_domain_types():
+def test_add_download_converts_workflow_context_to_domain_types():
     """
-    添加下载动作应将音乐工作流模型恢复为下载链使用的领域对象。
+    添加下载动作应将影视工作流模型恢复为下载链使用的领域对象。
     """
-    from app.domain.context import MusicInfo as DomainMusicInfo
-    from app.domain.meta.metamusic import MetaMusic
+    from app.domain.context import MediaInfo as DomainMediaInfo
+    from app.domain.meta.metabase import MetaBase
     from app.schemas.context import Context as SchemaContext
+    from app.schemas.context import MediaInfo as SchemaMediaInfo
+    from app.schemas.context import MetaInfo as SchemaMetaInfo
     from app.schemas.context import TorrentInfo as SchemaTorrentInfo
-    from app.schemas.music import MusicInfo as SchemaMusicInfo
-    from app.schemas.music import MusicMeta
     from app.schemas.types import MediaType
     from app.workflow.actions.add_download import AddDownloadAction
 
     context = SchemaContext(
-        meta_info=MusicMeta(title="Track", artists=["Artist"]),
-        media_info=SchemaMusicInfo(title="Track", artists=["Artist"]),
-        torrent_info=SchemaTorrentInfo(title="Track", site=1),
+        meta_info=SchemaMetaInfo(title="Movie", org_string="Movie.2024.1080p.WEB-DL"),
+        media_info=SchemaMediaInfo(title="Movie", type=MediaType.MOVIE.value),
+        torrent_info=SchemaTorrentInfo(title="Movie.2024.1080p.WEB-DL", site=1),
     )
 
     result = AddDownloadAction._to_domain_context(context)
 
     assert isinstance(result, Context)
-    assert isinstance(result.meta_info, MetaMusic)
-    assert isinstance(result.media_info, DomainMusicInfo)
-    assert result.media_info.type is MediaType.MUSIC
+    assert isinstance(result.meta_info, MetaBase)
+    assert isinstance(result.media_info, DomainMediaInfo)
+    assert result.media_info.type is MediaType.MOVIE
     assert isinstance(result.torrent_info, TorrentInfo)

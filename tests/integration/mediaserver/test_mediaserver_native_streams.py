@@ -20,7 +20,6 @@ from app.application.storage import StorageHelper
 from app.chain.storage import StorageChain
 from app.modules.emby.emby import Emby
 from app.modules.jellyfin.jellyfin import Jellyfin
-from app.modules.navidrome import NavidromeModule
 from app.modules.plex.plex import Plex
 from app.runtime.extensions.module.dispatcher import ModuleInvocationDispatcher
 from app.schemas.file import FileItem
@@ -135,11 +134,11 @@ def test_encrypted_instance_tickets_survive_reorder_and_invalidated_account_neve
     tickets = []
     for storage in ("smb", "nas-backup"):
         response = client.post("/api/v1/mediaserver/stream-ticket", json={
-            "file": {"storage": storage, "path": "/share/movie.mp4", "type": "file"}, "media_type": "video",
+            "file": {"storage": storage, "path": "/share/movie.mp4", "type": "file"},
         })
         assert response.status_code == 200
         tickets.append(response.json()["data"]["item_id"])
-    assert [mediastream._resolve_storage_file_stream_ticket(ticket, 17)[0].storage for ticket in tickets] == ["nas-home", "nas-backup"]
+    assert [mediastream._resolve_storage_file_stream_ticket(ticket, 17).storage for ticket in tickets] == ["nas-home", "nas-backup"]
     accounts.reverse()
     for ticket, content in zip(tickets, (b"home", b"back")):
         response = client.get("/api/v1/mediaserver/stream", params={"itemid": ticket}, headers={"Range": "bytes=0-3"})
@@ -162,7 +161,7 @@ def test_ticket_identity_remains_bound_between_resolution_and_storage_dispatch(s
     """
     client, accounts, calls, _rotate, errors = storage_streams
     response = client.post("/api/v1/mediaserver/stream-ticket", json={
-        "file": {"storage": "nas-home", "path": "/share/movie.mp4", "type": "file"}, "media_type": "video",
+        "file": {"storage": "nas-home", "path": "/share/movie.mp4", "type": "file"},
     })
     ticket = response.json()["data"]["item_id"]
     playback_source = mediaserver._playback_source
@@ -230,7 +229,7 @@ def test_storage_ticket_stream_preserves_account_and_user_agent(
     request = upstream_response(monkeypatch, 206)
     monkeypatch.setattr(mediastream, "_validate_stream_url", lambda url, **_kwargs: url)
     ticket_response = client.post("/api/v1/mediaserver/stream-ticket", json={
-        "file": {"storage": storage, "path": "/share/movie.mp4", "type": "file"}, "media_type": "video",
+        "file": {"storage": storage, "path": "/share/movie.mp4", "type": "file"},
     })
     assert ticket_response.status_code == 200
     ticket = ticket_response.json()["data"]["item_id"]
@@ -358,7 +357,6 @@ def test_explicit_local_ticket_never_queries_media_server(monkeypatch: pytest.Mo
     """
     client, chain, path = playback_client
     monkeypatch.setattr(mediaserver, "_resolve_file_stream_ticket", lambda *_args: path)
-    monkeypatch.setattr(mediaserver, "_file_stream_ticket_media_type", lambda *_args: "video")
     response = client.get("/api/v1/mediaserver/stream", params={"itemid": "file.synthetic-ticket"}, headers={"Range": "bytes=0-4"})
     assert response.status_code == 206
     assert response.content == b"local"
@@ -366,29 +364,9 @@ def test_explicit_local_ticket_never_queries_media_server(monkeypatch: pytest.Mo
     chain.get_stream_url.assert_not_called()
 
 
-def test_music_metadata_mapping_can_stream_without_local_file(playback_client) -> None:
-    """
-    音乐元数据映射为服务器单曲后，无需 MoviePilot 挂载媒体服务器的磁盘路径。
-    """
-    client, chain, _ = playback_client
-    chain.media_exists.return_value = SimpleNamespace(server="Navidrome", itemid="track-1")
-    chain.iteminfo.return_value = MediaServerItem(item_id="track-1", item_type="音乐", title="单曲")
-    response = client.post("/api/v1/mediaserver/stream-info/music", json={
-        "media_source": "musicbrainz", "media_id": "recording-1", "title": "单曲", "artists": ["歌手"],
-    })
-    assert response.status_code == 200
-    manifest = response.json()["data"]
-    assert manifest["server"] == "Navidrome"
-    assert manifest["media_type"] == "audio"
-    assert manifest["lyrics_url"] is None
-    assert manifest["subtitles"] == []
-    chain.get_stream_url.assert_called_once_with("Navidrome", "track-1", "音乐")
-
-
 @pytest.mark.parametrize("client_class,prefix", [(Emby, "/emby"), (Jellyfin, "")])
-@pytest.mark.parametrize("item_type,route", [("Episode", "Videos"), ("Audio", "Audio"), ("音乐", "Audio")])
 def test_emby_family_uses_actual_source_id_for_static_stream(
-    monkeypatch: pytest.MonkeyPatch, client_class, prefix: str, item_type: str, route: str
+    monkeypatch: pytest.MonkeyPatch, client_class, prefix: str
 ) -> None:
     """
     Emby 与 Jellyfin 原始流使用实际媒体源 ID 和静态流参数，不构造网页播放地址。
@@ -401,28 +379,14 @@ def test_emby_family_uses_actual_source_id_for_static_stream(
     response.json.return_value = {"MediaSources": [{"Id": "actual-source-9"}]}
     request = Mock(get_res=Mock(return_value=response))
     monkeypatch.setattr(f"{client_class.__module__}.RequestUtils", Mock(return_value=request))
-    url = service.get_stream_url("item-1", item_type)
-    assert urlsplit(url).path == f"{prefix}/{route}/item-1/stream"
+    url = service.get_stream_url("item-1")
+    assert urlsplit(url).path == f"{prefix}/Videos/item-1/stream"
     query = parse_qs(urlsplit(url).query)
     assert query["static"] == ["true"]
     assert query["MediaSourceId"] == ["actual-source-9"]
     assert len(query["PlaySessionId"][0]) == 32
     assert query["api_key"] == ["synthetic-key"]
     assert request.get_res.call_args.args[0].endswith("/Items/item-1/PlaybackInfo")
-
-
-def test_navidrome_module_accepts_unified_music_media_type(monkeypatch: pytest.MonkeyPatch) -> None:
-    """
-    Navidrome 使用统一中文音乐类型时仍返回 Subsonic 签名文件流。
-    """
-    module = NavidromeModule.__new__(NavidromeModule)
-    service = Mock(get_play_url=Mock(return_value="https://music.test/rest/stream?id=track-1"))
-    monkeypatch.setattr(module, "get_instance", Mock(return_value=service))
-
-    assert module.mediaserver_stream_url("Navidrome", "track-1", "音乐") == (
-        "https://music.test/rest/stream?id=track-1"
-    )
-    service.get_play_url.assert_called_once_with("track-1")
 
 
 def test_plex_uses_original_part_url_instead_of_web_or_transcoding_page() -> None:
@@ -494,7 +458,7 @@ def test_emby_strm_item_exposes_direct_strm_url_without_server_key(
     detail = emby_item_detail(cfg, "strm-ep-1")
     assert detail is not None
     assert detail.media_sources[0].direct_url == "https://cdn.example.test/d/115/Show%20S01E01.mkv?sign=abc"
-    assert emby_stream_url(cfg, "strm-ep-1", "Episode") == "https://cdn.example.test/d/115/Show%20S01E01.mkv?sign=abc"
+    assert emby_stream_url(cfg, "strm-ep-1") == "https://cdn.example.test/d/115/Show%20S01E01.mkv?sign=abc"
 
     client, chain, _ = playback_client
     chain.find_item.return_value = (

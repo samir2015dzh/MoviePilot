@@ -5,8 +5,8 @@
 from unittest.mock import Mock
 
 from app.chain.subscribe import facade as subscribe_facade
+from app.chain.transfer import execution as transfer_execution
 from app.chain.transfer import facade as transfer_facade
-from app.chain.transfer import filter as transfer_filter
 from app.chain.transfer import records as transfer_records
 
 
@@ -22,7 +22,7 @@ def test_transfer_facade_uses_injected_chain_factories(monkeypatch) -> None:
     media_factory = Mock(return_value=media)
     storage_factory = Mock(return_value=storage)
     subscribe_factory = Mock(return_value=subscribe)
-    monkeypatch.setattr(transfer_filter, "MediaChain", media_factory)
+    monkeypatch.setattr(transfer_execution, "MediaChain", media_factory)
     monkeypatch.setattr(transfer_records, "StorageChain", storage_factory)
     monkeypatch.setattr(subscribe_facade, "SubscribeChain", subscribe_factory)
 
@@ -44,7 +44,7 @@ def test_transfer_facade_falls_back_to_local_chain_factories(monkeypatch) -> Non
     storage = object()
     media_factory = Mock(return_value=media)
     storage_factory = Mock(return_value=storage)
-    monkeypatch.setattr(transfer_filter, "MediaChain", None)
+    monkeypatch.setattr(transfer_execution, "MediaChain", None)
     monkeypatch.setattr(transfer_records, "StorageChain", None)
     monkeypatch.setattr(transfer_facade, "MediaChain", media_factory)
     monkeypatch.setattr(transfer_facade, "StorageChain", storage_factory)

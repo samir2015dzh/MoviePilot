@@ -16,9 +16,8 @@ class ServerReportService:
     """
 
     SUBSCRIBE_FIELDS = frozenset({
-        "name", "year", "type", "media_source", "media_id", "music_type",
-        "total_tracks", "genre_ids", "season", "poster", "backdrop", "vote",
-        "description",
+        "name", "year", "type", "media_source", "media_id", "genre_ids",
+        "season", "poster", "backdrop", "vote", "description",
     })
 
     def __init__(

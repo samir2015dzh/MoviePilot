@@ -19,7 +19,7 @@ def test_provider_modules_tag_search_results_with_config_name(module_class, monk
     """各媒体服务模块将实例搜索结果标记为对应的配置名称。"""
     module = object.__new__(module_class)
     first_item = MediaServerPlayItem(item_id="first", type=MediaType.TV.value)
-    second_item = MediaServerPlayItem(item_id="second", type=MediaType.MUSIC.value)
+    second_item = MediaServerPlayItem(item_id="second", type=MediaType.MOVIE.value)
     first_server = Mock(search_library=Mock(return_value=[first_item]))
     second_server = Mock(search_library=Mock(return_value=[second_item]))
     monkeypatch.setattr(
@@ -106,7 +106,7 @@ def test_search_library_handles_empty_results_defaults_and_limit_bounds(monkeypa
     assert chain.search_library("keyword", types=[MediaType.TV.value], limit=100) == []
 
     assert [call.kwargs for call in run_module.call_args_list] == [
-        {"keyword": "keyword", "types": [MediaType.MOVIE.value, MediaType.TV.value, MediaType.MUSIC.value], "limit": 1},
+        {"keyword": "keyword", "types": [MediaType.MOVIE.value, MediaType.TV.value], "limit": 1},
         {"keyword": "keyword", "types": [MediaType.TV.value], "limit": 50},
     ]
     assert all(call.args == ("mediaserver_search",) for call in run_module.call_args_list)
@@ -122,7 +122,7 @@ def test_search_library_signs_deduplicates_and_limits_results(monkeypatch):
         item_id="same", server="Server A", type=MediaType.TV.value, image="duplicate-poster"
     )
     second_item = MediaServerPlayItem(
-        item_id="music", server="Server A", type=MediaType.MUSIC.value, image="poster-b"
+        item_id="movie", server="Server A", type=MediaType.MOVIE.value, image="poster-b"
     )
     other_server_item = MediaServerPlayItem(
         item_id="same", server="Server B", type=MediaType.TV.value, image="poster-c"
@@ -157,7 +157,7 @@ def test_search_library_signs_deduplicates_and_limits_results(monkeypatch):
     run_module.assert_called_once_with(
         "mediaserver_search",
         keyword="keyword",
-        types=[MediaType.MOVIE.value, MediaType.TV.value, MediaType.MUSIC.value],
+        types=[MediaType.MOVIE.value, MediaType.TV.value],
         limit=2,
     )
 
@@ -207,7 +207,7 @@ def test_vyo_library_search_returns_empty_for_unsupported_or_unavailable_queries
     monkeypatch.setattr(client, "is_configured", configured)
     monkeypatch.setattr(client, "_Vyo__search_rows", rows)
 
-    assert client.search_library("Series", [MediaType.MUSIC.value], 5) == []
+    assert client.search_library("Series", [MediaType.COLLECTION.value], 5) == []
     assert client.search_library("  ", [MediaType.TV.value], 5) == []
     assert client.search_library("Series", [MediaType.TV.value], 5) == []
     assert client.search_library("Series", [MediaType.TV.value], 5) == []

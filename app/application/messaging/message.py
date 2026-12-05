@@ -20,27 +20,20 @@ from typing import Any, Callable, Dict, List, Literal, Optional, Protocol, Seque
 
 from jinja2 import Template
 
-from app.application.configuration import get_chain_runtime_config_snapshot, get_configured_system_config
-from app.domain.context import MediaInfo, MusicInfo, TorrentInfo
+from app.application.configuration import get_configured_system_config
+from app.domain.context import MediaInfo, TorrentInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.foundation import size as size_tools
 from app.foundation.crypto import HashUtils
 from app.foundation.singleton import Singleton, SingletonClass
-from app.foundation.text import convert as zhconv_convert
 from app.runtime.cache import TTLCache
 from app.runtime.log import logger
 from app.runtime.stop import runtime_stop_state
 from app.schemas.message import Message
 from app.schemas.tmdb import TmdbEpisode
 from app.schemas.transfer import TransferInfo
-from app.schemas.types import MUSIC_ENTITY_ALBUM, MessageType, SystemConfigKey
+from app.schemas.types import MessageType, SystemConfigKey
 
-# 专辑名尾部的括号年份标记；重命名模板会独立追加 `({{year}})`，
-# 标签或目录名中自带的尾部年份若不剥离，会生成重复年份的目录名（issue #6355）
-_ALBUM_TRAILING_YEAR_RE = re.compile(
-    r"(?:[\s\u3000]*[\(\[（【]\s*(?:19|20)\d{2}\s*[\)\]）】])+$"
-)
 _MESSAGE_QUEUE_STOP_TIMEOUT_SECONDS = 10.0
 # SSE 实时消息队列上限：前端关闭或切到后台时没有消费者，超出后丢弃最旧消息，
 # 避免长时间无人打开页面时队列无界增长，重新打开后又逐条补弹积压消息
@@ -212,13 +205,12 @@ class TemplateContextBuilder:
     def build(
             self,
             meta: Optional[MetaBase] = None,
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+            mediainfo: Optional[MediaInfo] = None,
             torrentinfo: Optional[TorrentInfo] = None,
             transferinfo: Optional[TransferInfo] = None,
             file_extension: Optional[str] = None,
             episodes_info: Optional[List[TmdbEpisode]] = None,
             include_raw_objects: bool = True,
-            aggregate_music_album: bool = False,
             **kwargs: Any,
     ) -> Dict[str, Any]:
         """
@@ -226,7 +218,6 @@ class TemplateContextBuilder:
 
         每次调用都新建本地 ``context`` 字典，依次填充各业务来源和当前实例的
         主机名后返回过滤掉 None 值的副本，调用之间互不影响。
-        音乐在字段取值完成后统一按开关转简体，避免原始标签覆盖在线转换结果。
 
         :param meta: 媒体元数据
         :param mediainfo: 识别的媒体信息
@@ -235,19 +226,14 @@ class TemplateContextBuilder:
         :param file_extension: 文件扩展名
         :param episodes_info: 当前季的全部集信息
         :param include_raw_objects: 是否在 dict 里附带原始对象引用（``__meta__`` 等）
-        :param aggregate_music_album: 是否按整专聚合（通知场景）：专辑实体
-            批量下载/入库只发一条通知，标题取专辑名且不展示单曲序号；
-            重命名等逐文件场景必须为 False 以保留每个文件的曲名和曲序
         :return: 渲染上下文字典
         """
         context: Dict[str, Any] = {}
         self._add_episode_details(context, meta, episodes_info)
-        self._add_media_info(context, mediainfo, aggregate_music_album)
+        self._add_media_info(context, mediainfo)
         self._add_transfer_info(context, transferinfo)
         self._add_torrent_info(context, torrentinfo)
         self._add_file_info(context, file_extension)
-        if isinstance(meta, MetaMusic) or isinstance(mediainfo, MusicInfo):
-            self._simplify_music_context(context)
         context.update(kwargs, instance_name=socket.gethostname())
 
         if include_raw_objects:
@@ -255,111 +241,19 @@ class TemplateContextBuilder:
 
         return {k: v for k, v in context.items() if v is not None}
 
-    @staticmethod
-    def _simplify_music_context(context: Dict[str, Any]) -> None:
-        """
-        只转换最终音乐展示字段，保留原始文件名、标签、媒体身份和取值优先级。
-        """
-        if not get_chain_runtime_config_snapshot().music_metadata_to_simplified:
-            return
-        for field_name in ("title", "name", "artist", "album", "album_artist", "title_year", "version"):
-            value = context.get(field_name)
-            if isinstance(value, str):
-                context[field_name] = zhconv_convert(value, "zh-hans")
-        if "artists" in context:
-            context["artists"] = [zhconv_convert(artist, "zh-hans") for artist in context["artists"]]
-
     @classmethod
     def _add_media_info(
             cls,
             context: Dict[str, Any],
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]],
-            aggregate_music_album: bool = False,
+            mediainfo: Optional[MediaInfo],
     ) -> None:
         """
         将 MediaInfo 中的标题、季年份、海报等业务字段就地写入 ``context``。
 
         会读取 ``context`` 中由 ``_add_episode_details`` 先填好的 ``season`` /
-        ``year`` / ``title_year`` 占位，保证电视剧场景下季/年优先沿用 meta 解析值；
-        音乐场景保留曲目级标签；已识别专辑实体时以所选数据源覆盖专辑级字段；
-        通知场景（``aggregate_music_album=True``）下整专批量以专辑为标题主体。
+        ``year`` / ``title_year`` 占位，保证电视剧场景下季/年优先沿用 meta 解析值。
         """
         if not mediainfo:
-            return
-        if isinstance(mediainfo, MusicInfo):
-            # 专辑实体批量下载/入库只发一条通知：标题取专辑名、不展示单曲
-            # 序号；重命名等逐文件场景保持 False，继续使用文件自己的曲名和曲序。
-            is_album_entity = mediainfo.music_type == MUSIC_ENTITY_ALBUM
-            is_album_context = aggregate_music_album and is_album_entity
-            has_album_identity = bool(is_album_entity and mediainfo.media_source and mediainfo.media_id)
-            # 专辑场景以识别结果的专辑名为标题；整专年份以识别结果为准，
-            # 逐文件场景沿用 meta 解析年份，保证文件级年份优先。
-            year = (
-                mediainfo.year
-                if (has_album_identity and mediainfo.year)
-                else (context.get("year") or mediainfo.year)
-            )
-            if is_album_context and mediainfo.album:
-                title = cls.__strip_album_trailing_year(
-                    cls.__convert_invalid_characters(mediainfo.album), year
-                )
-            else:
-                title = context.get("title") or cls.__convert_invalid_characters(mediainfo.title)
-            artists = context.get("artists") or [
-                cls.__convert_invalid_characters(item) for item in mediainfo.artists
-            ]
-            artist = context.get("artist") or cls.__convert_invalid_characters(mediainfo.artist)
-            # 标签/目录名自带的尾部年份会被重命名模板的 `({{year}})` 再次追加，
-            # 统一剥离避免生成 "专辑 (2018) (2018)" 这类重复年份目录（issue #6355）
-            album_value = mediainfo.album or mediainfo.title if has_album_identity else context.get("album") or mediainfo.album
-            album = cls.__strip_album_trailing_year(
-                cls.__convert_invalid_characters(album_value),
-                year,
-            )
-            album_artist_value = mediainfo.album_artist or mediainfo.artist \
-                if has_album_identity else context.get("album_artist") or mediainfo.album_artist
-            album_artist = cls.__convert_invalid_characters(album_artist_value)
-            disc_number = context.get("disc_number") or mediainfo.disc_number
-            track_number = (
-                None
-                if is_album_context
-                else (context.get("track_number") or mediainfo.track_number)
-            )
-            context.update({
-                "type": (mediainfo.type.value if mediainfo.type else ""),
-                "title": title,
-                "name": title if is_album_context else (context.get("name") or title),
-                "artists": artists,
-                "artist": artist,
-                "album": album,
-                "album_artist": album_artist,
-                "year": year,
-                "title_year": f"{title} ({year})" if title and year else title,
-                "disc_number": disc_number,
-                "track_number": track_number,
-                "track": f"{track_number:02d}" if track_number else None,
-                "total_tracks": context.get("total_tracks") or mediainfo.total_tracks,
-                "duration": context.get("duration") or mediainfo.duration,
-                "isrc": context.get("isrc") or mediainfo.isrc,
-                "version": context.get("version") or mediainfo.version,
-                "audio_format": context.get("audio_format") or mediainfo.audio_format,
-                "audio_lossless": context.get("audio_lossless")
-                if context.get("audio_lossless") is not None else mediainfo.audio_lossless,
-                "audio_quality": context.get("audio_quality") or mediainfo.audio_quality,
-                "audio_specs": context.get("audio_specs") or mediainfo.audio_specs,
-                "bit_depth": context.get("bit_depth") or mediainfo.bit_depth,
-                "sample_rate": context.get("sample_rate") or mediainfo.sample_rate,
-                "sample_rate_khz": context.get("sample_rate_khz")
-                or (f"{mediainfo.sample_rate / 1000:g}" if mediainfo.sample_rate else None),
-                "bitrate": context.get("bitrate") or mediainfo.bitrate,
-                "bitrate_kbps": context.get("bitrate_kbps")
-                or (round(mediainfo.bitrate / 1000) if mediainfo.bitrate else None),
-                "category": mediainfo.category,
-                "poster": mediainfo.get_poster_image(),
-                "backdrop": mediainfo.get_backdrop_image(),
-                "media_source": mediainfo.media_source,
-                "media_id": mediainfo.media_id,
-            })
             return
         season_fmt = f"S{mediainfo.season:02d}" if mediainfo.season is not None else None
         media_source = mediainfo.media_source
@@ -431,39 +325,6 @@ class TemplateContextBuilder:
         """
         if not meta:
             return
-        if isinstance(meta, MetaMusic):
-            context.update({
-                "original_name": meta.org_string or meta.title,
-                "name": cls.__convert_invalid_characters(meta.title),
-                "title": cls.__convert_invalid_characters(meta.title),
-                "artists": [cls.__convert_invalid_characters(item) for item in meta.artists],
-                "artist": cls.__convert_invalid_characters(meta.artist),
-                # 标签专辑名常自带尾部年份，与模板独立追加的年份去重（issue #6355）
-                "album": cls.__strip_album_trailing_year(
-                    cls.__convert_invalid_characters(meta.album or ""), meta.year
-                ),
-                "album_artist": cls.__convert_invalid_characters(meta.album_artist or ""),
-                "year": meta.year,
-                "disc_number": meta.disc_number,
-                "track_number": meta.track_number,
-                "track": f"{meta.track_number:02d}" if meta.track_number else None,
-                "total_discs": meta.total_discs,
-                "total_tracks": meta.total_tracks,
-                "audio_format": meta.audio_format,
-                "audio_lossless": meta.audio_lossless,
-                "audio_quality": meta.audio_quality,
-                "audio_specs": meta.audio_specs,
-                "bit_depth": meta.bit_depth,
-                "sample_rate": meta.sample_rate,
-                "sample_rate_khz": f"{meta.sample_rate / 1000:g}" if meta.sample_rate else None,
-                "bitrate": meta.bitrate,
-                "bitrate_kbps": round(meta.bitrate / 1000) if meta.bitrate else None,
-                "duration": meta.duration,
-                "isrc": meta.isrc,
-                "version": meta.version,
-            })
-            return
-
         episode_data: Dict[str, Optional[str]] = {"episode_title": None, "episode_date": None}
         if meta.begin_episode and episodes:
             for episode in episodes:
@@ -611,7 +472,7 @@ class TemplateContextBuilder:
     def _add_raw_objects(
             context: Dict[str, Any],
             meta: Optional[MetaBase],
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+            mediainfo: Optional[MediaInfo],
             torrentinfo: Optional[TorrentInfo],
             transferinfo: Optional[TransferInfo],
             episodes_info: Optional[List[TmdbEpisode]],
@@ -665,21 +526,6 @@ class TemplateContextBuilder:
         for char in invalid_characters:
             filename = filename.replace(char, char.translate(translation_table))
         return filename
-
-    @staticmethod
-    def __strip_album_trailing_year(
-            album: Optional[str], year: Optional[Union[int, str]]
-    ) -> Optional[str]:
-        """
-        去除专辑名尾部的括号年份标记（如 ``欲望反光 (2018)`` -> ``欲望反光``）。
-
-        音频标签或下载目录常把发行年份写进专辑名，而重命名模板会独立追加
-        ``({{year}})``，两者叠加会生成 "专辑 (2018) (2018)" 这类重复年份目录；
-        仅当存在可独立渲染的年份时才剥离，避免丢失只存在于专辑名中的年份信息。
-        """
-        if not album or not year:
-            return album
-        return _ALBUM_TRAILING_YEAR_RE.sub("", album) or album
 
 
 class TemplateHelper(metaclass=SingletonClass):
@@ -736,13 +582,13 @@ class TemplateHelper(metaclass=SingletonClass):
             if not parsed:
                 raise ValueError("模板解析失败")
 
-            context = self.builder.build(aggregate_music_album=True, **kwargs)
+            context = self.builder.build(**kwargs)
             if not context:
                 raise ValueError("上下文构建失败")
 
             if isinstance(parsed, dict):
                 # 字典模板按字段独立渲染，避免 JSON 序列化转义引号
-                # 破坏 {% if type == "音乐" %} 等带引号的 Jinja 表达式
+                # 破坏 {% if type == "电影" %} 等带引号的 Jinja 表达式
                 rendered = json.dumps(
                     {
                         key: self.render_with_context(value, context)
@@ -889,7 +735,7 @@ class MessageTemplateHelper:
         从媒体上下文补充独立海报并渲染模板，保留渠道原有图片和显式海报。
         """
         mediainfo = kwargs.get("mediainfo")
-        if isinstance(message, Message) and not message.poster and isinstance(mediainfo, (MediaInfo, MusicInfo)):
+        if isinstance(message, Message) and not message.poster and isinstance(mediainfo, MediaInfo):
             message.poster = mediainfo.get_poster_image() or None
         if not MessageTemplateHelper.is_instance_valid(message):
             if MessageTemplateHelper.meets_update_conditions(message, *args, **kwargs):

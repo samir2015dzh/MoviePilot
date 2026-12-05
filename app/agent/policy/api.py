@@ -183,12 +183,6 @@ API_FIRST_BATCH_OPERATION_SPECS: tuple[ApiOperationSpec, ...] = (
     _spec("subscription.history"),
     _user_write("subscription.delete", effect=ActionEffect.DESTRUCTIVE_WRITE, recovery=_DELETE_RECOVERABLE),
     _spec("download.add", effect=ActionEffect.EXTERNAL_SIDE_EFFECT, confirmation=_CONFIRM, recovery=_IDEMPOTENT),
-    _spec(
-        "download.artist_collection",
-        effect=ActionEffect.EXTERNAL_SIDE_EFFECT,
-        confirmation=_CONFIRM,
-        recovery=_IDEMPOTENT,
-    ),
     _spec("download.tasks.active"),
     _spec("download.clients"),
     _spec("download.paths"),
@@ -294,27 +288,6 @@ API_PARITY_OPERATION_SPECS: tuple[ApiOperationSpec, ...] = (
         required_role=_ADMIN,
         confirmation=_CONFIRM,
         recovery=RecoveryMode.RECONCILE,
-    ),
-)
-
-API_MUSIC_OPERATION_SPECS: tuple[ApiOperationSpec, ...] = (
-    _public_read("music.recognize"),
-    _public_read("music.explore"),
-    _public_read("music.album.get"),
-    _public_read("music.album.related"),
-    _public_read("music.artist.get"),
-    _public_read("music.artist.albums"),
-    _public_read("music.artist.related"),
-    _admin_read("music.cache.get", sensitivity=ResultSensitivity.PRIVATE),
-    _write(
-        "music.cache.delete",
-        effect=ActionEffect.DESTRUCTIVE_WRITE,
-        recovery=RecoveryMode.NONE,
-    ),
-    _write(
-        "music.cache.clear",
-        effect=ActionEffect.DESTRUCTIVE_WRITE,
-        recovery=RecoveryMode.NONE,
     ),
 )
 
@@ -660,7 +633,6 @@ API_EXTENDED_OPERATION_SPECS: tuple[ApiOperationSpec, ...] = (
 API_OPERATION_SPECS: tuple[ApiOperationSpec, ...] = (
     *API_FIRST_BATCH_OPERATION_SPECS,
     *API_PARITY_OPERATION_SPECS,
-    *API_MUSIC_OPERATION_SPECS,
     *API_SYSTEM_OPERATION_SPECS,
     *API_EXTENDED_OPERATION_SPECS,
 )
@@ -680,16 +652,6 @@ API_OPERATION_ROUTES: dict[str, ApiOperationRoute] = {
     "media.scrape": ApiOperationRoute("POST", "/api/v1/media/scrape/{storage}"),
     "media.episode_schedule": ApiOperationRoute("GET", "/api/v1/tmdb/{tmdbid}/{season}"),
     "media.detail": ApiOperationRoute("GET", "/api/v1/media/{media_id}"),
-    "music.recognize": ApiOperationRoute("POST", "/api/v1/music/recognize"),
-    "music.explore": ApiOperationRoute("GET", "/api/v1/music/explore"),
-    "music.album.get": ApiOperationRoute("GET", "/api/v1/music/album/{album_id}"),
-    "music.album.related": ApiOperationRoute("GET", "/api/v1/music/album/{album_id}/related"),
-    "music.artist.get": ApiOperationRoute("GET", "/api/v1/music/artist/{artist_id}"),
-    "music.artist.albums": ApiOperationRoute("GET", "/api/v1/music/artist/{artist_id}/albums"),
-    "music.artist.related": ApiOperationRoute("GET", "/api/v1/music/artist/{artist_id}/related"),
-    "music.cache.get": ApiOperationRoute("GET", "/api/v1/music/cache"),
-    "music.cache.delete": ApiOperationRoute("DELETE", "/api/v1/music/cache/{cache_key}"),
-    "music.cache.clear": ApiOperationRoute("DELETE", "/api/v1/music/cache"),
     "subscription.add": ApiOperationRoute("POST", "/api/v1/subscribe/"),
     "subscription.update": ApiOperationRoute("PUT", "/api/v1/subscribe/"),
     "subscription.search": ApiOperationRoute("POST", "/api/v1/subscribe/search/{subscribe_id}"),
@@ -699,7 +661,6 @@ API_OPERATION_ROUTES: dict[str, ApiOperationRoute] = {
     "subscription.history": ApiOperationRoute("GET", "/api/v1/subscribe/history/{mtype}"),
     "subscription.delete": ApiOperationRoute("DELETE", "/api/v1/subscribe/{subscribe_id}"),
     "download.add": ApiOperationRoute("POST", "/api/v1/download/add"),
-    "download.artist_collection": ApiOperationRoute("POST", "/api/v1/download/artist-collection"),
     "download.tasks.active": ApiOperationRoute("GET", "/api/v1/download/"),
     "download.clients": ApiOperationRoute("GET", "/api/v1/download/clients"),
     "download.paths": ApiOperationRoute("GET", "/api/v1/download/paths"),
@@ -962,7 +923,6 @@ __all__ = [
     "API_UNBOUND_READ_OPERATIONS",
     "API_FIRST_BATCH_OPERATION_SPECS",
     "API_EXTENDED_OPERATION_SPECS",
-    "API_MUSIC_OPERATION_SPECS",
     "API_OPERATION_BY_ID",
     "API_OPERATION_ROUTES",
     "API_OPERATION_SPECS",

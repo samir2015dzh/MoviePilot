@@ -11,7 +11,7 @@ from app.application.classification.reference import (
     persisted_classification_snapshot,
     reset_classification_category_resolver,
 )
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.schemas.category import (
     ClassificationCategory,
     ClassificationPolicy,
@@ -43,25 +43,26 @@ class _PolicyProvider:
         )
 
 
-def test_effective_snapshot_uses_effective_selection_not_music_metadata() -> None:
+def test_effective_snapshot_uses_effective_selection_not_metadata_category() -> None:
     """
-    历史投影只读取生效库分类，不得把音乐描述分类写入目录快照。
+    历史投影只读取生效库分类，不得把来源描述分类写入目录快照。
     """
-    media = MusicInfo(
-        media_source="musicbrainz",
-        media_id="recording-1",
-        title="Track",
+    media = MediaInfo(
+        media_source="themoviedb",
+        media_id="1",
+        type=MediaType.MOVIE,
+        title="Movie",
         metadata_category="Soundtrack",
         classification=ClassificationResult(
             recommended=ClassificationSelection(
-                category_id="music.auto",
-                category_path=["音乐", "自动"],
+                category_id="movie.auto",
+                category_path=["电影", "自动"],
                 rule_id="rule.auto",
                 source="automatic",
             ),
             effective=ClassificationSelection(
-                category_id="music.manual",
-                category_path=["音乐", "收藏"],
+                category_id="movie.manual",
+                category_path=["电影", "收藏"],
                 source="subscription",
             ),
             policy_revision=7,
@@ -71,8 +72,8 @@ def test_effective_snapshot_uses_effective_selection_not_music_metadata() -> Non
 
     snapshot = effective_classification_snapshot(media)
 
-    assert snapshot.category_id == "music.manual"
-    assert snapshot.path == "音乐/收藏"
+    assert snapshot.category_id == "movie.manual"
+    assert snapshot.path == "电影/收藏"
     assert snapshot.rule_id is None
     assert snapshot.policy_revision == 7
     assert snapshot.source == "subscription"
@@ -181,7 +182,7 @@ def test_invalid_legacy_history_path_is_not_restored() -> None:
     """
     不安全旧路径不能借历史兼容入口逃逸媒体库根目录。
     """
-    snapshot = persisted_classification_snapshot(category_path="音乐/../逃逸")
+    snapshot = persisted_classification_snapshot(category_path="电影/../逃逸")
 
     assert snapshot.category_path == ()
     assert snapshot.selected is False

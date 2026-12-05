@@ -506,7 +506,6 @@ def test_match_by_imdb_id_sync_async_resolve_target_and_details(
     [
         ("12345", {"movie_results": [{"id": 1}]}, None),
         ("tt", {"movie_results": [{"id": 1}]}, None),
-        ("tt27165187", {"movie_results": [{"id": 1}]}, MediaType.MUSIC),
         ("tt27165187", {"movie_results": [{"id": 1}], "tv_results": [{"id": 2}]}, None),
         ("tt27165187", {"movie_results": [], "tv_results": [{"id": 2}]}, MediaType.MOVIE),
         ("tt27165187", {"movie_results": [{"id": 1}], "tv_results": []}, MediaType.TV),

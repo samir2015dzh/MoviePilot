@@ -58,7 +58,6 @@ class DeleteSubscriptionsByIdentityCommand:
         media_source: MediaSource,
         media_id: str,
         season: int | None,
-        music_type: str | None,
         actor: SubscribeDeletionActor,
     ) -> int:
         """
@@ -69,7 +68,6 @@ class DeleteSubscriptionsByIdentityCommand:
                 media_source=media_source,
                 media_id=media_id,
                 season=season,
-                music_type=music_type,
             )
         )
         deletions = [candidate for candidate in candidates if self._can_delete(candidate, actor)]

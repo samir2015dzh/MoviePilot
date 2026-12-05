@@ -227,7 +227,7 @@ def test_get_librarys_mixed_library_uses_mixed_route() -> None:
 
 def test_get_librarys_keeps_typed_library_routes() -> None:
     """
-    电影、电视剧、音乐及音乐视频库的跳转链接保持不变。
+    电影、电视剧库的跳转链接保持不变。
     """
     client = _build_client()
     libraries = _get_librarys_with_mocked_views(
@@ -235,16 +235,12 @@ def test_get_librarys_keeps_typed_library_routes() -> None:
         [
             {"Id": "m1", "Name": "电影", "CollectionType": "movies", "Type": "CollectionFolder"},
             {"Id": "t1", "Name": "电视剧", "CollectionType": "tvshows", "Type": "CollectionFolder"},
-            {"Id": "mu1", "Name": "音乐", "CollectionType": "music", "Type": "CollectionFolder"},
-            {"Id": "mv1", "Name": "MV", "CollectionType": "musicvideos", "Type": "CollectionFolder"},
         ],
     )
 
     assert [library.link for library in libraries] == [
         "http://jellyfin.local:8096/web/index.html#!/movies.html?topParentId=m1",
         "http://jellyfin.local:8096/web/index.html#!/tv.html?topParentId=t1",
-        "http://jellyfin.local:8096/web/index.html#!/music.html?topParentId=mu1",
-        "http://jellyfin.local:8096/web/index.html#!/music.html?topParentId=mv1",
     ]
 
 

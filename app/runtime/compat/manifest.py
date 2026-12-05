@@ -422,12 +422,6 @@ MODULE_ALIASES: Dict[str, ModuleAlias] = {
         introduced="v3.0.0",
         owner="domain",
     ),
-    "app.core.meta.metamusic": ModuleAlias(
-        target="app.domain.meta.metamusic",
-        replacement="app.sdk.media",
-        introduced="v3.0.0",
-        owner="domain",
-    ),
     "app.core.meta.metavideo": ModuleAlias(
         target="app.domain.meta.metavideo",
         replacement="app.sdk.media",
@@ -478,10 +472,6 @@ MODULE_ALIASES: Dict[str, ModuleAlias] = {
     ),
     "app.helper.agent": ModuleAlias(
         target="app.application.messaging.agent", replacement="app.application.messaging.agent",
-        introduced="v3.0.0", owner="application",
-    ),
-    "app.helper.audio": ModuleAlias(
-        target="app.application.audio", replacement="app.application.audio",
         introduced="v3.0.0", owner="application",
     ),
     "app.helper.browser": ModuleAlias(
@@ -703,41 +693,6 @@ PACKAGE_EXPORTS: Dict[str, Dict[str, SymbolAlias]] = {
             target_module="app.domain.meta.metaanime",
             target_name="MetaAnime",
             replacement="app.sdk.media.MetaAnime",
-        ),
-        "MetaMusic": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MetaMusic",
-            replacement="app.sdk.media.MetaMusic",
-        ),
-        "MusicNameContext": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MusicNameContext",
-            replacement="app.sdk.media.MusicNameContext",
-        ),
-        "MusicNameParseResult": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MusicNameParseResult",
-            replacement="app.sdk.media.MusicNameParseResult",
-        ),
-        "MusicNameParser": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MusicNameParser",
-            replacement="app.sdk.media.MusicNameParser",
-        ),
-        "MusicNamePattern": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MusicNamePattern",
-            replacement="app.sdk.media.MusicNamePattern",
-        ),
-        "MusicNamePatternMatch": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MusicNamePatternMatch",
-            replacement="app.sdk.media.MusicNamePatternMatch",
-        ),
-        "MusicNameRegistry": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MusicNameRegistry",
-            replacement="app.sdk.media.MusicNameRegistry",
         ),
     },
 }

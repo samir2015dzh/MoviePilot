@@ -112,7 +112,6 @@ _PUBLIC_SYSTEM_CONFIG_KEYS = {
         SystemConfigKey.EpisodeFormatRuleTable,
         SystemConfigKey.DefaultMovieSubscribeConfig,
         SystemConfigKey.DefaultTvSubscribeConfig,
-        SystemConfigKey.DefaultMusicSubscribeConfig,
         SystemConfigKey.FollowSubscribers,
     )
 }
@@ -142,7 +141,7 @@ async def _get_image_proxy_allowed_domains() -> set[str]:
     allowed_domains = set(runtime_settings.get("SECURITY_IMAGE_DOMAINS", []))
     allowed_domains.update(await site_image_domains.get(get_configured_site_query_service()))
     image_keys = [
-        "TMDB_IMAGE_DOMAIN", "MUSIC_COVER_PROXY",
+        "TMDB_IMAGE_DOMAIN",
         "WALLPAPER_IMAGE_URL", "CUSTOMIZE_WALLPAPER_API_URL",
     ]
     if runtime_settings.get("BANGUMI_PROXY_ENABLE"):
@@ -508,7 +507,6 @@ async def get_user_global_setting(
             "SEARCH_SOURCE",
             "APP_RESOURCE_SEARCH_ENABLE",
             "TMDB_LOCALE",
-            "MUSIC_CUE_ENABLE",
             "AI_RECOMMEND_ENABLED",
         }
     )

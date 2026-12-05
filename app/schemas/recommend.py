@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 class AgentRecommendationItem(BaseModel):
     """
-    影视、动画与音乐推荐共用的有界字段投影。
+    影视与动画推荐共用的有界字段投影。
     """
 
     title: Optional[str] = Field(default=None, description="标题")
@@ -27,21 +27,3 @@ class AgentRecommendationItem(BaseModel):
     vote_average: Optional[float] = Field(default=None, description="评分")
     poster_path: Optional[str] = Field(default=None, description="海报地址")
     detail_link: Optional[str] = Field(default=None, description="详情地址")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型")
-    artists: list[str] = Field(default_factory=list, description="艺术家名称")
-    artist_ids: list[str] = Field(default_factory=list, description="艺术家 ID")
-    artist: Optional[str] = Field(default=None, description="主艺术家")
-    album: Optional[str] = Field(default=None, description="专辑名称")
-    album_id: Optional[str] = Field(default=None, description="专辑 ID")
-    album_type: Optional[str] = Field(default=None, description="专辑类型")
-    release_date: Optional[str] = Field(default=None, description="发行日期")
-    disc_number: Optional[int] = Field(default=None, description="碟号")
-    track_number: Optional[int] = Field(default=None, description="曲目号")
-    total_tracks: Optional[int] = Field(default=None, description="总曲目数")
-    duration: Optional[int | float] = Field(default=None, description="音乐音轨时长，单位为秒；非音乐条目或来源未提供时为 None")
-    isrc: Optional[str] = Field(default=None, description="国际标准录音制品编码")
-    version: Optional[str] = Field(default=None, description="版本说明")
-    genres: list[str] = Field(default_factory=list, description="流派")
-    category: Optional[str] = Field(default=None, description="分类")
-    listen_count: Optional[int] = Field(default=None, description="收听次数")
-    overview: Optional[str] = Field(default=None, description="简介")

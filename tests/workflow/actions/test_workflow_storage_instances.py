@@ -12,7 +12,6 @@ from unittest.mock import Mock
 import pytest
 
 from app.application.storage import StorageHelper, StorageModuleCallPolicy
-from app.chain.media import MediaChain
 from app.domain.context import Context, MediaInfo
 from app.schemas.file import FileItem
 from app.schemas.system import StorageConf
@@ -139,7 +138,6 @@ def test_file_actions_partition_same_path_and_keep_legacy_cache_for_first_only(a
         storage = Mock()
         storage.exists.return_value = True
         media = Mock()
-        media.is_audio_path.return_value = False
         media.recognize_by_path.return_value = Context(meta_info=None, media_info=MediaInfo(title="Movie"))
         scraper = Mock()
         scraper.scrape_metadata.side_effect = process
@@ -242,29 +240,3 @@ def test_concurrent_actions_do_not_share_alias_scope(accounts, monkeypatch):
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert list(pool.map(run, [False, True])) == ["nas-primary", "nas-backup"]
-
-
-def test_remote_music_workflow_does_not_read_local_same_named_path(accounts, monkeypatch, tmp_path):
-    """
-    远端音频仅以远端名称识别，不能读取本机同路径文件的标签或指纹。
-    """
-    path = tmp_path / "Remote Artist - Remote Song.flac"
-    path.write_bytes(b"unrelated local file")
-    media = Mock(wraps=MediaChain())
-    media.recognize_by_meta.return_value = MediaInfo(title="Remote Song")
-    media.recognize_by_path.side_effect = AssertionError("remote path must not read local audio")
-    scraper = Mock()
-    scraper.scrape_metadata.return_value = (True, "done")
-    monkeypatch.setattr(scrape_file, "MediaChain", lambda: media)
-    monkeypatch.setattr(scrape_file, "ScrapingChain", lambda: scraper)
-    monkeypatch.setattr(scrape_file, "StorageChain", lambda: SimpleNamespace(exists=lambda _item: True))
-    read = Mock(side_effect=AssertionError("must not read local tags"))
-    monkeypatch.setattr("app.application.audio.AudioMetadataHelper.read", read)
-    action = ScrapeFileAction("file-action")
-    action.systemconfigoper = _Configuration(False)
-    action.execute(17, {}, ActionContext(fileitems=[_file("nas-backup", path.as_posix())]))
-    meta = media.recognize_by_meta.call_args.args[0]
-    assert meta.title == "Remote Song"
-    assert scraper.scrape_metadata.call_args.kwargs["fileitem"].storage == "nas-backup"
-    read.assert_not_called()
-    media.recognize_by_path.assert_not_called()

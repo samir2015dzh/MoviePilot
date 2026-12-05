@@ -3,20 +3,16 @@
 """
 
 from pathlib import Path
-from typing import Any, List, Literal, Optional
+from typing import Any, List, Optional
 
 from fastapi import Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 
 from app.adapters.mediastream import (
-    _AUDIO_EXTENSIONS,
     _VIDEO_EXTENSIONS,
     _extract_local_strm_direct_url,
     _file_stream_response,
-    _file_stream_ticket_media_type,
-    _find_lyrics_path,
     _find_subtitle_path,
-    _is_audio_path,
     _is_file_stream_ticket,
     _merge_stream_user_agent,
     _remote_stream_response,
@@ -68,7 +64,6 @@ from app.chain.mediaserver import MediaServerChain
 from app.chain.storage import StorageChain
 from app.chain.tmdb import TmdbChain
 from app.domain.context import MediaInfo
-from app.domain.context import MusicInfo as _DomainMusicInfo
 from app.domain.metainfo import MetaInfo
 from app.schemas.common import ServiceClientInfo as _SchemaServiceClientInfo
 from app.schemas.context import MediaInfo as _SchemaMediaInfo
@@ -87,7 +82,6 @@ from app.schemas.mediaserver import MediaServerFilterOptions as _SchemaMediaServ
 from app.schemas.mediaserver import MediaServerItem as _SchemaMediaServerItem
 from app.schemas.mediaserver import MediaServerItemDetail as _SchemaMediaServerItemDetail
 from app.schemas.mediaserver import MediaServerLibrary as _SchemaMediaServerLibrary
-from app.schemas.mediaserver import MediaServerMusicStreamRequest as _SchemaMediaServerMusicStreamRequest
 from app.schemas.mediaserver import MediaServerPlaybackRoute as _SchemaMediaServerPlaybackRoute
 from app.schemas.mediaserver import MediaServerPlayData as _SchemaMediaServerPlayData
 from app.schemas.mediaserver import MediaServerPlayedRequest as _SchemaMediaServerPlayedRequest
@@ -171,19 +165,17 @@ def _resolve_stream_item(
                 and StorageModuleCallPolicy(instance_id, snapshot=snapshot).is_valid)
 
     try:
-        storage_ticket = _resolve_storage_file_stream_ticket(itemid, user_id, validate_storage=validate_storage)
+        storage_item = _resolve_storage_file_stream_ticket(itemid, user_id, validate_storage=validate_storage)
     except HTTPException:
-        storage_ticket = None
-    if storage_ticket is not None:
-        storage_item, ticket_media_type = storage_ticket
-        item_type = "Audio" if ticket_media_type == "audio" else "Episode"
+        storage_item = None
+    if storage_item is not None:
         filename = storage_item.name or Path(storage_item.path or "").name or itemid
         return (
             None,
             _SchemaMediaServerItem(
                 item_id=itemid,
                 title=Path(filename).stem or filename,
-                item_type=item_type,
+                item_type="Episode",
                 path=storage_item.path,
                 note={"storage_file_item": snapshot.bind_fileitem(storage_item).model_dump(exclude_none=True),
                       "storage_identity": snapshot.to_payload()},
@@ -191,50 +183,7 @@ def _resolve_stream_item(
             None,
         )
     path = _resolve_file_stream_ticket(itemid, user_id)
-    item_type = "Audio" if _file_stream_ticket_media_type(itemid) == "audio" else "Episode"
-    return None, _SchemaMediaServerItem(item_id=itemid, title=path.stem, item_type=item_type, path=str(path)), path
-
-
-def _find_music_stream_item(
-    music: _SchemaMediaServerMusicStreamRequest,
-) -> tuple[str, _SchemaMediaServerItem, Optional[Path]]:
-    """
-    通过标准录音信息匹配已入库单曲，并从对应媒体服务器读取实际路径。
-
-    :param music: 单曲来源身份、标题和表演者信息
-    :return: 匹配的服务器配置名、单曲条目和可选的本地文件路径
-    :raises HTTPException: 曲目未入库或实际条目不是可播放音频时
-    """
-    chain = MediaServerChain()
-    mediainfo = _DomainMusicInfo(
-        media_source=music.media_source,
-        media_id=music.media_id,
-        title=music.title,
-        artists=music.artists,
-        album=music.album,
-        album_artist=music.album_artist,
-        year=music.year,
-        track_number=music.track_number,
-        disc_number=music.disc_number,
-    )
-    match = chain.media_exists(
-        mediainfo=mediainfo,
-        query=MediaServerQueryOptions(fields=frozenset({MediaServerField.IDENTITY, MediaServerField.MUSIC})),
-    )
-    if not match or not match.server or not match.itemid:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="未找到已入库音乐")
-    item = chain.iteminfo(
-        server=match.server,
-        item_id=match.itemid,
-        query=MediaServerQueryOptions(fields=frozenset({MediaServerField.PATH, MediaServerField.MUSIC})),
-    )
-    if not item or str(item.item_id or item.id or "") != str(match.itemid):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="未找到已入库音乐")
-    path = Path(item.path) if item.path else None
-    path = path if path and path.is_file() else None
-    if not _is_audio_item(item, path):
-        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="该音乐格式不支持在线播放")
-    return match.server, item, path
+    return None, _SchemaMediaServerItem(item_id=itemid, title=path.stem, item_type="Episode", path=str(path)), path
 
 
 _VALID_CLIENT_PLATFORMS = frozenset({"iOS", "Android", "HarmonyOS", "Web"})
@@ -285,7 +234,7 @@ def _prepare_manifest_playback_session(
     request: Request,
 ) -> tuple[Optional[str], Optional[str], _SchemaMediaServerSyncMode]:
     """
-    为 `stream-info` / `stream-info/music` 准备上游播放会话并登记进程内注册表。
+    为 `stream-info` 准备上游播放会话并登记进程内注册表。
 
     :param server_name: 媒体服务器配置名称；单文件票据为 None
     :param item_id: 媒体条目标识
@@ -316,7 +265,7 @@ def _prepare_manifest_playback_session(
         return None, server_type, sync_mode
     upstream_session_id = str(session_info.get("play_session_id") or "").strip() or None
     reported_sync_mode = session_info.get("sync_mode")
-    if reported_sync_mode in {"session", "userdata", "scrobble", "none"}:
+    if reported_sync_mode in {"session", "userdata", "none"}:
         sync_mode = reported_sync_mode
     raw_headers = session_info.get("stream_headers")
     upstream_headers = {str(k): str(v) for k, v in raw_headers.items()} if isinstance(raw_headers, dict) else {}
@@ -431,51 +380,6 @@ def _server_subtitle_tracks(
     return tracks
 
 
-def _stream_item_note(item: _SchemaMediaServerItem, key: str) -> Optional[str]:
-    """
-    从媒体服务器的扩展信息中读取可展示的音乐文本，忽略非文本值。
-
-    :param item: 已解析的媒体条目
-    :param key: 音乐扩展信息的字段名
-    :return: 字符串字段；缺失或格式不符时返回 None
-    """
-    value = item.note.get(key) if isinstance(item.note, dict) else None
-    return value if isinstance(value, str) else None
-
-
-def _lyrics_url(
-    itemid: str, path: Path, request: Request, server: Optional[str] = None
-) -> Optional[str]:
-    """
-    为音频的同目录同名 LRC 歌词创建当前实例流地址。
-
-    :param itemid: 媒体服务器条目标识或短期文件票据
-    :param path: 已验证的音频或 STRM 文件路径
-    :param request: 当前请求，用于构造本实例歌词流地址
-    :param server: 可选媒体服务器配置名，精确绑定搜索结果来源
-    :return: 歌词文件存在时的同源地址，否则返回 None
-    """
-    if not _find_lyrics_path(path):
-        return None
-    query = {"itemid": itemid}
-    if server:
-        query["server"] = server
-    return str(request.url_for("stream_item_lyrics").include_query_params(**query))
-
-
-def _is_audio_item(item: _SchemaMediaServerItem, path: Optional[Path]) -> bool:
-    """
-    通过音频扩展名或媒体服务器的 Audio 类型识别普通音频和音频 STRM。
-
-    :param item: 已解析的媒体服务器条目
-    :param path: 条目报告的本地媒体路径，缺失时使用条目的媒体类型
-    :return: 可作为音频播放时返回 True
-    """
-    return (path is not None and _is_audio_path(path)) or (item.item_type or "").casefold() in {
-        "audio", "music", "track", MediaType.MUSIC.value.casefold(),
-    }
-
-
 @router.post(
     "/stream-ticket",
     summary="为文件管理器选中的媒体文件签发流式播放票据",
@@ -493,19 +397,18 @@ def create_file_stream_ticket(
     :return: 与当前用户及文件身份绑定的短期播放标识
     :raises HTTPException: 用户无权访问文件、存储不支持在线流、文件不可读或格式不受支持时
     """
-    return _create_file_stream_ticket_response(request.file, current_user, request.media_type)
+    return _create_file_stream_ticket_response(request.file, current_user)
 
 
 @storage_module_invocation()
 def _create_file_stream_ticket_response(
-    fileitem: _SchemaFileItem, current_user: ApiPrincipal, media_type: Literal["video", "audio"],
+    fileitem: _SchemaFileItem, current_user: ApiPrincipal,
 ) -> _SchemaResponse[_SchemaMediaServerFileStreamTicket]:
     """
     在授权、能力查询和票据签发之间固定同一账号及提供方类型。
 
     :param fileitem: 用户提交的媒体文件项
     :param current_user: 当前管理用户
-    :param media_type: 音频或视频类型
     :return: 绑定用户与账号身份的加密票据
     :raises HTTPException: 文件、权限或流能力不满足时返回对应失败
     """
@@ -515,33 +418,28 @@ def _create_file_stream_ticket_response(
     authorized_item = _ensure_manage_storage_item(fileitem, current_user)
     raw_path = authorized_item.path or ""
     path = Path(raw_path)
-    supported_extensions = _AUDIO_EXTENSIONS if media_type == "audio" else _VIDEO_EXTENSIONS
     suffix = Path(authorized_item.name or raw_path).suffix.casefold()
     if authorized_item.storage == "local":
         if not path.is_absolute():
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="媒体文件路径无效")
-        if suffix != ".strm" and suffix not in supported_extensions:
+        if suffix != ".strm" and suffix not in _VIDEO_EXTENSIONS:
             raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="该文件格式不支持在线播放")
-        item_id = _create_media_file_stream_ticket(path, current_user.id, media_type)
+        item_id = _create_media_file_stream_ticket(path, current_user.id)
         return _SchemaResponse(
             success=True,
-            data=_SchemaMediaServerFileStreamTicket(
-                item_id=item_id, title=authorized_item.name or path.stem, media_type=media_type
-            ),
+            data=_SchemaMediaServerFileStreamTicket(item_id=item_id, title=authorized_item.name or path.stem),
         )
-    if suffix == ".strm" or suffix not in supported_extensions:
+    if suffix == ".strm" or suffix not in _VIDEO_EXTENSIONS:
         raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="该文件格式不支持在线流式播放")
     if not authorized_item.storage or not StorageChain().supports_file_stream(authorized_item.storage):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="该存储暂不支持在线流式播放")
     item_id = _create_media_storage_file_stream_ticket(
-        authorized_item, current_user.id, media_type,
+        authorized_item, current_user.id,
         storage_type=(snapshot.get_type(authorized_item.storage) if authorized_item.storage in snapshot.references else None),
     )
     return _SchemaResponse(
         success=True,
-        data=_SchemaMediaServerFileStreamTicket(
-            item_id=item_id, title=authorized_item.name or path.stem, media_type=media_type
-        ),
+        data=_SchemaMediaServerFileStreamTicket(item_id=item_id, title=authorized_item.name or path.stem),
     )
 
 
@@ -583,7 +481,7 @@ def _storage_stream_response(
 
 @router.get(
     "/search",
-    summary="搜索已配置媒体服务器中的电影、电视剧和音乐单曲",
+    summary="搜索已配置媒体服务器中的电影和电视剧",
     response_model=_SchemaResponse[List[_SchemaMediaServerPlayItem]],
 )
 def search_library(
@@ -595,18 +493,18 @@ def search_library(
     _: _SchemaTokenPayload = Depends(verify_token),
 ) -> _SchemaResponse[List[_SchemaMediaServerPlayItem]]:
     """
-    使用已配置媒体服务器自身的搜索接口查找电影、电视剧和音乐单曲。
+    使用已配置媒体服务器自身的搜索接口查找电影和电视剧。
 
     :param keyword: 搜索关键词
-    :param type_filter: 可选业务类型，省略时搜索电影、电视剧和音乐
+    :param type_filter: 可选业务类型，省略时搜索电影和电视剧
     :param limit: 最多返回的结果数
     :param server: 可选媒体服务器配置名，限定单一服务器搜索
     :param library_id: 可选媒体库标识，限定单一媒体库内搜索
     :param _: 已验证的访问令牌
     :return: 带海报、服务器来源和本地播放标识的媒体列表
     """
-    allowed_types = {MediaType.MOVIE.value, MediaType.TV.value, MediaType.MUSIC.value}
-    default_types = [MediaType.MOVIE.value, MediaType.TV.value, MediaType.MUSIC.value]
+    allowed_types = {MediaType.MOVIE.value, MediaType.TV.value}
+    default_types = [MediaType.MOVIE.value, MediaType.TV.value]
     selected_types = list(
         dict.fromkeys(value for value in (type_filter or default_types) if value in allowed_types)
     )
@@ -670,7 +568,7 @@ def _build_manifest_playback_routes(
     userinfo: _SchemaTokenPayload,
 ) -> list[_SchemaMediaServerPlaybackRoute]:
     """
-    为 `stream-info` / `stream-info/music` 构造安全有序的客户端播放路由候选。
+    为 `stream-info` 构造安全有序的客户端播放路由候选。
 
     仅在当前用户已绑定该媒体服务器的有效个人令牌时附加局域网/外网直连路由，未绑定用户仅返回代理及无凭据 STRM 路由。
     """
@@ -793,10 +691,8 @@ def stream_info(
     :return: 可供原生播放器读取的媒体流清单
     """
     server_name, item, path = _resolve_stream_item(itemid, userinfo.sub, server=server)
-    is_audio = _is_audio_item(item, path)
     detail: Optional[_SchemaMediaServerItemDetail] = None
-    item_path_is_strm = bool(item.path and item.path.strip().casefold().endswith(".strm"))
-    if server_name and (not is_audio or item_path_is_strm):
+    if server_name:
         raw_detail = MediaServerChain().item_detail(
             server=server_name, item_id=item.item_id or itemid, username=userinfo.username
         )
@@ -812,7 +708,7 @@ def stream_info(
         detail.media_sources[0].id if detail and detail.media_sources else None
     )
     chapters = []
-    if detail and not is_audio:
+    if detail:
         selected_source = next((source for source in detail.media_sources if source.id == resolved_source_id), None)
         chapters = selected_source.chapters if selected_source else []
         # 条目级章节只属于默认版本，避免切换剪辑版本后使用错误的时间点。
@@ -855,9 +751,9 @@ def stream_info(
         userinfo=userinfo,
     )
     subtitles: list[_SchemaMediaServerSubtitleTrack] = (
-        [] if not path or is_audio else _subtitle_tracks(itemid, path, request, server_name)
+        [] if not path else _subtitle_tracks(itemid, path, request, server_name)
     )
-    if detail and not is_audio:
+    if detail:
         seen_ids = {track.subtitle_id for track in subtitles}
         for track in _server_subtitle_tracks(detail, itemid, request, server_name, media_source_id):
             if track.subtitle_id not in seen_ids:
@@ -876,18 +772,14 @@ def stream_info(
             content_url=content_url,
             strm_url=strm_url,
             playback_routes=playback_routes,
-            media_type="audio" if is_audio else "video",
-            artist=_stream_item_note(item, "artist"),
-            album=_stream_item_note(item, "album"),
             subtitles=subtitles,
             chapters=chapters,
-            lyrics_url=_lyrics_url(itemid, path, request, server_name) if path and is_audio else None,
             media_source_id=resolved_source_id,
             play_session_id=play_session_id,
             progress_sync_mode=sync_mode,
             resume_position_ms=detail.resume_position_ms if detail else None,
             duration_ms=detail.duration_ms if detail else None,
-            danmaku_enabled=False if is_audio else is_danmaku_enabled(),
+            danmaku_enabled=is_danmaku_enabled(),
             series_name=detail.series_name if detail else None,
             season_number=detail.season_number if detail else None,
             episode_number=detail.episode_number if detail else None,
@@ -895,81 +787,6 @@ def stream_info(
             tmdb_id=resolved_tmdb_id,
             file_name=safe_file_name,
             file_size=resolved_file_size,
-        ),
-    )
-
-
-@router.post(
-    "/stream-info/music",
-    summary="查找并返回已入库音乐曲目的流地址",
-    response_model=_SchemaResponse[_SchemaMediaServerStreamInfo],
-)
-def music_stream_info(
-    music: _SchemaMediaServerMusicStreamRequest,
-    request: Request,
-    userinfo: _SchemaTokenPayload = Depends(verify_token),
-) -> _SchemaResponse[_SchemaMediaServerStreamInfo]:
-    """
-    将音乐元数据源的曲目身份匹配到媒体服务器中的单曲并返回流与 LRC 歌词。
-
-    :param music: 详情页选中的单曲元数据，不接受专辑或艺术家 ID
-    :param request: 当前请求，用于生成当前实例流地址
-    :param userinfo: 已验证的访问令牌
-    :return: 实际媒体服务器单曲的音频流和可选同名歌词清单
-    """
-    server, item, path = _find_music_stream_item(music)
-    itemid = str(item.item_id or item.id or "")
-    detail: Optional[_SchemaMediaServerItemDetail] = None
-    if item.path and item.path.strip().casefold().endswith(".strm"):
-        raw_detail = MediaServerChain().item_detail(
-            server=server, item_id=itemid, username=userinfo.username
-        )
-        if isinstance(raw_detail, _SchemaMediaServerItemDetail):
-            detail = raw_detail
-    strm_url = _resolve_manifest_strm_url(item, path, detail)
-    try:
-        _playback_source(server, itemid, item, path)
-    except HTTPException as exc:
-        if not (strm_url and exc.status_code == status.HTTP_501_NOT_IMPLEMENTED):
-            raise
-    play_session_id, server_type, sync_mode = _prepare_manifest_playback_session(
-        server_name=server,
-        item_id=itemid,
-        media_source_id=None,
-        userinfo=userinfo,
-        request=request,
-    )
-    stream_query = {"itemid": itemid, "server": server}
-    if play_session_id:
-        stream_query["play_session_id"] = play_session_id
-    content_url = str(request.url_for("stream_item_content").include_query_params(**stream_query))
-    playback_routes = _build_manifest_playback_routes(
-        content_url=content_url,
-        strm_url=strm_url,
-        server_name=server,
-        item_id=itemid,
-        item=item,
-        path=path,
-        media_source_id=None,
-        play_session_id=play_session_id,
-        userinfo=userinfo,
-    )
-    return _SchemaResponse(
-        success=True,
-        data=_SchemaMediaServerStreamInfo(
-            item_id=itemid,
-            server=server,
-            server_type=server_type,
-            title=item.title or music.title,
-            content_url=content_url,
-            strm_url=strm_url,
-            playback_routes=playback_routes,
-            media_type="audio",
-            artist=music.artist or music.album_artist or next(iter(music.artists), None) or _stream_item_note(item, "artist"),
-            album=music.album or _stream_item_note(item, "album"),
-            lyrics_url=_lyrics_url(itemid, path, request, server) if path else None,
-            play_session_id=play_session_id,
-            progress_sync_mode=sync_mode,
         ),
     )
 
@@ -996,7 +813,7 @@ def stream_item_content(
 ) -> StreamingResponse:
     """
     媒体服务器条目优先代理原始流，明确不支持时回退本地；文件票据只读本地。
-    同时支持 `GET` 分块传输与 `HEAD` 元数据/Range 探测，确保本地音视频边加载边播放。
+    同时支持 `GET` 分块传输与 `HEAD` 元数据/Range 探测，确保本地视频边加载边播放。
 
     :param itemid: 媒体服务器条目标识
     :param request: 当前请求，包含可选 Range 头
@@ -1153,38 +970,6 @@ def stream_item_subtitle(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="未找到同名字幕")
     subtitle_path = _find_subtitle_path(video_path, subtitle_id)
     return _file_stream_response(subtitle_path, request.headers.get("range"))
-
-
-@router.get(
-    "/stream-lyrics",
-    summary="流式读取音乐同名 LRC 歌词",
-    name="stream_item_lyrics",
-    response_class=StreamingResponse,
-    response_model=None,
-)
-def stream_item_lyrics(
-    itemid: str,
-    request: Request,
-    userinfo: _SchemaTokenPayload = Depends(verify_token),
-    server: Optional[str] = None,
-) -> StreamingResponse:
-    """
-    只读取当前音频同目录且基础文件名一致的 LRC 歌词。
-
-    :param itemid: 媒体服务器条目标识或当前用户的单文件票据
-    :param request: 当前请求，包含可选 Range 头
-    :param server: 可选媒体服务器配置名，精确绑定搜索结果来源
-    :param userinfo: 已验证的访问令牌
-    :return: UTF-8 文本歌词的流式响应
-    :raises HTTPException: 歌词不存在或条目不是音频时返回 404
-    """
-    _, item, audio_path = _resolve_stream_item(itemid, userinfo.sub, server=server)
-    if not audio_path or not _is_audio_item(item, audio_path):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="未找到音乐歌词")
-    lyrics_path = _find_lyrics_path(audio_path)
-    if not lyrics_path:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="未找到音乐歌词")
-    return _file_stream_response(lyrics_path, request.headers.get("range"))
 
 
 @router.get(
@@ -1468,8 +1253,8 @@ def not_exists(
     )
     media_source, media_id = resolve_media_identity(media=mediainfo)
     mediakey = build_media_key(media_source, media_id)
-    if mediainfo.type in {MediaType.MOVIE, MediaType.MUSIC}:
-        # 电影和音乐都是原子存在性结果；专辑内部曲目完整性由下载入口校验。
+    if mediainfo.type == MediaType.MOVIE:
+        # 电影是原子存在性结果。
         return [] if exist_flag else [NotExistMediaInfo()]
     elif no_exists and no_exists.get(mediakey):
         # 电视剧返回缺失的剧集
@@ -1711,7 +1496,7 @@ def item_detail(
     userinfo: _SchemaTokenPayload = Depends(verify_token),
 ) -> _SchemaResponse[_SchemaMediaServerItemDetail]:
     """
-    返回电影、剧集、季、集或音乐条目的完整详情（含多版本与音轨字幕轨道）。
+    返回电影、剧集、季或集条目的完整详情（含多版本与音轨字幕轨道）。
 
     :param itemid: 媒体服务器条目标识
     :param server: 可选媒体服务器配置名称；省略时依次查询已启用服务器
@@ -1778,7 +1563,7 @@ def item_season_episodes(
     """
     返回媒体服务器中指定电视剧单季的全部单集详情卡片（含剧照、时长、简介与播放状态）。
 
-    :param itemid: 电视剧或专辑条目标识
+    :param itemid: 电视剧条目标识
     :param server: 媒体服务器配置名称
     :param season_id: 可选季条目标识，优先级高于 season
     :param season: 可选季号，0 表示特别篇
@@ -1808,8 +1593,6 @@ def _coerce_progress_report_mode(raw_mode: Any) -> _SchemaMediaServerProgressRep
         return "session"
     if raw_mode == "userdata":
         return "userdata"
-    if raw_mode == "scrobble":
-        return "scrobble"
     return "unsupported"
 
 

@@ -122,8 +122,7 @@ async def test_bulk_delete_filters_owner_and_commits_before_events():
         MediaSource.TMDB,
         "123",
         1,
-        None,
-        SubscribeDeletionActor(username="alice", is_superuser=False),
+                SubscribeDeletionActor(username="alice", is_superuser=False),
     )
 
     assert deleted == 1
@@ -143,8 +142,7 @@ async def test_bulk_delete_commits_even_when_nothing_matches():
         MediaSource.TMDB,
         "123",
         None,
-        None,
-        SubscribeDeletionActor(username="alice", is_superuser=False),
+                SubscribeDeletionActor(username="alice", is_superuser=False),
     )
 
     assert deleted == 0
@@ -168,8 +166,7 @@ async def test_bulk_delete_commit_failure_rolls_back_without_events():
             MediaSource.TMDB,
             "123",
             None,
-            None,
-            SubscribeDeletionActor(username="alice", is_superuser=False),
+                        SubscribeDeletionActor(username="alice", is_superuser=False),
         )
 
     assert [call[0] for call in calls] == ["list", "delete", "commit", "rollback"]
@@ -191,8 +188,7 @@ async def test_bulk_delete_isolates_one_event_failure_and_continues():
         MediaSource.TMDB,
         "123",
         None,
-        None,
-        SubscribeDeletionActor(username="alice", is_superuser=False),
+                SubscribeDeletionActor(username="alice", is_superuser=False),
     )
 
     assert deleted == 2

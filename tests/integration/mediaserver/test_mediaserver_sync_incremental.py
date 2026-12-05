@@ -69,10 +69,10 @@ def test_media_count_reuses_existing_server_statistics():
     """
     chain = object.__new__(MediaServerChain)
     chain.run_module = lambda *_args, **_kwargs: [
-        schemas.Statistic(movie_count=12, tv_count=8, music_count=3, episode_count=200)
+        schemas.Statistic(movie_count=12, tv_count=8, episode_count=200)
     ]
 
-    assert chain.media_count("plex") == 23
+    assert chain.media_count("plex") == 20
 
 
 @pytest.mark.parametrize(
@@ -80,58 +80,14 @@ def test_media_count_reuses_existing_server_statistics():
     [
         ("Series", "电视剧"),
         ("show", "电视剧"),
-        ("音乐", "音乐"),
-        ("MusicAlbum", "音乐"),
-        ("Audio", "音乐"),
-        ("artist", "音乐"),
-        ("album", "音乐"),
-        ("track", "音乐"),
         ("Movie", "电影"),
     ],
 )
-def test_sync_normalizes_movie_tv_and_music_item_types(raw_type, expected):
+def test_sync_normalizes_movie_and_tv_item_types(raw_type, expected):
     """
-    同步缓存应保留音乐类型，并兼容不同媒体服务器的原始类型名称。
+    同步缓存应兼容不同媒体服务器的电影与电视剧原始类型名称。
     """
     assert MediaServerChain._normalize_item_type(raw_type) == expected
-
-
-def test_sync_persists_music_without_querying_tv_episodes(database):
-    """
-    Navidrome 专辑同步应写成音乐条目，且不能触发电视剧分集查询。
-    """
-    chain = object.__new__(MediaServerChain)
-    chain.librarys = lambda _server, **_kwargs: [SimpleNamespace(id="music", name="音乐", item_count=1)]
-    chain.media_count = lambda _server: 1
-    chain.items_count = lambda **_kwargs: pytest.fail("目录已有数量时不应重复计数")
-    chain.items = lambda **_kwargs: iter(
-        [
-            schemas.MediaServerItem(
-                server="navidrome",
-                library="music",
-                item_id="album-1",
-                item_type="音乐",
-                title="叶惠美",
-                year="2003",
-            )
-        ]
-    )
-    chain.episodes = lambda *_args, **_kwargs: pytest.fail("音乐条目不应查询电视剧分集")
-    chain.media_server_repository = TransactionalMediaServerRepository(database)
-
-    with patch.object(
-        MEDIA_SERVER_CHAIN_MODULE,
-        "get_mediaserver_configs",
-        return_value=[SimpleNamespace(name="navidrome", enabled=True, sync_libraries=["all"])],
-    ):
-        chain.sync()
-
-    with database() as db:
-        item = db.query(MediaServerItem).one()
-
-    assert item.item_type == "音乐"
-    assert item.title == "叶惠美"
-    assert item.seasoninfo == {}
 
 
 def test_sync_normalizes_incomplete_tv_episode_rows(database):

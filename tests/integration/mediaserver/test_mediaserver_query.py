@@ -3,11 +3,11 @@
 """
 
 from types import SimpleNamespace
-from unittest.mock import Mock, call, patch
+from unittest.mock import Mock, patch
 from xml.etree.ElementTree import fromstring
 
 import pytest
-from plexapi.library import MovieSection, MusicSection
+from plexapi.library import MovieSection
 from pydantic import ValidationError
 
 from app.application.mediaserver import MEDIA_SERVER_EXISTENCE_QUERY, MediaServerSyncItem
@@ -17,8 +17,6 @@ from app.modules.emby import EmbyModule
 from app.modules.emby.emby import Emby
 from app.modules.jellyfin import JellyfinModule
 from app.modules.jellyfin.jellyfin import Jellyfin
-from app.modules.navidrome import NavidromeModule
-from app.modules.navidrome.navidrome import Navidrome
 from app.modules.plex import PlexModule
 from app.modules.plex.plex import Plex
 from app.modules.zspace import ZSpaceModule
@@ -125,7 +123,7 @@ def _movie():
     [
         (MediaServerQueryOptions(fields={MediaServerField.YEAR}), {"ProductionYear"}),
         (MEDIA_SERVER_EXISTENCE_QUERY, {"ProviderIds", "ProductionYear"}),
-        (_SYNC_QUERY, {"ParentId", "OriginalTitle", "ProductionYear", "ProviderIds", "Path", "ChildCount"}),
+        (_SYNC_QUERY, {"ParentId", "OriginalTitle", "ProductionYear", "ProviderIds", "Path"}),
     ],
     ids=["year-only", "existence", "sync"],
 )
@@ -423,36 +421,7 @@ def test_plex_projection_reaches_real_sdk_without_metadata_reload(fields):
     assert items[0].user_state is None
 
 
-def test_plex_music_projection_is_http_params_not_search_filters():
-    """
-    音乐库搜索必须使用 SDK 的实际请求参数入口，不能把裁剪参数解释成搜索条件。
-    """
-    server = Mock()
-    server.query.return_value = fromstring(
-        '<MediaContainer size="1" totalSize="1"><Directory type="album" '
-        'key="/library/metadata/2" ratingKey="2" title="Album" parentTitle="Artist" leafCount="10"/>'
-        "</MediaContainer>"
-    )
-    section = MusicSection(server, fromstring('<Directory key="8" type="artist" title="Music"/>'))
-    server.library.sections.return_value = [section]
-    client = Plex.__new__(Plex)
-    client._plex = server
-
-    with patch("app.modules.plex.plex.logger.debug") as debug:
-        items = client.get_music(album="Album", query=MediaServerQueryOptions(fields=set()))
-
-    assert items, debug.call_args_list
-
-    server.query.assert_called_once()
-    request = server.query.call_args
-    assert "includeGuids=0" in request.args[0]
-    assert "title=Album" in request.args[0]
-    assert "excludeFields" in request.kwargs["params"]
-    assert items[0].title == "Album"
-    assert items[0].note["song_count"] == 10
-
-
-@pytest.mark.parametrize("module_type", [EmbyModule, JellyfinModule, PlexModule, NavidromeModule])
+@pytest.mark.parametrize("module_type", [EmbyModule, JellyfinModule, PlexModule])
 @pytest.mark.parametrize("query", [None, MediaServerQueryOptions(), MediaServerQueryOptions(fields=set())])
 def test_module_forwards_projection_and_preserves_legacy_calls(module_type, query):
     """
@@ -464,8 +433,7 @@ def test_module_forwards_projection_and_preserves_legacy_calls(module_type, quer
 
     result = module.mediaserver_items("main", "library", 10, 20, query=query)
 
-    args = (10, 20) if module_type is NavidromeModule else ("library", 10, 20)
-    client.get_items.assert_called_once_with(*args, **({"query": query} if query is not None else {}))
+    client.get_items.assert_called_once_with("library", 10, 20, **({"query": query} if query is not None else {}))
     assert result is client.get_items.return_value
 
 
@@ -485,73 +453,6 @@ def test_skipped_provider_inherited_existence_does_not_receive_projection():
 
     assert result.itemid == "movie"
     client.get_movies.assert_called_once_with(title="Demo", year=2026, media_source=MediaSource.TMDB, media_id="123")
-
-
-def test_navidrome_projected_pagination_does_not_enumerate_library():
-    """
-    显式精简分页直接发送服务端偏移与数量，不先读取全库后切片。
-    """
-    client = Navidrome.__new__(Navidrome)
-    client._albums = Mock(side_effect=AssertionError("不能枚举全库"))
-    client._call = Mock(
-        side_effect=[
-            {"albumList2": {"album": [{"id": str(i), "name": "Album"} for i in range(500)]}},
-            {"albumList2": {"album": [{"id": "last", "name": "Last"}]}},
-        ]
-    )
-
-    items = list(client.get_items(30, 501, query=MediaServerQueryOptions(fields=set())))
-
-    assert len(items) == 501
-    assert items[-1].item_id == "last"
-    assert client._call.call_args_list == [
-        call("getAlbumList2", type="alphabeticalByName", size=500, offset=30),
-        call("getAlbumList2", type="alphabeticalByName", size=1, offset=530),
-    ]
-    client._albums.assert_not_called()
-
-
-def test_navidrome_selected_music_library_can_skip_count():
-    """
-    显式选中的虚拟音乐库可用于同步，精简目录无需枚举专辑统计。
-    """
-    client = Navidrome.__new__(Navidrome)
-    client.user = "user"
-    client._sync_libraries = ["music"]
-    client.get_items_count = Mock(side_effect=AssertionError("无需统计"))
-
-    libraries = client.get_librarys(hidden=True, query=MediaServerQueryOptions(fields=set()))
-
-    assert libraries[0].id == "music"
-    assert libraries[0].item_count is None
-    client.get_items_count.assert_not_called()
-
-
-@pytest.mark.parametrize("query", [None, MediaServerQueryOptions(), MediaServerQueryOptions(fields=set())])
-def test_navidrome_latest_limits_remote_work_only_for_explicit_projection(query):
-    """
-    首页精简查询只读取所需新专辑，默认选项仍保留原有枚举与图片行为。
-    """
-    client = Navidrome.__new__(Navidrome)
-    album = {"id": "album", "name": "Album"}
-    client._albums = Mock(return_value=[album])
-    client._call = Mock(return_value={"albumList2": {"album": [album]}})
-    client._album_cover = Mock(return_value="https://mediaserver.invalid/cover")
-    client._play_host = "https://mediaserver.invalid/"
-
-    items = client.get_latest(3, query=query)
-
-    assert items[0].item_id == "album"
-    if query is not None and query.fields is not None:
-        client._albums.assert_not_called()
-        client._call.assert_called_once_with("getAlbumList2", type="newest", size=3, offset=0)
-        client._album_cover.assert_not_called()
-        assert items[0].image is None
-        assert items[0].link is None
-    else:
-        client._albums.assert_called_once_with("newest")
-        client._call.assert_not_called()
-        assert items[0].image == "https://mediaserver.invalid/cover"
 
 
 @pytest.mark.parametrize(

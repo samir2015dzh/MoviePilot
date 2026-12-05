@@ -99,7 +99,6 @@ def _subscribe(
     season: int | None = 1,
     episode_group: str | None = None,
     date: str = "2026-08-27 10:00:00",
-    music_type: str | None = None,
     manual_total_episode: int | None = 0,
 ) -> SubscribeModel:
     """
@@ -115,7 +114,6 @@ def _subscribe(
         episode_group=episode_group,
         username=username,
         date=date,
-        music_type=music_type,
         manual_total_episode=manual_total_episode,
     )
 
@@ -129,7 +127,6 @@ def _subscribe_history(
     season: int | None = 1,
     episode_group: str | None = None,
     date: str = "2026-08-27 10:00:00",
-    music_type: str | None = None,
 ) -> SubscribeHistoryModel:
     """
     构造隔离用例使用的订阅完成历史行。
@@ -143,7 +140,6 @@ def _subscribe_history(
         episode_group=episode_group,
         username=username,
         date=date,
-        music_type=music_type,
     )
 
 
@@ -160,7 +156,6 @@ def _download_history(
     episode_group: str | None = None,
     date: str = "2026-08-27 10:00:00",
     mtype: str = MediaType.TV.value,
-    music_type: str | None = None,
 ) -> DownloadHistoryModel:
     """
     构造隔离用例使用的下载历史行。
@@ -172,7 +167,6 @@ def _download_history(
         year=year,
         media_source=TMDB,
         media_id=media_id,
-        music_type=music_type,
         seasons=seasons,
         episodes=episodes,
         username=username,

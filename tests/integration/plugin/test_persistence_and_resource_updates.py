@@ -189,10 +189,10 @@ def test_sdk_file_cache_preserves_third_positional_region(tmp_path):
     """
     cache = FileBackend(tmp_path)
     cache.set("same", b"images", "images")
-    cache.set("same", b"lyrics", "lyrics")
+    cache.set("same", b"covers", "covers")
     cache.set("new", b"ttl", region="images", ttl=30)
     assert cache.get("same", "images") == b"images"
-    assert cache.get("same", "lyrics") == b"lyrics"
+    assert cache.get("same", "covers") == b"covers"
     assert cache.get("new", "images") == b"ttl"
 
 
@@ -203,8 +203,8 @@ async def test_sdk_async_file_cache_preserves_third_positional_region(tmp_path):
     """
     cache = AsyncFileBackend(tmp_path)
     await cache.set("same", b"images", "images")
-    await cache.set("same", b"lyrics", "lyrics")
+    await cache.set("same", b"covers", "covers")
     await cache.set("new", b"ttl", region="images", ttl=30)
     assert await cache.get("same", "images") == b"images"
-    assert await cache.get("same", "lyrics") == b"lyrics"
+    assert await cache.get("same", "covers") == b"covers"
     assert await cache.get("new", "images") == b"ttl"

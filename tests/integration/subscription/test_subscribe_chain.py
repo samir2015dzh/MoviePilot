@@ -19,7 +19,7 @@ from app.application.subscription.contract import (
 )
 from app.application.subscription.mutation import SubscriptionMutation
 from app.schemas.mediaserver import NotExistMediaInfo
-from app.schemas.types import MUSIC_ENTITY_ALBUM, MediaSource, MediaType
+from app.schemas.types import MediaSource, MediaType
 
 
 def _load_subscribe_chain_class():
@@ -119,11 +119,9 @@ def _load_subscribe_chain_class():
     )
     chain_base_module.ChainBase = _ChainBase
 
-    # 链内功能域 mixin：交互四件套委托与音乐订阅域，隔离加载以空 mixin 注入
+    # 链内功能域 mixin：交互四件套委托，隔离加载以空 mixin 注入
     interaction_mixin_module = ensure_module("app.chain._interaction", types.ModuleType("app.chain._interaction"))
     interaction_mixin_module.InteractionChainMixin = type("InteractionChainMixin", (), {})
-    music_mixin_module = ensure_module("app.chain._music", types.ModuleType("app.chain._music"))
-    music_mixin_module.MusicSubscribeMixin = type("MusicSubscribeMixin", (), {})
 
     class _MediaChain:
         """
@@ -216,9 +214,6 @@ def _load_subscribe_chain_class():
     context_module.TorrentInfo = SimpleNamespace
     context_module.Context = SimpleNamespace
     context_module.MediaInfo = SimpleNamespace
-    context_module.MusicInfo = SimpleNamespace
-    context_module.MUSIC_ENTITY_ALBUM = "album"
-    context_module.MUSIC_ENTITY_RECORDING = "recording"
 
     event_module = ensure_module("app.runtime.events", types.ModuleType("app.runtime.events"))
 
@@ -261,7 +256,6 @@ def _load_subscribe_chain_class():
 
     meta_module = ensure_module("app.domain.meta", types.ModuleType("app.domain.meta"))
     meta_module.MetaBase = SimpleNamespace
-    meta_module.MetaMusic = SimpleNamespace
 
     metainfo_module = ensure_module("app.domain.metainfo", types.ModuleType("app.domain.metainfo"))
 
@@ -337,8 +331,6 @@ def _load_subscribe_chain_class():
             "custom_words",
             "media_category",
             "filter_groups",
-            "music_type",
-            "total_tracks",
         }
 
         def __init__(self, **kwargs):
@@ -524,8 +516,6 @@ def _load_subscribe_chain_class():
             self.media_source = None
             self.media_id = None
             self.mediaid = None
-            self.music_type = None
-            self.total_tracks = None
             self.episode_group = None
             for key, value in kwargs.items():
                 setattr(self, key, value)
@@ -621,7 +611,6 @@ def _load_subscribe_chain_class():
     media_chain_module = ensure_module("app.chain.media", types.ModuleType("app.chain.media"))
     media_chain_module.MediaChain = _MediaChain
 
-    import app.chain._music as music_owner
     import app.chain.subscribe.completion as completion_owner
     import app.chain.subscribe.create as create_owner
     import app.chain.subscribe.match as match_owner
@@ -710,7 +699,7 @@ def _load_subscribe_chain_class():
                         search_owner,
                     ),
                     "TorrentHelper": (match_owner,),
-                    "DownloadChain": (music_owner, policy_owner, refresh_owner),
+                    "DownloadChain": (policy_owner, refresh_owner),
                     "eventmanager": (refresh_owner,),
                     "get_configured_system_config": (
                         match_owner,
@@ -871,21 +860,6 @@ class TestSubscribeChain:
         progress = SubscribeInteractionHandler._format_subscribe_progress(subscribe)
 
         assert progress == "第0季"
-
-    def test_format_subscribe_progress_shows_accumulated_album_tracks(self):
-        """
-        消息订阅列表应像电视剧一样显示专辑已累计曲目进度。
-        """
-        subscribe = self._build_subscribe(
-            type=MediaType.MUSIC.value,
-            music_type=MUSIC_ENTITY_ALBUM,
-            total_tracks=11,
-            downloaded_tracks=["[1,1]", "[1,2]", "[1,2]"],
-        )
-
-        progress = SubscribeInteractionHandler._format_subscribe_progress(subscribe)
-
-        assert progress == "专辑 [2/11]"
 
     def test_match_title_fallback_calls_torrent_match_from_class(self):
         """
@@ -4763,20 +4737,16 @@ class TestSubscribeProgressConsolidation:
         assert calls["recognize"][-1]["cache"] is False
 
     @pytest.mark.parametrize("async_mode", [False, True])
-    @pytest.mark.parametrize("target", ["missing", "tmdb", "music"])
-    def test_tmdb_conversion_skips_missing_tmdb_and_music_targets(self, target, async_mode):
+    @pytest.mark.parametrize("target", ["missing", "tmdb"])
+    def test_tmdb_conversion_skips_missing_and_tmdb_targets(self, target, async_mode):
         """
-        无识别结果、已有 TMDB 身份及音乐目标均不得调用影视身份转换。
+        无识别结果及已有 TMDB 身份均不得调用影视身份转换。
         """
         module, SubscribeChain = _load_subscribe_chain_class()
         chain = SubscribeChain()
         mediainfo = None
         if target != "missing":
-            mediainfo = self._identity_mediainfo(
-                "themoviedb" if target == "tmdb" else "musicbrainz", "124101", "标题", "2024",
-            )
-            if target == "music":
-                mediainfo.type = MediaType.MUSIC
+            mediainfo = self._identity_mediainfo("themoviedb", "124101", "标题", "2024")
         context = SimpleNamespace(mediainfo=mediainfo)
         media_patch, calls = self._conversion_media_chain(module, {"id": 124101}, allow_convert=False)
 
@@ -5531,7 +5501,6 @@ def test_async_add_batch_reuses_prepared_defaults_notifications_and_effects():
             explicit_identity=True,
             media_source=MediaSource.TMDB,
             media_id="batch-chain-1",
-            requested_music_type=None,
             metainfo=SimpleNamespace(type=MediaType.TV),
             mediainfo=mediainfo,
         )

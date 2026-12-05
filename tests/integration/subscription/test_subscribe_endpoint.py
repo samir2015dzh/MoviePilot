@@ -471,55 +471,6 @@ class TestSubscribeEndpoint:
         with pytest.raises(ValidationError):
             Subscribe(id=25, media_source=MediaSource.Douban)
 
-    def test_update_subscribe_preserves_recognized_music_entity(self):
-        """
-        普通编辑不得把专辑改为单曲或覆盖整专完成判定所需的曲目总数。
-        """
-        from app.api.endpoints.subscribe import update_subscribe
-
-        subscribe = _EndpointSubscribe(
-            id=23,
-            username="alice",
-            name="叶惠美",
-            type=MediaType.MUSIC.value,
-            music_type="album",
-            total_tracks=11,
-            total_episode=0,
-            lack_episode=0,
-            vote=0.0,
-            sites=[],
-            search_imdbid=0,
-            filter_groups=[],
-            start_episode=0,
-        )
-        subscribe_in = Subscribe(
-            id=23,
-            name="叶惠美",
-            type=MediaType.MUSIC.value,
-            music_type="recording",
-            total_tracks=1,
-        )
-        repository = _SubscriptionRepositoryFake(subscribe)
-
-        with patch(
-            "app.runtime.events.eventmanager.async_send_event",
-            new=AsyncMock(),
-        ):
-            response = asyncio.run(
-                update_subscribe(
-                    subscribe_in=subscribe_in,
-                    mutation=_subscription_mutation(repository),
-                    current_user=_EndpointUser(name="alice", is_superuser=False),
-                )
-            )
-
-        assert response.success
-        updated = repository.get(23)
-        assert updated is not None
-        assert updated.type == MediaType.MUSIC.value
-        assert updated.music_type == "album"
-        assert updated.total_tracks == 11
-
     def test_update_subscribe_guards_blank_name_type_and_normalizes_agent_type(self):
         """
         局部编辑传入空白 name / type 不得清空已有有效字段，英文类型自动归一化，非法类型应明确拒绝。
@@ -666,43 +617,6 @@ class TestSubscribeEndpoint:
 
         assert result.id == 14
 
-    def test_subscribe_media_identity_distinguishes_recording_and_album_entities(self):
-        """
-        同一来源身份下查询专辑时不能返回单曲订阅。
-        """
-        from app.api.endpoints.subscribe import subscribe_media_identity
-
-        recording = _EndpointSubscribe(
-            id=21,
-            username="alice",
-            type=MediaType.MUSIC.value,
-            music_type="recording",
-            media_source="musicbrainz",
-            media_id="shared-id",
-        )
-        album = _EndpointSubscribe(
-            id=22,
-            username="alice",
-            type=MediaType.MUSIC.value,
-            music_type="album",
-            media_source="musicbrainz",
-            media_id="shared-id",
-        )
-        repository = _SubscriptionRepositoryFake(recording, album)
-
-        result = asyncio.run(
-            subscribe_media_identity(
-                media_id="shared-id",
-                media_source=MediaSource.MusicBrainz,
-                music_type="album",
-                query=_subscription_query(repository),
-                current_user=_EndpointUser(name="alice", is_superuser=False),
-            )
-        )
-
-        assert result.id == 22
-        assert repository.async_list_by_media_identity.await_args.kwargs["music_type"] == "album"
-
     def test_subscribe_media_identity_does_not_fallback_to_title(self):
         """
         统一身份未命中时不得按标题串联其他来源的订阅。
@@ -712,10 +626,9 @@ class TestSubscribeEndpoint:
         repository = _SubscriptionRepositoryFake()
         result = asyncio.run(
             subscribe_media_identity(
-                media_id="legacy-recording",
-                media_source=MediaSource.MusicBrainz,
-                title="周杰伦 - 晴天",
-                music_type="recording",
+                media_id="legacy-1",
+                media_source=MediaSource.Douban,
+                title="示例作品",
                 query=_subscription_query(repository),
                 current_user=_EndpointUser(name="alice", is_superuser=False),
             )
@@ -938,39 +851,12 @@ class TestSubscribeEndpoint:
 
         assert response.success
         command.execute.assert_awaited_once()
-        media_source, media_id, season, music_type, actor = command.execute.await_args.args
+        media_source, media_id, season, actor = command.execute.await_args.args
         assert media_source == MediaSource.Douban
         assert media_id == "douban-1"
         assert season is None
-        assert music_type is None
         assert actor.username == "alice"
         assert not actor.is_superuser
-
-    def test_delete_subscribe_by_media_identity_forwards_music_entity(self):
-        """
-        取消专辑订阅时必须把实体类型传给统一身份查询。
-        """
-        from app.api.endpoints.subscribe import delete_subscribe_by_media_identity
-
-        command = SimpleNamespace(execute=AsyncMock(return_value=0))
-        response = asyncio.run(
-            delete_subscribe_by_media_identity(
-                media_id="release-group-1",
-                media_source=MediaSource.MusicBrainz,
-                music_type="album",
-                command=command,
-                current_user=_EndpointUser(name="alice", is_superuser=False),
-            )
-        )
-
-        assert response.success
-        command.execute.assert_awaited_once()
-        assert command.execute.await_args.args[:4] == (
-            MediaSource.MusicBrainz,
-            "release-group-1",
-            None,
-            "album",
-        )
 
     def test_search_subscribes_regular_user_schedules_only_owned_rows(self):
         """
@@ -1268,7 +1154,6 @@ class TestSubscribeEndpoint:
             total_episode=10,
             lack_episode=3,
             note=[1, 2, 3],
-            completed_tracks=3,
             state="S",
             last_update="2026-07-20 12:00:00",
             username="forged-user",
@@ -1300,7 +1185,6 @@ class TestSubscribeEndpoint:
             "episode_priority",
             "date",
             "completed_episode",
-            "completed_tracks",
         ):
             assert field not in payload
 
@@ -1712,12 +1596,10 @@ class _SubscriptionRepositoryFake:
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: str | None = None,
     ) -> list[SubscriptionSnapshot]:
         """
         异步按规范媒体身份读取订阅快照。
         """
-        del music_type
         return [row for row in self.rows.values() if row.media_source == media_source and row.media_id == media_id]
 
     async def _async_list_by_title(
@@ -1864,7 +1746,7 @@ def _EndpointHistory(**kwargs: object) -> SubscriptionHistorySnapshot:
     return SubscriptionHistorySnapshot(**values)
 
 
-@pytest.mark.parametrize("media_type", [MediaType.MOVIE, MediaType.TV, MediaType.MUSIC])
+@pytest.mark.parametrize("media_type", [MediaType.MOVIE, MediaType.TV])
 @pytest.mark.parametrize("previous_category", [None, "旧目录"])
 def test_update_subscribe_round_trip_preserves_custom_category(media_type, previous_category):
     """
@@ -2008,11 +1890,11 @@ def test_update_subscribe_rejects_unsafe_custom_category_with_empty_id(category)
 
 def test_subscribe_accepts_empty_strings_for_numeric_fields():
     """
-    前端提交音乐订阅时常以空字符串填充数值字段，不应触发 422。
+    前端提交订阅时常以空字符串填充数值字段，不应触发 422。
     """
     subscribe = Subscribe(
         name="Random Access Memories",
-        type=MediaType.MUSIC.value,
+        type=MediaType.MOVIE.value,
         media_source="",
         media_id="",
         season="",
@@ -2040,7 +1922,7 @@ def test_subscribe_accepts_empty_strings_for_numeric_fields():
     assert subscribe.vote == 0.0
     assert subscribe.sites == []
     assert subscribe.filter_groups == []
-    assert subscribe.type == MediaType.MUSIC.value
+    assert subscribe.type == MediaType.MOVIE.value
 
 
 def test_subscribe_preserves_explicit_zero_and_numeric_string_values():
@@ -2107,15 +1989,13 @@ def test_subscribe_schema_distinguishes_omitted_and_explicit_empty_identity():
     assert {"media_source", "media_id"}.issubset(explicit_empty.model_fields_set)
 
 
-def test_create_subscribe_accepts_music_payload_with_empty_strings():
+def test_create_subscribe_accepts_payload_with_empty_strings():
     """
-    带空字符串的音乐订阅应能通过新增订阅接口，不返回 422。
+    带空字符串的订阅应能通过新增订阅接口，不返回 422。
     """
     subscribe_in = Subscribe(
         name="Random Access Memories",
-        type=MediaType.MUSIC.value,
-        music_type="album",
-        total_tracks=13,
+        type=MediaType.MOVIE.value,
         media_source="",
         media_id="",
         season="",
@@ -2142,9 +2022,7 @@ def test_create_subscribe_accepts_music_payload_with_empty_strings():
     assert payload["media_id"] is None
     assert payload["total_episode"] == 0
     assert payload["sites"] == []
-    assert payload["type"] == MediaType.MUSIC.value
-    assert payload["music_type"] == "album"
-    assert payload["total_tracks"] == 13
+    assert payload["type"] == MediaType.MOVIE.value
 
 
 class _LegacyNoteRow:

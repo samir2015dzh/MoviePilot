@@ -1,7 +1,7 @@
 """
 订阅数据访问。
 
-本模块只收敛针对订阅表的读写。把 MediaInfo / MusicInfo 翻译成一行订阅是订阅业务的
+本模块只收敛针对订阅表的读写。把 MediaInfo 翻译成一行订阅是订阅业务的
 规则，住在 app/application/subscription/write.py；这里收到的 payload 已经是纯粹的持久化字段，
 因此不 import 任何领域对象。
 
@@ -29,7 +29,6 @@ from app.db.oper.query import (
     enum_values,
     execute_page,
     media_identity_conditions,
-    music_type_condition,
 )
 from app.db.oper.subscribeactivity import SubscribeActivityOper
 from app.schemas.common import JsonData
@@ -115,8 +114,8 @@ def _normalize_integer_flags(
 
 def _normalize_year(year: Optional[int | str]) -> Optional[str]:
     """
-    订阅表的 year 列为字符串类型，而识别链路的媒体年份可能是数字
-    （音乐等来源），写库前统一转换为字符串避免数据库类型错误。
+    订阅表的 year 列为字符串类型，而识别链路的媒体年份可能是数字，
+    写库前统一转换为字符串避免数据库类型错误。
     """
     if year is None:
         return None
@@ -160,7 +159,7 @@ def _insert_subscription(session: Session | AsyncSession, payload: Mapping[str, 
 
 def _lookup_values(
     identity: Mapping[str, JsonData],
-) -> tuple[MediaSource | str | None, str | None, int | None, str | None, str | None, str | None]:
+) -> tuple[MediaSource | str | None, str | None, int | None, str | None, str | None]:
     """
     把宽 JSON 身份收窄为订阅模型查询参数。
     """
@@ -168,14 +167,12 @@ def _lookup_values(
     raw_id = identity.get("media_id")
     raw_season = identity.get("season")
     raw_episode_group = identity.get("episode_group")
-    raw_music_type = identity.get("music_type")
     raw_type = identity.get("type")
     return (
         raw_source if isinstance(raw_source, str) else None,
         str(raw_id) if isinstance(raw_id, (str, int)) else None,
         raw_season if isinstance(raw_season, int) else None,
         raw_episode_group if isinstance(raw_episode_group, str) else None,
-        raw_music_type if isinstance(raw_music_type, str) else None,
         raw_type if isinstance(raw_type, str) else None,
     )
 
@@ -199,7 +196,7 @@ class SubscribeOper(DbOper):
         """
         if username == "":
             return None
-        media_source, media_id, season, episode_group, music_type, mtype = _lookup_values(identity)
+        media_source, media_id, season, episode_group, mtype = _lookup_values(identity)
         if username:
             owned_subscription: Optional[Subscribe] = self._execute_sync_query(
                 lambda session: Subscribe.exists_by_username(
@@ -209,7 +206,6 @@ class SubscribeOper(DbOper):
                     media_id=media_id,
                     season=season,
                     episode_group=episode_group,
-                    music_type=music_type,
                     mtype=mtype,
                 ),
             )
@@ -221,7 +217,6 @@ class SubscribeOper(DbOper):
                 media_id=media_id,
                 season=season,
                 episode_group=episode_group,
-                music_type=music_type,
                 mtype=mtype,
             )
         )
@@ -246,7 +241,7 @@ class SubscribeOper(DbOper):
             """
             if username == "":
                 return None
-            media_source, media_id, season, episode_group, music_type, mtype = _lookup_values(identity)
+            media_source, media_id, season, episode_group, mtype = _lookup_values(identity)
             if username:
                 owned_subscription: Optional[Subscribe] = await Subscribe.async_exists_by_username(
                     session,
@@ -255,7 +250,6 @@ class SubscribeOper(DbOper):
                     media_id=media_id,
                     season=season,
                     episode_group=episode_group,
-                    music_type=music_type,
                     mtype=mtype,
                 )
                 return owned_subscription
@@ -265,7 +259,6 @@ class SubscribeOper(DbOper):
                 media_id=media_id,
                 season=season,
                 episode_group=episode_group,
-                music_type=music_type,
                 mtype=mtype,
             )
             return subscription
@@ -341,7 +334,7 @@ class SubscribeOper(DbOper):
         回读不是多余的一次查询——写入可能被唯一约束或事务回滚吞掉，此时若报成功，
         调用方会继续按订阅已建立往下走，用户看到「订阅成功」却永远等不到资源。
 
-        :param identity: 查重身份（media_source/media_id/music_type/season/episode_group）
+        :param identity: 查重身份（media_source/media_id/season/episode_group）
         :param payload: 订阅表的写入字段，媒体翻译由 application/subscription/write.py 完成
         :param username: 非空时把查重限定在该用户的订阅内
         :param after_commit: 兼容旧调用方的提交后副作用；新入口由 Application Command 调用
@@ -370,7 +363,7 @@ class SubscribeOper(DbOper):
         """
         异步新增订阅，语义与 add 完全一致。
 
-        :param identity: 查重身份（media_source/media_id/music_type/season/episode_group）
+        :param identity: 查重身份（media_source/media_id/season/episode_group）
         :param payload: 订阅表的写入字段，媒体翻译由 application/subscription/write.py 完成
         :param username: 非空时把查重限定在该用户的订阅内
         :param after_commit: 兼容旧调用方的异步提交后副作用
@@ -395,7 +388,6 @@ class SubscribeOper(DbOper):
         media_id: str,
         season: Optional[int] = None,
         episode_group: Optional[str] = None,
-        music_type: Optional[str] = None,
         mtype: Optional[str] = None,
     ) -> bool:
         """
@@ -404,7 +396,6 @@ class SubscribeOper(DbOper):
         identity_params = {
             "media_source": media_source,
             "media_id": media_id,
-            "music_type": music_type,
             "season": season,
             "episode_group": episode_group,
             "type": mtype,
@@ -417,7 +408,6 @@ class SubscribeOper(DbOper):
         media_id: str,
         season: Optional[int] = None,
         episode_group: Optional[str] = None,
-        music_type: Optional[str] = None,
         mtype: Optional[str] = None,
     ) -> Optional[Subscribe]:
         """
@@ -427,7 +417,6 @@ class SubscribeOper(DbOper):
             {
                 "media_source": media_source,
                 "media_id": media_id,
-                "music_type": music_type,
                 "season": season,
                 "episode_group": episode_group,
                 "type": mtype,
@@ -485,12 +474,6 @@ class SubscribeOper(DbOper):
                 conditions.append(Subscribe.season == filters.season)
             if filters.episode_group is not None:
                 conditions.append(Subscribe.episode_group == filters.episode_group)
-            music_condition = music_type_condition(
-                Subscribe.music_type,
-                filters.music_type,
-            )
-            if music_condition is not None:
-                conditions.append(music_condition)
 
             count_statement = select(func.count(Subscribe.id))
             page_statement = select(Subscribe)
@@ -522,7 +505,6 @@ class SubscribeOper(DbOper):
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: Optional[str] = None,
     ) -> List[Subscribe]:
         """
         异步按规范媒体身份读取订阅。
@@ -534,7 +516,6 @@ class SubscribeOper(DbOper):
                     session,
                     media_source=media_source,
                     media_id=media_id,
-                    music_type=music_type,
                 )
             ),
         )
@@ -543,7 +524,6 @@ class SubscribeOper(DbOper):
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: Optional[str] = None,
     ) -> List[Subscribe]:
         """
         同步按规范媒体身份读取订阅。
@@ -553,7 +533,6 @@ class SubscribeOper(DbOper):
                 session,
                 media_source=media_source,
                 media_id=media_id,
-                music_type=music_type,
             )
         )
         return subscriptions
@@ -599,20 +578,14 @@ class SubscribeOper(DbOper):
         media_source: MediaSource,
         media_id: str,
         season: Optional[int],
-        music_type: Optional[str],
     ) -> List[SubscribeDeletionCandidate]:
         """
         按媒体身份读取去重后的订阅删除快照。
         """
-        subscribes = await self.async_list_by_media_identity(media_source, media_id, music_type)
+        subscribes = await self.async_list_by_media_identity(media_source, media_id)
         candidates = []
         seen_ids = set()
         for subscribe in subscribes or []:
-            subscribe_music_type = getattr(subscribe, "music_type", None)
-            if music_type and not (
-                subscribe_music_type == music_type or (music_type == "recording" and subscribe_music_type is None)
-            ):
-                continue
             if season is not None and subscribe.season != season:
                 continue
             if not subscribe.id or subscribe.id in seen_ids:
@@ -654,7 +627,6 @@ class SubscribeOper(DbOper):
         media_source: MediaSource,
         media_id: str,
         season: Optional[int] = None,
-        music_type: Optional[str] = None,
         episode_group: Optional[str] = None,
     ) -> Optional[Subscribe]:
         """
@@ -667,7 +639,6 @@ class SubscribeOper(DbOper):
                 media_source=media_source,
                 media_id=media_id,
                 season=season,
-                music_type=music_type,
                 episode_group=episode_group,
             )
         )
@@ -679,7 +650,6 @@ class SubscribeOper(DbOper):
         media_source: MediaSource,
         media_id: str,
         season: Optional[int] = None,
-        music_type: Optional[str] = None,
         episode_group: Optional[str] = None,
     ) -> Optional[Subscribe]:
         """
@@ -694,7 +664,6 @@ class SubscribeOper(DbOper):
                     media_source=media_source,
                     media_id=media_id,
                     season=season,
-                    music_type=music_type,
                     episode_group=episode_group,
                 )
             ),

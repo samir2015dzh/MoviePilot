@@ -66,16 +66,16 @@ def test_transfer_directory_round_trip_keeps_stable_reference_snapshot() -> None
     SystemConfig JSON 往返不得丢失目录分类 ID 或路径快照。
     """
     payload = {
-        "name": "现场音乐",
-        "media_type": "music",
-        "media_category_id": "music.live",
-        "media_category": "音乐/现场",
+        "name": "外语电影",
+        "media_type": "movie",
+        "media_category_id": "movie.foreign",
+        "media_category": "电影/外语电影",
     }
 
     restored = TransferDirectoryConf.model_validate(payload)
 
-    assert restored.model_dump()["media_category_id"] == "music.live"
-    assert restored.model_dump()["media_category"] == "音乐/现场"
+    assert restored.model_dump()["media_category_id"] == "movie.foreign"
+    assert restored.model_dump()["media_category"] == "电影/外语电影"
 
 
 def test_instance_metadata_schema_rejects_credentials() -> None:

@@ -18,8 +18,8 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 # 与对应 SKILL.md 同步维护，重新生成不能回退用户同步所需的版本。
-MOVIEPILOT_API_SKILL_VERSION = "82"
-DATABASE_OPERATION_SKILL_VERSION = "21"
+MOVIEPILOT_API_SKILL_VERSION = "83"
+DATABASE_OPERATION_SKILL_VERSION = "22"
 
 
 DATABASE_TABLE_GUIDES: dict[str, tuple[str, str, str]] = {
@@ -100,11 +100,6 @@ DATABASE_TABLE_GUIDES: dict[str, tuple[str, str, str]] = {
         "Paging notification history, distinguishing direction, or tracing duplicates by source.",
         "Written by messaging and notification services; clean it through the message API or retention job.",
     ),
-    "musicartistalias": (
-        "Stores MusicBrainz artist IDs, canonical names, confirmed source-name or alias mappings, alias locale/type/primary metadata, and an optional manual display-name override.",
-        "Checking whether a previously seen music artist name already resolves to one MusicBrainz identity.",
-        "Written by optional artist-name normalization during music transfer; preserve ambiguous names and never merge identities by alias text alone. A manual display_name override applies to one MusicBrainz artist.",
-    ),
     "outboxmessage": (
         "Stores externally visible side-effect intents committed atomically with business transactions.",
         "Diagnosing pending/processing/failed state, leases, attempts, and the last error.",
@@ -167,8 +162,8 @@ DATABASE_TABLE_GUIDES: dict[str, tuple[str, str, str]] = {
         "A site-scraping projection refreshed by synchronization; do not edit it directly.",
     ),
     "subscribe": (
-        "Stores active movie, TV, or music subscriptions, filters, progress, and download targets.",
-        "Inspecting state, missing episodes/tracks, quality rules, site scope, and match progress.",
+        "Stores active movie or TV subscriptions, filters, progress, and download targets.",
+        "Inspecting state, missing episodes, quality rules, site scope, and match progress.",
         "Create, update, search, or delete through the subscription API to preserve state-machine consistency.",
     ),
     "subscribehistory": (
@@ -319,14 +314,14 @@ def _field_suffix(schema: Mapping[str, Any]) -> str:
 
 # 只有这些端点字段会规范化 Agent 身份键，同名枚举或数据库筛选字段保留各自契约。
 _MEDIA_TYPE_FIELD_VALUES: dict[tuple[str, str, str], str] = {
-    ("filter.group.add", "body", "media_type"): "movie,tv,music",
-    ("filter.group.update", "body", "media_type"): "movie,tv,music",
-    ("recommendation.list", "query", "media_type"): "all,movie,tv,music",
-    ("search.title", "query", "mtype"): "movie,tv,music",
-    ("search.torrents", "query", "mtype"): "movie,tv,music",
-    ("site.resource", "query", "mtype"): "movie,tv,music",
-    ("site.searchable", "path_params", "media_type"): "movie,tv,music",
-    ("subtitle.search.media", "query", "mtype"): "movie,tv,music",
+    ("filter.group.add", "body", "media_type"): "movie,tv",
+    ("filter.group.update", "body", "media_type"): "movie,tv",
+    ("recommendation.list", "query", "media_type"): "all,movie,tv",
+    ("search.title", "query", "mtype"): "movie,tv",
+    ("search.torrents", "query", "mtype"): "movie,tv",
+    ("site.resource", "query", "mtype"): "movie,tv",
+    ("site.searchable", "path_params", "media_type"): "movie,tv",
+    ("subtitle.search.media", "query", "mtype"): "movie,tv",
 }
 
 
@@ -406,11 +401,6 @@ _OPERATION_NOTES: dict[str, list[str]] = {
         "",
         "#### Candidate Selection and Empty-Result Retries",
         "",
-        "With `include_candidates=true`, manually reviewable music candidates also include resources "
-        "rejected by automatic identity matching. `match_status` is `candidate`, `match_reason` "
-        "retains the rejection reason (for example `title_mismatch`), and `media_info` is null. "
-        "Do not treat them as confirmed matches or download them automatically; existing search filters still apply.",
-        "",
         "- When `media.search` returns multiple candidates, select based on "
         "**title matching the user's request AND `type` (movie/series) matching**; do not "
         "mechanically pick the first or an arbitrary candidate without comparison. If the first "
@@ -435,7 +425,7 @@ _OPERATION_PURPOSE_NOTES: dict[str, str] = {
         "group and owner boundaries. If projection fails and title is supplied, retain the "
         "type/title/year fallback as a display hint. An exact year ranks first; "
         "a subscription with no year may match when the card has a year, while a card with no "
-        "year only matches a subscription with no year. Music uses exact identity only."
+        "year only matches a subscription with no year."
     ),
 }
 
@@ -456,19 +446,12 @@ _OPERATION_FIELD_NOTES: dict[str, list[str]] = {
     ],
     "subscription.update": [
         "- Omitted fields keep their stored values. Send JSON `null` to clear `custom_words`, "
-        "`keyword`, `save_path`, `episode_group`, `downloader`, `min_bitrate`, `min_bit_depth`, "
-        "`min_sample_rate`, `filter`, `include`, `exclude`, `quality`, `resolution`, `effect`, "
-        "`audio_quality`, or `audio_format`. Form submissions using `\"\"` for these fields are "
+        "`keyword`, `save_path`, `episode_group`, `downloader`, `filter`, `include`, `exclude`, "
+        "`quality`, `resolution`, or `effect`. Form submissions using `\"\"` for these fields are "
         "also accepted as explicit clearing. Nonempty strings are preserved without trimming, "
         "and numeric `0` remains a value. Name, type, season, and episode counts retain their "
         "existing normalization; submit `media_source` and `media_id` together when changing "
         "or clearing media identity.",
-    ],
-    "music.album.get": [
-        "- Album and track text follows `MUSIC_METADATA_TO_SIMPLIFIED`, matching recognition "
-        "and final transfer naming. Original aliases, source data, lyrics, and IDs remain unchanged. "
-        "Recording selection does not override local album-edition evidence, and multi-artist "
-        "credits remain complete.",
     ],
     "search.torrents": [
         "- `execution`: Searches may run multiple title/alias rounds across configured sites. "
@@ -736,7 +719,7 @@ def _render_api_docs() -> str:
             "## Operation Order And Failure Handling",
             "",
             "1. Select the operation first, then place each value in its documented bucket. Never move query fields into path_params or send undeclared fields.",
-            "2. Reuse the exact `media_source` + `media_id` pair returned by search. For music, also preserve `music_type`.",
+            "2. Reuse the exact `media_source` + `media_id` pair returned by search.",
             "3. Downloads, transfers, configuration/rule/plugin writes, scheduler/workflow runs, and deletions have side effects; obtain confirmation and inspect the result.",
             "4. `success=false`, HTTP errors, validation errors, and empty results are real outcomes. Never report them as success.",
             "5. Use `database-operation`, `downloader-operation`, or `mediaserver-operation` for their native capabilities. Never bypass the gateway with an arbitrary URL.",

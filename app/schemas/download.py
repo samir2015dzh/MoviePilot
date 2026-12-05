@@ -9,7 +9,6 @@ from pydantic import BaseModel, Field
 from pydantic import model_validator as _model_validator
 
 from app.schemas.types import MediaSource as _MediaSource
-from app.schemas.types import MusicEntityType as _MusicEntityType
 
 # 下载器模块 download() 四元组第四项的约定说明。同一 hash 已在下载器中时，内置下载器会先按
 # 本次目标核验已有任务（是否暂停、哪些文件被取消过），能受理才返回 hash，并用以下三个值之一告诉
@@ -273,10 +272,9 @@ class DownloadSourceClassificationRequest(BaseModel):
     execute: bool = Field(default=False, description="是否实际执行路径调整")
     mode: Literal["recognize", "manual"] = Field(default="recognize", description="recognize 按识别结果归类，manual 使用显式指定的目录")
     target_path: Optional[str] = Field(default=None, description="目标路径")
-    type_name: Optional[Literal["电影", "电视剧", "音乐"]] = Field(default=None, description="类型")
+    type_name: Optional[Literal["电影", "电视剧"]] = Field(default=None, description="类型")
     media_source: Optional[_MediaSource] = Field(default=None, description="媒体数据源")
     media_id: Optional[str] = Field(default=None, description="数据源原生 ID")
-    music_type: Optional[_MusicEntityType] = Field(default=None, description="已有任务资源归类额外支持 artist，用于单种子艺术家大合集")
     episode_group: Optional[str] = Field(default=None, description="剧集组")
     media_category: Optional[str] = Field(default=None, description="自定义媒体类别兼容路径快照")
     smart_rename: bool = Field(default=True, description="是否按识别结果智能重命名")
@@ -315,7 +313,6 @@ class DownloadSourceClassificationData(BaseModel):
     target_save_path: str = Field(description="分类后使用的下载保存目录")
     current_content_path: Optional[str] = Field(default=None, description="下载任务当前内容路径")
     category: Optional[str] = Field(default=None, description="媒体分类")
-    secondary_categories: list[str] = Field(default_factory=list, description="分类规则匹配的附加类别")
     current_root_name: Optional[str] = Field(default=None, description="下载任务当前根目录名称")
     proposed_root_name: Optional[str] = Field(default=None, description="建议使用的根目录名称")
     rename_supported: bool = Field(default=False, description="下载器是否支持重命名根目录")

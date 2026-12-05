@@ -299,7 +299,7 @@
       "reason": "async-tool-run"
     },
     {
-"path": "app/agent/tools/impl/read_log.py",
+      "path": "app/agent/tools/impl/read_log.py",
       "owner": "ReadLogTool.run",
       "codes": [
         "override"
@@ -652,176 +652,6 @@
       "path": "app/chain/media/facade.py",
       "owner": "MediaChain",
       "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "0570ed4bd4416ae711cf59f0de02402de4d715e79f2154a1a96c546ac51dc46f",
-      "statement": "_directory_audio_files = classmethod(MediaAlbumOwner._directory_audio_files.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "0d815e0793c1a5d359fe1dc0c6ce2fd349ec1a9c1b62baf927e1ea49a4167779",
-      "statement": "_validate_music_result = classmethod(MediaCatalogOwner._validate_music_result.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "0ec6075c461d12869f4476731fbae9f25105a3afa0b61eb37e329fcdd912c2f3",
-      "statement": "_align_selected_music_album = classmethod(MediaAlbumOwner._align_selected_music_album.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "2021a2bde9f0421ee0869a2a68e80a611fb52db3932c5051b02e7c28a9dce6fd",
-      "statement": "_album_track_map = classmethod(MediaAlbumOwner._album_track_map.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "22f1a54afdb0f2fc1c236e607431f3b15aacc1573b47fe69ef2218276065e2a2",
-      "statement": "_music_artist_aliases = classmethod(MediaCatalogOwner._music_artist_aliases.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "3706d107e669f4e49f925c244a9dd02439da46a95b02d970dfe25ef06805621d",
-      "statement": "is_audio_path = classmethod(MediaPathOwner.is_audio_path.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "38ad1ac372ca3694a71986d50695a8504cc254b078ba6ffd22c5b458b7710a30",
-      "statement": "read_path_meta = classmethod(MediaPathOwner.read_path_meta.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "3986bba4b0d8495d064469ce6a81922063a4b89efa38c864bae5339ff5c1a17e",
-      "statement": "read_path_meta = classmethod(MediaPathOwner.read_path_meta.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "44814ccb6d50080c435212e7314db50ad9145660dfc501e53053d07ca2e29e27",
-      "statement": "_music_artist_aliases = classmethod(MediaCatalogOwner._music_artist_aliases.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "46c14c1c79b9e0e6ee78eda4a7ce7541172afb8c1f1f6981d7567498652834d1",
-      "statement": "_simplify_recognized_music_info = classmethod(MediaCatalogOwner._simplify_recognized_music_info.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "4c3270411ac04c023ada518490c18ead3ea825e8cb07b2236c279ed6e22953d4",
-      "statement": "_simplify_music_artist_name = classmethod(MediaCatalogOwner._simplify_music_artist_name.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "56023b3a87d38e3fab51229441cfee4e8072c49af7dfd4f70593c823575e4f0a",
-      "statement": "_music_info_from_path_meta = classmethod(MediaPathOwner._music_info_from_path_meta.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "5842de98fec388475ad0888a0456c49881455f81fea7c285cc4d12a73b69e5e1",
-      "statement": "_simplify_recognized_music_mapping = classmethod(MediaCatalogOwner._simplify_recognized_music_mapping.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "5eca110a9187a19eabb1d22f2839b47e5486730cd94c7cf0a66af97ea822fce3",
-      "statement": "_music_info_from_path_meta = classmethod(MediaPathOwner._music_info_from_path_meta.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "63482c720b5edb1c03eb982a2311291cbc70abe5daed39288e70a1e14e421c93",
-      "statement": "_align_selected_music_album = classmethod(MediaAlbumOwner._align_selected_music_album.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "6ab399787808e43803877f367874bb7f9ecada613a15a1df842178cdb641e3d0",
-      "statement": "_validate_music_result = classmethod(MediaCatalogOwner._validate_music_result.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "6f5543c6f0f41dfadc72bf9a4d83c12b1f827298c698250d834b5758eb3b90ad",
-      "statement": "_music_search_sources = classmethod(MediaCatalogOwner._music_search_sources.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
         "attr-defined"
       ],
       "fingerprint": "6fe030a2c6b3a8afd4eed7ab080afe34ac40049de435316bf1cb757c1d5b80e3",
@@ -834,158 +664,8 @@
       "codes": [
         "var-annotated"
       ],
-      "fingerprint": "7b28e3b4c3585055f2c14107789b81831545a0210b27aeb959278fa892ba2834",
-      "statement": "normalize_music_candidates = classmethod(MediaCatalogOwner.normalize_music_candidates.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "8a5a27268e65ef0ad5332c49884b334be83f2352b4bea845e8ce4c46a9e540f4",
-      "statement": "_album_track_map = classmethod(MediaAlbumOwner._album_track_map.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "9a4723753a8209e255b67f3e72a3eff388bbabe0778b26fde02b307097cfc4f0",
-      "statement": "_align_music_album_tracks = classmethod(MediaAlbumOwner._align_music_album_tracks.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "a097b7811a4ddd8adb7dcabb17e87de13025e261e944d8b5669ff2a6072f4c0a",
-      "statement": "_music_search_sources = classmethod(MediaCatalogOwner._music_search_sources.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
       "fingerprint": "aee5477134432061fb49e4a5e3a59b55770a8fb950737b605f2cc8d482c88835",
       "statement": "_merge_media_auxiliary = classmethod(MediaAuxiliaryOwner._merge_media_auxiliary.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "b41e20f699560cd62af6e41c62ec3aa63b8495ba4ea8d2732058f3918a5fc192",
-      "statement": "normalize_music_candidates = classmethod(MediaCatalogOwner.normalize_music_candidates.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "b93f7db5a7793838d6056c7d5cbcff2273809f3ca3289615a2d0a55f0637a50a",
-      "statement": "_simplify_music_artist_names = classmethod(MediaCatalogOwner._simplify_music_artist_names.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "c627d54cd8eea549612d88fdd2b2f9c6dd66385d0d5a855a99338272611bde64",
-      "statement": "_directory_audio_files = classmethod(MediaAlbumOwner._directory_audio_files.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "dae933a20547c02b187205ae4db227fce8b65a6f01db3e165bb3b6af3f0ff3a4",
-      "statement": "_simplify_recognized_music_info = classmethod(MediaCatalogOwner._simplify_recognized_music_info.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "e305787009b2eacd046687a66e08a8635bc64c2ba80e19c4f0e5019fd4ae8879",
-      "statement": "_simplify_music_artist_names = classmethod(MediaCatalogOwner._simplify_music_artist_names.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "f0cc91f248439ac1ac7a99155f1e5d69882ac9add4dc4a6effe0cc55e881d059",
-      "statement": "is_audio_path = classmethod(MediaPathOwner.is_audio_path.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "f9f6b52c3381ddff7c68dc4d5e98581bd6ccea6ed8b3220dc68aaedbef8c5e88",
-      "statement": "_simplify_recognized_music_mapping = classmethod(MediaCatalogOwner._simplify_recognized_music_mapping.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "fb2e55aec6b9d8ecdbdff858fadb834de3852d30f72d7c1ce0dcdd8e0ca32817",
-      "statement": "_simplify_music_artist_name = classmethod(MediaCatalogOwner._simplify_music_artist_name.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/media/facade.py",
-      "owner": "MediaChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "ff1854943abe279d9ffbda327bde936caee491e3077f474584102deb2e199e08",
-      "statement": "_align_music_album_tracks = classmethod(MediaAlbumOwner._align_music_album_tracks.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/search/facade.py",
-      "owner": "SearchChain",
-      "codes": [
-        "var-annotated"
-      ],
-      "fingerprint": "0534fa093d83e54f44f88cfe4a0e6b9911faf7b7f833555d44751546164eb0b4",
-      "statement": "music_site_keywords = classmethod(SearchMusicOwner.music_site_keywords.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/search/facade.py",
-      "owner": "SearchChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "13ffb6c0ef9f22ad52de3e09fab2bf6018460662d116b42a8998475b995a2a86",
-      "statement": "music_site_keywords = classmethod(SearchMusicOwner.music_site_keywords.__func__)",
       "reason": "classmethod-descriptor"
     },
     {
@@ -1004,28 +684,8 @@
       "codes": [
         "var-annotated"
       ],
-      "fingerprint": "652a2dbd28d6178d912b65141be13ed5670a728dfa4c3bbb7a427dd0077228eb",
-      "statement": "matches_music_resource = classmethod(SearchMusicOwner.matches_music_resource.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/search/facade.py",
-      "owner": "SearchChain",
-      "codes": [
-        "var-annotated"
-      ],
       "fingerprint": "6e4f93789e2fd8ae5371fe31a252e444a61aa59099e6442d35a52844a667797b",
       "statement": "_build_search_pages = classmethod(SearchPaginationOwner._build_search_pages.__func__)",
-      "reason": "classmethod-descriptor"
-    },
-    {
-      "path": "app/chain/search/facade.py",
-      "owner": "SearchChain",
-      "codes": [
-        "attr-defined"
-      ],
-      "fingerprint": "f4872a6d3027bd98ce80f5beed79b0ed99d5a49eb3777b6796a361adb018f31d",
-      "statement": "matches_music_resource = classmethod(SearchMusicOwner.matches_music_resource.__func__)",
       "reason": "classmethod-descriptor"
     },
     {
@@ -1294,8 +954,8 @@
       "codes": [
         "override"
       ],
-      "fingerprint": "702faa66888a04859e3bebf647d2b30c3f4fc329ce9a4be053e9fcc2dabb5dcf",
-      "statement": "def add(self, mediainfo: Optional[MediaInfo | MusicInfo]=None, **kwargs: Any) -> tuple[int, str]:",
+      "fingerprint": "d8903198588fd136adfd6e768504795b9fd00b9541dc40dbaa3ae409fc5e0ef6",
+      "statement": "def add(self, mediainfo: Optional[MediaInfo]=None, **kwargs: Any) -> tuple[int, str]:",
       "reason": "legacy-subscribe"
     },
     {
@@ -1304,8 +964,8 @@
       "codes": [
         "override"
       ],
-      "fingerprint": "fa462ab703861b536ebdc33fa7e7f659e74b0858a80cb6f5ed6391797470078f",
-      "statement": "async def async_add(self, mediainfo: Optional[MediaInfo | MusicInfo]=None, **kwargs: Any) -> tuple[int, str]:",
+      "fingerprint": "186cc15ea9a971ce7253eb9f35f5214e60e023f057e5c22fcbf3021363495719",
+      "statement": "async def async_add(self, mediainfo: Optional[MediaInfo]=None, **kwargs: Any) -> tuple[int, str]:",
       "reason": "legacy-subscribe"
     }
   ],

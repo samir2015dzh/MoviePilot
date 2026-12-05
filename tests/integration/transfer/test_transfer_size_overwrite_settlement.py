@@ -32,7 +32,6 @@ def _resolve_size_overwrite(task, target_size):
     result = TransHandler()._TransHandler__resolve_overwrite(
         fileitem=task.fileitem,
         meta=task.meta,
-        mediainfo=task.mediainfo,
         target_oper=storage,
         target_storage="local",
         target_file=Path(target.path),

@@ -7,7 +7,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple, Union, cast
 
 if TYPE_CHECKING:
-    from app.domain.context import MediaInfo, MusicInfo, TorrentInfo
+    from app.domain.context import MediaInfo, TorrentInfo
 
 from app.foundation.environment import is_free_threaded_runtime
 from app.runtime.log import log_settings, logger
@@ -97,7 +97,7 @@ def filter_torrents(
         groups: list[dict[str, Any]],
         torrent_list: list["TorrentInfo"],
         rule_set: dict[str, Any],
-        mediainfo: Optional[Union["MediaInfo", "MusicInfo"]] = None,
+        mediainfo: Optional["MediaInfo"] = None,
         metainfo_options: Optional[dict[str, Any]] = None,
 ) -> Optional[Tuple[list[tuple[int, int]], list[dict[str, Any]]]]:
     """
@@ -226,33 +226,6 @@ def parse_metainfo_path(path: str, options: Optional[dict[str, Any]] = None) -> 
         _raise_non_rust_panic(err)
         logger.debug(f"Rust MetaInfoPath解析失败，使用 Python 解析兜底：{err}")
         return None
-
-
-def parse_metamusic(
-        title: str,
-        artists: Optional[List[str]] = None,
-        year: Optional[int] = None,
-) -> Optional[dict[str, Any]]:
-    """
-    使用 Rust 解析音乐资源标题，旧扩展不支持时返回 None。
-
-    :param title: 音乐资源标题或文件主干名
-    :param artists: 调用方已有的高可信艺术家列表
-    :param year: 调用方已有的高可信发行年份
-    :return: Rust 解析字段，不可用、不支持或异常时返回 None
-    """
-    if not is_enabled():
-        return None
-    parser = getattr(_moviepilot_rust, "parse_metamusic_fast", None)
-    if not callable(parser):
-        return None
-    try:
-        result = parser(title, artists, year)
-    except BaseException as err:
-        _raise_non_rust_panic(err)
-        logger.debug(f"Rust MetaMusic解析失败，使用 Python 解析兜底：{err}")
-        return None
-    return result if isinstance(result, dict) and result else None
 
 
 def find_metainfo(title: str) -> Optional[dict[str, Any]]:

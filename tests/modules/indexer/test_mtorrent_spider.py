@@ -39,18 +39,9 @@ def mteam_spider(monkeypatch):
     return MTorrentSpider(_build_indexer())
 
 
-def test_music_search_uses_music_categories(mteam_spider):
-    """
-    音乐搜索应只提交馒头音乐分区分类，而不是电影分类。
-    """
-    params = mteam_spider._MTorrentSpider__get_params("周杰伦 七里香", MediaType.MUSIC)
-
-    assert params["categories"] == MTorrentSpider._music_category
-
-
 def test_movie_search_keeps_movie_categories(mteam_spider):
     """
-    电影搜索行为不受音乐分类新增影响。
+    电影搜索应提交电影分区分类。
     """
     params = mteam_spider._MTorrentSpider__get_params("流浪地球", MediaType.MOVIE)
 
@@ -69,20 +60,16 @@ def test_api_domain_can_come_from_site_resource(mteam_spider):
     assert mteam_spider._MTorrentSpider__resolve_api_domain(indexer) == "subtitle-api.example"
 
 
-def test_parse_result_marks_music_torrents(mteam_spider):
+def test_parse_result_marks_category_media_type(mteam_spider):
     """
-    音乐分区种子应标记为音乐媒体类型，供音乐搜索链路筛选。
+    影视分区种子应标记为对应媒体类型，未知分区标记为未知。
     """
     results = mteam_spider._MTorrentSpider__parse_result([
-        {"id": "1", "name": "周杰伦 - 七里香 [FLAC]", "category": "434", "size": "1024", "status": {}},
-        {"id": "2", "name": "周杰伦演唱会", "category": "406", "size": "1024", "status": {}},
         {"id": "3", "name": "流浪地球 2160p", "category": "419", "size": "1024", "status": {}},
         {"id": "4", "name": "其他资源", "category": "999", "size": "1024", "status": {}},
     ])
 
     assert [torrent["category"] for torrent in results] == [
-        MediaType.MUSIC.value,
-        MediaType.MUSIC.value,
         MediaType.MOVIE.value,
         MediaType.UNKNOWN.value,
     ]

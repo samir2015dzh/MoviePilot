@@ -70,11 +70,10 @@ class _SubscribeCreateContext:
     :param username: 订阅归属与通知使用的用户名，None 表示未指定
     :param message: 是否生成订阅结果通知
     :param exist_ok: 是否容忍订阅已存在等创建失败，启用时不发送失败通知
-    :param options: 订阅过滤、保存路径、音乐实体等附加选项
+    :param options: 订阅过滤、保存路径等附加选项
     :param explicit_identity: 调用方是否显式提供了来源或媒体标识，用于拒绝不完整身份
     :param media_source: 规范化的媒体身份来源，None 表示尚未确定
     :param media_id: 对应来源的原生媒体标识，None 表示尚未确定
-    :param requested_music_type: 调用方指定的音乐实体类型，None 时按识别规则选择
     :param metainfo: 订阅标题解析得到并经过入口修正的元数据
     :param mediainfo: 识别完成后的媒体信息，准备阶段尚未识别时为 None
     """
@@ -94,6 +93,5 @@ class _SubscribeCreateContext:
     explicit_identity: bool
     media_source: Optional[MediaSource]
     media_id: Optional[str]
-    requested_music_type: Optional[str]
     metainfo: MetaBase
     mediainfo: Optional[MediaInfo] = None

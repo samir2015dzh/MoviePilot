@@ -26,16 +26,11 @@ OPTIONAL_SETTINGS = {
     "quality": "WEB-DL",
     "resolution": "4K",
     "effect": "HDR",
-    "audio_quality": "lossless",
-    "audio_format": "FLAC",
     "custom_words": " ",
     "keyword": "测试关键字",
     "save_path": "/downloads/custom",
     "episode_group": "custom-group",
     "downloader": "custom-downloader",
-    "min_bitrate": 320000,
-    "min_bit_depth": 24,
-    "min_sample_rate": 96000,
 }
 
 
@@ -139,17 +134,6 @@ def test_subscribe_preserves_nonempty_optional_settings(field, value) -> None:
     assert subscribe.to_public_write_payload(exclude_unset=True) == {field: value}
 
 
-@pytest.mark.parametrize("field", ["min_bitrate", "min_bit_depth", "min_sample_rate"])
-@pytest.mark.parametrize("value", [0, "0", "24"])
-def test_subscribe_preserves_numeric_optional_settings(field: str, value) -> None:
-    """
-    音频下限中的显式零值和数字字符串继续按数值处理。
-    """
-    subscribe = Subscribe.model_validate({field: value})
-
-    assert subscribe.to_public_write_payload(exclude_unset=True) == {field: int(value)}
-
-
 def test_subscribe_empty_metadata_fields_remain_omitted() -> None:
     """
     名称、类型、集数等字段仍沿用空字符串回退默认值的历史行为。
@@ -164,21 +148,18 @@ def test_subscribe_empty_metadata_fields_remain_omitted() -> None:
     assert subscribe.sites == []
 
 
-@pytest.mark.parametrize("media_type", [MediaType.TV, MediaType.MUSIC])
 @pytest.mark.parametrize("empty", ["", None])
-def test_update_subscribe_persists_cleared_optional_settings(db, media_type: MediaType, empty: Optional[str]) -> None:
+def test_update_subscribe_persists_cleared_optional_settings(db, empty: Optional[str]) -> None:
     """
     真实写服务提交后重新读库，清空结果和修改事件都必须保留，未提交字段不得改变。
     """
     db.watermark(SubscribeModel, OutboxMessage)
     row = db.add(SubscribeModel(
         name="清空设置测试",
-        type=media_type.value,
+        type=MediaType.TV.value,
         username="alice",
         media_source=MediaSource.TMDB.value,
         media_id="6894",
-        music_type="album" if media_type == MediaType.MUSIC else None,
-        total_tracks=12 if media_type == MediaType.MUSIC else None,
         season=1,
         total_episode=12,
         lack_episode=7,
@@ -221,14 +202,12 @@ def test_update_subscribe_persists_cleared_optional_settings(db, media_type: Med
     assert response.success is True
     assert all(getattr(saved, field) is None for field in OPTIONAL_SETTINGS)
     assert saved.name == "清空设置测试"
-    assert saved.type == media_type.value
+    assert saved.type == MediaType.TV.value
     assert saved.media_source == MediaSource.TMDB.value
     assert saved.media_id == "6894"
     # 清空剧集组会切换订阅身份，旧组下载进度不能延续到默认组。
     assert (saved.season, saved.total_episode, saved.lack_episode, saved.manual_total_episode) == (1, 12, 12, 0)
     assert saved.search_interval == 24
-    if media_type == MediaType.MUSIC:
-        assert (saved.music_type, saved.total_tracks) == ("album", 12)
     assert len(published) == 1
     assert set(OPTIONAL_SETTINGS).issubset(published[0]["fields"])
     assert "lack_episode" in published[0]["fields"]

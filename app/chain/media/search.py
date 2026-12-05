@@ -9,18 +9,13 @@ from app.chain.media.contract import _MediaOwnerBase
 from app.domain import title as title_rules
 from app.domain.context import (
     MediaInfo,
-    MusicInfo,
 )
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.metainfo import MetaInfo
 from app.runtime.log import logger
 from app.schemas.types import (
     MediaSourceSelection,
-    MediaType,
 )
-
-CatalogResults = List[MediaInfo] | List[MusicInfo]
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,7 +23,7 @@ class _MediaSearchRequest:
     """
     保存同步和异步搜索共同使用的输入投影。
 
-    :param content: 实际传给目录搜索的文本，影视入口会剥离类型、季集和年份语法
+    :param content: 实际传给目录搜索的文本，已剥离类型、季集和年份语法
     :param meta: 从检索文本提取的标题、类型、年份与季集元数据
     """
 
@@ -36,12 +31,10 @@ class _MediaSearchRequest:
     meta: MetaBase
 
 
-def _build_media_search_request(title: str, mtype: Optional[MediaType] = None) -> _MediaSearchRequest:
+def _build_media_search_request(title: str) -> _MediaSearchRequest:
     """
     将搜索文本一次性投影为规范元数据，避免双入口规则漂移。
     """
-    if mtype == MediaType.MUSIC:
-        return _MediaSearchRequest(content=title, meta=MetaInfo(title=title, mtype=mtype))
     mtype, _, season_num, episode_num, year, content = title_rules.parse_search_keyword(title)
     content = content or title
     meta = MetaInfo(content)
@@ -60,8 +53,8 @@ def _build_media_search_request(title: str, mtype: Optional[MediaType] = None) -
 
 def _finish_media_search(
     request: _MediaSearchRequest,
-    medias: Optional[CatalogResults],
-) -> Tuple[MetaBase, CatalogResults]:
+    medias: Optional[List[MediaInfo]],
+) -> Tuple[MetaBase, List[MediaInfo]]:
     """
     统一空结果与成功结果投影，并保持既有日志语义。
     """
@@ -79,8 +72,7 @@ class MediaSearchOwner(_MediaOwnerBase):
 
     def search(
         self, title: str, media_source: Optional[MediaSourceSelection] = None,
-        mtype: Optional[MediaType] = None, limit: int = 20,
-    ) -> Tuple[Optional[MetaBase], CatalogResults]:
+    ) -> Tuple[Optional[MetaBase], List[MediaInfo]]:
         """
         搜索媒体/人物信息
 
@@ -88,16 +80,14 @@ class MediaSearchOwner(_MediaOwnerBase):
         :param media_source: 请求级搜索数据源
         :return: 识别元数据，媒体信息列表
         """
-        request = _build_media_search_request(title, mtype)
+        request = _build_media_search_request(title)
         logger.info(f"开始搜索媒体信息：{request.meta.name}")
-        medias = self._music_catalog().search(request.meta, limit=limit, media_source=media_source) \
-            if isinstance(request.meta, MetaMusic) else self.search_medias(meta=request.meta, media_source=media_source)
+        medias = self.search_medias(meta=request.meta, media_source=media_source)
         return _finish_media_search(request, medias)
 
     async def async_search(
         self, title: str, media_source: Optional[MediaSourceSelection] = None,
-        mtype: Optional[MediaType] = None, limit: int = 20,
-    ) -> Tuple[Optional[MetaBase], CatalogResults]:
+    ) -> Tuple[Optional[MetaBase], List[MediaInfo]]:
         """
         搜索媒体/人物信息（异步版本）
 
@@ -105,8 +95,7 @@ class MediaSearchOwner(_MediaOwnerBase):
         :param media_source: 请求级搜索数据源
         :return: 识别元数据，媒体信息列表
         """
-        request = _build_media_search_request(title, mtype)
+        request = _build_media_search_request(title)
         logger.info(f"开始搜索媒体信息：{request.meta.name}")
-        medias = await self._music_catalog().async_search(request.meta, limit=limit, media_source=media_source) \
-            if isinstance(request.meta, MetaMusic) else await self.async_search_medias(meta=request.meta, media_source=media_source)
+        medias = await self.async_search_medias(meta=request.meta, media_source=media_source)
         return _finish_media_search(request, medias)

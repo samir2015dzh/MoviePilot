@@ -342,7 +342,6 @@ class PiggoSpider:
         for media_type, labels in (
             (MediaType.MOVIE, ("电影", "電影", "movie", "cinema")),
             (MediaType.TV, ("剧", "劇", "综艺", "綜藝", "series", "television", "tv")),
-            (MediaType.MUSIC, ("音乐", "音樂", "music", "演唱会", "演唱會", "concert")),
         ):
             if any(label in name for label in labels):
                 return media_type

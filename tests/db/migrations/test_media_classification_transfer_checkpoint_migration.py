@@ -234,8 +234,8 @@ def test_sqlite_upgrade_uses_provider_legacy_path_and_ignores_metadata(
     payload = _v1_payload(None)
     payload["provider_invocation"] = {
         "mediainfo": {
-            path_field: "音乐/现场",
-            "metadata_category": "Album / Live",
+            path_field: "纪录片/现场",
+            "metadata_category": "Documentary / Live",
         }
     }
     with engine.begin() as connection:
@@ -256,12 +256,12 @@ def test_sqlite_upgrade_uses_provider_legacy_path_and_ignores_metadata(
         )["checkpoint_payload"]["classification_snapshot"]
         assert snapshot == {
             "category_id": None,
-            "library_category": "音乐/现场",
+            "library_category": "纪录片/现场",
             "classification_rule_id": None,
             "classification_policy_revision": None,
             "classification_source": "legacy",
         }
-        assert "Album / Live" not in snapshot.values()
+        assert "Documentary / Live" not in snapshot.values()
 
 
 def test_sqlite_upgrade_never_rewrites_v1_with_execution_evidence(
@@ -310,7 +310,7 @@ def test_sqlite_upgrade_never_rewrites_v1_with_execution_evidence(
 
 @pytest.mark.parametrize(
     "unsafe_path",
-    ("../逃逸", "/绝对路径", "音乐\\逃逸"),
+    ("../逃逸", "/绝对路径", "纪录片\\逃逸"),
 )
 def test_sqlite_upgrade_keeps_v1_when_classification_path_is_unsafe(
     monkeypatch: pytest.MonkeyPatch,

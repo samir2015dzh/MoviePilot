@@ -317,7 +317,7 @@ def test_cancelled_subtitle_does_not_block_a_paused_task_with_complete_video():
 @pytest.mark.parametrize("cancelled", [{0, 1}, {1}])
 def test_cancelled_tracks_of_audio_only_torrent_are_rejected(cancelled):
     """
-    没有视频的种子（例如音乐专辑）以全部文件为主文件：曾确认选中的音轨被取消后按取消拒绝，
+    没有视频的种子以全部文件为主文件：曾确认选中的音轨被取消后按取消拒绝，
     不能因为"没有被取消的视频"而把缺轨判成复用成功。
     """
     files = [(f"{index:02d}.flac", index not in cancelled, index not in cancelled) for index in range(2)]

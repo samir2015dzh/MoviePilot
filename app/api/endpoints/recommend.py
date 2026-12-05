@@ -13,26 +13,16 @@ from app.api.response import (
     CompatiblePageParam,
     ResponseAPIRouter,
 )
-from app.application.music.projection import simplify_music_info
-from app.chain.listenbrainz import (
-    LISTENBRAINZ_CHART_RANGES,
-    LISTENBRAINZ_FRESH_MAX_DAYS,
-    LISTENBRAINZ_FRESH_SORTS,
-)
 from app.chain.recommend import RecommendChain
-from app.domain.media import normalize_music_type
 from app.runtime.events import eventmanager
 from app.schemas.context import MediaInfo as _SchemaMediaInfo
 from app.schemas.event import RecommendMediaSource as _SchemaRecommendMediaSource
 from app.schemas.event import RecommendSourceEventData
 from app.schemas.exception import TMDbException
-from app.schemas.music import MusicInfo as _SchemaMusicInfo
 from app.schemas.recommend import AgentRecommendationItem as _SchemaAgentRecommendationItem
 from app.schemas.response import Response as _SchemaResponse
 from app.schemas.token import TokenPayload as _SchemaTokenPayload
 from app.schemas.types import (
-    MUSIC_ENTITY_ALBUM,
-    MUSIC_ENTITY_RECORDING,
     ChainEventType,
     MediaType,
     media_type_to_agent,
@@ -62,131 +52,6 @@ def _normalize_agent_media_type(media_type: str) -> Optional[str]:
         return media_type
     media_type_enum = MediaType.from_agent(media_type)
     return media_type_enum.to_agent() if media_type_enum else None
-
-
-async def _fetch_listenbrainz_chart(
-    chain: RecommendChain,
-    *,
-    page: int,
-    count: int,
-    range_name: str,
-    sort_by: str,
-    min_listen_count: int,
-    with_cover: bool,
-    entity: Optional[str],
-) -> List[Any] | _SchemaResponse[Any]:
-    """
-    校验榜单参数并获取 ListenBrainz 榜单结果。
-    """
-    if range_name not in LISTENBRAINZ_CHART_RANGES:
-        return _SchemaResponse(success=False, message="无效的榜单周期")
-    if sort_by not in {"listen_count.desc", "listen_count.asc"}:
-        return _SchemaResponse(success=False, message="无效的榜单排序")
-    return await chain.async_music_chart(
-        range_name=range_name,
-        page=page,
-        count=count,
-        sort_by=sort_by,
-        min_listen_count=max(0, min_listen_count),
-        with_cover=with_cover,
-        entity=entity or MUSIC_ENTITY_RECORDING,
-    )
-
-
-async def _fetch_listenbrainz_fresh(
-    chain: RecommendChain,
-    *,
-    page: int,
-    count: int,
-    music_type: Optional[str],
-    days: int,
-    fresh_sort: str,
-    past: bool,
-    future: bool,
-    with_cover: bool,
-) -> List[Any] | _SchemaResponse[Any]:
-    """
-    校验新发行参数并获取 ListenBrainz 新发行结果。
-    """
-    if music_type not in {None, MUSIC_ENTITY_ALBUM}:
-        return _SchemaResponse(success=False, message="新发行结果只支持专辑")
-    if fresh_sort not in LISTENBRAINZ_FRESH_SORTS:
-        return _SchemaResponse(success=False, message="无效的新发行排序")
-    if not past and not future:
-        return _SchemaResponse(
-            success=False,
-            message="past 和 future 不能同时为 false",
-        )
-    return await chain.async_music_fresh_releases(
-        days=max(1, min(days, LISTENBRAINZ_FRESH_MAX_DAYS)),
-        sort=fresh_sort,
-        past=past,
-        future=future,
-        page=page,
-        count=count,
-        with_cover=with_cover,
-    )
-
-
-async def _recommend_listenbrainz(
-    chain: RecommendChain,
-    *,
-    source: str,
-    media_type: str,
-    page: int,
-    count: int,
-    music_type: Optional[str],
-    range_name: str,
-    sort_by: str,
-    days: int,
-    fresh_sort: str,
-    past: bool,
-    future: bool,
-    min_listen_count: int,
-    with_cover: bool,
-) -> _SchemaResponse[Any]:
-    """
-    执行 ListenBrainz 推荐分支并统一转换音乐结果。
-    """
-    if media_type not in {"all", "music"}:
-        return _SchemaResponse(
-            success=False,
-            message="ListenBrainz 来源只支持音乐媒体类型",
-        )
-    normalized_music_type = (
-        normalize_music_type(music_type, allow_artist=False) if music_type else None
-    )
-    if music_type and normalized_music_type is None:
-        return _SchemaResponse(success=False, message="无效的音乐实体类型")
-    if source == "listenbrainz_chart":
-        results = await _fetch_listenbrainz_chart(
-            chain,
-            page=page,
-            count=count,
-            range_name=range_name,
-            sort_by=sort_by,
-            min_listen_count=min_listen_count,
-            with_cover=with_cover,
-            entity=normalized_music_type,
-        )
-    else:
-        results = await _fetch_listenbrainz_fresh(
-            chain,
-            page=page,
-            count=count,
-            music_type=normalized_music_type,
-            days=days,
-            fresh_sort=fresh_sort,
-            past=past,
-            future=future,
-            with_cover=with_cover,
-        )
-    if isinstance(results, _SchemaResponse):
-        return results
-    return _SchemaResponse(
-        success=True,
-        data=[simplify_music_info(item) for item in results or []],
-    )
 
 
 def _media_source_operations(
@@ -304,19 +169,10 @@ async def agent_recommendations(
     source: str = "tmdb_trending",
     media_type: str = "all",
     page: int = 1,
-    music_type: Optional[str] = None,
-    range_name: str = "this_month",
-    sort_by: str = "listen_count.desc",
-    days: int = 14,
-    fresh_sort: str = "release_date",
-    past: bool = True,
-    future: bool = True,
-    min_listen_count: int = 0,
-    with_cover: bool = False,
     _: _SchemaTokenPayload = Depends(verify_token),
 ) -> _SchemaResponse[Any]:
     """
-    按稳定来源标识返回有界影视、动画或音乐推荐结果。
+    按稳定来源标识返回有界影视或动画推荐结果。
     """
     page = max(1, page)
     count = 20
@@ -324,28 +180,6 @@ async def agent_recommendations(
     if normalized_media_type is None:
         return _SchemaResponse(success=False, message="无效的媒体类型")
     chain = RecommendChain()
-    if source in {"listenbrainz_chart", "listenbrainz_fresh"}:
-        return await _recommend_listenbrainz(
-            chain,
-            source=source,
-            media_type=normalized_media_type,
-            page=page,
-            count=count,
-            music_type=music_type,
-            range_name=range_name,
-            sort_by=sort_by,
-            days=days,
-            fresh_sort=fresh_sort,
-            past=past,
-            future=future,
-            min_listen_count=min_listen_count,
-            with_cover=with_cover,
-        )
-    if normalized_media_type == "music":
-        return _SchemaResponse(
-            success=False,
-            message="音乐推荐需使用 ListenBrainz 来源",
-        )
     supported, results = await _fetch_media_recommendations(
         chain,
         source=source,
@@ -375,38 +209,6 @@ async def bangumi_calendar(
     浏览Bangumi每日放送
     """
     return await RecommendChain().async_bangumi_calendar(page=page, count=count)
-
-
-@router.get(
-    "/music_weekly",
-    summary="ListenBrainz 本周热门音乐",
-    response_model=List[_SchemaMusicInfo],
-)
-async def music_weekly(
-    page: Optional[int] = 1,
-    count: Optional[int] = 30,
-    _: _SchemaTokenPayload = Depends(verify_token),
-) -> Any:
-    """
-    浏览本周全站热门音乐。
-    """
-    return await RecommendChain().async_music_weekly(page=page, count=count)
-
-
-@router.get(
-    "/music_douban",
-    summary="豆瓣音乐推荐",
-    response_model=List[_SchemaMusicInfo],
-)
-async def music_douban(
-    page: Optional[int] = 1,
-    count: Optional[int] = 30,
-    _: _SchemaTokenPayload = Depends(verify_token),
-) -> Any:
-    """
-    浏览豆瓣音乐推荐合集。
-    """
-    return await RecommendChain().async_music_douban(page=page, count=count)
 
 
 @router.get("/douban_showing", summary="豆瓣正在热映", response_model=List[_SchemaMediaInfo])

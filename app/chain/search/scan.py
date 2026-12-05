@@ -38,7 +38,7 @@ from app.chain.search.provider import (
     log_site_skipped,
 )
 from app.chain.search.result import DisambiguationCache, SearchResultOwner, _resource_targets, stored_meta
-from app.domain.context import Context, MediaInfo, TorrentInfo
+from app.domain.context import Context, TorrentInfo
 from app.domain.episode import format_ranges
 from app.domain.search import UNMATCHED_PAGE_LIMIT, SearchCollection, SearchSourceCursor
 from app.runtime.log import logger
@@ -124,7 +124,7 @@ class SearchSources:
         """
         self.activity = current_activity_run()
         self.owner = cast(_SearchOwnerBase, owner)
-        self.media = cast(MediaInfo, plan.mediainfo)
+        self.media = plan.mediainfo
         self.sites = {str(site["id"]): site for site in self.owner._sync_indexers(plan.sites)}
         if self.activity:
             self.activity.plan_sites(int(site_id) for site_id in self.sites)
@@ -243,8 +243,6 @@ class SearchScan:
             凑不齐的目标再继续翻页。未指定时跟随 full
         :param candidate_cooldowns: 按搜索资源键查询有效下载冷却；仅智能搜索据此暂缓目标的深页兜底
         """
-        if not isinstance(plan.mediainfo, MediaInfo):
-            raise ValueError("分页影视搜索不适用于音乐")
         self.media = plan.mediainfo
         self.owner, self.plan, self.execution = cast(_SearchOwnerBase, owner), plan, execution
         self.repository, self.snapshot = repository, snapshot

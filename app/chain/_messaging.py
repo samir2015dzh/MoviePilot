@@ -15,7 +15,7 @@ from app.application.messaging.message import MessageTemplateHelper
 from app.application.notification import get_notification_switch
 from app.application.security.user import ChainUserRepository
 from app.chain._contracts import ChainRuntimeMixinHost
-from app.domain.context import Context, MediaInfo, MusicInfo, TorrentInfo
+from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.meta.metabase import MetaBase
 from app.foundation.identity import normalize_internal_user_id
 from app.runtime.correlation import correlation_scope
@@ -226,7 +226,7 @@ def _render_notification_message(
     *,
     message: Optional[Message],
     meta: Optional[MetaBase],
-    mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+    mediainfo: Optional[MediaInfo],
     torrentinfo: Optional[TorrentInfo],
     transferinfo: Optional[TransferInfo],
     kwargs: dict[str, Any],
@@ -377,7 +377,7 @@ class NotificationMixin:
             self,
             message: Optional[Message] = None,
             meta: Optional[MetaBase] = None,
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+            mediainfo: Optional[MediaInfo] = None,
             torrentinfo: Optional[TorrentInfo] = None,
             transferinfo: Optional[TransferInfo] = None,
             **kwargs: Any,
@@ -511,7 +511,7 @@ class NotificationMixin:
             self,
             message: Optional[Message] = None,
             meta: Optional[MetaBase] = None,
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+            mediainfo: Optional[MediaInfo] = None,
             torrentinfo: Optional[TorrentInfo] = None,
             transferinfo: Optional[TransferInfo] = None,
             **kwargs: Any,

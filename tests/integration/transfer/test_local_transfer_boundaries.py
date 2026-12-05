@@ -1,5 +1,5 @@
 """
-验证本地并发暂存、音频链接写入和递归重命名的审查回归。
+验证本地并发暂存和递归重命名的审查回归。
 """
 
 import errno
@@ -16,7 +16,6 @@ import pytest
 from app.adapters.system.fsproxy import fsproxy
 from app.adapters.system.host import SystemUtils
 from app.api.endpoints import storage as storage_endpoint
-from app.application import audio
 from app.modules.filemanager.storages.local import LocalStorage
 from app.schemas.file import FileItem
 
@@ -109,31 +108,6 @@ def test_reflink_uses_distinct_private_staging_names(tmp_path, monkeypatch):
         results = list(workers.map(lambda _index: SystemUtils.reflink(source, target), range(2)))
     assert results == [(0, ""), (0, "")]
     assert len(set(seen)) == 2
-
-
-def test_audio_link_write_commits_despite_unchanged_timestamp_signature(tmp_path, monkeypatch):
-    """
-    相同长度标签更新即使文件系统时间戳没有变化，也不能丢弃独立副本。
-    """
-    source, target = tmp_path / "seed.flac", tmp_path / "library.flac"
-    source.write_bytes(b"old-title")
-    os.link(source, target)
-    real_signature = audio._audio_signature
-    signatures = {}
-
-    def signature(path):
-        """
-        模拟时间粒度不足的文件系统，保持每条路径的首次版本签名。
-        """
-        signatures.setdefault(path, real_signature(path))
-        return signatures[path]
-
-    monkeypatch.setattr(audio, "_audio_signature", signature)
-    with audio._audio_write_target(target) as writable:
-        writable.write_bytes(b"new-title")
-    assert target.read_bytes() == b"new-title"
-    assert source.read_bytes() == b"old-title"
-    assert not target.samefile(source)
 
 
 def test_recursive_rename_recognizes_nested_original_paths(tmp_path, monkeypatch):

@@ -4,7 +4,7 @@
 
 import time
 from pathlib import Path
-from typing import Any, Optional, Set, Union, cast
+from typing import Optional, Set, Union, cast
 
 from app.application.chain.events import (
     snapshot_download_notification,
@@ -17,7 +17,6 @@ from app.domain import torrent as torrent_rules
 from app.domain.context import (
     Context,
     MediaInfo,
-    MusicInfo,
     TorrentInfo,
 )
 from app.domain.meta.metabase import MetaBase
@@ -26,7 +25,6 @@ from app.schemas.download import DownloadTaskAction
 from app.schemas.media import resolve_media_identity
 from app.schemas.types import (
     EventType,
-    MediaType,
     NotificationChannel,
 )
 
@@ -36,32 +34,11 @@ class DownloadHistoryOwner(_DownloadOwnerBase):
     下载历史原子写入与持久化结算 owner。
     """
 
-    @staticmethod
-    def _build_download_note(
-            source: Optional[str],
-            media: MediaInfo | MusicInfo,
-            meta: MetaBase,
-    ) -> dict[str, Any]:
-        """
-        构造下载历史备注，并为音乐保存可恢复的版本化上下文。
-        """
-        note: dict[str, Any] = {"source": source}
-        if getattr(media, "type", None) != MediaType.MUSIC:
-            return note
-        media_payload = media.to_dict()
-        media_payload.pop("raw_data", None)
-        note["music"] = {
-            "version": 1,
-            "meta": cast(Any, meta).to_dict(),
-            "media": media_payload,
-        }
-        return note
-
     def _settle_download_success(
             self,
             *,
             context: Context,
-            media: MediaInfo | MusicInfo,
+            media: MediaInfo,
             meta: MetaBase,
             torrent: TorrentInfo,
             folder_name: str,
@@ -117,7 +94,6 @@ class DownloadHistoryOwner(_DownloadOwnerBase):
             year=str(media.year) if media.year is not None else None,
             media_source=media_source,
             media_id=media_id,
-            music_type=getattr(media, "music_type", None),
             seasons=meta.season,
             episodes=download_episodes or meta.episode,
             image=media.get_backdrop_image(),
@@ -137,7 +113,7 @@ class DownloadHistoryOwner(_DownloadOwnerBase):
             classification_policy_revision=classification.policy_revision,
             classification_source=classification.source,
             episode_group=media.episode_group,
-            note={**self._build_download_note(source, media, meta),
+            note={"source": source,
                   **({"subscription_download": context.subscription_download} if context.subscription_download else {}),
                   **({"origin_media": context.origin_media} if getattr(context, "origin_media", None) else {}),
                   torrent_rules.CONFIRMED_SELECTION_NOTE_KEY: self._confirmed_task_selection(
@@ -265,8 +241,8 @@ class DownloadHistoryOwner(_DownloadOwnerBase):
         current = torrent_rules.confirmed_target_files(
             accepted_files or (),
             episodes=episodes,
-            # 必须与下载器选集同一口径（RMT_MEDIAEXT，只有视频）：runtime_config.media_extensions 还包括字幕、音频、
-            # 歌词与临时文件后缀，用它会把字幕当成视频，算出的目标与下载器实际选中的不一致。
+            # 必须与下载器选集同一口径（RMT_MEDIAEXT，只有视频）：runtime_config.media_extensions 还包括字幕等
+            # 非视频文件后缀，用它会把字幕当成视频，算出的目标与下载器实际选中的不一致。
             media_extensions=self.runtime_config.video_extensions,
             custom_words=custom_words,
             episode_selection=torrent_rules.episode_selection_for_context(context) if episodes else None,

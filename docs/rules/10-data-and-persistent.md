@@ -13,11 +13,6 @@ Models are SQLAlchemy declarative classes. Each model maps to one database table
 | `TransferHistory` | File transfer history |
 | `DownloadHistory` / `DownloadFiles` | Download task history and file list |
 | `MediaServerItem` | Media server library item cache |
-| `MusicArtistAlias` | MusicBrainz artist canonical names and confirmed aliases/source credits |
-
-`MusicArtistAlias` also retains MusicBrainz alias locale/type/primary metadata for
-stable display-name selection. An operator can set `display_name` on an artist row
-to override the configured alias preference for that MusicBrainz artist.
 | `SystemConfig` | Runtime key-value configuration store |
 | `UserConfig` | Per-user configuration store |
 | `User` | User accounts |
@@ -98,14 +93,6 @@ Application owns use-case commands and persistence Protocols, but does not impor
 `app/db/adapters/`: adapters implement those Protocols with explicit Session,
 UnitOfWork and Oper objects. `app/startup/composition/` creates and injects the
 adapters; it does not retain reusable repository implementations.
-
-音乐识别的临时失败可在 `TransferPending.state=accepted` 且不存在计划、步骤、执行结果和历史回执时，
-以当前有效租约 CAS 写入 `execution_state=retry_wait`、到期时间及重试计数，并释放租约。
-这些重试字段也受原有总重试预算约束；它们不是文件操作已发生的证据。接纳恢复必须重新读取
-冻结的音乐范围，已规划任务则继续消费原检查点。人工重试零文件操作的音乐拒绝时，只能在同一事务内
-验证唯一成功步骤确为原检查点的 `planning/reject`，删除该内部拒绝步骤和旧 pending，再创建新准入；
-旧失败历史只解除旧任务映射，记录与独立结算回执不删除，避免留下无法维护的悬空任务关联。
-任何外部操作步骤或版本/租约冲突都禁止走这条重规划路径。
 
 AI 识别修正由执行仓储在单一短事务中校验失败历史归属、结算版本、租约和剩余预算。
 仅包含一个成功 `planning/reject` 内部步骤的电影/电视剧拒绝可以退回 `accepted`；

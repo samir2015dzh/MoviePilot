@@ -9,7 +9,7 @@ from unittest.mock import Mock
 import pytest
 
 from app.chain.download import DownloadChain
-from app.domain.context import Context, MediaInfo, MusicInfo
+from app.domain.context import Context, MediaInfo
 from app.modules.qbittorrent import QbittorrentModule
 from app.modules.qbittorrent.qbittorrent import Qbittorrent
 from app.schemas.types import MediaType
@@ -44,42 +44,26 @@ def qb_download():
 
 @pytest.mark.parametrize("auto_manage", [True, False])
 @pytest.mark.parametrize(
-    "media_type,media_source,music_type,category,expected_category",
+    "media_type,media_source,category,expected_category",
     [
-        (MediaType.MUSIC, "doubanmusic", "album", "", "音乐"),
-        (MediaType.MUSIC, "musicbrainz", "recording", "", "音乐"),
-        (MediaType.MUSIC, None, "album", "", "音乐"),
-        (MediaType.MUSIC, None, "artist", "", "音乐"),
-        (MediaType.MUSIC, "doubanmusic", "album", "音乐/古典", "音乐/古典"),
-        (MediaType.MOVIE, "douban", None, "外语电影", "外语电影"),
-        (MediaType.TV, "tmdb", None, "国产剧", "国产剧"),
-        (MediaType.MOVIE, "tmdb", None, "", None),
-        (MediaType.TV, "tmdb", None, "", None),
+        (MediaType.MOVIE, "douban", "外语电影", "外语电影"),
+        (MediaType.TV, "tmdb", "国产剧", "国产剧"),
+        (MediaType.MOVIE, "tmdb", "", None),
+        (MediaType.TV, "tmdb", "", None),
     ],
 )
 def test_download_category_reaches_qbittorrent_sdk(
-    qb_download, auto_manage, media_type, media_source, music_type, category, expected_category,
+    qb_download, auto_manage, media_type, media_source, category, expected_category,
 ):
     """
-    音乐缺分类时兜底，已有分类优先，自动管理关闭时仍显式使用指定路径。
+    已有分类时传给下载器，自动管理关闭时仍显式使用指定路径。
     """
     chain, server, torrent_hash = qb_download
     server._category = auto_manage
-    if media_type == MediaType.MUSIC:
-        media = MusicInfo(
-            media_source=media_source,
-            media_id="1001" if media_source else None,
-            music_type=music_type,
-            title="示例专辑",
-            album_type="Album",
-            metadata_category="Album",
-            library_category=category,
-        )
-    else:
-        media = MediaInfo(
-            type=media_type, media_source=media_source, media_id="1001",
-            title="示例影视", library_category=category,
-        )
+    media = MediaInfo(
+        type=media_type, media_source=media_source, media_id="1001",
+        title="示例影视", library_category=category,
+    )
     original_media = media.to_dict()
     prepared = SimpleNamespace(
         torrent_content=f"magnet:?xt=urn:btih:{torrent_hash}",

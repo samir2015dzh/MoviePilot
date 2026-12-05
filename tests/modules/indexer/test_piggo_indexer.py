@@ -28,10 +28,9 @@ from app.schemas.types import MediaSource, MediaType
 INDEXER = {"id": 7274, "name": "猪猪", "domain": "https://piggo.me/", "url": "https://piggo.me/",
            "parser": "Piggo", "schema": "Piggo", "apikey": "synthetic-piggo-key", "cookie": "unused-cookie",
            "ua": "Piggo-Test", "proxy": True, "timeout": 25}
-CATALOG = {"sections": [{"id": 11, "name": "电影"}, {"id": 22, "name": "剧集"}, {"id": 33, "name": "音乐"}],
+CATALOG = {"sections": [{"id": 11, "name": "电影"}, {"id": 22, "name": "剧集"}],
            "categories": [{"id": 101, "section_id": 11, "name": "华语"},
-                          {"id": 202, "section_id": 22, "name": "海外"},
-                          {"id": 303, "section_id": 33, "name": "无损"}], "taxonomies": []}
+                          {"id": 202, "section_id": 22, "name": "海外"}], "taxonomies": []}
 ITEM = {"id": 56354, "name": "The Silent Rift 2026 S01 Complete 2160p", "small_descr": "全16集",
         "cover": "https://image.test/poster.jpg", "size": 78726120572, "section_id": 22,
         "category_ids": [202], "media": {"douban": "36457187", "imdb": "tt33265527", "tmdb": "", "tmdb_kind": ""},
@@ -453,7 +452,6 @@ async def test_api_errors_stop_search_and_invalidate_catalog(boundary, monkeypat
     ({"douban": "36457187"}, 22, [202], MediaSource.Douban, "36457187", MediaType.TV),
     ({"tmdb": "42", "tmdb_kind": "movie"}, 22, [202], MediaSource.TMDB, "42", MediaType.MOVIE),
     ({}, 999, [999], None, None, MediaType.UNKNOWN),
-    ({}, 33, [303], None, None, MediaType.MUSIC),
     ({}, 11, [101, 202], None, None, MediaType.MOVIE),
 ])
 def test_media_identity_and_unknown_category_mapping(boundary, media, section, categories, source, identity, mtype):

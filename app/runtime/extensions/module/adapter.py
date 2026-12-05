@@ -38,7 +38,6 @@ NON_SWITCHABLE_HOST_MODULE_IDS = frozenset(
         "FileManagerModule",
         "FilterModule",
         "IndexerModule",
-        "MusicBrainzModule",
         "PostgreSQLModule",
         "RedisModule",
         "SubtitleModule",

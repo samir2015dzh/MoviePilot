@@ -211,46 +211,15 @@ def test_ttg_title_search_does_not_format_keyword():
     assert query["search_field"] == ["The Movie 分类:电影DVDRip"]
 
 
-def test_music_search_uses_dedicated_path_and_repeated_category_parameter():
-    """
-    音乐分支使用独立页面时应选择 music 路径，并按配置生成可重复的分类参数。
-    """
-    indexer = _build_indexer(
-        id="hhanclub",
-        domain="https://hhanclub.net/",
-        search={
-            "paths": [
-                {"path": "torrents.php", "type": "all"},
-                {"path": "special.php", "type": "music"},
-            ],
-            "params": {"search": "{keyword}"},
-        },
-        category={
-            "param": "cat[]",
-            "music": [
-                {"id": 410, "cat": "Music"},
-                {"id": 411, "cat": "MusicVideo"},
-            ],
-        },
-    )
-
-    parsed_url = urlparse(_get_search_url(indexer, "周杰伦", MediaType.MUSIC))
-    query = parse_qs(parsed_url.query)
-
-    assert parsed_url.path == "/special.php"
-    assert query["cat[]"] == ["410", "411"]
-    assert query["search"] == ["周杰伦"]
-
-
 def test_typed_search_path_falls_back_to_all_path():
     """
-    站点只为音乐定义专用路径时，影视搜索仍应回退到通用路径。
+    站点只为剧集定义专用路径时，电影搜索仍应回退到通用路径。
     """
     indexer = _build_indexer(
         search={
             "paths": [
                 {"path": "torrents.php", "type": "all"},
-                {"path": "special.php", "type": "music"},
+                {"path": "special.php", "type": "tv"},
             ],
             "params": {"search": "{keyword}"},
         },
@@ -287,9 +256,9 @@ def test_video_search_uses_dedicated_path_without_synthesized_category_params():
     assert tv_url == "https://iptorrents.com/t?73&q=Series%20S01"
 
 
-def test_music_browse_uses_dedicated_music_entry():
+def test_typed_browse_uses_dedicated_entry():
     """
-    订阅刷新浏览音乐资源时应使用站点的音乐专用入口，而不是默认首页。
+    按媒体类型浏览资源时应使用站点的专用入口，而不是默认首页。
     """
     indexer = _build_indexer(
         id="hhanclub",
@@ -297,33 +266,33 @@ def test_music_browse_uses_dedicated_music_entry():
         search={
             "paths": [
                 {"path": "torrents.php", "type": "all"},
-                {"path": "special.php", "type": "music"},
+                {"path": "special.php", "type": "tv"},
             ],
             "params": {"search": "{keyword}"},
         },
     )
 
-    assert urlparse(_get_browse_url(indexer, MediaType.MUSIC)).path == "/special.php"
+    assert urlparse(_get_browse_url(indexer, MediaType.TV)).path == "/special.php"
     # 未指定媒体类型时仍浏览默认首页，保持影视刷新行为不变
     assert urlparse(_get_browse_url(indexer)).path == "/torrents.php"
 
 
-def test_music_browse_overrides_browse_config_path():
+def test_typed_browse_overrides_browse_config_path():
     """
-    同时配置 browse 路径和音乐专用路径时，音乐浏览应优先使用专用入口。
+    同时配置 browse 路径和媒体类型专用路径时，按类型浏览应优先使用专用入口。
     """
     indexer = _build_indexer(
         search={
             "paths": [
                 {"path": "torrents.php", "type": "all"},
-                {"path": "music.php", "type": "music"},
+                {"path": "tv.php", "type": "tv"},
             ],
             "params": {"search": "{keyword}"},
         },
         browse={"path": "browse.php"},
     )
 
-    assert urlparse(_get_browse_url(indexer, MediaType.MUSIC)).path == "/music.php"
+    assert urlparse(_get_browse_url(indexer, MediaType.TV)).path == "/tv.php"
     assert urlparse(_get_browse_url(indexer)).path == "/browse.php"
 
 
@@ -355,14 +324,14 @@ def test_category_item_can_use_distinct_search_parameter_value():
             "params": {"search": "{keyword}"},
         },
         category={
-            "music": [
-                {"id": 20, "value": 1, "param": "cat_1_18", "cat": "Music"},
-                {"id": 21, "value": 1, "param": "cat_1_18", "cat": "Music"},
+            "movie": [
+                {"id": 20, "value": 1, "param": "cat_1_18", "cat": "Movies"},
+                {"id": 21, "value": 1, "param": "cat_1_18", "cat": "Movies"},
             ]
         },
     )
 
-    query = parse_qs(urlparse(_get_search_url(indexer, "FLAC", MediaType.MUSIC)).query)
+    query = parse_qs(urlparse(_get_search_url(indexer, "Movie", MediaType.MOVIE)).query)
 
     assert query["cat_1_18"] == ["1", "1"]
 

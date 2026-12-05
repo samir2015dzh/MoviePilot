@@ -1,25 +1,20 @@
 """
-豆瓣影视与音乐识别、发现、人物评论查询及刮削模块。
+豆瓣影视识别、发现、人物评论查询及刮削模块。
 """
 
 import re
 from dataclasses import dataclass
-from typing import Any, Iterable, List, Optional, Tuple, Union, cast
+from typing import Any, List, Optional, Tuple, Union, cast
 
 import cn2an
 
 from app.adapters.network.http import RequestUtils
-from app.application.music.recognition import unique_music_match
 from app.domain.context import (
     MediaInfo,
-    MusicAlbumInfo,
-    MusicInfo,
 )
-from app.domain.media import is_media_source_enabled, is_media_source_selected
+from app.domain.media import is_media_source_enabled
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.metainfo import MetaInfo
-from app.domain.music import align_music_tracks, music_artist_matches, music_title_matches, music_version_matches
 from app.foundation.text import convert as zhconv_convert
 from app.modules import _ModuleBase
 from app.modules._base.media import MediaAuxiliaryProviderMixin
@@ -48,69 +43,12 @@ from app.schemas.context import MediaPerson
 from app.schemas.context import MediaPerson as _SchemaMediaPerson
 from app.schemas.exception import APIRateLimitException
 from app.schemas.types import (
-    MUSIC_ENTITY_ALBUM,
-    MUSIC_ENTITY_RECORDING,
     MediaRecognizeType,
     MediaSource,
     MediaSourceSelection,
     MediaType,
     ModuleType,
-    MusicEntityType,
 )
-
-
-@dataclass(frozen=True, slots=True)
-class _DoubanMusicRecognitionPlan:
-    """
-    描述豆瓣音乐识别的显式身份或候选搜索范围。
-
-    :param meta: 音乐元数据；纯身份详情查询时可为空
-    :param media_id: 请求的豆瓣音乐原生标识，可包含冒号分隔的曲目标识
-    :param album_id: 已解析的专辑标识；名称候选搜索时可为空
-    :param track_id: 专辑内目标曲目标识；专辑查询时为空
-    :param music_type: album 表示专辑，recording 表示录音；未指定时结合身份判断
-    :param keyword: 名称候选搜索词；纯身份查询时可为空
-    """
-
-    meta: Optional[MetaMusic]
-    media_id: Optional[str]
-    album_id: Optional[str]
-    track_id: Optional[str]
-    music_type: Optional[str]
-    keyword: Optional[str]
-
-    def require_meta(self) -> MetaMusic:
-        """
-        返回候选搜索计划必有的音乐元数据。
-
-        :return: 计划中的非空元数据
-        :raises RuntimeError: 当前计划缺少该方法要求的数据
-        """
-        if self.meta is None:
-            raise RuntimeError("豆瓣音乐候选识别计划缺少音乐元数据")
-        return self.meta
-
-    def require_album_id(self) -> str:
-        """
-        返回详情识别计划必有的专辑 ID。
-
-        :return: 计划中的非空专辑标识
-        :raises RuntimeError: 当前计划缺少该方法要求的数据
-        """
-        if self.album_id is None:
-            raise RuntimeError("豆瓣音乐详情识别计划缺少专辑 ID")
-        return self.album_id
-
-    def require_keyword(self) -> str:
-        """
-        返回候选识别计划必有的搜索词。
-
-        :return: 计划中的非空搜索词
-        :raises RuntimeError: 当前计划缺少该方法要求的数据
-        """
-        if self.keyword is None:
-            raise RuntimeError("豆瓣音乐候选识别计划缺少搜索词")
-        return self.keyword
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,11 +94,10 @@ class _DoubanSearchPlan:
 
 class DoubanModule(MediaAuxiliaryProviderMixin, _ModuleBase):
     """
-    提供豆瓣影视与豆瓣音乐元数据识别能力。
+    提供豆瓣影视元数据识别能力。
     """
 
     auxiliary_media_source = MediaSource.Douban
-    _music_source = MediaSource.DoubanMusic
     doubanapi: Optional[DoubanApi] = None
     scraper: Optional[DoubanScraper] = None
 
@@ -224,13 +161,6 @@ class DoubanModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         return "豆瓣"
 
     @staticmethod
-    def get_music_source() -> MediaSource:
-        """
-        返回音乐识别使用的数据源标识。
-        """
-        return DoubanModule._music_source
-
-    @staticmethod
     def get_type() -> ModuleType:
         """
         获取模块类型。
@@ -250,706 +180,6 @@ class DoubanModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         获取模块优先级，数字越小优先级越高，只有同一接口下优先级才生效。
         """
         return 2
-
-    def search_music(
-            self,
-            meta: MetaMusic,
-            limit: int = 20,
-            media_source: Optional[MediaSourceSelection] = None,
-            music_types: Optional[Iterable[MusicEntityType]] = None,
-    ) -> Optional[List[MusicInfo]]:
-        """
-        按请求来源搜索豆瓣音乐专辑，并兼容统一音乐搜索的实体过滤参数。
-
-        :param meta: 待识别或搜索的影视、音乐元数据
-        :param limit: 请求结果上限，音乐搜索限制在 1 至 100 条
-        :param media_source: 本次请求允许的数据源；与对应豆瓣影视或音乐来源不符时不处理
-        :param music_types: 兼容统一音乐搜索的实体类型参数，当前忽略，实际搜索专辑
-        :return: 专辑候选列表；没有关键词或无匹配时为空列表，来源不适用时返回 None
-        """
-        del music_types
-        if not is_media_source_selected(media_source, self._music_source):
-            return None
-        keyword = meta.album or meta.title
-        if not keyword:
-            return []
-        result = self._require_api().music_search(keyword=keyword, count=max(1, min(limit, 100)))
-        return self._build_music_search_results(result)
-
-    def recognize_music(
-            self,
-            media_source: MediaSource,
-            media_id: str,
-            music_type: Optional[str] = None,
-    ) -> Optional[MusicInfo]:
-        """
-        按豆瓣音乐原生 ID 和实体类型获取专辑或专辑内曲目详情。
-
-        按计划选择显式身份或名称候选，影视识别准备阶段可能更新输入 meta 的类型。
-
-        :param media_source: 本次请求允许的数据源；与对应豆瓣影视或音乐来源不符时不处理
-        :param media_id: 来源原生标识；音乐曲目使用“专辑标识:曲目标识”形式
-        :param music_type: album 表示专辑，recording 表示录音；未指定时结合身份判断
-        :return: 匹配的标准影视或音乐对象；来源、类型或标识不适用以及未命中时返回 None
-        """
-        if media_source != self._music_source or not media_id:
-            return None
-        album_id, separator, track_id = str(media_id).partition(":")
-        if music_type == MUSIC_ENTITY_RECORDING and not separator:
-            return None
-        if music_type == MUSIC_ENTITY_ALBUM and separator:
-            return None
-        album = self.music_album(media_source, album_id)
-        if not album:
-            return None
-        if separator and track_id:
-            return next(
-                (
-                    track for track in album.tracks
-                    if track.media_id == media_id or str(track.track_number or "") == track_id
-                ),
-                None,
-            )
-        return album.to_music_info()
-
-    def music_album(
-            self,
-            media_source: MediaSource,
-            media_id: str,
-    ) -> Optional[MusicAlbumInfo]:
-        """
-        按豆瓣音乐专辑 ID 获取标准化专辑详情和曲目。
-
-        :param media_source: 本次请求允许的数据源；与对应豆瓣影视或音乐来源不符时不处理
-        :param media_id: 来源原生标识；音乐曲目使用“专辑标识:曲目标识”形式
-        :return: 包含专辑及曲目详情的对象；来源不适用或无详情时返回 None
-        """
-        if media_source != self._music_source or not media_id:
-            return None
-        info = self._require_api().music_detail(subject_id=str(media_id))
-        return self._douban_music_to_album(info) if info else None
-
-    def music_discover(
-            self,
-            media_source: MediaSource,
-            page: int = 1,
-            count: int = 30,
-            entity: str = MUSIC_ENTITY_ALBUM,
-            mode: str = "chart",
-            tags: str = "",
-            sort: str = "U",
-    ) -> Optional[List[MusicInfo]]:
-        """
-        按官方新碟榜或标签交集浏览豆瓣音乐，并保留豆瓣条目原生身份。
-
-        多标签仅在每个标签最多 300 条候选内求交集，不代表全部站点结果。
-
-        :param media_source: 本次请求允许的数据源；与对应豆瓣影视或音乐来源不符时不处理
-        :param page: 请求页码，从 1 开始
-        :param count: 本次最多返回的条目数
-        :param entity: 兼容统一音乐发现的实体类型参数，当前忽略，实际返回专辑
-        :param mode: chart 使用新碟榜，其他值使用标签页
-        :param tags: 逗号分隔的标签；音乐多标签按原生标识求交集，空值使用“流行”
-        :param sort: 豆瓣排序代码，直接传递给对应接口
-        :return: 豆瓣音乐专辑列表；无结果为空列表，来源不适用时返回 None
-        """
-        if media_source != self._music_source:
-            return None
-        del entity
-        if mode == "chart":
-            chart_items = self._build_music_search_results(self._require_api().music_chart())
-            start = max(page - 1, 0) * max(1, count)
-            return chart_items[start:start + max(1, count)]
-        selected_tags = [tag.strip() for tag in str(tags or "").split(",") if tag.strip()]
-        if not selected_tags:
-            selected_tags = ["流行"]
-        if len(selected_tags) == 1:
-            result = self._require_api().music_tag(
-                tag=selected_tags[0],
-                start=max(page - 1, 0) * max(1, count),
-                count=max(1, count),
-                sort=sort,
-            )
-            return self._build_music_search_results(result)
-
-        # 豆瓣官网的多标签 URL 会按完整文本标签匹配；分别读取后按原生 ID
-        # 求交集，才能实现风格与地区的真实组合筛选。
-        scan_count = min(max(page * count * 4, 100), 300)
-        tag_results = [
-            self._build_music_search_results(
-                self._require_api().music_tag(tag=tag, start=0, count=scan_count, sort=sort)
-            )
-            for tag in selected_tags
-        ]
-        if not tag_results:
-            return []
-        shared_ids = set(item.media_id for item in tag_results[0])
-        for items in tag_results[1:]:
-            shared_ids.intersection_update(item.media_id for item in items)
-        matched = [item for item in tag_results[0] if item.media_id in shared_ids]
-        start = max(page - 1, 0) * max(1, count)
-        return matched[start:start + max(1, count)]
-
-    def music_album_related(
-            self,
-            media_source: MediaSource,
-            media_id: str,
-            count: int = 24,
-    ) -> Optional[List[MusicInfo]]:
-        """
-        按豆瓣音乐专辑 ID 返回相关推荐条目。
-
-        :param media_source: 本次请求允许的数据源；与对应豆瓣影视或音乐来源不符时不处理
-        :param media_id: 来源原生标识；音乐曲目使用“专辑标识:曲目标识”形式
-        :param count: 本次最多返回的条目数
-        :return: 豆瓣音乐专辑列表；无结果为空列表，来源不适用时返回 None
-        """
-        if media_source != self._music_source or not media_id:
-            return None
-        result = self._require_api().music_recommendations(
-            subject_id=str(media_id),
-            start=0,
-            count=max(1, count),
-        )
-        return self._build_music_search_results(result)
-
-    def _recognize_music_media(
-            self,
-            meta: Optional[MetaMusic],
-            media_source: Optional[MediaSource],
-            media_id: Optional[str],
-            music_type: Optional[str] = None,
-    ) -> Optional[MusicInfo]:
-        """
-        执行豆瓣音乐详情识别或按专辑名称匹配。
-        """
-        plan = self._music_recognition_plan(
-            meta, media_source, media_id, music_type
-        )
-        if not plan:
-            return None
-        if plan.media_id:
-            info = self._require_api().music_detail(
-                subject_id=plan.require_album_id()
-            )
-            return self._project_music_detail(plan, info)
-        meta = plan.require_meta()
-        result = self._require_api().music_search(
-            keyword=plan.require_keyword(), count=20
-        )
-        candidates = self._matching_music_candidates(
-            meta, self._build_music_search_results(result)
-        )
-        direct = [item for candidate in candidates if (item := self._direct_music_candidate(plan, candidate)) is not None]
-        if direct:
-            return unique_music_match(direct)
-        tracks = []
-        if plan.music_type != MUSIC_ENTITY_ALBUM and meta.album and meta.title:
-            for candidate in candidates:
-                info = self._require_api().music_detail(subject_id=str(candidate.media_id))
-                album = self._douban_music_to_album(info) if info else None
-                if album:
-                    tracks.extend(album.tracks)
-        return self._select_douban_music_track(meta, MusicAlbumInfo(tracks=tracks))
-
-    async def _async_recognize_music_media(
-            self,
-            meta: Optional[MetaMusic],
-            media_source: Optional[MediaSource],
-            media_id: Optional[str],
-            music_type: Optional[str] = None,
-    ) -> Optional[MusicInfo]:
-        """
-        异步执行豆瓣音乐详情识别或按专辑名称匹配。
-        """
-        plan = self._music_recognition_plan(
-            meta, media_source, media_id, music_type
-        )
-        if not plan:
-            return None
-        if plan.media_id:
-            info = await self._require_api().async_music_detail(
-                subject_id=plan.require_album_id()
-            )
-            return self._project_music_detail(plan, info)
-        meta = plan.require_meta()
-        result = await self._require_api().async_music_search(
-            keyword=plan.require_keyword(), count=20
-        )
-        candidates = self._matching_music_candidates(
-            meta, self._build_music_search_results(result)
-        )
-        direct = [item for candidate in candidates if (item := self._direct_music_candidate(plan, candidate)) is not None]
-        if direct:
-            return unique_music_match(direct)
-        tracks = []
-        if plan.music_type != MUSIC_ENTITY_ALBUM and meta.album and meta.title:
-            for candidate in candidates:
-                info = await self._require_api().async_music_detail(
-                    subject_id=str(candidate.media_id)
-                )
-                album = self._douban_music_to_album(info) if info else None
-                if album:
-                    tracks.extend(album.tracks)
-        return self._select_douban_music_track(meta, MusicAlbumInfo(tracks=tracks))
-
-    @classmethod
-    def _music_recognition_plan(
-            cls,
-            meta: Optional[MetaMusic],
-            media_source: Optional[MediaSource],
-            media_id: Optional[str],
-            music_type: Optional[str],
-    ) -> Optional[_DoubanMusicRecognitionPlan]:
-        """
-        统一完成豆瓣音乐来源、实体类型、ID 和搜索词准入。
-        """
-        if media_source != cls._music_source:
-            return None
-        resolved_media_id = media_id or (meta.media_id if meta else None)
-        if resolved_media_id:
-            normalized_id = str(resolved_media_id)
-            album_id, separator, track_id = normalized_id.partition(":")
-            if music_type == MUSIC_ENTITY_RECORDING and not separator:
-                return None
-            if music_type == MUSIC_ENTITY_ALBUM and separator:
-                return None
-            return _DoubanMusicRecognitionPlan(
-                meta=meta,
-                media_id=normalized_id,
-                album_id=album_id,
-                track_id=track_id if separator else None,
-                music_type=music_type,
-                keyword=None,
-            )
-        keyword = (meta.album or meta.title) if meta else None
-        if not meta or not keyword:
-            return None
-        return _DoubanMusicRecognitionPlan(
-            meta=meta,
-            media_id=None,
-            album_id=None,
-            track_id=None,
-            music_type=music_type,
-            keyword=keyword,
-        )
-
-    @classmethod
-    def _project_music_detail(
-            cls,
-            plan: _DoubanMusicRecognitionPlan,
-            info: Optional[dict[str, Any]],
-    ) -> Optional[MusicInfo]:
-        """
-        把豆瓣音乐详情按计划投影为专辑或指定曲目。
-        """
-        album = cls._douban_music_to_album(info) if info else None
-        if not album:
-            return None
-        if plan.track_id:
-            return next(
-                (
-                    track
-                    for track in album.tracks
-                    if track.media_id == plan.media_id
-                    or str(track.track_number or "") == plan.track_id
-                ),
-                None,
-            )
-        return album.to_music_info()
-
-    @classmethod
-    def _matching_music_candidates(
-            cls,
-            meta: MetaMusic,
-            candidates: List[MusicInfo],
-    ) -> List[MusicInfo]:
-        """
-        按专辑名称与专辑署名筛选父级候选，录音版本留待实际目标确认。
-        """
-        expected_title = meta.album or meta.title
-        expected_artists = [meta.album_artist] if meta.album_artist else meta.artists
-        return [
-            candidate
-            for candidate in candidates
-            if music_title_matches(candidate, expected_title, preserve_editions=True)
-            and (
-                not expected_artists
-                or not candidate.artists
-                or music_artist_matches(candidate, expected_artists)
-            )
-        ]
-
-    @staticmethod
-    def _direct_music_candidate(
-            plan: _DoubanMusicRecognitionPlan,
-            candidate: MusicInfo,
-    ) -> Optional[MusicInfo]:
-        """
-        决定候选可直接返回，还是必须继续读取专辑曲目。
-        """
-        meta = plan.require_meta()
-        if plan.music_type != MUSIC_ENTITY_ALBUM and (
-            (meta.album and meta.title) or plan.music_type == MUSIC_ENTITY_RECORDING
-        ):
-            return None
-        album_meta = MetaMusic(title=meta.album or meta.title, version=meta.version)
-        return candidate if music_version_matches(candidate, album_meta) else None
-
-    @classmethod
-    def _select_douban_music_track(
-            cls,
-            meta: MetaMusic,
-            album: Optional[MusicAlbumInfo],
-    ) -> Optional[MusicInfo]:
-        """
-        跨候选专辑采用唯一曲名、署名、曲序和时长对位，不按返回顺序消除歧义。
-        """
-        candidates = list({(track.media_source, track.media_id or id(track)): track
-                           for track in (album.tracks if album else [])
-                           if music_version_matches(track, meta) and align_music_tracks([meta], [track])}.values())
-        aligned = align_music_tracks([meta], candidates)
-        if 0 in aligned:
-            return candidates[aligned[0]]
-        return unique_music_match(candidates)
-
-    @classmethod
-    def _build_music_search_results(
-            cls,
-            result: Optional[dict[str, Any] | list[Any]],
-    ) -> List[MusicInfo]:
-        """
-        把豆瓣音乐搜索响应转换为专辑候选列表。
-        """
-        payload = result or {}
-        if isinstance(payload, list):
-            items = payload
-        else:
-            items = (
-                payload.get("subject_collection_items")
-                or payload.get("recommendations")
-                or payload.get("subjects")
-                or payload.get("items")
-                or payload.get("musics")
-                or []
-            )
-        candidates = []
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            target_type = str(item.get("target_type") or "").casefold()
-            if isinstance(item.get("target"), dict):
-                target = item["target"]
-            elif isinstance(item.get("subject"), dict):
-                target = item["subject"]
-            else:
-                target = item
-            type_name = str(target.get("type_name") or target.get("subtype") or "")
-            target_subject_type = str(target.get("type") or "").casefold()
-            if target_type and target_type not in {"music", "音乐", "subject"}:
-                continue
-            if target_subject_type and target_subject_type not in {"music", "音乐"}:
-                continue
-            if type_name and type_name not in {"音乐", "music"}:
-                continue
-            media_id = cls._douban_music_text(
-                target.get("id") or item.get("target_id") or item.get("id")
-            )
-            title = cls._douban_music_text(target.get("title") or target.get("name"))
-            if not media_id or not title:
-                continue
-            artists = cls._douban_music_search_artists(target)
-            release_date = cls._douban_music_date(target)
-            cover_url = cls._douban_music_cover(target)
-            candidate = MusicInfo(
-                media_source=cls._music_source,
-                media_id=media_id,
-                music_type=MUSIC_ENTITY_ALBUM,
-                title=title,
-                artists=artists,
-                album=title,
-                album_artist=" / ".join(artists) or None,
-                album_id=media_id,
-                year=cls._douban_music_year(target.get("year") or release_date),
-                release_date=release_date,
-                cover_url=cover_url,
-                names=[title],
-                detail_link=f"https://music.douban.com/subject/{media_id}/",
-                raw_data={
-                    "rating": cls._douban_music_float(target["rating"].get("value")),
-                    "rating_votes": cls._douban_music_int(target["rating"].get("count")),
-                } if isinstance(target.get("rating"), dict) else {},
-            )
-            candidates.append(candidate)
-        return candidates
-
-    @classmethod
-    def _douban_music_to_album(cls, info: dict[str, Any]) -> Optional[MusicAlbumInfo]:
-        """
-        把豆瓣音乐详情转换为标准专辑信息和曲目。
-        """
-        media_id = cls._douban_music_text(info.get("id") or info.get("subject_id"))
-        title = cls._douban_music_text(info.get("title") or info.get("name"))
-        if not media_id or not title:
-            return None
-        attrs = cast(
-            dict[str, Any],
-            info.get("attrs") if isinstance(info.get("attrs"), dict) else {},
-        )
-        artists = cls._douban_music_artists(info)
-        release_date = cls._douban_music_date(info)
-        tags = [
-            cls._douban_music_text(item.get("name") if isinstance(item, dict) else item)
-            for item in (info.get("tags") or [])
-        ]
-        genres = [str(item) for item in info.get("genres") or [] if item]
-        rating = cast(
-            dict[str, Any],
-            info.get("rating") if isinstance(info.get("rating"), dict) else {},
-        )
-        album = MusicAlbumInfo(
-            media_source=cls._music_source,
-            media_id=media_id,
-            title=title,
-            artists=artists,
-            album_type=cls._douban_music_first(
-                info.get("media") or attrs.get("media")
-            ) or "Album",
-            release_date=release_date,
-            cover_url=cls._douban_music_cover(info),
-            genres=genres,
-            tags=[item for item in tags if item],
-            rating=cls._douban_music_float(rating.get("value") or rating.get("average")),
-            rating_votes=cls._douban_music_int(
-                rating.get("count") or rating.get("numRaters") or info.get("ratings_count")
-            ),
-            detail_link=f"https://music.douban.com/subject/{media_id}/",
-            raw_data={
-                "overview": cls._douban_music_text(info.get("intro") or info.get("summary")),
-                "publisher": cls._douban_music_first(
-                    info.get("publisher") or attrs.get("publisher")
-                ),
-            },
-        )
-        album.tracks = cls._douban_music_tracks(info, album)
-        return album
-
-    @classmethod
-    def _douban_music_tracks(
-            cls,
-            info: dict[str, Any],
-            album: MusicAlbumInfo,
-    ) -> List[MusicInfo]:
-        """
-        从豆瓣新旧响应结构中提取专辑曲目。
-        """
-        attrs = cast(
-            dict[str, Any],
-            info.get("attrs") if isinstance(info.get("attrs"), dict) else {},
-        )
-        # Frodo 当前音乐详情使用 songs；tracks/attrs.tracks 兼容旧接口响应。
-        tracks = info.get("songs") or info.get("tracks") or attrs.get("tracks") or []
-        if isinstance(tracks, str):
-            tracks = tracks.splitlines()
-        elif not isinstance(tracks, list):
-            tracks = []
-        elif len(tracks) == 1 and isinstance(tracks[0], str) and "\n" in tracks[0]:
-            tracks = tracks[0].splitlines()
-        results = []
-        for index, item in enumerate(tracks, start=1):
-            if isinstance(item, dict):
-                title = cls._douban_music_text(item.get("title") or item.get("name"))
-                track_number = cls._douban_music_int(item.get("track_number") or item.get("position")) or index
-                duration = cls._douban_music_int(item.get("duration"))
-                duration = duration if duration and duration > 0 else None
-                disc_number = cls._douban_music_int(
-                    item.get("disc_number") or item.get("disc")
-                )
-                artists = cls._douban_music_artists(item) or list(album.artists)
-                cover_url = cls._douban_music_text(item.get("cover_url")) or album.cover_url
-                raw_data = {
-                    key: value
-                    for key, value in {
-                        "apple_album_id": item.get("apple_album_id"),
-                        "apple_track_id": item.get("apple_track_id"),
-                        "preview_url": item.get("preview_url"),
-                    }.items()
-                    if value not in (None, "")
-                }
-            else:
-                title = cls._clean_douban_track_title(item)
-                track_number = index
-                duration = None
-                disc_number = None
-                artists = list(album.artists)
-                cover_url = album.cover_url
-                raw_data = {}
-            if not title:
-                continue
-            results.append(MusicInfo(
-                media_source=cls._music_source,
-                # 豆瓣歌曲没有独立 subject ID，使用专辑内绝对顺序避免多碟曲序重复。
-                media_id=f"{album.media_id}:{index}",
-                title=title,
-                artists=artists,
-                album=album.title,
-                album_artist=album.artist or None,
-                album_id=album.media_id,
-                album_type=album.album_type,
-                secondary_types=list(album.secondary_types),
-                year=album.year,
-                release_date=album.release_date,
-                disc_number=disc_number,
-                track_number=track_number,
-                duration=duration,
-                cover_url=cover_url,
-                metadata_category=album.metadata_category,
-                genres=list(album.genres),
-                tags=list(album.tags),
-                artist_country=album.artist_country,
-                release_status=album.release_status,
-                names=[title],
-                detail_link=album.detail_link,
-                raw_data=raw_data,
-            ))
-        for track in results:
-            track.total_tracks = len(results)
-        return results
-
-    @classmethod
-    def _douban_music_artists(cls, info: dict[str, Any]) -> List[str]:
-        """
-        从豆瓣新旧响应结构中提取艺术家名称。
-        """
-        attrs = cast(
-            dict[str, Any],
-            info.get("attrs") if isinstance(info.get("attrs"), dict) else {},
-        )
-        values = (
-            info.get("artists")
-            or info.get("artist_names")
-            or info.get("author")
-            or info.get("singer")
-            or attrs.get("singer")
-            or []
-        )
-        if isinstance(values, str):
-            values = [values]
-        artists = []
-        seen = set()
-        for item in values:
-            value = item.get("name") if isinstance(item, dict) else item
-            text = cls._douban_music_text(value)
-            identity = MetaMusic.compact_text(text) if text else ""
-            if not text or identity in seen:
-                continue
-            seen.add(identity)
-            artists.append(text)
-        return artists
-
-    @classmethod
-    def _douban_music_search_artists(cls, info: dict[str, Any]) -> List[str]:
-        """
-        提取搜索候选艺术家，缺少结构化字段时回退到卡片副标题首段。
-        """
-        artists = cls._douban_music_artists(info)
-        if artists:
-            return artists
-        subtitle = cls._douban_music_text(info.get("card_subtitle"))
-        if not subtitle:
-            return []
-        artist = re.split(r"\s+/\s+", subtitle, maxsplit=1)[0].strip()
-        if not artist or re.fullmatch(r"\d{4}(?:-\d{1,2}(?:-\d{1,2})?)?", artist):
-            return []
-        return [artist]
-
-    @classmethod
-    def _douban_music_cover(cls, info: dict[str, Any]) -> Optional[str]:
-        """
-        从豆瓣多种图片字段中提取清晰封面。
-        """
-        pic = info.get("pic") if isinstance(info.get("pic"), dict) else {}
-        cover = info.get("cover") if isinstance(info.get("cover"), dict) else {}
-        cover_img = info.get("cover_img") if isinstance(info.get("cover_img"), dict) else {}
-        return next(
-            (
-                text for value in [
-                    pic.get("large"),
-                    cover_img.get("url"),
-                    cover.get("large"),
-                    cover.get("normal"),
-                    cover.get("url"),
-                    info.get("cover_url"),
-                    info.get("image"),
-                ]
-                if (text := cls._douban_music_text(value))
-            ),
-            None,
-        )
-
-    @classmethod
-    def _douban_music_date(cls, info: dict[str, Any]) -> Optional[str]:
-        """
-        从豆瓣新旧响应结构中提取首个发行日期。
-        """
-        attrs = cast(
-            dict[str, Any],
-            info.get("attrs") if isinstance(info.get("attrs"), dict) else {},
-        )
-        return cls._douban_music_first(info.get("pubdate") or attrs.get("pubdate"))
-
-    @staticmethod
-    def _clean_douban_track_title(value: Any) -> Optional[str]:
-        """
-        清理豆瓣旧接口曲目文本开头的序号。
-        """
-        text = str(value or "").strip()
-        return re.sub(r"^\s*(?:\d+[\.、)]\s*)", "", text) or None
-
-    @staticmethod
-    def _douban_music_text(value: Any) -> Optional[str]:
-        """
-        把豆瓣外部响应值转换为去空白文本。
-        """
-        text = str(value).strip() if value is not None else ""
-        return text or None
-
-    @classmethod
-    def _douban_music_first(cls, value: Any) -> Optional[str]:
-        """
-        从豆瓣列表或标量字段中提取首个文本。
-        """
-        if isinstance(value, list):
-            return next((text for item in value if (text := cls._douban_music_text(item))), None)
-        return cls._douban_music_text(value)
-
-    @staticmethod
-    def _douban_music_int(value: Any) -> Optional[int]:
-        """
-        将豆瓣外部响应值安全转换为整数。
-        """
-        try:
-            return int(value) if value not in (None, "") else None
-        except (TypeError, ValueError):
-            return None
-
-    @staticmethod
-    def _douban_music_float(value: Any) -> float:
-        """
-        将豆瓣外部评分安全转换为浮点数。
-        """
-        try:
-            return float(value) if value not in (None, "") else 0.0
-        except (TypeError, ValueError):
-            return 0.0
-
-    @classmethod
-    def _douban_music_year(cls, value: Any) -> Optional[int]:
-        """
-        从豆瓣年份或日期文本中提取四位年份。
-        """
-        text = cls._douban_music_text(value)
-        return int(text[:4]) if text and text[:4].isdigit() else None
 
     @staticmethod
     def _prepare_search_names(meta: MetaBase) -> List[str]:
@@ -1185,29 +415,19 @@ class DoubanModule(MediaAuxiliaryProviderMixin, _ModuleBase):
                         mtype: Optional[MediaType] = None,
                         media_source: Optional[MediaSource] = None,
                         media_id: Optional[str] = None,
-                        **kwargs: Any) -> Optional[Union[MediaInfo, MusicInfo]]:
+                        **kwargs: Any) -> Optional[MediaInfo]:
         """
         识别媒体信息。
 
         按计划选择显式身份或名称候选，影视识别准备阶段可能更新输入 meta 的类型。
 
-        :param meta: 待识别或搜索的影视、音乐元数据
+        :param meta: 待识别或搜索的影视元数据
         :param mtype: 电影或电视剧类型；未指定时由识别计划决定查询顺序
-        :param media_source: 本次请求允许的数据源；与对应豆瓣影视或音乐来源不符时不处理
-        :param media_id: 来源原生标识；音乐曲目使用“专辑标识:曲目标识”形式
+        :param media_source: 本次请求允许的数据源；与豆瓣来源不符时不处理
+        :param media_id: 豆瓣条目原生标识
         :param kwargs: 兼容统一模块入口的扩展参数；按识别入口需要转交，刮削入口当前忽略
-        :return: 匹配的标准影视或音乐对象；来源、类型或标识不适用以及未命中时返回 None
+        :return: 匹配的标准影视对象；来源、类型或标识不适用以及未命中时返回 None
         """
-        if media_source == self._music_source:
-            return self._recognize_music_media(
-                meta=meta if isinstance(meta, MetaMusic) else None,
-                media_source=media_source,
-                media_id=media_id,
-                music_type=kwargs.get("music_type"),
-            )
-        # 音乐请求必须显式使用 doubanmusic，避免与影视豆瓣源混淆。
-        if isinstance(meta, MetaMusic) or mtype == MediaType.MUSIC:
-            return None
         if media_source and media_source != MediaSource.Douban:
             return None
         doubanid = str(media_id) if media_id is not None else None
@@ -1225,29 +445,19 @@ class DoubanModule(MediaAuxiliaryProviderMixin, _ModuleBase):
                                     mtype: Optional[MediaType] = None,
                                     media_source: Optional[MediaSource] = None,
                                     media_id: Optional[str] = None,
-                                    **kwargs: Any) -> Optional[Union[MediaInfo, MusicInfo]]:
+                                    **kwargs: Any) -> Optional[MediaInfo]:
         """
         识别媒体信息（异步版本）。
 
         按计划选择显式身份或名称候选，影视识别准备阶段可能更新输入 meta 的类型。
 
-        :param meta: 待识别或搜索的影视、音乐元数据
+        :param meta: 待识别或搜索的影视元数据
         :param mtype: 电影或电视剧类型；未指定时由识别计划决定查询顺序
-        :param media_source: 本次请求允许的数据源；与对应豆瓣影视或音乐来源不符时不处理
-        :param media_id: 来源原生标识；音乐曲目使用“专辑标识:曲目标识”形式
+        :param media_source: 本次请求允许的数据源；与豆瓣来源不符时不处理
+        :param media_id: 豆瓣条目原生标识
         :param kwargs: 兼容统一模块入口的扩展参数；按识别入口需要转交，刮削入口当前忽略
-        :return: 匹配的标准影视或音乐对象；来源、类型或标识不适用以及未命中时返回 None
+        :return: 匹配的标准影视对象；来源、类型或标识不适用以及未命中时返回 None
         """
-        if media_source == self._music_source:
-            return await self._async_recognize_music_media(
-                meta=meta if isinstance(meta, MetaMusic) else None,
-                media_source=media_source,
-                media_id=media_id,
-                music_type=kwargs.get("music_type"),
-            )
-        # 音乐请求必须显式使用 doubanmusic，避免与影视豆瓣源混淆。
-        if isinstance(meta, MetaMusic) or mtype == MediaType.MUSIC:
-            return None
         if media_source and media_source != MediaSource.Douban:
             return None
         doubanid = str(media_id) if media_id is not None else None
@@ -1405,7 +615,7 @@ class DoubanModule(MediaAuxiliaryProviderMixin, _ModuleBase):
 
         :param mtype: 电影或电视剧类型；未指定时由识别计划决定查询顺序
         :param sort: 豆瓣排序代码，直接传递给对应接口
-        :param tags: 逗号分隔的标签；音乐多标签按原生标识求交集，空值使用“流行”
+        :param tags: 逗号分隔的标签，直接传递给对应接口
         :param page: 请求页码，从 1 开始
         :param count: 本次最多返回的条目数
         :return: 当前页或本次查询的标准对象列表；无结果时为空列表
@@ -1426,7 +636,7 @@ class DoubanModule(MediaAuxiliaryProviderMixin, _ModuleBase):
 
         :param mtype: 电影或电视剧类型；未指定时由识别计划决定查询顺序
         :param sort: 豆瓣排序代码，直接传递给对应接口
-        :param tags: 逗号分隔的标签；音乐多标签按原生标识求交集，空值使用“流行”
+        :param tags: 逗号分隔的标签，直接传递给对应接口
         :param page: 请求页码，从 1 开始
         :param count: 本次最多返回的条目数
         :return: 当前页或本次查询的标准对象列表；无结果时为空列表
@@ -1624,8 +834,8 @@ class DoubanModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         """
         搜索媒体信息。
 
-        :param meta: 待识别或搜索的影视、音乐元数据
-        :param media_source: 本次请求允许的数据源；与对应豆瓣影视或音乐来源不符时不处理
+        :param meta: 待识别或搜索的影视元数据
+        :param media_source: 本次请求允许的数据源；与豆瓣来源不符时不处理
         :return: 标准媒体或人物列表；无结果时为空列表，来源不适用时返回 None
         """
         plan = self._search_plan(meta.name if meta else None, media_source)
@@ -1642,8 +852,8 @@ class DoubanModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         """
         搜索媒体信息（异步版本）。
 
-        :param meta: 待识别或搜索的影视、音乐元数据
-        :param media_source: 本次请求允许的数据源；与对应豆瓣影视或音乐来源不符时不处理
+        :param meta: 待识别或搜索的影视元数据
+        :param media_source: 本次请求允许的数据源；与豆瓣来源不符时不处理
         :return: 标准媒体或人物列表；无结果时为空列表，来源不适用时返回 None
         """
         plan = self._search_plan(meta.name if meta else None, media_source)
@@ -1661,7 +871,7 @@ class DoubanModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         搜索人物信息。
 
         :param name: 待搜索的标题或人物名称
-        :param media_source: 本次请求允许的数据源；与对应豆瓣影视或音乐来源不符时不处理
+        :param media_source: 本次请求允许的数据源；与豆瓣来源不符时不处理
         :return: 标准媒体或人物列表；无结果时为空列表，来源不适用时返回 None
         """
         plan = self._search_plan(name, media_source)
@@ -1679,7 +889,7 @@ class DoubanModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         搜索人物信息（异步版本）。
 
         :param name: 待搜索的标题或人物名称
-        :param media_source: 本次请求允许的数据源；与对应豆瓣影视或音乐来源不符时不处理
+        :param media_source: 本次请求允许的数据源；与豆瓣来源不符时不处理
         :return: 标准媒体或人物列表；无结果时为空列表，来源不适用时返回 None
         """
         plan = self._search_plan(name, media_source)

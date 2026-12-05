@@ -15,49 +15,48 @@ from app.db.models.outbox import OutboxMessage
 from app.db.models.subscribe import Subscribe
 from app.db.uow import SqlAlchemyAsyncUnitOfWork, SqlAlchemyUnitOfWork
 
-_QUALITY_FACTS = ("current_audio_format", "current_bitrate", "current_bit_depth", "current_sample_rate")
+_QUALITY_FACTS = ("current_priority",)
 
 
-def _old_album():
+def _old_subscription():
     """
-    构造已完成部分下载且保存了旧作品音频质量的订阅。
+    构造已完成部分下载且保存了旧作品版本质量的订阅。
     """
-    return Subscribe(name="旧专辑", username="review", type="音乐", music_type="album",
-        media_source="musicbrainz", media_id="old-release", total_episode=10, lack_episode=8,
-        note=[1, 2], downloaded_tracks=["old-track"], current_priority=100,
-        current_audio_format="FLAC", current_bitrate=1411200, current_bit_depth=24, current_sample_rate=96000)
+    return Subscribe(name="旧剧集", username="review", type="电视剧",
+        media_source="themoviedb", media_id="100", season=1, total_episode=10, lack_episode=8,
+        note=[1, 2], current_priority=100)
 
 
-def test_sync_album_retarget_clears_old_quality_in_real_transaction(db):
+def test_sync_retarget_clears_old_quality_in_real_transaction(db):
     """
     切换作品后真实行、业务结果与持久事件都不得保留旧版本质量事实。
     """
     db.watermark(Subscribe, OutboxMessage)
-    album = db.add(_old_album())
+    subscription = db.add(_old_subscription())
     service = SyncSubscriptionMutationService(
         SessionSubscriptionRepository(db.session), SqlAlchemyUnitOfWork(db.session),
         SqlAlchemyOutboxStager(db.session), Mock(claim_by_event_key=Mock(return_value=None)), Mock())
-    result = service.update(album.id, {"media_id": "new-release"}, SubscriptionActor("review", False))
+    result = service.update(subscription.id, {"media_id": "200"}, SubscriptionActor("review", False))
     db.session.expire_all()
-    stored = db.session.get(Subscribe, album.id)
+    stored = db.session.get(Subscribe, subscription.id)
     event = db.session.query(OutboxMessage).filter(
-        OutboxMessage.event_key.startswith(f"subscribe.modified:{album.id}:"),
+        OutboxMessage.event_key.startswith(f"subscribe.modified:{subscription.id}:"),
     ).one()
     assert result.business_committed
-    assert stored.media_id == "new-release"
-    assert stored.downloaded_tracks == []
+    assert stored.media_id == "200"
+    assert stored.note == []
     for field in _QUALITY_FACTS:
         assert getattr(stored, field) is None
         assert getattr(result.snapshot, field) is None
         assert event.payload["subscribe_info"][field] is None
 
 
-def test_async_album_retarget_clears_old_quality_in_real_transaction(db):
+def test_async_retarget_clears_old_quality_in_real_transaction(db):
     """
     请求级异步事务与同步入口保持同一质量清理和outbox提交合同。
     """
     db.watermark(Subscribe, OutboxMessage)
-    album = db.add(_old_album())
+    subscription = db.add(_old_subscription())
 
     async def execute(session):
         """
@@ -66,17 +65,17 @@ def test_async_album_retarget_clears_old_quality_in_real_transaction(db):
         service = SubscriptionMutationService(
             SessionSubscriptionRepository(session), SqlAlchemyAsyncUnitOfWork(session),
             SqlAlchemyAsyncOutboxStager(session), AsyncMock(claim_by_event_key=AsyncMock(return_value=None)), AsyncMock())
-        return await service.update(album.id, {"media_id": "new-release"}, SubscriptionActor("review", False))
+        return await service.update(subscription.id, {"media_id": "200"}, SubscriptionActor("review", False))
 
     result = db.run_async_session(execute)
     db.session.expire_all()
-    stored = db.session.get(Subscribe, album.id)
+    stored = db.session.get(Subscribe, subscription.id)
     event = db.session.query(OutboxMessage).filter(
-        OutboxMessage.event_key.startswith(f"subscribe.modified:{album.id}:"),
+        OutboxMessage.event_key.startswith(f"subscribe.modified:{subscription.id}:"),
     ).one()
     assert result.business_committed
-    assert stored.media_id == "new-release"
-    assert stored.downloaded_tracks == []
+    assert stored.media_id == "200"
+    assert stored.note == []
     for field in _QUALITY_FACTS:
         assert getattr(stored, field) is None
         assert getattr(result.snapshot, field) is None

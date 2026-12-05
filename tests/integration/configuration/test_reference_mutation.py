@@ -89,7 +89,7 @@ def _config_value(db, key: SystemConfigKey):
 
 def test_rule_group_prune_commits_all_references_and_publishes_after_commit(db) -> None:
     """
-    通用 definitions 写入口应原子清悬空引用且不创建空默认配置。
+    通用 definitions 写入口应原子清悬空引用并在提交后发布。
     """
     subscribe_id = _seed_references(db)
     published: list[Mapping[SystemConfigKey, JsonData]] = []
@@ -115,9 +115,6 @@ def test_rule_group_prune_commits_all_references_and_publishes_after_commit(db) 
     assert db.session.get(Subscribe, subscribe_id).filter_groups == ["keep"]
     assert published and SystemConfigKey.UserFilterRuleGroups in published[0]
     assert result.subscriptions[0].subscribe_id == subscribe_id
-    assert db.session.query(SystemConfig).filter_by(
-        key=SystemConfigKey.DefaultMusicSubscribeConfig.value
-    ).one_or_none() is None
 
 
 @pytest.mark.parametrize("failure", ["configuration", "subscription"])

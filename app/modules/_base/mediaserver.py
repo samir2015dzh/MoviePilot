@@ -8,8 +8,8 @@
 import inspect
 from typing import TYPE_CHECKING, Any, Generator, Iterable, Mapping, Optional, Tuple, Union, cast
 
-from app.application.mediaserver import MediaServerQueryError, MusicMediaServerHelper
-from app.domain.context import MediaInfo, MusicInfo
+from app.application.mediaserver import MediaServerQueryError
+from app.domain.context import MediaInfo
 from app.modules import TService, _MediaServerBase, _ModuleBase
 from app.runtime.events import eventmanager
 from app.runtime.log import logger
@@ -157,7 +157,6 @@ def emby_query_params(query: Optional[MediaServerQueryOptions]) -> dict[str, str
 
     名称、类型由服务端默认返回；年份必须通过 Fields 显式请求，避免精简查询丢失匹配和同步依据。
     Fields 只追加当前投影所需的字段。
-    音乐完整性匹配需要 ChildCount，即使未请求额外统计也不能删除它。
 
     :param query: 调用方投影；None 或 fields=None 时不改变旧请求
     :return: 字段追加、图片信息和用户数据参数；不添加未公开的总量开关
@@ -170,7 +169,6 @@ def emby_query_params(query: Optional[MediaServerQueryOptions]) -> dict[str, str
         MediaServerField.YEAR: "ProductionYear",
         MediaServerField.IDENTITY: "ProviderIds",
         MediaServerField.PATH: "Path",
-        MediaServerField.MUSIC: "ChildCount",
     }
     return {
         "Fields": ",".join(value for field, value in fields.items() if query.includes(field)),
@@ -325,7 +323,7 @@ class _MediaServerModuleBase(_ModuleBase, _MediaServerBase[TService]):
 
         :param server: 媒体服务器配置名称
         :param item_id: 媒体服务器条目标识
-        :param item_type: 媒体服务器返回的条目类型
+        :param item_type: 媒体服务器返回的条目类型，供需按类型限制可播放条目的模块覆写使用
         :param media_source_id: 可选指定的多版本媒体源标识
         :param play_session_id: 可选本次播放会话标识，用于与实时会话关联
         :param user_token: 可选用户级访问令牌
@@ -343,14 +341,14 @@ class _MediaServerModuleBase(_ModuleBase, _MediaServerBase[TService]):
         if user_token:
             extra["user_token"] = user_token
         try:
-            return cast(Optional[str], getter(str(item_id), item_type, **extra))
+            return cast(Optional[str], getter(str(item_id), **extra))
         except TypeError:
             if media_source_id:
                 try:
-                    return cast(Optional[str], getter(str(item_id), item_type, media_source_id=media_source_id))
+                    return cast(Optional[str], getter(str(item_id), media_source_id=media_source_id))
                 except TypeError:
                     pass
-            return cast(Optional[str], getter(str(item_id), item_type))
+            return cast(Optional[str], getter(str(item_id)))
 
     def mediaserver_playback_session(
         self,
@@ -852,7 +850,7 @@ class _MediaServerModuleBase(_ModuleBase, _MediaServerBase[TService]):
         :param query: 可选查询内容投影，省略时保留原有请求和返回内容
         :param raise_on_query_failure: 剧集查询失败时抛 MediaServerQueryError 而不是返回 None；
             默认 False 保持既有行为。仅电视剧分支区分失败与未找到：各剧集服务约定查询失败
-            返回两项 None，未找到返回 None 和空映射；电影/音乐服务无法区分两种情况，
+            返回两项 None，未找到返回 None 和空映射；电影服务无法区分两种情况，
             不受该参数影响
         :return: 如不存在返回None，存在时返回信息，包括每季已存在所有集{type: movie/tv, seasons: {season: [episodes]}}
         :raises MediaServerQueryError: 剧集查询失败且 raise_on_query_failure 为 True，
@@ -869,23 +867,6 @@ class _MediaServerModuleBase(_ModuleBase, _MediaServerBase[TService]):
         failed_servers: list[str] = []
         for name, s in servers:
             if not s:
-                continue
-            if mediainfo.type == MediaType.MUSIC:
-                # 部分服务器未实现音乐查询，退化为空列表
-                if not isinstance(mediainfo, MusicInfo):
-                    continue
-                matches: list[Any] = getattr(s, "get_music", lambda **_: [])(
-                    **MusicMediaServerHelper.search_params(mediainfo),
-                    **({"query": query.with_fields(MediaServerField.MUSIC)} if query is not None else {}),
-                )
-                match = MusicMediaServerHelper.find_match(mediainfo, matches)
-                if match:
-                    return _SchemaExistMediaInfo(
-                        type=MediaType.MUSIC,
-                        server_type=self._server_type_value,
-                        server=name,
-                        itemid=match.item_id,
-                    )
                 continue
             service = cast(Any, s)
             if mediainfo.type == MediaType.MOVIE:

@@ -28,7 +28,6 @@ from app.schemas.media import resolve_media_identity
 from app.schemas.response import Response as _SchemaResponse
 from app.schemas.types import (
     MediaSource,
-    MusicTargetEntityType,
 )
 
 router = ResponseAPIRouter()
@@ -114,7 +113,6 @@ async def torrents_cache(
                 "media_type": context.media_info.type if context.media_info else "",
                 "media_source": media_source,
                 "media_id": media_id,
-                "music_type": getattr(context.media_info, "music_type", None),
                 "season_episode": context.meta_info.season_episode if context.meta_info else "",
                 "resource_term": context.meta_info.resource_term if context.meta_info else "",
                 "enclosure": torrent_info.enclosure,
@@ -178,11 +176,8 @@ async def delete_cache(
         if len(cache_data[domain]) == original_count:
             return _SchemaResponse(success=False, message="未找到指定的种子")
 
-        # 保存更新后的缓存：影视与音乐分别回写各自存储文件
-        video_cache, music_cache = torrents_chain.split_cache_contexts(cache_data)
-        video_file, music_file = torrents_chain.cache_files()
-        await torrents_chain.async_save_cache(video_cache, video_file)
-        await torrents_chain.async_save_cache(music_cache, music_file)
+        # 保存更新后的缓存
+        await torrents_chain.async_save_cache(cache_data, torrents_chain.cache_file)
 
         return _SchemaResponse(success=True, message="种子删除成功")
     except Exception as e:
@@ -241,7 +236,6 @@ async def reidentify_cache(
     torrent_hash: str,
     media_source: Optional[MediaSource] = None,
     media_id: Optional[str] = None,
-    music_type: Optional[MusicTargetEntityType] = None,
     _: object = Depends(get_current_active_superuser_async),
 ) -> _SchemaResponse[dict[str, Any]]:
     """
@@ -253,7 +247,6 @@ async def reidentify_cache(
     :param torrent_hash: 种子hash（使用title+description的md5）
     :param media_source: 媒体数据源
     :param media_id: 数据源原生 ID
-    :param music_type: 音乐实体类型，仅支持单曲或专辑
     :param _: 当前用户，必须是超级用户
     """
 
@@ -266,7 +259,6 @@ async def reidentify_cache(
             torrent_hash=torrent_hash,
             media_source=media_source,
             media_id=media_id,
-            music_type=music_type,
         )
         return _SchemaResponse(
             success=success,

@@ -49,7 +49,7 @@ def category_indexers():
 )
 def test_site_categories_serialize_real_resource_configs(category_indexers, monkeypatch, site_id, expected_ids):
     """
-    真实分类经过响应封装后保留数字与文本标识、音乐分组及去重顺序。
+    真实分类经过响应封装后保留数字与文本标识、全部站点分组及去重顺序。
     """
     indexer = category_indexers[site_id]
     snapshot = copy.deepcopy(indexer)
@@ -89,13 +89,7 @@ def test_category_schema_preserves_text_and_legacy_numeric_ids(category_id, expe
     ("site_id", "media_type", "category_id", "parameter", "expected_value", "path"),
     [
         ("hhanclub", MediaType.MOVIE, "401", "cat[]", "401", "/torrents.php"),
-        ("hhanclub", MediaType.MUSIC, "410", "cat[]", "410", "/special.php"),
-        ("animez", MediaType.MUSIC, "MUSIC", "format[]", "MUSIC", "/torrents.php"),
         ("totheglory", MediaType.MOVIE, "电影DVDRip", "search_field", "回放测试 分类:电影DVDRip", "/browse.php"),
-        (
-            "totheglory", MediaType.MUSIC, "无损音乐FLAC&APE", "search_field",
-            "回放测试 分类:无损音乐FLAC&APE", "/browse.php",
-        ),
     ],
 )
 def test_resource_categories_keep_real_search_parameters(

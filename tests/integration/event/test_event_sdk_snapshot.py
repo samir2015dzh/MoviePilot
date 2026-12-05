@@ -4,7 +4,7 @@
 
 import pytest
 
-from app.domain.context import Context, MediaInfo, MusicInfo
+from app.domain.context import Context, MediaInfo
 from app.runtime.event.snapshot import (
     EventPayloadSnapshot as RuntimeEventPayloadSnapshot,
 )
@@ -32,13 +32,13 @@ def test_sdk_exports_canonical_snapshot_interfaces() -> None:
     assert snapshot_event_data is runtime_snapshot_event_data
 
 
-def test_event_snapshot_exposes_music_type_without_changing_raw_payload() -> None:
+def test_event_snapshot_exposes_media_type_without_changing_raw_payload() -> None:
     """
-    插件可从快照稳定识别音乐，原 Context 和 MusicInfo 继续按旧 ABI 投递。
+    插件可从快照稳定识别媒体类型，原 Context 和 MediaInfo 继续按旧 ABI 投递。
     """
-    media = MusicInfo(title="Song", artists=["Artist"], album="Album")
+    media = MediaInfo(type=MediaType.MOVIE, title="Movie", media_source="themoviedb", media_id="1")
     context = Context(media_info=media)
-    raw = {"hash": "music-hash", "context": context}
+    raw = {"hash": "movie-hash", "context": context}
     event = Event(EventType.DownloadAdded, raw)
 
     snapshot = event.snapshot()
@@ -49,12 +49,11 @@ def test_event_snapshot_exposes_music_type_without_changing_raw_payload() -> Non
     assert isinstance(snapshot.payload, DownloadAddedContractData)
     assert snapshot.input is snapshot.payload
     assert snapshot.output is None
-    assert snapshot.payload.context.media_info.type == MediaType.MUSIC.value
-    assert snapshot.payload.context.media_info.music_type == "recording"
+    assert snapshot.payload.context.media_info.type == MediaType.MOVIE.value
     assert event.event_data["context"] is context
 
-    snapshot.payload.context.media_info.title = "Snapshot Song"
-    assert media.title == "Song"
+    snapshot.payload.context.media_info.title = "Snapshot Movie"
+    assert media.title == "Movie"
 
 
 def test_chain_snapshot_separates_plugin_input_and_output_models() -> None:
@@ -142,7 +141,7 @@ def test_invalid_known_event_returns_validation_errors_instead_of_raising() -> N
     """
     坏 payload 由 SDK 结果携带错误，插件可自行决定降级策略。
     """
-    raw = {"context": {"media_info": {"type": "音乐"}}}
+    raw = {"context": {"media_info": {"type": "未知类型"}}}
 
     snapshot = snapshot_event_data(EventType.DownloadAdded, raw)
 

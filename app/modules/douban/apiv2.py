@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-封装豆瓣影视与音乐查询、Frodo 接口签名及音乐官网页面解析。
+封装豆瓣影视查询与 Frodo 接口签名。
 
 保留同步和异步接口的响应及缓存约定。
 """
@@ -8,44 +8,18 @@
 import base64
 import hashlib
 import hmac
-import re
 from datetime import datetime
 from random import choice
 from typing import Any, Callable, Optional, ParamSpec, Protocol, TypeVar, Union, cast
 from urllib import parse
 
-from bs4 import BeautifulSoup
-
 from app.adapters.network.http import AsyncRequestUtils, RequestUtils
-from app.application.music.observation import music_request_timeout, report_music_recognition
 from app.foundation.singleton import WeakSingleton
 from app.runtime.cache import cached
 from app.runtime.settings import get_runtime_setting
 
-
-def _empty_music_response(payload: object) -> bool:
-    """
-    音乐空搜索只短期缓存，不能沿用电影详情的长缓存周期。
-    """
-    return not payload or (isinstance(payload, dict) and any(
-        key in payload and not payload[key] for key in ("items", "subjects")
-    ))
-
-
-_MusicParams = ParamSpec("_MusicParams")
-_MusicReturn = TypeVar("_MusicReturn")
-
-
-def _cached_music_request(function: Callable[_MusicParams, _MusicReturn]) -> Callable[_MusicParams, _MusicReturn]:
-    """
-    在保持原函数签名的缓存边界上应用音乐专用命名空间与短负缓存。
-    """
-    return cached(
-        maxsize=get_runtime_setting('CONF').douban, ttl=get_runtime_setting('CONF').meta, skip_none=True,
-        shared_key="music_get_v2", empty_ttl=300, empty_if=_empty_music_response,
-    )(function)
-
-
+_CallParams = ParamSpec("_CallParams")
+_CallReturn = TypeVar("_CallReturn")
 _QueryValue = Optional[Union[str, int]]
 
 
@@ -57,7 +31,7 @@ class _JsonResponse(Protocol):
     @property
     def status_code(self) -> int:
         """
-        返回服务端 HTTP 状态码，用于区分音乐条目缺失和服务故障。
+        返回服务端 HTTP 状态码。
 
         :return: HTTP 状态码
         """
@@ -75,14 +49,14 @@ class _JsonResponse(Protocol):
 
 def _cached_api_request(
         shared_key: Optional[str] = None,
-) -> Callable[[Callable[_MusicParams, _MusicReturn]], Callable[_MusicParams, _MusicReturn]]:
+) -> Callable[[Callable[_CallParams, _CallReturn]], Callable[_CallParams, _CallReturn]]:
     """
     为豆瓣请求声明缓存装饰器保持参数和返回类型的契约。
 
     :param shared_key: 同步及异步接口共享的缓存名称；缺省时沿用函数名称
     :return: 保持原函数签名的缓存装饰器
     """
-    def decorate(function: Callable[_MusicParams, _MusicReturn]) -> Callable[_MusicParams, _MusicReturn]:
+    def decorate(function: Callable[_CallParams, _CallReturn]) -> Callable[_CallParams, _CallReturn]:
         """
         保留底层装饰器的调用方式与缓存属性，不额外包装请求执行过程。
         """
@@ -96,7 +70,7 @@ def _cached_api_request(
 
 class DoubanApi(metaclass=WeakSingleton):
     """
-    封装豆瓣 Frodo API 与音乐官网公开浏览页面。
+    封装豆瓣 Frodo API。
     """
 
     _urls = {
@@ -172,9 +146,6 @@ class DoubanApi(metaclass=WeakSingleton):
         # 非虚构类热门
         "book_nonfiction_hot_weekly": "/subject_collection/book_nonfiction_hot_weekly/items",
 
-        # 音乐
-        "music_single": "/subject_collection/music_single/items",
-
         # 分类排行榜。
         "movie_rank_list": "/movie/rank_list",
         "movie_year_ranks": "/movie/year_ranks",
@@ -208,12 +179,6 @@ class DoubanApi(metaclass=WeakSingleton):
         "book_reviews": "/book/%s/reviews",
         "book_recommendations": "/book/%s/recommendations",
 
-        # 音乐详情与辅助信息。
-        "music_detail": "/music/",
-        "music_rating": "/music/%s/rating",
-        "music_interests": "/music/%s/interests",
-        "music_reviews": "/music/%s/reviews",
-        "music_recommendations": "/music/%s/recommendations",
 
         # 豆列详情及条目。
         "doulist": "/doulist/",
@@ -235,7 +200,6 @@ class DoubanApi(metaclass=WeakSingleton):
     _api_key2 = "0ab215a8b1977939201640fa14c66bab"
     _base_url = "https://frodo.douban.com/api/v2"
     _api_url = "https://api.douban.com/v2"
-    _music_web_url = "https://music.douban.com"
 
     def __init__(self) -> None:
         """
@@ -286,59 +250,6 @@ class DoubanApi(metaclass=WeakSingleton):
         搜索类API（异步版本）。
         """
         return await self.__async_invoke(url, **kwargs)
-
-    @staticmethod
-    def _music_response_payload(response: Optional[_JsonResponse]) -> Optional[dict[str, Any]]:
-        """
-        将音乐服务故障与正常无条目分开，错误响应不能写成长时间负缓存。
-        """
-        if response is not None and response.status_code == 404:
-            return {}
-        if response is None or response.status_code != 200:
-            report_music_recognition("service_error", "豆瓣音乐服务暂时不可用")
-            return None
-        try:
-            payload = response.json()
-        except (TypeError, ValueError):
-            report_music_recognition("service_error", "豆瓣音乐返回了无效响应")
-            return None
-        if not isinstance(payload, dict) or payload.get("code") not in (None, 0, "0") or payload.get("error"):
-            report_music_recognition("service_error", "豆瓣音乐返回了错误响应")
-            return None
-        return payload
-
-    @_cached_music_request
-    def _music_get(self, url: str, **kwargs: _QueryValue) -> Optional[dict[str, Any]]:
-        """
-        仅音乐查询消费当前识别预算；影视继续使用原有请求和缓存合同。
-        """
-        timeout = music_request_timeout(maximum=20)
-        if timeout is None:
-            return None
-        req_url, params = self._prepare_get_request(url, **kwargs)
-        response = self._request.get_res(url=req_url, params=params,
-                                         headers={"User-Agent": choice(self._user_agents)}, timeout=timeout)
-        try:
-            return self._music_response_payload(response)
-        finally:
-            if response is not None:
-                response.close()
-
-    @_cached_music_request
-    async def _async_music_get(self, url: str, **kwargs: _QueryValue) -> Optional[dict[str, Any]]:
-        """
-        音乐异步请求使用相同预算及缓存命名空间，响应始终释放。
-        """
-        timeout = music_request_timeout(maximum=20)
-        if timeout is None:
-            return None
-        req_url, params = self._prepare_get_request(url, **kwargs)
-        response = await AsyncRequestUtils(ua=choice(self._user_agents), timeout=20).get_res(url=req_url, params=params, timeout=timeout)
-        try:
-            return self._music_response_payload(response)
-        finally:
-            if response is not None:
-                await response.aclose()
 
     def _prepare_get_request(self, url: str, **kwargs: _QueryValue) -> tuple[str, dict[str, _QueryValue]]:
         """
@@ -575,51 +486,6 @@ class DoubanApi(metaclass=WeakSingleton):
         """
         return await self.__async_invoke_search(self._urls["book_search"], q=keyword,
                                                 start=start, count=count, _ts=ts)
-
-    def music_search(self, keyword: str, start: Optional[int] = 0, count: Optional[int] = 20,
-                     ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        搜索豆瓣音乐条目。
-
-        消耗音乐识别预算；非空结果按配置缓存，正常空结果缓存 300 秒，服务错误不缓存。
-
-        :param keyword: 待搜索关键词
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 音乐响应字典；404 返回空字典，网络、业务或格式异常返回 None
-        """
-        return self._music_get(
-            self._urls["search_subject"],
-            type="music",
-            q=keyword,
-            start=start,
-            count=count,
-            _ts=ts,
-        )
-
-    async def async_music_search(self, keyword: str, start: Optional[int] = 0,
-                                 count: Optional[int] = 20,
-                                 ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        异步搜索豆瓣音乐条目。
-
-        消耗音乐识别预算；非空结果按配置缓存，正常空结果缓存 300 秒，服务错误不缓存。
-
-        :param keyword: 待搜索关键词
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 音乐响应字典；404 返回空字典，网络、业务或格式异常返回 None
-        """
-        return await self._async_music_get(
-            self._urls["search_subject"],
-            type="music",
-            q=keyword,
-            start=start,
-            count=count,
-            _ts=ts,
-        )
 
     def group_search(self, keyword: str, start: Optional[int] = 0, count: Optional[int] = 20,
                      ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
@@ -974,239 +840,6 @@ class DoubanApi(metaclass=WeakSingleton):
         :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
         """
         return await self.__async_invoke_search(self._urls["book_detail"] + subject_id)
-
-    def music_detail(self, subject_id: str) -> Optional[dict[str, Any]]:
-        """
-        获取豆瓣音乐详情。
-
-        消耗音乐识别预算；非空结果按配置缓存，正常空结果缓存 300 秒，服务错误不缓存。
-
-        :param subject_id: 豆瓣条目原生标识
-        :return: 音乐响应字典；404 返回空字典，网络、业务或格式异常返回 None
-        """
-        return self._music_get(self._urls["music_detail"] + subject_id)
-
-    async def async_music_detail(self, subject_id: str) -> Optional[dict[str, Any]]:
-        """
-        异步获取豆瓣音乐详情。
-
-        消耗音乐识别预算；非空结果按配置缓存，正常空结果缓存 300 秒，服务错误不缓存。
-
-        :param subject_id: 豆瓣条目原生标识
-        :return: 音乐响应字典；404 返回空字典，网络、业务或格式异常返回 None
-        """
-        return await self._async_music_get(self._urls["music_detail"] + subject_id)
-
-    def music_single(self, start: int = 0, count: int = 20) -> Optional[dict[str, Any]]:
-        """
-        分页获取豆瓣音乐推荐合集。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(
-            self._urls["music_single"], start=start, count=count
-        )
-
-    async def async_music_single(self, start: int = 0, count: int = 20) -> Optional[dict[str, Any]]:
-        """
-        异步分页获取豆瓣音乐推荐合集。
-
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(
-            self._urls["music_single"], start=start, count=count
-        )
-
-    @_cached_api_request()
-    def music_tag(
-            self,
-            tag: str,
-            start: int = 0,
-            count: int = 20,
-            sort: str = "U",
-    ) -> dict[str, Any]:
-        """
-        从豆瓣音乐官方标签页读取专辑，并适配为统一的音乐条目列表。
-
-        官网每页 20 条，按所需偏移连续读取足够页；后续页失败时可能返回已收集的部分结果。
-
-        :param tag: 单个音乐标签名称
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param sort: 豆瓣排序代码，按接口支持值传递；默认值依各入口而定
-        :return: 含 items 列表的字典；无效标签或没有可解析条目时列表为空
-        """
-        normalized_tag = str(tag or "").strip()
-        if not normalized_tag:
-            return {"items": []}
-        page_size = 20
-        first_page = max(start, 0) // page_size
-        first_offset = max(start, 0) % page_size
-        required = first_offset + max(count, 1)
-        items: list[dict[str, Any]] = []
-        page = first_page
-        while len(items) < required:
-            url = f"{self._music_web_url}/tag/{parse.quote(normalized_tag, safe='')}"
-            response = RequestUtils(
-                ua=get_runtime_setting('NORMAL_USER_AGENT'),
-                proxies=get_runtime_setting('PROXY'),
-                timeout=20,
-                accept_type="text/html,application/xhtml+xml",
-            ).get_res(url=url, params={"start": page * page_size, "type": sort})
-            page_items = self._parse_music_tag_page(response.content if response else b"")
-            if not page_items:
-                break
-            items.extend(page_items)
-            if len(page_items) < page_size:
-                break
-            page += 1
-        return {"items": items[first_offset:first_offset + max(count, 1)]}
-
-    @_cached_api_request()
-    def music_chart(self) -> dict[str, Any]:
-        """
-        从豆瓣音乐官方榜单页读取新碟榜，并补充专辑详情供卡片展示。
-
-        逐个补充专辑详情；详情不可用时保留榜单摘要。
-
-        :return: 含新碟榜 items 的字典；无榜单条目时为空列表
-        """
-        response = RequestUtils(
-            ua=get_runtime_setting('NORMAL_USER_AGENT'),
-            proxies=get_runtime_setting('PROXY'),
-            timeout=20,
-            accept_type="text/html,application/xhtml+xml",
-        ).get_res(url=f"{self._music_web_url}/chart")
-        chart_items = self._parse_music_chart_page(response.content if response else b"")
-        items: list[dict[str, Any]] = []
-        for chart_item in chart_items:
-            detail = self.music_detail(subject_id=chart_item["id"])
-            if isinstance(detail, dict) and detail:
-                detail.setdefault("id", chart_item["id"])
-                detail.setdefault("title", chart_item["title"])
-                if chart_item.get("artists") and not detail.get("artists"):
-                    detail["artists"] = chart_item["artists"]
-                items.append(detail)
-            else:
-                items.append(chart_item)
-        return {"items": items}
-
-    @staticmethod
-    def _parse_music_tag_page(content: bytes) -> list[dict[str, Any]]:
-        """
-        解析豆瓣音乐标签页中的专辑 ID、封面、发行信息和评分。
-        """
-        if not content:
-            return []
-        soup = BeautifulSoup(content, "html.parser")
-        items: list[dict[str, Any]] = []
-        for row in soup.select("tr.item[id]"):
-            media_id = str(row.get("id") or "").strip()
-            title_link = row.select_one("div.pl2 > a[href*='/subject/']")
-            if not media_id or not title_link:
-                continue
-            title = next(title_link.stripped_strings, "").strip()
-            metadata = row.select_one("div.pl2 > p.pl")
-            metadata_text = metadata.get_text(" ", strip=True) if metadata else ""
-            parts = [part.strip() for part in metadata_text.split("/") if part.strip()]
-            release_date = next(
-                (part for part in parts if re.fullmatch(r"\d{4}(?:-\d{1,2}(?:-\d{1,2})?)?", part)),
-                None,
-            )
-            image = row.select_one("a.nbg img")
-            rating_node = row.select_one("span.rating_nums")
-            votes_node = row.select_one("div.star span.pl")
-            votes_match = re.search(r"(\d+)\s*人评价", votes_node.get_text(" ", strip=True) if votes_node else "")
-            item = {
-                "id": media_id,
-                "type": "music",
-                "title": title,
-                "artists": [{"name": parts[0]}] if parts else [],
-                "pubdate": [release_date] if release_date else [],
-                "year": release_date[:4] if release_date else None,
-                "cover_url": image.get("src") if image else None,
-                "rating": {
-                    "value": rating_node.get_text(strip=True) if rating_node else None,
-                    "count": votes_match.group(1) if votes_match else None,
-                },
-            }
-            items.append(item)
-        return items
-
-    @staticmethod
-    def _parse_music_chart_page(content: bytes) -> list[dict[str, Any]]:
-        """
-        解析豆瓣新碟榜的专辑 ID、标题和艺术家。
-        """
-        if not content:
-            return []
-        soup = BeautifulSoup(content, "html.parser")
-        heading = next(
-            (node for node in soup.select("h2") if "豆瓣新碟榜" in node.get_text()),
-            None,
-        )
-        container = heading.parent if heading else None
-        items: list[dict[str, Any]] = []
-        for row in container.select("ul.col3 li") if container else []:
-            link = row.select_one("p.entry a[href*='/subject/']")
-            if not link:
-                continue
-            match = re.search(r"/subject/(\d+)", str(link.get("href") or ""))
-            if not match:
-                continue
-            entry_text = row.select_one("p.entry").get_text(" ", strip=True)
-            artist = entry_text.split("/", 1)[1].strip() if "/" in entry_text else ""
-            items.append({
-                "id": match.group(1),
-                "type": "music",
-                "title": link.get_text(" ", strip=True),
-                "artists": [{"name": artist}] if artist else [],
-            })
-        return items
-
-    def music_recommendations(
-            self,
-            subject_id: str,
-            start: int = 0,
-            count: int = 20,
-    ) -> Optional[dict[str, Any]]:
-        """
-        获取豆瓣音乐条目的相关推荐。
-
-        :param subject_id: 豆瓣条目原生标识
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_recommend(
-            self._urls["music_recommendations"] % subject_id,
-            start=start,
-            count=count,
-        )
-
-    async def async_music_recommendations(
-            self,
-            subject_id: str,
-            start: int = 0,
-            count: int = 20,
-    ) -> Optional[dict[str, Any]]:
-        """
-        异步获取豆瓣音乐条目的相关推荐。
-
-        :param subject_id: 豆瓣条目原生标识
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_recommend(
-            self._urls["music_recommendations"] % subject_id,
-            start=start,
-            count=count,
-        )
 
     def movie_top250(self, start: Optional[int] = 0, count: Optional[int] = 20,
                      ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
@@ -1677,7 +1310,6 @@ class DoubanApi(metaclass=WeakSingleton):
         清空LRU缓存。
         """
         getattr(self.__invoke, "cache_clear")()
-        getattr(self._music_get, "cache_clear")()
         getattr(self.__post, "cache_clear")()
 
     def close(self) -> None:

@@ -168,11 +168,6 @@
       "reason": "历史 Chain 私有消息能力尚未完成同名包归属。"
     },
     {
-      "evidence": "MusicChain 及搜索流程共享该私有实现，需在音乐 Chain 包治理时迁移。",
-      "path": "app/chain/_music.py",
-      "reason": "历史音乐 Chain 私有能力暂未形成独立 owner 包。"
-    },
-    {
       "evidence": "媒体识别同步异步状态机已收敛，但当前由多条 Chain 共用此私有模块。",
       "path": "app/chain/_recognition.py",
       "reason": "识别 Chain owner 迁移必须与完整调用边界一起完成。"

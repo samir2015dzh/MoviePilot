@@ -60,7 +60,7 @@ from app.db.adapters.transfer.admission import TransactionalTransferAdmissionRep
 from app.db.oper.message import MessageOper
 from app.db.oper.systemconfig import SystemConfigOper
 from app.db.session import SessionFactory, async_session_scope
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.runtime.cache import AsyncFileCache, FileCache
 from app.runtime.events import EventManager
@@ -85,34 +85,6 @@ from app.startup.composition.subscription import (
 )
 
 _event_manager_factory: Callable[[], EventManager] = EventManager
-
-
-class _LazyMusicArtistAliasRepository:
-    """
-    首次处理音乐归一请求时才加载艺人表适配器，避免增加普通启动导入。
-    """
-
-    def __init__(self) -> None:
-        """
-        延后创建数据库适配器实例。
-        """
-        self._repository: Any | None = None
-
-    def _get_repository(self) -> Any:
-        """
-        在首次仓储操作时导入并缓存具体适配器。
-        """
-        if self._repository is None:
-            from app.db.adapters.musicartistalias import TransactionalMusicArtistAliasRepository
-
-            self._repository = TransactionalMusicArtistAliasRepository()
-        return self._repository
-
-    def __getattr__(self, name: str) -> Any:
-        """
-        将仓储方法交给延迟初始化的事务适配器处理。
-        """
-        return getattr(self._get_repository(), name)
 
 
 def execute_legacy_transfer_command(**kwargs: Any) -> Any:
@@ -140,7 +112,6 @@ def build_chain_runtime_context(
         plugin_manager=PluginManager(),
         event_manager=_event_manager_factory(),
         message_oper=MessageOper(),
-        music_artist_alias_repository=cast(Any, _LazyMusicArtistAliasRepository()),
         message_helper=dependencies.message_helper,
         file_cache=FileCache(),
         async_file_cache=AsyncFileCache(),
@@ -259,7 +230,7 @@ class _RecognitionShareAdapter:
     def report_recognize_share(
             self,
             meta: Optional[MetaBase],
-            mediainfo: Optional[MediaInfo | MusicInfo],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> bool:
         """
@@ -272,7 +243,7 @@ class _RecognitionShareAdapter:
     async def async_report_recognize_share(
             self,
             meta: Optional[MetaBase],
-            mediainfo: Optional[MediaInfo | MusicInfo],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> bool:
         """
@@ -287,7 +258,6 @@ class _RecognitionShareAdapter:
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
         """
         同步查询共享识别结果。
@@ -296,7 +266,6 @@ class _RecognitionShareAdapter:
             meta=meta,
             mtype=mtype,
             keyword_meta=keyword_meta,
-            **({"music_type": music_type} if music_type is not None else {}),
         )
         return result
 
@@ -305,7 +274,6 @@ class _RecognitionShareAdapter:
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
         """
         异步查询共享识别结果。
@@ -314,7 +282,6 @@ class _RecognitionShareAdapter:
             meta=meta,
             mtype=mtype,
             keyword_meta=keyword_meta,
-            **({"music_type": music_type} if music_type is not None else {}),
         )
         return result
 

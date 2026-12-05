@@ -19,7 +19,7 @@ from app.application.transfer.execution import TransferExecutionCheckpoint
 from app.application.transfer.projection import (
     domain_to_dict as _domain_to_dict,
 )
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.schemas.file import FileItem
 from app.schemas.media import OptionalMediaIdentityMixin
@@ -82,7 +82,7 @@ class TransferPlanningInput:
     :param requested_transfer_type: 调用方要求的整理方式；None 由目录策略决定
     :param media_source: 媒体身份来源，与 media_id 配对使用
     :param media_id: 该来源中的原生媒体标识
-    :param media_type: 电影、电视剧或音乐等目标媒体类型
+    :param media_type: 电影、电视剧等目标媒体类型
     :param need_scrape: 是否需要生成媒体刮削资料
     :param need_rename: 是否按照命名规则重命名文件
     :param need_notify: 是否发送整理结果通知
@@ -331,7 +331,7 @@ class TransferProviderInvocationSnapshot:
 
     :param fileitem: 传给提供方的源文件项快照
     :param meta: 已解析发布名元数据快照；None 表示尚未解析
-    :param meta_kind: 发布名元数据的对象种类，用于正确恢复影视或音乐对象
+    :param meta_kind: 发布名元数据的对象种类，用于正确恢复对应元数据对象
     :param mediainfo: 已识别媒体详情快照；None 表示尚未识别
     :param mediainfo_kind: 媒体详情的对象种类，用于恢复对应领域类型
     :param target_directory: 目标资源目录配置快照；None 表示尚未选择
@@ -796,7 +796,7 @@ class TransferTask(OptionalMediaIdentityMixin, _ApplicationModel):
     """
     文件整理任务与宿主恢复状态。
 
-    公开字段供业务编排和插件读取；租约、检查点及临时预览证据保存在私有属性。
+    公开字段供业务编排和插件读取；租约与检查点保存在私有属性。
 
     :ivar _admission_task_id: 宿主持久准入标识，不进入插件可见序列化字段
     :ivar _planning_input: 恢复规划用的持久输入；尚未绑定时为 None
@@ -804,18 +804,17 @@ class TransferTask(OptionalMediaIdentityMixin, _ApplicationModel):
     :ivar _execution_checkpoint: 恢复终态结算用的执行结果检查点；尚未生成时为 None
     :ivar _terminal_settled: 历史、事件和待处理记录是否已共同提交，初始为 False
     :ivar _planning_context_restored: 当前领域上下文是否已从持久快照离线恢复
-    :ivar _music_preview_context: 只供本次音乐预览展示的临时证据，不参与持久规划
     :ivar _lease_owner: 任务当前绑定的执行者标识；未认领时为 None
     :ivar _lease_token: 任务当前绑定的持久租约令牌；未认领时为 None
     :ivar _storage_snapshot: 新请求入口的无凭据身份快照；旧恢复任务不重新绑定
     """
 
-    # MetaBase 与 MediaInfo / MusicInfo 都是普通类而非 BaseModel，pydantic 需要显式放行
+    # MetaBase 与 MediaInfo 都是普通类而非 BaseModel，pydantic 需要显式放行
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     fileitem: FileItem = Field(description='本次整理的源文件项，必须包含有效存储与路径')
     meta: Optional[MetaBase] = Field(default=None, description='已解析的发布名元数据；None 表示尚未解析')
-    mediainfo: Optional[Union[MusicInfo, MediaInfo]] = Field(default=None, description='已识别的影视或音乐详情；None 表示尚未识别')
+    mediainfo: Optional[MediaInfo] = Field(default=None, description='已识别的影视详情；None 表示尚未识别')
     media_source: Optional[MediaSource] = Field(default=None, description='显式指定的媒体来源；None 表示自动选择')
     media_id: Optional[str] = Field(default=None, description='指定来源中的原生媒体标识；None 表示自动识别')
     mtype: Optional[MediaType] = Field(default=None, description='限定的媒体类型；None 表示未限定')
@@ -841,7 +840,6 @@ class TransferTask(OptionalMediaIdentityMixin, _ApplicationModel):
     _execution_checkpoint: Optional[TransferExecutionCheckpoint] = PrivateAttr(default=None)
     _terminal_settled: bool = PrivateAttr(default=False)
     _planning_context_restored: bool = PrivateAttr(default=False)
-    _music_preview_context: dict[str, Any] = PrivateAttr(default_factory=dict)
     _lease_owner: Optional[str] = PrivateAttr(default=None)
     _lease_token: Optional[str] = PrivateAttr(default=None)
     _storage_snapshot: Optional[StorageSnapshot] = PrivateAttr(default=None)
@@ -901,19 +899,6 @@ class TransferTask(OptionalMediaIdentityMixin, _ApplicationModel):
             if bound_input != planning_input:
                 self._planning_input = bound_input
         self._storage_snapshot = snapshot
-
-    @property
-    def music_preview_context(self) -> dict[str, Any]:
-        """
-        返回本次扫描的展示证据副本，不作为持久重试范围或文件访问凭证。
-        """
-        return dict(getattr(self, "_music_preview_context", {}))
-
-    def bind_music_preview_context(self, context: dict[str, Any]) -> None:
-        """
-        绑定临时音乐分组与可读性，保持旧插件序列化和持久规划契约。
-        """
-        self._music_preview_context = dict(context)
 
     @property
     def admission_task_id(self) -> Optional[str]:

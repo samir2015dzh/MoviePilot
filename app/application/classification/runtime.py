@@ -86,12 +86,11 @@ class ClassificationRuntime:
 
     def media_categories(self) -> MediaCategoryMap:
         """
-        按策略顺序返回电影、电视剧和音乐的启用分类名称。
+        按策略顺序返回电影和电视剧的启用分类名称。
         """
         categories: dict[str, list[str]] = {
             "电影": [],
             "电视剧": [],
-            "音乐": [],
         }
         policy = self.active_policy()
         if policy is None:

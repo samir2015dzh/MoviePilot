@@ -209,11 +209,6 @@ class _FakeMediaApi:
                 "Items": [self._movie(), self._series()],
                 "TotalRecordCount": 2,
             }
-        if include_item_types == "Movie,Series,MusicAlbum":
-            return {
-                "Items": [self._movie(), self._series()],
-                "TotalRecordCount": 2,
-            }
         return {"Items": [], "TotalRecordCount": 0}
 
     def item(self, item_id: str) -> dict | None:
@@ -233,7 +228,6 @@ class _FakeMediaApi:
             "MovieCount": 11,
             "SeriesCount": 3,
             "EpisodeCount": 27,
-            "MusicAlbumCount": 5,
         }
 
     def resume(self, limit: int = 20) -> list[dict]:
@@ -447,7 +441,6 @@ def test_media_service_supports_library_query_and_core_media_operations():
     assert stat.movie_count == 11
     assert stat.tv_count == 3
     assert stat.episode_count == 27
-    assert stat.music_count == 5
     assert ugreen.get_user_count() == 1
 
     movies = ugreen.get_movies(
@@ -702,7 +695,6 @@ class _DashboardRepository:
             movies=0,
             tv_shows=0,
             episodes=0,
-            music=0,
         )
 
 

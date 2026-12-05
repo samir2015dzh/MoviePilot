@@ -120,7 +120,6 @@ def test_id_search_sync_async_share_request_and_missing_plan(monkeypatch):
         "season": 2,
         "sites": [1, 3],
         "cache_local": True,
-        "music_type": "recording",
     }
     sync_result = chain.search_by_id(**kwargs)
     async_result = asyncio.run(chain.async_search_by_id(**kwargs))
@@ -131,7 +130,6 @@ def test_id_search_sync_async_share_request_and_missing_plan(monkeypatch):
         "media_source": MediaSource.TMDB,
         "media_id": "100",
         "mtype": MediaType.TV,
-        "music_type": "recording",
     }
     assert sync_calls[1] == async_calls[1]
     assert sync_calls[1]["sites"] == [1, 3]

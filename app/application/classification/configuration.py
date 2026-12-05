@@ -8,7 +8,7 @@ import threading
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from functools import partial
-from typing import Union, cast
+from typing import cast
 
 from app.application.classification.contract import (
     ClassificationPolicyConflictError,
@@ -23,10 +23,8 @@ from app.schemas.category import (
     ClassificationCategory,
     ClassificationCondition,
     ClassificationConditionGroup,
-    ClassificationFactScalar,
     ClassificationFieldDefinition,
     ClassificationMediaType,
-    ClassificationOperator,
     ClassificationPolicy,
     ClassificationPolicyState,
     ClassificationRule,
@@ -35,17 +33,6 @@ from app.schemas.category import (
 )
 
 CLASSIFICATION_POLICY_HISTORY_LIMIT = 10
-
-_DEFAULT_MUSIC_CATEGORIES = (
-    ("music.album", "Album", ("Album",)),
-    (
-        "music.compilation",
-        "Album / Compilation",
-        ("Album", "Compilation"),
-    ),
-    ("music.ep", "EP", ("EP",)),
-    ("music.single", "Single", ("Single",)),
-)
 
 _DEFAULT_MEDIA_CATEGORIES: tuple[tuple[str, ClassificationMediaType, str, tuple[str, ...]], ...] = (
     ("movie.animation", "电影", "动画电影", ("动画电影",)),
@@ -62,7 +49,6 @@ _DEFAULT_MEDIA_CATEGORIES: tuple[tuple[str, ClassificationMediaType, str, tuple[
     ("tv.western", "电视剧", "欧美剧", ("欧美剧",)),
     ("tv.asian", "电视剧", "亚洲剧", ("亚洲剧",)),
     ("tv.uncategorized", "电视剧", "未分类", ("未分类",)),
-    ("music.uncategorized", "音乐", "未分类", ("未分类",)),
 )
 
 
@@ -283,16 +269,13 @@ def build_builtin_classification_policy() -> ClassificationPolicy:
     rules = [*_build_builtin_movie_rules(), *_build_builtin_tv_rules()]
     for priority, rule in enumerate(rules):
         rule.priority = priority
-    return with_default_music_classification(
-        ClassificationPolicy(
-            categories=_build_builtin_media_categories(),
-            rules=rules,
-            fallbacks={
-                "电影": "movie.uncategorized",
-                "电视剧": "tv.uncategorized",
-                "音乐": "music.uncategorized",
-            },
-        )
+    return ClassificationPolicy(
+        categories=_build_builtin_media_categories(),
+        rules=rules,
+        fallbacks={
+            "电影": "movie.uncategorized",
+            "电视剧": "tv.uncategorized",
+        },
     )
 
 
@@ -338,127 +321,19 @@ def _build_uncategorized_classification_policy() -> ClassificationPolicy:
             name="未分类",
             path=["未分类"],
         ),
-        ClassificationCategory(
-            id="music.uncategorized",
-            media_type="音乐",
-            name="未分类",
-            path=["未分类"],
-        ),
     ]
     return ClassificationPolicy(
         categories=categories,
         fallbacks={
             "电影": "movie.uncategorized",
             "电视剧": "tv.uncategorized",
-            "音乐": "music.uncategorized",
         },
-    )
-
-
-def with_default_music_classification(policy: ClassificationPolicy) -> ClassificationPolicy:
-    """
-    为尚未配置音乐分类的策略追加安全、结构化的常用专辑分类。
-    """
-    if not needs_default_music_classification(policy):
-        return policy.model_copy(deep=True)
-
-    categories = [
-        *(item.model_copy(deep=True) for item in policy.categories),
-        *(
-            ClassificationCategory(
-                id=category_id,
-                media_type="音乐",
-                name=name,
-                path=list(path),
-            )
-            for category_id, name, path in _DEFAULT_MUSIC_CATEGORIES
-        ),
-    ]
-    priority = max((item.priority for item in policy.rules), default=-1) + 1
-    rules = [*(item.model_copy(deep=True) for item in policy.rules)]
-
-    def append_rule(
-        *,
-        rule_id: str,
-        name: str,
-        field: str,
-        operator: ClassificationOperator,
-        value: Union[str, list[str]],
-        category_id: str,
-    ) -> None:
-        """
-        按既有规则之后的顺序追加单个音乐规则。
-        """
-        nonlocal priority
-        rules.append(
-            ClassificationRule(
-                id=rule_id,
-                name=name,
-                kind="category",
-                priority=priority,
-                media_types=["音乐"],
-                when=ClassificationCondition(
-                    field=field,
-                    operator=operator,
-                    value=list[ClassificationFactScalar](value) if isinstance(value, list) else value,
-                ),
-                target=ClassificationTarget(category_id=category_id),
-            )
-        )
-        priority += 1
-
-    # 精选集同时具有 Album 主类型，必须在普通 Album 之前匹配。
-    append_rule(
-        rule_id="music.compilation.default",
-        name="音乐精选集",
-        field="music.secondary_types",
-        operator="contains_any",
-        value=["Compilation"],
-        category_id="music.compilation",
-    )
-    for album_type, suffix, category_id in (
-        ("EP", "ep", "music.ep"),
-        ("Single", "single", "music.single"),
-        ("Album", "album", "music.album"),
-    ):
-        append_rule(
-            rule_id=f"music.{suffix}.default",
-            name=f"音乐{album_type}",
-            field="music.album_type",
-            operator="equals",
-            value=album_type,
-            category_id=category_id,
-        )
-    return policy.model_copy(
-            deep=True,
-            update={"categories": categories, "rules": rules},
-        )
-
-
-def needs_default_music_classification(policy: ClassificationPolicy) -> bool:
-    """
-    判断音乐侧是否仍为旧版原始兜底，未包含任何用户分类。
-    """
-    music_rules = [item for item in policy.rules if "音乐" in item.media_types]
-    music_categories = [
-        item for item in policy.categories if item.media_type == "音乐"
-    ]
-    if music_rules or len(music_categories) != 1:
-        return False
-    category = music_categories[0]
-    return bool(
-        category.id == "music.uncategorized"
-        and category.name == "未分类"
-        and category.path == ["未分类"]
-        and category.enabled
-        and not category.labels
-        and policy.fallbacks.get("音乐") == category.id
     )
 
 
 def build_default_classification_policy() -> ClassificationPolicy:
     """
-    构造带稳定兜底和常用音乐专辑分类的初始草稿。
+    构造带稳定兜底和常用影视分类的初始草稿。
     """
     return build_builtin_classification_policy()
 

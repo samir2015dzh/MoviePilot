@@ -77,7 +77,6 @@ class ScanFileAction(BaseAction):
         media_exts = (
             tuple(runtime_config.media_extensions)
             + tuple(runtime_config.subtitle_extensions)
-            + tuple(getattr(runtime_config, "lyrics_extensions", ()))
             + tuple(runtime_config.audio_extensions)
         )
         for file in files:

@@ -107,14 +107,12 @@ class RequestSubscriptionRepository(SessionSubscriptionPort, Protocol):
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: str | None = None,
     ) -> list[SubscriptionSnapshot]:
         """
         按规范媒体身份同步读取订阅快照。
 
         :param media_source: 媒体所属来源
         :param media_id: 来源内的媒体标识
-        :param music_type: 音乐媒体的细分类型；非音乐时为 None
         :return: 符合媒体身份的订阅快照列表
         """
         ...
@@ -125,7 +123,6 @@ class RequestSubscriptionRepository(SessionSubscriptionPort, Protocol):
         media_id: str,
         season: int | None = None,
         episode_group: str | None = None,
-        music_type: str | None = None,
         mtype: str | None = None,
     ) -> SubscriptionSnapshot | None:
         """
@@ -135,7 +132,6 @@ class RequestSubscriptionRepository(SessionSubscriptionPort, Protocol):
         :param media_id: 来源内的媒体标识
         :param season: 限定的季号；None 表示不按季过滤
         :param episode_group: 限定的剧集组；None 表示不按组过滤
-        :param music_type: 音乐媒体的细分类型；非音乐时为 None
         :param mtype: 媒体类型；None 表示不按类型过滤
         :return: 命中的订阅快照；不存在时为 None
         """

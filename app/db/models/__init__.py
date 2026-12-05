@@ -20,7 +20,6 @@ _MODEL_EXPORTS = {
     "MediaServerItem": ("app.db.models.mediaserver", "MediaServerItem"),
     "McpApiKey": ("app.db.models.mcpkey", "McpApiKey"),
     "Message": ("app.db.models.message", "Message"),
-    "MusicArtistAlias": ("app.db.models.musicartistalias", "MusicArtistAlias"),
     "OutboxMessage": ("app.db.models.outbox", "OutboxMessage"),
     "PassKey": ("app.db.models.passkey", "PassKey"),
     "PluginData": ("app.db.models.plugindata", "PluginData"),

@@ -19,7 +19,7 @@ from app.application.configuration import (
 )
 from app.chain._messaging import MessageProcessingMixin, NotificationMixin
 from app.chain._recognition import RecognitionMixin
-from app.domain.context import Context, MediaInfo, MusicArtistInfo, MusicInfo, SubtitleInfo, TorrentInfo
+from app.domain.context import Context, MediaInfo, SubtitleInfo, TorrentInfo
 from app.domain.meta.metabase import MetaBase
 from app.runtime.locks import downloader_task_locks
 from app.runtime.log import logger
@@ -60,7 +60,6 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
         self.modulemanager = context.module_manager
         self.eventmanager = context.event_manager
         self.messageoper = context.message_oper
-        self.music_artist_alias_repository = context.music_artist_alias_repository
         self.messagehelper = context.message_helper
         self.pluginmanager = context.plugin_manager
         self.filecache = context.file_cache
@@ -428,8 +427,6 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
         :param mediainfo:  识别的媒体信息
         :return: 更新后的媒体信息
         """
-        if mediainfo and mediainfo.type == MediaType.MUSIC:
-            return mediainfo
         return cast(Optional[MediaInfo], self.run_module("obtain_images", mediainfo=mediainfo))
 
     async def async_obtain_images(self, mediainfo: MediaInfo) -> Optional[MediaInfo]:
@@ -439,8 +436,6 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
         :param mediainfo:  识别的媒体信息
         :return: 更新后的媒体信息
         """
-        if mediainfo and mediainfo.type == MediaType.MUSIC:
-            return mediainfo
         return cast(Optional[MediaInfo], await self.async_run_module("async_obtain_images", mediainfo=mediainfo))
 
     def obtain_specific_image(
@@ -624,27 +619,27 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
 
     def search_persons(
         self, name: str, media_source: Optional[MediaSourceSelection] = None
-    ) -> Optional[List[Union[MediaPerson, MusicArtistInfo]]]:
+    ) -> Optional[List[MediaPerson]]:
         """
-        搜索影视人物和音乐艺术家
+        搜索影视人物
 
-        :param name:  人物或艺术家名称
+        :param name:  人物名称
         :param media_source: 请求级搜索数据源
-        :return: 影视人物或音乐艺术家信息列表
+        :return: 影视人物信息列表
         """
-        return cast(Optional[List[Union[MediaPerson, MusicArtistInfo]]], self.run_module("search_persons", name=name, media_source=media_source))
+        return cast(Optional[List[MediaPerson]], self.run_module("search_persons", name=name, media_source=media_source))
 
     async def async_search_persons(
         self, name: str, media_source: Optional[MediaSourceSelection] = None
-    ) -> Optional[List[Union[MediaPerson, MusicArtistInfo]]]:
+    ) -> Optional[List[MediaPerson]]:
         """
-        搜索影视人物和音乐艺术家（异步版本）
+        搜索影视人物（异步版本）
 
-        :param name:  人物或艺术家名称
+        :param name:  人物名称
         :param media_source: 请求级搜索数据源
-        :return: 影视人物或音乐艺术家信息列表
+        :return: 影视人物信息列表
         """
-        return cast(Optional[List[Union[MediaPerson, MusicArtistInfo]]], await self.async_run_module("async_search_persons", name=name, media_source=media_source))
+        return cast(Optional[List[MediaPerson]], await self.async_run_module("async_search_persons", name=name, media_source=media_source))
 
     def search_collections(
         self, name: str, media_source: Optional[MediaSourceSelection] = None
@@ -860,7 +855,7 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
         self,
         rule_groups: List[str],
         torrent_list: List[TorrentInfo],
-        mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+        mediainfo: Optional[MediaInfo] = None,
     ) -> List[TorrentInfo]:
         """
         过滤种子资源
@@ -1006,7 +1001,7 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
         self,
         fileitem: FileItem,
         meta: MetaBase,
-        mediainfo: Union[MediaInfo, MusicInfo],
+        mediainfo: MediaInfo,
         target_directory: Optional[TransferDirectoryConf] = None,
         target_storage: Optional[str] = None,
         target_path: Optional[Path] = None,
@@ -1061,7 +1056,7 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
         self,
         fileitem: FileItem,
         meta: MetaBase,
-        mediainfo: Union[MediaInfo, MusicInfo],
+        mediainfo: MediaInfo,
         target_directory: Optional[TransferDirectoryConf] = None,
         target_storage: Optional[str] = None,
         target_path: Optional[Path] = None,
@@ -1103,7 +1098,7 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
         checkpoint: TransferPlanCheckpoint,
         *,
         meta: MetaBase,
-        mediainfo: Union[MediaInfo, MusicInfo],
+        mediainfo: MediaInfo,
         source_oper: Any = None,
         target_oper: Any = None,
         cleanup_media_file: Optional[Callable[[FileItem], bool]] = None,
@@ -1291,7 +1286,7 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
 
     def media_exists(
         self,
-        mediainfo: Union[MediaInfo, MusicInfo],
+        mediainfo: MediaInfo,
         itemid: Optional[str] = None,
         server: Optional[str] = None,
         *,
@@ -1307,7 +1302,7 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
         :param query: 可选查询内容投影，省略时保留原有请求和返回内容
         :param raise_on_query_failure: 剧集查询失败时抛 MediaServerQueryError 而不是返回 None；
             默认 False 保持既有行为。严格口径必须走严格分发，否则分发器会吞掉提供方异常。
-            仅电视剧服务能区分查询失败与未找到；电影/音乐服务不受该参数影响
+            仅电视剧服务能区分查询失败与未找到；电影服务不受该参数影响
         :return: 如不存在返回None，存在时返回信息，包括每季已存在所有集{type: movie/tv, seasons: {season: [episodes]}}
         :raises MediaServerQueryError: 剧集查询失败且 raise_on_query_failure 为 True 时
         """

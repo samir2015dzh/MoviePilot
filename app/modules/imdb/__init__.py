@@ -231,16 +231,6 @@ class ImdbModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         return parent_id
 
     @classmethod
-    def _supports_request_type(
-        cls, meta: Optional[MetaBase], mtype: Optional[MediaType]
-    ) -> bool:
-        """
-        限制 IMDb Module 只处理电影和电视剧请求。
-        """
-        requested_type = mtype or getattr(meta, "type", None)
-        return requested_type not in {MediaType.MUSIC, MediaType.MUSIC.value, "music"}
-
-    @classmethod
     def _recognition_plan(
         cls,
         meta: Optional[MetaBase],
@@ -249,10 +239,8 @@ class ImdbModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         media_id: Optional[str],
     ) -> Optional[_ImdbRecognitionPlan]:
         """
-        统一校验媒体类型、来源选择和显式 IMDb ID。
+        统一校验来源选择和显式 IMDb ID。
         """
-        if not cls._supports_request_type(meta, mtype):
-            return None
         requested_source = normalize_media_source(media_source)
         if media_id is not None:
             normalized_id = cls._normalize_imdb_id(media_id)

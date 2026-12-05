@@ -116,7 +116,6 @@ def test_batch_preserves_phase_order_and_submission_options(batch):
     labelled = _context("labelled", media_id="2", episodes=(2,))
     whole = _context("whole")
     movie = _context("movie", media_type=MediaType.MOVIE)
-    music = _context("music", media_type=MediaType.MUSIC)
     missing = {
         "tmdb:3": {1: _missing((3,))},
         "tmdb:2": {1: _missing((2,))},
@@ -133,10 +132,10 @@ def test_batch_preserves_phase_order_and_submission_options(batch):
         "governance": object(),
     }
     result, remaining = batch.chain.batch_download(
-        [partial, labelled, whole, movie, music], missing, **options,
+        [partial, labelled, whole, movie], missing, **options,
     )
 
-    assert result == [movie, music, whole, labelled, partial]
+    assert result == [movie, whole, labelled, partial]
     assert _submitted(batch.chain) == result
     assert remaining is missing
     assert remaining == {}
@@ -147,9 +146,9 @@ def test_batch_preserves_phase_order_and_submission_options(batch):
         assert {key: call.kwargs[key] for key in options} == options
     calls = batch.chain.download_single.call_args_list
     assert "torrent_content" not in calls[0].kwargs
-    assert calls[2].kwargs["torrent_content"] == b"torrent"
-    assert "torrent_content" not in calls[3].kwargs
-    assert calls[4].kwargs["episodes"] == {3}
+    assert calls[1].kwargs["torrent_content"] == b"torrent"
+    assert "torrent_content" not in calls[2].kwargs
+    assert calls[3].kwargs["episodes"] == {3}
     assert all(
         call.kwargs["custom_words"] == ["first", "second"]
         for call in batch.helper.get_torrent_episodes.call_args_list

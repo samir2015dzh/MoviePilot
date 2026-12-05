@@ -30,7 +30,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Mapped, Session, mapped_column
 
 from app.db.base import Base, execute_dml, get_id_column
 from app.db.models._constraints import media_identity_constraint
-from app.schemas.types import MUSIC_ENTITY_ALBUM, MUSIC_ENTITY_RECORDING, MediaSource, MediaType
+from app.schemas.types import MediaSource, MediaType
 
 
 def _text_like(column: InstrumentedAttribute[Optional[str]], pattern: str, wildcard: bool = False) -> ColumnElement[bool]:
@@ -88,20 +88,6 @@ class TransferHistory(Base):
     # 媒体数据源与原生ID
     media_source: Mapped[Optional[str]] = mapped_column(String, index=True)
     media_id: Mapped[Optional[str]] = mapped_column(String, index=True)
-    # 音乐实体类型：recording 单曲、album 专辑
-    music_type: Mapped[Optional[str]] = mapped_column(String)
-    # 专辑预期总曲目数
-    total_tracks: Mapped[Optional[int]] = mapped_column(Integer)
-    # 实际音频格式
-    audio_format: Mapped[Optional[str]] = mapped_column(String)
-    # 是否无损音频
-    audio_lossless: Mapped[Optional[bool]] = mapped_column(Boolean)
-    # 实际位深（bit）
-    bit_depth: Mapped[Optional[int]] = mapped_column(Integer)
-    # 实际采样率（Hz）
-    sample_rate: Mapped[Optional[int]] = mapped_column(Integer)
-    # 实际码率（bps）
-    bitrate: Mapped[Optional[int]] = mapped_column(Integer)
     # 已整理媒体的季范围文本，使用 Sxx 格式。
     seasons: Mapped[Optional[str]] = mapped_column(String)
     # 已整理媒体的集范围文本，使用 Exx 格式。
@@ -561,12 +547,12 @@ class TransferHistory(Base):
         return f"{year:04d}-{month:02d}-01", f"{next_year:04d}-{next_month:02d}-01"
 
     @classmethod
-    def monthly_media_statistics(cls, db: Session) -> tuple[int, int, int, int]:
+    def monthly_media_statistics(cls, db: Session) -> tuple[int, int, int]:
         """
-        统计当月成功整理的电影、电视剧、剧集和音乐数量。
+        统计当月成功整理的电影、电视剧和剧集数量。
 
         电影和电视剧按媒体身份去重；剧集优先按历史记录中的集数字段计算，
-        缺少集数时按单条成功整理记录计数；音乐按曲目身份去重，整专记录不能只按专辑 ID 合并。
+        缺少集数时按单条成功整理记录计数。
         """
         month_start, next_month_start = cls._current_month_date_bounds()
         histories = db.execute(
@@ -577,28 +563,20 @@ class TransferHistory(Base):
                 cls.media_id,
                 cls.title,
                 cls.year,
-                cls.music_type,
-                cls.dest,
-                cls.src,
                 cls.episodes,
                 cls.files,
             ).where(
                 cls.status.is_(True),
                 cls.date >= month_start,
                 cls.date < next_month_start,
-                cls.type.in_([MediaType.MOVIE.value, MediaType.TV.value, MediaType.MUSIC.value]),
+                cls.type.in_([MediaType.MOVIE.value, MediaType.TV.value]),
             )
         ).all()
         movie_identities = set()
         tv_identities = set()
         episode_count = 0
-        music_identities = set()
 
         for history in histories:
-            if history.type == MediaType.MUSIC.value:
-                music_identities.add(cls._music_history_identity(history))
-                continue
-
             identity = (
                 history.media_source or "",
                 history.media_id or "",
@@ -612,22 +590,7 @@ class TransferHistory(Base):
             tv_identities.add(identity)
             episode_count += cls._history_episode_count(history)
 
-        return len(movie_identities), len(tv_identities), episode_count, len(music_identities)
-
-    @staticmethod
-    def _music_history_identity(history: Any) -> tuple[str | int, ...]:
-        """
-        构造曲目级历史身份，避免整专内全部曲目被同一专辑 ID 合并。
-        """
-        source = str(history.media_source or "").strip().casefold()
-        media_id = str(history.media_id or "").strip()
-        music_type = str(history.music_type or MUSIC_ENTITY_RECORDING).strip().casefold()
-        path_identity = str(history.dest or history.src or "").replace("\\", "/").casefold()
-        if music_type == MUSIC_ENTITY_ALBUM:
-            return source, media_id, music_type, path_identity or history.title or history.id
-        if media_id:
-            return source, media_id, music_type
-        return source, music_type, path_identity or history.title or history.id
+        return len(movie_identities), len(tv_identities), episode_count
 
     @staticmethod
     def _history_episode_count(history: Any) -> int:

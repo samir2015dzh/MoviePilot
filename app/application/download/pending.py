@@ -28,14 +28,14 @@ class DownloadPendingWrite:
     新增或更新一条待确认下载记录所需的完整持久化输入。
 
     :param pending_key: 单条待确认提交的稳定唯一键，用于并发幂等写入与核对删除
-    :param target_key: 媒体级目标键，用于按电影、音乐或电视剧作品批量查询活跃待确认记录
-    :param media_type: 媒体类型文本（电影、电视剧、音乐）
+    :param target_key: 媒体级目标键，用于按电影或电视剧作品批量查询活跃待确认记录
+    :param media_type: 媒体类型文本（电影、电视剧）
     :param title: 识别出的标准媒体标题
     :param year: 媒体发行年份；未知时为 None
     :param media_source: 标准媒体数据源，与 media_id 配对使用
     :param media_id: 当前数据源中的原生媒体标识
-    :param season: 电视剧单季季号；电影、音乐或多季整包时为 None
-    :param episodes: 本次提交覆盖的目标集号元组；电影、音乐或整季提交时为 None
+    :param season: 电视剧单季季号；电影或多季整包时为 None
+    :param episodes: 本次提交覆盖的目标集号元组；电影或整季提交时为 None
     :param downloader: 受理或请求指向的下载器配置名称；空字符串表示默认下载器
     :param hashes: 由种子内容解析出的已知小写 v1/v2 哈希元组；磁力链无法解析时为空元组
     :param torrent_name: 种子原始标题，用于日志与通知展示
@@ -79,7 +79,7 @@ class DownloadPendingSnapshot:
     :param year: 媒体发行年份
     :param media_source: 标准媒体数据源
     :param media_id: 原生媒体标识
-    :param season: 电视剧单季季号；电影、音乐或多季整包时为 None
+    :param season: 电视剧单季季号；电影或多季整包时为 None
     :param episodes: 覆盖的目标集号元组；整季或非剧集为 None
     :param downloader: 受理或请求指向的下载器名称；空字符串表示默认下载器
     :param hashes: 已知小写 v1/v2 种子哈希元组
@@ -238,12 +238,12 @@ class DownloadPendingRepository(Protocol):
         ...
 
 
-def pending_blocks_movie_music(
+def pending_blocks_movie(
     records: Iterable[DownloadPendingSnapshot],
     target_key: str,
 ) -> Optional[DownloadPendingSnapshot]:
     """
-    判断电影或音乐目标是否存在活跃待确认记录。
+    判断电影目标是否存在活跃待确认记录。
 
     :param records: 当前仍在待确认状态的记录集合
     :param target_key: 候选媒体的目标键
@@ -326,7 +326,7 @@ def pending_targets_for_scan(
     if not target_key:
         return set()
     if media_type == MediaType.MOVIE:
-        return {"movie"} if pending_blocks_movie_music(records, target_key) else set()
+        return {"movie"} if pending_blocks_movie(records, target_key) else set()
     if media_type != MediaType.TV or not missing_seasons:
         return set()
     paused: set[str] = set()

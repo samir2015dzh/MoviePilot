@@ -52,7 +52,6 @@ _RULE_GROUP_LIST_CONFIG_KEYS = (
 _RULE_GROUP_DEFAULT_CONFIG_KEYS = (
     SystemConfigKey.DefaultMovieSubscribeConfig,
     SystemConfigKey.DefaultTvSubscribeConfig,
-    SystemConfigKey.DefaultMusicSubscribeConfig,
 )
 
 

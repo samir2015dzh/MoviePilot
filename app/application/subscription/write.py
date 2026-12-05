@@ -28,11 +28,11 @@ from app.application.subscription.contract import (
     subscription_added_notification_key,
     subscription_added_report_key,
 )
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.torrent import normalize_filter_payload
 from app.schemas.common import JsonData
 from app.schemas.media import resolve_media_identity
-from app.schemas.types import MUSIC_ENTITY_ALBUM, MediaSource, MediaType
+from app.schemas.types import MediaSource
 
 # 身份不完整时的固定返回。身份不全的订阅写进去就是一条永远匹配不上资源的僵尸订阅，
 # 而后续按身份去重也会失效，所以必须在查询与建模之前短路
@@ -402,23 +402,8 @@ def _subscribe_added_intents(
     return tuple(intents)
 
 
-def _music_entity(mediainfo: MediaInfo | MusicInfo) -> Optional[str]:
-    """
-    取音乐实体类型；非音乐媒体一律为空。
-
-    影视订阅带着 music_type 会被音乐去重逻辑当成音乐实体，造成串号。查重身份与写入
-    字段都取这一个值，避免两处各算一遍后悄悄分叉。
-
-    :param mediainfo: 识别结果
-    :return: 音乐实体类型，非音乐媒体为 None
-    """
-    if mediainfo.type != MediaType.MUSIC:
-        return None
-    return getattr(mediainfo, "music_type", None)
-
-
 def _translate(
-    mediainfo: MediaInfo | MusicInfo,
+    mediainfo: MediaInfo,
     kwargs: dict[str, JsonData],
 ) -> Optional[Tuple[SubscriptionIdentity, SubscriptionPatch, Optional[str]]]:
     """
@@ -443,12 +428,10 @@ def _translate(
     )
     if not media_source or not media_id:
         return None
-    music_type = _music_entity(mediainfo)
     raw_season = kwargs.get("season")
     identity = SubscriptionIdentity(
         media_source=MediaSource(media_source),
         media_id=media_id,
-        music_type=music_type,
         type=mediainfo.type.value if mediainfo.type else None,
         season=raw_season if isinstance(raw_season, int) else None,
         episode_group=mediainfo.episode_group,
@@ -474,18 +457,13 @@ def _translate(
             "backdrop": mediainfo.get_backdrop_image(),
             "vote": mediainfo.vote_average,
             "description": mediainfo.overview,
-            "music_type": music_type,
-            # 专辑进度从空集合开始累计；单曲不使用专辑曲目事实。
-            "downloaded_tracks": [] if music_type == MUSIC_ENTITY_ALBUM else None,
-            # 整专完成判定拿 total_tracks 当分母，单曲带着专辑的曲目数会永远判不到完成
-            "total_tracks": getattr(mediainfo, "total_tracks", None) if music_type == MUSIC_ENTITY_ALBUM else None,
         }
     )
     return identity, SubscriptionPatch(payload), username if isinstance(username, str) else None
 
 
 def build_subscription_create_request(
-    mediainfo: MediaInfo | MusicInfo,
+    mediainfo: MediaInfo,
     notification: Mapping[str, JsonData] | None = None,
     after_commit: Optional[AsyncAfterCommitEffect] = None,
     occurrence_id: Optional[str] = None,
@@ -509,7 +487,7 @@ def build_subscription_create_request(
 
 
 def add_subscribe(
-    mediainfo: MediaInfo | MusicInfo,
+    mediainfo: MediaInfo,
     subscribe_oper: SubscriptionWritePort,
     after_commit: Optional[AfterCommitEffect] = None,
     notification: Mapping[str, JsonData] | None = None,
@@ -549,7 +527,7 @@ def add_subscribe(
 
 
 async def async_add_subscribe(
-    mediainfo: MediaInfo | MusicInfo,
+    mediainfo: MediaInfo,
     subscribe_oper: SubscriptionWritePort,
     after_commit: Optional[AsyncAfterCommitEffect] = None,
     notification: Mapping[str, JsonData] | None = None,

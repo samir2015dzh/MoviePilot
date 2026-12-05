@@ -216,7 +216,7 @@ def test_replan_preserves_identity_evidence_budget_and_replays_correct_season(re
     native_recognize = Mock(return_value=expected)
     monkeypatch.setattr(media_chain, 'recognize_media', native_recognize)
     monkeypatch.setattr(media_chain, 'obtain_images', Mock())
-    assert TransferExecutionOwner._recognize_task_meta(task, restore_history=False) is expected
+    assert TransferExecutionOwner._recognize_task_meta(task) is expected
     assert native_recognize.call_args.kwargs['media_source'] is MediaSource.TMDB
     assert native_recognize.call_args.kwargs['media_id'] == '117061'
     assert native_recognize.call_args.kwargs['mtype'] is MediaType.TV
@@ -382,7 +382,7 @@ def test_replan_commit_failure_restores_original_internal_step(replan_store, tmp
 
 
 @pytest.mark.parametrize('overrides', [{'media_id': ' '}, {'media_id': '0'}, {'season': -1},
-                                      {'episode': 0}, {'media_type': 'music'}, {'settlement_revision': 0}, {'target_path': '/other'}])
+                                      {'episode': 0}, {'media_type': 'unknown'}, {'settlement_revision': 0}, {'target_path': '/other'}])
 def test_replan_request_rejects_invalid_or_unscoped_fields(overrides):
     """
     修正接口拒绝空身份、非法季集及修改源目标或模式的额外字段。
@@ -394,7 +394,7 @@ def test_replan_request_rejects_invalid_or_unscoped_fields(overrides):
 
 @pytest.mark.parametrize('overrides', [
     {'history_id': 0}, {'settlement_revision': 0}, {'task_id': ''}, {'requested_by': ''},
-    {'media_id': ' '}, {'media_id': '0'}, {'media_type': 'music'}, {'media_type': 'unknown'},
+    {'media_id': ' '}, {'media_id': '0'}, {'media_type': 'unknown'},
     {'media_source': 'not a source'}, {'season': -1}, {'episode': 0},
     {'media_type': 'movie', 'season': 1}, {'media_type': 'movie', 'episode': 1},
 ])

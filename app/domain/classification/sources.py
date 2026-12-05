@@ -15,9 +15,6 @@ FIXTURE_CLASSIFICATION_SOURCES: Final[tuple[str, ...]] = (
     MediaSource.AniList.value,
     MediaSource.IMDb.value,
     MediaSource.TVDB.value,
-    MediaSource.MusicBrainz.value,
-    MediaSource.TheAudioDB.value,
-    MediaSource.DoubanMusic.value,
 )
 
 # 仅保留宿主模块实现的来源；插件来源由启用插件声明，不预占标识。
@@ -37,13 +34,6 @@ STANDARD_CLASSIFICATION_FIELD_IDS: Final[tuple[str, ...]] = (
     "media.content_rating",
     "media.companies",
     "media.networks",
-    "music.entity_type",
-    "music.album_type",
-    "music.secondary_types",
-    "music.genres",
-    "music.tags",
-    "music.artist_country",
-    "music.release_status",
 )
 
 _NATIVE: Final[ClassificationSourceSupport] = "native"
@@ -110,45 +100,6 @@ _SOURCE_FIELD_SUPPORT: Final[dict[str, dict[str, ClassificationSourceSupport]]] 
         "identity.media_source": _NATIVE,
         "media.type": _DERIVED,
         "media.year": _PARTIAL,
-    },
-    MediaSource.MusicBrainz.value: {
-        "identity.media_source": _NATIVE,
-        "media.type": _DERIVED,
-        "media.year": _PARTIAL,
-        "media.countries": _PARTIAL,
-        "media.genre_keys": _PARTIAL,
-        "media.genre_names": _NATIVE,
-        "music.entity_type": _DERIVED,
-        "music.album_type": _PARTIAL,
-        "music.secondary_types": _PARTIAL,
-        "music.genres": _NATIVE,
-        "music.tags": _PARTIAL,
-        "music.artist_country": _PARTIAL,
-        "music.release_status": _PARTIAL,
-    },
-    MediaSource.TheAudioDB.value: {
-        "identity.media_source": _NATIVE,
-        "media.type": _DERIVED,
-        "media.year": _PARTIAL,
-        "media.countries": _PARTIAL,
-        "media.genre_keys": _DERIVED,
-        "media.genre_names": _DERIVED,
-        "music.entity_type": _DERIVED,
-        "music.album_type": _PARTIAL,
-        "music.genres": _DERIVED,
-        "music.tags": _PARTIAL,
-        "music.artist_country": _PARTIAL,
-    },
-    MediaSource.DoubanMusic.value: {
-        "identity.media_source": _NATIVE,
-        "media.type": _DERIVED,
-        "media.year": _PARTIAL,
-        "media.genre_keys": _DERIVED,
-        "media.genre_names": _PARTIAL,
-        "music.entity_type": _DERIVED,
-        "music.album_type": _PARTIAL,
-        "music.genres": _PARTIAL,
-        "music.tags": _PARTIAL,
     },
 }
 

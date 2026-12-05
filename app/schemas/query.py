@@ -159,8 +159,6 @@ class SubscriptionSnapshot(_QuerySnapshot):
     year: Optional[str] = Field(default=None, description="媒体发行年份")
     type: Optional[str] = Field(default=None, description="类型标识")
     keyword: Optional[str] = Field(default=None, description="搜索关键字")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
-    total_tracks: Optional[int] = Field(default=None, description="专辑预期总曲目数")
     season: Optional[int] = Field(default=None, description="季号")
     poster: Optional[str] = Field(default=None, description="海报")
     backdrop: Optional[str] = Field(default=None, description="背景图")
@@ -172,11 +170,6 @@ class SubscriptionSnapshot(_QuerySnapshot):
     quality: Optional[str] = Field(default=None, description="质量")
     resolution: Optional[str] = Field(default=None, description="分辨率")
     effect: Optional[str] = Field(default=None, description="特效")
-    audio_quality: Optional[str] = Field(default=None, description="音质等级")
-    audio_format: Optional[str] = Field(default=None, description="音频编码格式")
-    min_bitrate: Optional[int] = Field(default=None, description="最低码率（bps）")
-    min_bit_depth: Optional[int] = Field(default=None, description="最低位深（bit）")
-    min_sample_rate: Optional[int] = Field(default=None, description="最低采样率（Hz）")
     total_episode: Optional[int] = Field(default=None, description="订阅的目标总集数，由宿主维护")
     start_episode: Optional[int] = Field(default=None, description="开始集数")
     lack_episode: Optional[int] = Field(default=None, description="缺失集数")
@@ -190,10 +183,6 @@ class SubscriptionSnapshot(_QuerySnapshot):
     best_version: Optional[int] = Field(default=None, description="是否洗版")
     best_version_full: Optional[int] = Field(default=None, description="是否只洗全集整包")
     current_priority: Optional[int] = Field(default=None, description="当前优先级")
-    current_audio_format: Optional[str] = Field(default=None, description="当前音乐版本格式")
-    current_bitrate: Optional[int] = Field(default=None, description="当前音乐版本码率（bps）")
-    current_bit_depth: Optional[int] = Field(default=None, description="当前音乐版本位深（bit）")
-    current_sample_rate: Optional[int] = Field(default=None, description="当前音乐版本采样率（Hz）")
     episode_priority: Optional[dict[str, int]] = Field(default=None, description="洗版时已下载剧集的优先级状态")
     save_path: Optional[str] = Field(default=None, description="保存路径")
     search_imdbid: Optional[int] = Field(default=None, description="是否使用 imdbid 搜索")
@@ -215,8 +204,6 @@ class SubscriptionHistorySnapshot(_QuerySnapshot):
     year: Optional[str] = Field(default=None, description="媒体发行年份")
     type: Optional[str] = Field(default=None, description="类型标识")
     keyword: Optional[str] = Field(default=None, description="搜索关键字")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
-    total_tracks: Optional[int] = Field(default=None, description="专辑预期总曲目数")
     season: Optional[int] = Field(default=None, description="季号")
     poster: Optional[str] = Field(default=None, description="海报")
     backdrop: Optional[str] = Field(default=None, description="背景图")
@@ -228,11 +215,6 @@ class SubscriptionHistorySnapshot(_QuerySnapshot):
     quality: Optional[str] = Field(default=None, description="质量")
     resolution: Optional[str] = Field(default=None, description="分辨率")
     effect: Optional[str] = Field(default=None, description="特效")
-    audio_quality: Optional[str] = Field(default=None, description="音质等级")
-    audio_format: Optional[str] = Field(default=None, description="音频编码格式")
-    min_bitrate: Optional[int] = Field(default=None, description="最低码率（bps）")
-    min_bit_depth: Optional[int] = Field(default=None, description="最低位深（bit）")
-    min_sample_rate: Optional[int] = Field(default=None, description="最低采样率（Hz）")
     total_episode: Optional[int] = Field(default=None, description="总集数")
     start_episode: Optional[int] = Field(default=None, description="开始集数")
     date: Optional[str] = Field(default=None, description="时间")
@@ -241,10 +223,6 @@ class SubscriptionHistorySnapshot(_QuerySnapshot):
     best_version: Optional[int] = Field(default=None, description="是否洗版")
     best_version_full: Optional[int] = Field(default=None, description="是否只洗全集整包")
     current_priority: Optional[int] = Field(default=None, description="当前优先级")
-    current_audio_format: Optional[str] = Field(default=None, description="当前音乐版本格式")
-    current_bitrate: Optional[int] = Field(default=None, description="当前音乐版本码率（bps）")
-    current_bit_depth: Optional[int] = Field(default=None, description="当前音乐版本位深（bit）")
-    current_sample_rate: Optional[int] = Field(default=None, description="当前音乐版本采样率（Hz）")
     episode_priority: Optional[dict[str, int]] = Field(default=None, description="洗版时已下载剧集的优先级状态")
     save_path: Optional[str] = Field(default=None, description="保存路径")
     search_imdbid: Optional[int] = Field(default=None, description="是否使用 imdbid 搜索")
@@ -268,7 +246,6 @@ class DownloadHistorySnapshot(_QuerySnapshot):
     type: Optional[str] = Field(default=None, description="类型标识")
     title: Optional[str] = Field(default=None, description="标题")
     year: Optional[str] = Field(default=None, description="媒体发行年份")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
     seasons: Optional[str] = Field(default=None, description="季季集清单")
     episodes: Optional[str] = Field(default=None, description="剧集信息")
     image: Optional[str] = Field(default=None, description="图片")
@@ -313,13 +290,6 @@ class TransferHistorySnapshot(_QuerySnapshot):
     classification_source: Optional[str] = Field(default=None, description="最终采用的分类来源")
     title: Optional[str] = Field(default=None, description="标题")
     year: Optional[str] = Field(default=None, description="媒体发行年份")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
-    total_tracks: Optional[int] = Field(default=None, description="专辑预期总曲目数")
-    audio_format: Optional[str] = Field(default=None, description="音频编码格式")
-    audio_lossless: Optional[bool] = Field(default=None, description="是否无损音频")
-    bit_depth: Optional[int] = Field(default=None, description="实际位深（bit）")
-    sample_rate: Optional[int] = Field(default=None, description="实际采样率（Hz）")
-    bitrate: Optional[int] = Field(default=None, description="实际码率（bps）")
     seasons: Optional[str] = Field(default=None, description="季季集清单")
     episodes: Optional[str] = Field(default=None, description="剧集信息")
     image: Optional[str] = Field(default=None, description="图片")
@@ -344,8 +314,7 @@ class SubscriptionFilter(MediaIdentityQuery):
     """
     当前订阅的组合筛选合同。
 
-    所有非空字段按 AND 组合，tuple 字段内部按 IN 匹配，其余字段均精确匹配；
-    ``music_type=recording`` 同时匹配未标注音乐类型的旧单曲记录。
+    所有非空字段按 AND 组合，tuple 字段内部按 IN 匹配，其余字段均精确匹配。
     """
 
     ids: tuple[int, ...] = Field(default=(), description="按记录标识筛选，为空时不限制")
@@ -355,15 +324,13 @@ class SubscriptionFilter(MediaIdentityQuery):
     media_types: tuple[MediaType, ...] = Field(default=(), description="按媒体类型筛选，为空时不限制")
     season: Optional[int] = Field(default=None, description="季号")
     episode_group: Optional[str] = Field(default=None, description="剧集组")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
 
 
 class SubscriptionHistoryFilter(MediaIdentityQuery):
     """
     订阅完成历史的组合筛选合同。
 
-    所有非空字段按 AND 组合，tuple 字段内部按 IN 匹配，其余字段均精确匹配；
-    ``music_type=recording`` 同时匹配未标注音乐类型的旧单曲记录。
+    所有非空字段按 AND 组合，tuple 字段内部按 IN 匹配，其余字段均精确匹配。
     """
 
     ids: tuple[int, ...] = Field(default=(), description="按记录标识筛选，为空时不限制")
@@ -372,7 +339,6 @@ class SubscriptionHistoryFilter(MediaIdentityQuery):
     media_types: tuple[MediaType, ...] = Field(default=(), description="按媒体类型筛选，为空时不限制")
     season: Optional[int] = Field(default=None, description="季号")
     episode_group: Optional[str] = Field(default=None, description="剧集组")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
 
 
 class DownloadHistoryFilter(MediaIdentityQuery):
@@ -381,7 +347,7 @@ class DownloadHistoryFilter(MediaIdentityQuery):
 
     所有非空字段按 AND 组合，tuple 字段内部按 IN 匹配；除 ``text`` 外的字符串
     字段均精确匹配。``text`` 对标题和路径执行转义后的字面包含查询，不把 ``%``
-    或 ``_`` 解释为通配符。``music_type=recording`` 同时匹配旧 NULL 记录。
+    或 ``_`` 解释为通配符。
     """
 
     ids: tuple[int, ...] = Field(default=(), description="按记录标识筛选，为空时不限制")
@@ -395,7 +361,6 @@ class DownloadHistoryFilter(MediaIdentityQuery):
     download_hash: Optional[str] = Field(default=None, description="下载任务 hash")
     username: Optional[str] = Field(default=None, description="用户名")
     usernames: tuple[str, ...] = Field(default=(), description="按用户名筛选，为空时不限制")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
     episode_group: Optional[str] = Field(default=None, description="剧集组")
 
 
@@ -406,7 +371,7 @@ class TransferHistoryFilter(MediaIdentityQuery):
     所有非空字段按 AND 组合，tuple 字段内部按 IN 匹配；除 ``text`` 外的字符串
     字段均精确匹配。``text`` 对标题、源路径和目标路径执行转义后的字面包含查询。
     ``require_media_identity`` 只保留来源可解析且原生 ID 非空、非零的记录；
-    ``status=False`` 包含旧 NULL 状态，``music_type=recording`` 包含旧 NULL 类型。
+    ``status=False`` 包含旧 NULL 状态。
     """
 
     ids: tuple[int, ...] = Field(default=(), description="按记录标识筛选，为空时不限制")
@@ -422,7 +387,6 @@ class TransferHistoryFilter(MediaIdentityQuery):
     dest: Optional[str] = Field(default=None, description="目的目录")
     status: Optional[bool] = Field(default=None, description="按整理成功与否筛选；省略或为空时不筛选，False 同时匹配旧空状态")
     download_hash: Optional[str] = Field(default=None, description="下载任务 hash")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
     episode_group: Optional[str] = Field(default=None, description="剧集组")
 
 

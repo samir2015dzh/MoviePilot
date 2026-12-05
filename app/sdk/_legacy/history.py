@@ -19,7 +19,7 @@ from app.db.adapters.history.transfer import (
 )
 from app.db.oper.transferhistory import TransferHistoryOper as CanonicalTransferHistoryOper
 from app.db.session import SessionFactory, async_session_scope
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.schemas.file import FileItem
 from app.schemas.transfer import TransferInfo
@@ -56,7 +56,7 @@ class TransferHistoryOper(CanonicalTransferHistoryOper):
             fileitem: FileItem,
             mode: str,
             meta: MetaBase,
-            mediainfo: MediaInfo | MusicInfo,
+            mediainfo: MediaInfo,
             transferinfo: TransferInfo,
             downloader: Optional[str] = None,
             download_hash: Optional[str] = None,
@@ -82,7 +82,7 @@ class TransferHistoryOper(CanonicalTransferHistoryOper):
             fileitem: FileItem,
             mode: str,
             meta: MetaBase,
-            mediainfo: Optional[MediaInfo | MusicInfo] = None,
+            mediainfo: Optional[MediaInfo] = None,
             transferinfo: Optional[TransferInfo] = None,
             downloader: Optional[str] = None,
             download_hash: Optional[str] = None,

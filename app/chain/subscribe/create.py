@@ -23,7 +23,6 @@ from app.chain.subscribe.identity import (
     media_recognize_kwargs,
 )
 from app.domain.context import MediaInfo
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.metainfo import MetaInfo
 from app.runtime.log import logger
 from app.runtime.settings import get_runtime_setting
@@ -79,7 +78,7 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
         """
         合并调用方选项与对应媒体类型的订阅默认配置。
 
-        :param mtype: 订阅的媒体类型，音乐会关闭电视剧整包洗版和 IMDb 搜索选项
+        :param mtype: 订阅的媒体类型，用于读取对应类型的默认订阅配置
         :param kwargs: 调用方提供的质量、关键词、站点、目录和洗版等订阅选项
         :return: 合并后的订阅选项字典，空值是否回退按各配置项的既有规则处理
         """
@@ -93,21 +92,6 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
             "effect": self._SubscribeChain__get_default_subscribe_config(mtype, "effect")
             if not kwargs.get("effect")
             else kwargs.get("effect"),
-            "audio_quality": self._SubscribeChain__get_default_subscribe_config(mtype, "audio_quality")
-            if not kwargs.get("audio_quality")
-            else kwargs.get("audio_quality"),
-            "audio_format": self._SubscribeChain__get_default_subscribe_config(mtype, "audio_format")
-            if not kwargs.get("audio_format")
-            else kwargs.get("audio_format"),
-            "min_bitrate": self._SubscribeChain__get_default_subscribe_config(mtype, "min_bitrate")
-            if not kwargs.get("min_bitrate")
-            else kwargs.get("min_bitrate"),
-            "min_bit_depth": self._SubscribeChain__get_default_subscribe_config(mtype, "min_bit_depth")
-            if not kwargs.get("min_bit_depth")
-            else kwargs.get("min_bit_depth"),
-            "min_sample_rate": self._SubscribeChain__get_default_subscribe_config(mtype, "min_sample_rate")
-            if not kwargs.get("min_sample_rate")
-            else kwargs.get("min_sample_rate"),
             "include": self._SubscribeChain__get_default_subscribe_config(mtype, "include")
             if not kwargs.get("include")
             else kwargs.get("include"),
@@ -136,14 +120,6 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
             if not kwargs.get("filter_groups")
             else kwargs.get("filter_groups"),
         }
-        if mtype == MediaType.MUSIC:
-            # 音乐允许按音质洗版，但没有电视剧整包洗版和 IMDB 搜索语义。
-            defaults.update(
-                {
-                    "best_version_full": 0,
-                    "search_imdbid": 0,
-                }
-            )
         return defaults
 
     @staticmethod
@@ -174,7 +150,7 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
         if explicit_identity and (not media_source or not media_id):
             return None, "媒体来源和媒体 ID 必须同时提供"
 
-        metainfo = MetaMusic.parse_query(title) if mtype == MediaType.MUSIC else MetaInfo(title)
+        metainfo = MetaInfo(title)
         if year:
             metainfo.year = year
         if mtype:
@@ -182,8 +158,6 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
         if season is not None:
             metainfo.type = MediaType.TV
             metainfo.begin_season = season
-        if mtype == MediaType.MUSIC and media_id:
-            metainfo.media_id = str(media_id)
 
         return _SubscribeCreateContext(
             title=title,
@@ -201,7 +175,6 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
             explicit_identity=explicit_identity,
             media_source=media_source,
             media_id=media_id,
-            requested_music_type=options.get("music_type"),
             metainfo=metainfo,
         ), None
 
@@ -211,7 +184,7 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
         保留非 TMDB 影视标题清洗与从标题补季号的历史行为。
         """
         mediainfo = context.mediainfo
-        if context.mtype == MediaType.MUSIC or not mediainfo or mediainfo.media_source == MediaSource.TMDB:
+        if not mediainfo or mediainfo.media_source == MediaSource.TMDB:
             return
         meta = MetaInfo(mediainfo.title or "")
         mediainfo.title = meta.name
@@ -341,7 +314,6 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
                 mtype=context.mtype,
                 media_source=context.media_source,
                 media_id=context.media_id,
-                music_type=context.requested_music_type,
                 episode_group=context.episode_group,
                 cache=False,
             )
@@ -352,10 +324,7 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
                 media_source=context.media_source,
                 episode_group=context.episode_group,
                 obtain_images=False,
-                music_type=context.requested_music_type,
             )
-            if context.mtype == MediaType.MUSIC and context.mediainfo and not context.mediainfo.media_source:
-                context.mediainfo = None
         self._SubscribeChain__convert_subscribe_media_to_tmdb(context)
         return self._SubscribeChain__validate_recognized_subscribe_media(context)
 
@@ -372,7 +341,6 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
                 mtype=context.mtype,
                 media_source=context.media_source,
                 media_id=context.media_id,
-                music_type=context.requested_music_type,
                 episode_group=context.episode_group,
                 cache=False,
             )
@@ -383,10 +351,7 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
                 media_source=context.media_source,
                 episode_group=context.episode_group,
                 obtain_images=False,
-                music_type=context.requested_music_type,
             )
-            if context.mtype == MediaType.MUSIC and context.mediainfo and not context.mediainfo.media_source:
-                context.mediainfo = None
         await self._SubscribeChain__async_convert_subscribe_media_to_tmdb(context)
         return self._SubscribeChain__validate_recognized_subscribe_media(context)
 
@@ -395,7 +360,7 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
         context: _SubscribeCreateContext,
     ) -> Optional[str]:
         """
-        校验识别结果以及音乐订阅实体，返回兼容旧入口的错误文案。
+        校验识别结果，返回兼容旧入口的错误文案。
         """
         if not context.mediainfo:
             logger.warning(
@@ -403,15 +368,7 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
                 f"媒体 ID：{context.media_id}"
             )
             return "未识别到媒体信息"
-        if context.mtype != MediaType.MUSIC:
-            return None
-        music_error = self._validate_music_subscribe_target(
-            context.mediainfo,
-            requested_music_type=context.requested_music_type,
-        )
-        if music_error:
-            logger.warning(f"音乐订阅目标校验失败：{context.title} - {music_error}")
-        return cast(Optional[str], music_error)
+        return None
 
     def _SubscribeChain__prepare_subscribe_episodes(self, context: _SubscribeCreateContext) -> Optional[str]:
         """
@@ -551,8 +508,7 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
         mediainfo = context.mediainfo
         if mediainfo is None:
             return
-        if mediainfo.type != MediaType.MUSIC:
-            self.obtain_images(mediainfo=mediainfo)
+        self.obtain_images(mediainfo=mediainfo)
         self._SubscribeChain__apply_subscribe_create_defaults(context)
 
     async def _SubscribeChain__async_finalize_subscribe_create_context(
@@ -565,8 +521,7 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
         mediainfo = context.mediainfo
         if mediainfo is None:
             return
-        if mediainfo.type != MediaType.MUSIC:
-            await self.async_obtain_images(mediainfo=mediainfo)
+        await self.async_obtain_images(mediainfo=mediainfo)
         self._SubscribeChain__apply_subscribe_create_defaults(context)
 
     def _SubscribeChain__apply_subscribe_create_defaults(self, context: _SubscribeCreateContext) -> None:

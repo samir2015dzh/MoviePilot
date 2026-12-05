@@ -6,7 +6,7 @@
 表达。两者共用本模块的原语，形态不同但规则同源。
 
 这些原语此前住在 app/domain/media.py。它们只依赖 MediaSource 与字符串，是身份的
-**表示规则**而非领域策略——真正的策略（按配置选来源、判音乐实体类型）仍留在
+**表示规则**而非领域策略——真正的策略（按配置选来源）仍留在
 app/domain/media.py。放在这里，持久化层就不必为了一条表示规则去依赖领域层。
 """
 from typing import TYPE_CHECKING, Any, Literal, Optional, Self, Tuple, Union
@@ -23,11 +23,6 @@ MEDIA_SOURCE_ALIASES = {
     "anilist": MediaSource.AniList,
     "imdb": MediaSource.IMDb,
     "tvdb": MediaSource.TVDB,
-    "musicbrainz": MediaSource.MusicBrainz,
-    "theaudiodb": MediaSource.TheAudioDB,
-    "audio_db": MediaSource.TheAudioDB,
-    "doubanmusic": MediaSource.DoubanMusic,
-    "douban_music": MediaSource.DoubanMusic,
 }
 
 MEDIA_SOURCE_PREFIXES = {
@@ -37,9 +32,6 @@ MEDIA_SOURCE_PREFIXES = {
     MediaSource.AniList: "anilist",
     MediaSource.IMDb: "imdb",
     MediaSource.TVDB: "tvdb",
-    MediaSource.MusicBrainz: "musicbrainz",
-    MediaSource.TheAudioDB: "theaudiodb",
-    MediaSource.DoubanMusic: "doubanmusic",
 }
 
 
@@ -239,9 +231,8 @@ class MediaStatusQuery(OptionalMediaIdentityMixin, BaseModel):
     media_id: Optional[str] = Field(default=None, description="来源原生媒体标识")
     title: Optional[str] = Field(default=None, description="用于历史身份回退的媒体标题")
     year: Optional[str] = Field(default=None, description="用于精确匹配的发行年份")
-    mtype: Optional[MediaType] = Field(default=None, description="电影、电视剧或音乐")
+    mtype: Optional[MediaType] = Field(default=None, description="电影或电视剧")
     season: Optional[int] = Field(default=None, description="当前展示季，省略时判断任意季")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型，避免混淆专辑与单曲")
 
 
 class MediaStatusResult(BaseModel):

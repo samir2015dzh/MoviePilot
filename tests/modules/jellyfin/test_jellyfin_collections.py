@@ -82,7 +82,7 @@ def test_get_movies_finds_collection_members(client, media_source, media_id):
     assert params["searchTerm"] == "合集内电影"
 
 
-@pytest.mark.parametrize("item_types", ["Movie", "Movie,Series", "MusicAlbum"])
+@pytest.mark.parametrize("item_types", ["Movie", "Movie,Series", "BoxSet"])
 def test_get_items_count_disables_collection_collapsing(client, item_types):
     """
     计数应包含合集成员，并保留调用方指定的媒体类型。
@@ -133,14 +133,13 @@ def test_library_and_dashboard_counts_include_collection_members(client):
 @pytest.mark.parametrize("limit", [None, -1])
 def test_get_items_expands_nested_boxsets_and_folders(client, limit):
     """
-    同步应递归读取 Folder 和 BoxSet，保留普通电影、剧集和音乐专辑。
+    同步应递归读取 Folder 和 BoxSet，保留普通电影和剧集。
     """
     contents = {
         "movies": [
             _movie("standalone"),
             {"Id": "collection", "Type": "BoxSet"},
             {"Id": "series", "Type": "Series", "Name": "剧集"},
-            {"Id": "album", "Type": "MusicAlbum", "Name": "专辑"},
         ],
         "collection": [
             _movie("member"),
@@ -161,7 +160,7 @@ def test_get_items_expands_nested_boxsets_and_folders(client, limit):
         items = list(client.get_items("movies", limit=limit))
 
     assert [item.item_id for item in items] == [
-        "standalone", "member", "nested-member", "series", "album",
+        "standalone", "member", "nested-member", "series",
     ]
     assert all(item.item_type != "BoxSet" for item in items)
     assert items[1].media_id == "123"

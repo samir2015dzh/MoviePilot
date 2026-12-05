@@ -6,13 +6,13 @@
 
 from typing import Any, Optional, Self
 
-from sqlalchemy import JSON, ColumnElement, Float, Index, Integer, String, func, or_, select
+from sqlalchemy import JSON, ColumnElement, Float, Index, Integer, String, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.db.base import Base, get_id_column
 from app.db.models._constraints import media_identity_constraint
-from app.schemas.types import MUSIC_ENTITY_RECORDING, MediaSource
+from app.schemas.types import MediaSource
 
 
 class SubscribeHistory(Base):
@@ -34,10 +34,6 @@ class SubscribeHistory(Base):
     keyword: Mapped[Optional[str]] = mapped_column(String)
     media_source: Mapped[Optional[str]] = mapped_column(String, index=True)
     media_id: Mapped[Optional[str]] = mapped_column(String, index=True)
-    # 音乐实体类型：recording 单曲、album 专辑
-    music_type: Mapped[Optional[str]] = mapped_column(String)
-    # 专辑预期总曲目数
-    total_tracks: Mapped[Optional[int]] = mapped_column(Integer)
     # 季号
     season: Mapped[Optional[int]] = mapped_column(Integer)
     # 海报
@@ -60,16 +56,6 @@ class SubscribeHistory(Base):
     resolution: Mapped[Optional[str]] = mapped_column(String)
     # 特效
     effect: Mapped[Optional[str]] = mapped_column(String)
-    # 音乐音质等级：hires/lossless/lossy，可用正则组合
-    audio_quality: Mapped[Optional[str]] = mapped_column(String)
-    # 音频格式，可用正则组合
-    audio_format: Mapped[Optional[str]] = mapped_column(String)
-    # 最低码率（bps）
-    min_bitrate: Mapped[Optional[int]] = mapped_column(Integer)
-    # 最低位深（bit）
-    min_bit_depth: Mapped[Optional[int]] = mapped_column(Integer)
-    # 最低采样率（Hz）
-    min_sample_rate: Mapped[Optional[int]] = mapped_column(Integer)
     # 总集数
     total_episode: Mapped[Optional[int]] = mapped_column(Integer)
     # 开始集数
@@ -86,14 +72,6 @@ class SubscribeHistory(Base):
     best_version_full: Mapped[Optional[int]] = mapped_column(Integer, default=0)
     # 完成时的整体优先级
     current_priority: Mapped[Optional[int]] = mapped_column(Integer)
-    # 完成时的音乐格式
-    current_audio_format: Mapped[Optional[str]] = mapped_column(String)
-    # 完成时的音乐码率（bps）
-    current_bitrate: Mapped[Optional[int]] = mapped_column(Integer)
-    # 完成时的音乐位深（bit）
-    current_bit_depth: Mapped[Optional[int]] = mapped_column(Integer)
-    # 完成时的音乐采样率（Hz）
-    current_sample_rate: Mapped[Optional[int]] = mapped_column(Integer)
     # 洗版时已下载剧集的优先级状态，格式：{"1": 90, "2": 100}
     episode_priority: Mapped[Optional[Any]] = mapped_column(JSON)
     # 保存路径
@@ -210,36 +188,27 @@ class SubscribeHistory(Base):
             cls,
             media_source: MediaSource | str | None = None,
             media_id: Optional[str] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[ColumnElement[bool]]:
         """
         按统一媒体身份优先级构造订阅历史查询条件。
         """
         if not media_source or media_id is None or not str(media_id).strip():
             return None
-        condition = (
+        return (
             (cls.media_source == str(media_source))
             & (cls.media_id == str(media_id).strip())
         )
-        if music_type == MUSIC_ENTITY_RECORDING:
-            return condition & or_(cls.music_type == music_type, cls.music_type.is_(None))
-        if music_type:
-            return condition & (cls.music_type == music_type)
-        return condition
 
     @classmethod
     def exists(
             cls, db: Session, media_source: MediaSource | str, media_id: str,
             season: Optional[int] = None,
             episode_group: Optional[str] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[Self]:
         """
         按媒体身份、季号及可选剧集组查询订阅历史。
         """
-        condition = cls._identity_condition(
-            media_source, media_id, music_type
-        )
+        condition = cls._identity_condition(media_source, media_id)
         if condition is None:
             return None
         statement = select(cls).where(condition)
@@ -254,14 +223,11 @@ class SubscribeHistory(Base):
             cls, db: AsyncSession, media_source: MediaSource | str, media_id: str,
             season: Optional[int] = None,
             episode_group: Optional[str] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[Self]:
         """
         异步按媒体身份、季号及可选剧集组查询订阅历史。
         """
-        condition = cls._identity_condition(
-            media_source, media_id, music_type
-        )
+        condition = cls._identity_condition(media_source, media_id)
         if condition is None:
             return None
         query = select(cls).filter(condition)

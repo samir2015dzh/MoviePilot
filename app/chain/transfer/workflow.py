@@ -5,9 +5,8 @@
 import re
 import uuid
 from pathlib import Path, PurePosixPath
-from typing import Any, Callable, Dict, Generator, List, Literal, Optional, Tuple, Union, cast
+from typing import Any, Callable, Dict, List, Literal, Optional, Tuple, Union, cast
 
-from app.application.audio import capture_audio_metadata
 from app.application.classification.reference import (
     category_path_below_media_type,
 )
@@ -30,9 +29,8 @@ from app.application.transfer.workflow import (
 from app.chain.media import MediaChain
 from app.chain.storage import StorageChain
 from app.chain.transfer.contract import _TransferOwnerBase
-from app.domain.context import MediaInfo, MusicAlbumInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.music import music_package_error
 from app.runtime.log import logger
 from app.runtime.progress import ProgressHelper
 from app.runtime.stop import runtime_stop_state
@@ -49,7 +47,6 @@ from app.schemas.types import (
 )
 
 from .request import (
-    _should_discard_batch_music_identity,
     _TransferCandidatePlanner,
     _TransferSubmissionCollector,
     build_transfer_preview_item,
@@ -108,13 +105,12 @@ def _bind_transfer_workflow_task_storage(task: TransferTask, snapshot: Optional[
 
 
 def _normalize_transfer_identity(
-    mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+    mediainfo: Optional[MediaInfo],
     mtype: Optional[MediaType],
     media_source: Optional[MediaSource],
     media_id: Optional[str],
-    meta: Optional[MetaBase],
 ) -> tuple[
-    Optional[Union[MediaInfo, MusicInfo]],
+    Optional[MediaInfo],
     Optional[MediaSource],
     Optional[str],
     Optional[str],
@@ -141,7 +137,6 @@ def _normalize_transfer_identity(
             mtype=mtype,
             media_source=normalized_source,
             media_id=normalized_media_id,
-            music_type=getattr(meta, "music_type", None),
         )
         if not mediainfo:
             return (
@@ -475,7 +470,6 @@ class TransferWorkflowOwner(_TransferOwnerBase):
     def _collect_transfer_candidates(
         self,
         fileitem: FileItem,
-        batch_mtype: Optional[MediaType],
         min_filesize: int,
         epformat: Optional[EpisodeFormat],
         season: Optional[int],
@@ -526,23 +520,13 @@ class TransferWorkflowOwner(_TransferOwnerBase):
                 if not format_handler.match(item.name or ""):
                     return False
                 matched_template = True
-            if batch_mtype == MediaType.MUSIC:
-                if self._is_music_lyrics_file(item) or self._is_music_cover_file(item):
-                    return not self._is_blocked_by_exclude_words(item.path, exclude_words)
-                if not self._is_media_file(item, batch_mtype) and not (
-                    item.type == "file" and music_package_error(item.path or "")
-                ):
-                    return False
-                if not self._is_allow_filesize(item, min_filesize):
-                    return False
-            elif (
+            if (
                     not is_bluray_dir
                     and not self._is_subtitle_file(item)
                     and not self._is_audio_file(item)
                     and not self._is_media_cover_file(item)
-                    and not (batch_mtype is None and self._is_music_cover_file(item))
             ):
-                if not self._is_media_file(item, batch_mtype):
+                if not self._is_media_file(item):
                     return False
                 if not self._is_allow_filesize(item, min_filesize):
                     return False
@@ -569,7 +553,7 @@ class TransferWorkflowOwner(_TransferOwnerBase):
         self,
         fileitem: FileItem,
         meta: Optional[MetaBase] = None,
-        mediainfo: Optional[Union[MediaInfo, MusicInfo, MusicAlbumInfo]] = None,
+        mediainfo: Optional[MediaInfo] = None,
         mtype: Optional[MediaType] = None,
         media_source: Optional[MediaSource] = None,
         media_id: Optional[str] = None,
@@ -593,8 +577,6 @@ class TransferWorkflowOwner(_TransferOwnerBase):
         cleanup_dest_fileitem: Optional[FileItem] = None,
         continue_callback: Optional[Callable[[], bool]] = None,
         reorganize: Optional[bool] = False,
-        music_release_regions: Optional[list[str]] = None,
-        music_release_scripts: Optional[list[str]] = None,
     ) -> Tuple[bool, Union[str, dict[str, Any]]]:
         """
         兼容公开整理入口，委托给内部批次执行阶段。
@@ -629,8 +611,6 @@ class TransferWorkflowOwner(_TransferOwnerBase):
             cleanup_dest_fileitem=cleanup_dest_fileitem,
             continue_callback=continue_callback,
             reorganize=reorganize,
-            music_release_regions=music_release_regions,
-            music_release_scripts=music_release_scripts,
         )
 
     def _execute_transfer(self, *args: Any, **kwargs: Any) -> Tuple[bool, Union[str, dict[str, Any]]]:
@@ -639,12 +619,11 @@ class TransferWorkflowOwner(_TransferOwnerBase):
         """
         return self._run_transfer_workflow(*args, **kwargs)
 
-    @capture_audio_metadata()
     def _run_transfer_workflow(
         self,
         fileitem: FileItem,
         meta: Optional[MetaBase] = None,
-        mediainfo: Optional[Union[MediaInfo, MusicInfo, MusicAlbumInfo]] = None,
+        mediainfo: Optional[MediaInfo] = None,
         mtype: Optional[MediaType] = None,
         media_source: Optional[MediaSource] = None,
         media_id: Optional[str] = None,
@@ -669,13 +648,9 @@ class TransferWorkflowOwner(_TransferOwnerBase):
         continue_callback: Optional[Callable[[], bool]] = None,
         reorganize: Optional[bool] = False,
         recovery_admission: Optional[TransferAdmission] = None,
-        music_release_regions: Optional[list[str]] = None,
-        music_release_scripts: Optional[list[str]] = None,
         selected_fileitems: Optional[list[FileItem]] = None,
         report_results: bool = False,
         skip_success: bool = False,
-        music_track_match: Literal["strict", "ignore_duration", "sequential"] = "strict",
-        music_target_path: Optional[Path] = None,
         incomplete_files: Optional[list[str]] = None,
     ) -> Tuple[bool, Union[str, dict[str, Any]]]:
         """
@@ -704,17 +679,13 @@ class TransferWorkflowOwner(_TransferOwnerBase):
         :param manual: 是否手动整理
         :param preview: 是否仅预览
         :param reorganize: 是否清理已有成功记录后重新整理
-        :param sync_extra_files: 是否同步整理同媒体附加文件；自动音乐封面另受本地封面开关控制
+        :param sync_extra_files: 是否同步整理同媒体附加文件
         :param cleanup_dest_fileitem: 确认存在待整理任务后需要清理的旧目标文件
         :param continue_callback: 继续处理回调
         :param recovery_admission: 内部恢复调用绑定的既有 持久化 记录
-        :param music_release_regions: 本次音乐整理的发行地区优先级
-        :param music_release_scripts: 本次音乐整理的文字字形优先级
         :param selected_fileitems: 前端显式选中的文件，按同一批次规划
         :param report_results: 返回实际阶段回执，后台接收不表示入库完成
         :param skip_success: 在预览、历史清理及任务准入前跳过成功记录
-        :param music_track_match: 手选专辑的曲目对齐方式，默认严格校验
-        :param music_target_path: 本次音乐最终目录，冻结后用于预览及恢复执行
         :param incomplete_files: 下载器报告尚未下载完成的文件，相对 ``fileitem``（任务内容路径），整理时跳过；由下载器
             整理轮询对只选中部分文件的任务经 ``_execute_transfer`` 提供，公开的 ``do_transfer`` 不接收此参数
         返回：成功标识，错误信息
@@ -725,18 +696,11 @@ class TransferWorkflowOwner(_TransferOwnerBase):
             cleanup_dest_fileitem=cleanup_dest_fileitem, selected_fileitems=selected_fileitems,
             recovery=recovery_admission is not None,
         )
-        selected_music_album: Optional[MusicAlbumInfo]
-        if isinstance(mediainfo, MusicAlbumInfo):
-            selected_music_album = mediainfo
-            mediainfo = mediainfo.to_music_info()
-        else:
-            selected_music_album = None
         mediainfo, media_source, media_id, identity_error = _normalize_transfer_identity(
             mediainfo=mediainfo,
             mtype=mtype,
             media_source=media_source,
             media_id=media_id,
-            meta=meta,
         )
         if identity_error:
             return False, identity_error
@@ -770,22 +734,17 @@ class TransferWorkflowOwner(_TransferOwnerBase):
             meta=meta,
             season=season,
             formater=formaterHandler,
-            batch_mtype=batch_mtype,
-            mediainfo=mediainfo,
             continue_callback=continue_callback,
             has_episode_format_template=has_episode_format_template,
             transfer_exclude_words=transfer_exclude_words,
             download_hash=download_hash,
             sync_extra_files=bool(sync_extra_files),
             fileitem=fileitem,
-            sync_music_covers=not manual and selected_fileitems is None,
-            reported_incomplete=_incomplete_matcher(incomplete_files, fileitem),
         )
 
         try:
             file_items, matched_episode_format_template = self._collect_transfer_candidates(
                 fileitem=fileitem,
-                batch_mtype=batch_mtype,
                 min_filesize=min_filesize or 0,
                 epformat=epformat,
                 season=season,
@@ -815,20 +774,6 @@ class TransferWorkflowOwner(_TransferOwnerBase):
         if not file_items:
             return submission.result(True, [], preview=bool(preview), preview_items=[])
         file_items, inherited_meta_map = candidate_planner._plan_file_items(file_items)
-        if download_hash and (deferred_items := candidate_planner.deferred_items):
-            # 选中且已下完的文件本轮延期（依赖的 CUE 未下完）：这轮扫描的那批文件没有全部整理，扫描记录不能再用来确认
-            # "已整理"，否则同一任务其余文件整理完成（或补打标签）时会打上标签，延期的文件此后不再进入下载器整理。
-            # 只有下载器整理轮询会带未完成文件清单，任务一定在轮询范围内，删除记录后按"无法核实"处理、不打标签，
-            # 留给下一轮重新扫描（见 ``_TransferChain__selection_changed_since_scan``）。
-            self._transfer_scan_size_records().pop((downloader, download_hash), None)
-            logger.info(f"种子 {download_hash} 有 {len(deferred_items)} 个文件等待依赖的文件下载完成，本轮不设置已整理标签")
-
-        selected_music_track_map, selected_music_error = self._selected_music_track_map(
-            file_items, selected_music_album,
-            **({"track_match": music_track_match} if music_track_match != "strict" else {}),
-        )
-        if selected_music_error:
-            return False, selected_music_error
 
         planned_file_count = len(file_items)
 
@@ -872,11 +817,7 @@ class TransferWorkflowOwner(_TransferOwnerBase):
                 continue_callback=continue_callback,
                 cleanup_dest_fileitem=cleanup_dest_fileitem,
                 recovery_admission=recovery_admission,
-                music_release_regions=music_release_regions,
-                music_release_scripts=music_release_scripts,
-                selected_music_track_map=selected_music_track_map,
                 submission=submission,
-                music_target_path=music_target_path,
                 storage_snapshot=storage_snapshot,
             )
         except OperationInterrupted:
@@ -955,7 +896,7 @@ class TransferWorkflowOwner(_TransferOwnerBase):
         file_items: List[Tuple[FileItem, bool]],
         inherited_meta_map: Dict[Tuple[str, str], MetaBase],
         candidate_planner: _TransferCandidatePlanner,
-        mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+        mediainfo: Optional[MediaInfo],
         media_source: Optional[MediaSource],
         media_id: Optional[str],
         batch_mtype: Optional[MediaType],
@@ -978,11 +919,7 @@ class TransferWorkflowOwner(_TransferOwnerBase):
         continue_callback: Optional[Callable[[], bool]],
         cleanup_dest_fileitem: Optional[FileItem],
         recovery_admission: Optional[TransferAdmission],
-        music_release_regions: Optional[list[str]],
-        music_release_scripts: Optional[list[str]],
-        selected_music_track_map: dict[str, MusicInfo],
         submission: _TransferSubmissionCollector,
-        music_target_path: Optional[Path] = None,
         storage_snapshot: Optional[StorageSnapshot] = None,
     ) -> Tuple[List[TransferTask], bool, List[str], int, set[Tuple[str, str]]]:
         """
@@ -994,11 +931,6 @@ class TransferWorkflowOwner(_TransferOwnerBase):
         skipped_history_count = 0
         skipped_torrents = set()
         cleanup_intent_assigned = False
-        multi_track_music_batch = (
-            batch_mtype == MediaType.MUSIC
-            and sum(self._is_audio_file(item) for item, _ in file_items) > 1
-        )
-        music_batch_context = self._prepare_music_batch_context(file_items, batch_mtype)
         # 监控逐文件调用没有完整批次边界，完成后仍需静默窗口等待同组后续文件。
         with job_lock:
             self._scrape_batches[transfer_batch_id] = {
@@ -1006,22 +938,12 @@ class TransferWorkflowOwner(_TransferOwnerBase):
                 "notification_debounce": notification_debounce,
             }
         try:
-            for file_item, bluray_dir in self._music_transfer_items(
-                    file_items, music_batch_context, batch_mtype
-            ):
+            for file_item, bluray_dir in file_items:
                 if runtime_stop_state.is_system_stopped:
                     raise OperationInterrupted()
                 if continue_callback and not continue_callback():
                     raise OperationInterrupted()
                 file_path = Path(cast(str, file_item.path))
-                package_error = music_package_error(file_path.name) if batch_mtype == MediaType.MUSIC else None
-                if package_error:
-                    message = f"{file_path.name}：{package_error}"
-                    submission.record_music_package_preview(file_item, message, preview=preview)
-                    submission.record(file_item, "failed", message)
-                    all_success = False
-                    err_msgs.append(message)
-                    continue
 
                 # 自动整理按 app/application/history/ 的统一判定去重（失败记录放行重试、
                 # 成功但源文件已变化放行交 overwrite_mode 决断）；手动整理可清理失败记录，
@@ -1109,18 +1031,9 @@ class TransferWorkflowOwner(_TransferOwnerBase):
                     bluray_dir=bluray_dir,
                     download_hash=download_hash,
                 )
-                discard_music_identity = _should_discard_batch_music_identity(
-                    batch_mtype=batch_mtype,
-                    multi_track_music_batch=multi_track_music_batch, manual=manual,
-                    media_source=media_source,
-                    media_id=media_id,
-                    mediainfo=mediainfo,
-                    history_music_type=self._download_history_music_type(download_history),
-                )
-                file_meta, history_music_info = candidate_planner._build_file_context(
+                file_meta = candidate_planner._build_file_context(
                     file_item, download_history,
                     inherited_meta_map.get(self._get_file_key(file_item)),
-                    discard_music_identity,
                 )
 
                 if not file_meta:
@@ -1138,18 +1051,7 @@ class TransferWorkflowOwner(_TransferOwnerBase):
                     _download_hash = download_hash
 
                 # 自动整理预载的媒体信息来自整条下载历史；电影合集内文件年份冲突时逐文件识别。
-                file_meta, task_mediainfo = self._resolve_music_batch_file_context(
-                    batch_context=music_batch_context,
-                    file_item=file_item,
-                    file_path=file_path,
-                    file_meta=file_meta,
-                    selected_tracks=selected_music_track_map,
-                    fallback=None if discard_music_identity else mediainfo or history_music_info,
-                    discard_shared_identity=discard_music_identity,
-                    multi_track_batch=multi_track_music_batch,
-                    release_regions=music_release_regions,
-                    release_scripts=music_release_scripts,
-                )
+                task_mediainfo = mediainfo
                 if not manual and task_mediainfo and self._is_movie_year_conflict(file_meta, task_mediainfo):
                     task_mediainfo = None
 
@@ -1178,9 +1080,7 @@ class TransferWorkflowOwner(_TransferOwnerBase):
                 cleanup_intent = cleanup_dest_fileitem if not preview and not cleanup_intent_assigned else None
                 _bind_transfer_workflow_task_storage(transfer_task, storage_snapshot)
                 transfer_task.bind_planning_input(
-                    self._build_music_planning_input(transfer_task, music_batch_context, cleanup_intent,
-                                                    music_release_regions, music_release_scripts,
-                                                    music_target_path=music_target_path)
+                    self._TransferChain__build_planning_input(transfer_task, cleanup_dest_fileitem=cleanup_intent)
                 )
                 if (
                     recovery_admission
@@ -1236,32 +1136,6 @@ class TransferWorkflowOwner(_TransferOwnerBase):
             skipped_history_count,
             skipped_torrents,
         )
-
-    def _music_transfer_items(
-            self,
-            items: List[Tuple[FileItem, bool]],
-            context: Any,
-            batch_mtype: Optional[MediaType],
-    ) -> Generator[Tuple[FileItem, bool], None, None]:
-        """
-        音乐批次随主音轨逐项解析再放行封面，影视批次直接保留标准媒体封面。
-
-        :param batch_mtype: 当前批次媒体类型，用于隔离音乐封面归属校验。
-        """
-        has_video_batch = any(
-            item.type == "file" and self._is_media_file(item, None)
-            for item, _ in items
-        )
-        is_music_batch = batch_mtype == MediaType.MUSIC or (
-            batch_mtype is None and not has_video_batch
-        )
-        for item, bluray in items:
-            if is_music_batch and self._is_music_cover_file(item):
-                related = context.related_main_keys.get(self._get_file_key(item))
-                if related not in context.resolved_contexts:
-                    logger.info(f"{item.name} 没有唯一且已识别的同目录音乐归属，跳过封面整理")
-                    continue
-            yield item, bluray
 
     def _cancel_unexecuted_tasks(self, tasks: list[TransferTask]) -> None:
         """

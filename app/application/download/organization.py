@@ -11,24 +11,14 @@ from app.application.directory import DirectoryHelper, validate_download_save_pa
 from app.application.download.validation import validate_torrent_hash
 from app.domain.classification.validation import validate_classification_category_path
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.metainfo import MetaInfo
 from app.schemas.types import (
-    MUSIC_ARTIST_COLLECTION_CATEGORY,
-    MediaSource,
     MediaType,
     SystemConfigKey,
 )
 
 _INVALID_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _WINDOWS_DRIVE_PATH = re.compile(r"^[A-Za-z]:[\\/]")
-_MUSIC_PRIMARY_TYPES = {
-    "album": "Album",
-    "ep": "EP",
-    "single": "Single",
-    "broadcast": "Broadcast",
-    "other": "Other",
-}
 
 
 def _safe_relative_name(value: Any, *, label: str) -> str:
@@ -69,32 +59,6 @@ def _local_path(value: Any, *, label: str, validate: bool = False) -> PurePath:
     return path
 
 
-def _normalize_music_category(media: Any) -> tuple[str, list[str]]:
-    """
-    优先使用已生效分类路径，缺失时兼容退回音乐主类型。
-    """
-    if str(getattr(media, "music_type", None) or "").casefold() == "artist":
-        return MUSIC_ARTIST_COLLECTION_CATEGORY, []
-    classified_path = DirectoryHelper().resolve_media_category(media).path
-    if classified_path:
-        path = validate_classification_category_path(classified_path)
-        category = "/".join(path)
-    else:
-        category = ""
-    primary = str(getattr(media, "album_type", None) or "").strip()
-    if not primary:
-        primary = str(getattr(media, "category", None) or "").split("/")[0].strip()
-    if not primary and str(getattr(media, "music_type", None) or "").casefold() == "recording":
-        primary = "Single"
-    primary = _MUSIC_PRIMARY_TYPES.get(primary.casefold(), primary)
-    secondary = [
-        str(item).strip()
-        for item in (getattr(media, "secondary_types", None) or [])
-        if str(item).strip() and str(item).strip() != primary
-    ]
-    return category or _safe_relative_name(primary, label="音乐主类型"), secondary
-
-
 def _resolve_media(request: Any, history: Any, torrent: Any, media_chain: Any) -> tuple[MetaBase, Any]:
     """
     复用 MoviePilot 的媒体识别链，支持自动识别和显式原生媒体 ID。
@@ -107,12 +71,7 @@ def _resolve_media(request: Any, history: Any, torrent: Any, media_chain: Any) -
     title = str(torrent.title or history.torrent_name or history.title or "").strip()
     if not title:
         raise ValueError("任务缺少可用于识别的名称")
-    is_music = media_type == MediaType.MUSIC
-    metainfo = (
-        MetaMusic.parse_query(title)
-        if is_music
-        else MetaInfo(title=title, subtitle=history.torrent_description)
-    )
+    metainfo = MetaInfo(title=title, subtitle=history.torrent_description)
     history_source = getattr(history, "media_source", None)
     source = request.media_source or history_source
     media_id = request.media_id
@@ -122,14 +81,6 @@ def _resolve_media(request: Any, history: Any, torrent: Any, media_chain: Any) -
         and _source_value(source) == _source_value(history_source)
     ):
         media_id = getattr(history, "media_id", None)
-    music_type = (
-        request.music_type.value
-        if getattr(request.music_type, "value", None)
-        else request.music_type or getattr(history, "music_type", None) or ("album" if is_music else None)
-    )
-    # 媒体链在未显式给出音乐源时会按单曲路由；资源根目录默认按专辑识别。
-    if is_music and not source:
-        source = MediaSource.MusicBrainz
     if source and media_id:
         media = media_chain.recognize_media(
             meta=metainfo,
@@ -137,7 +88,6 @@ def _resolve_media(request: Any, history: Any, torrent: Any, media_chain: Any) -
             media_source=source,
             media_id=media_id,
             episode_group=request.episode_group or getattr(history, "episode_group", None),
-            music_type=music_type,
         )
     else:
         media = media_chain.recognize_by_meta(
@@ -146,7 +96,6 @@ def _resolve_media(request: Any, history: Any, torrent: Any, media_chain: Any) -
             media_source=source,
             episode_group=request.episode_group or getattr(history, "episode_group", None),
             obtain_images=False,
-            music_type=music_type,
         )
     if media is None:
         raise ValueError("无法识别媒体信息，可搜索并指定媒体 ID，或改用手动指定目录")
@@ -210,22 +159,11 @@ def _requested_category(value: Any, media_type: Any) -> str:
 
 def _root_name(media: Any) -> str:
     """
-    生成跨电影、电视剧和音乐通用的规范任务根目录名。
+    生成跨电影和电视剧通用的规范任务根目录名。
     """
-    is_artist_collection = False
-    if getattr(media, "type", None) == MediaType.MUSIC:
-        if str(getattr(media, "music_type", None) or "").casefold() == "artist":
-            is_artist_collection = True
-            artist = getattr(media, "name", None) or getattr(media, "title", None)
-            base = f"{str(artist or '').strip()} - 艺术家合集"
-        else:
-            title = getattr(media, "album", None) or getattr(media, "title", None)
-            artist = getattr(media, "album_artist", None) or getattr(media, "artist", None)
-            base = " - ".join(str(part).strip() for part in (artist, title) if str(part or "").strip())
-    else:
-        base = str(getattr(media, "title", None) or "").strip()
+    base = str(getattr(media, "title", None) or "").strip()
     year = str(getattr(media, "year", None) or "").strip()
-    if year and not is_artist_collection and f"({year})" not in base:
+    if year and f"({year})" not in base:
         base = f"{base} ({year})"
     return _safe_relative_name(base, label="规范目录名")
 
@@ -336,16 +274,11 @@ def organize_existing_source(hash_value: str, request: Any, chain: Any, media_ch
 
     media = None
     category = None
-    secondary_categories: list[str] = []
     if request.mode == "recognize" or request.smart_rename:
         _, media = _resolve_media(request, history, torrent, media_chain)
         media_type = media.type.value
         if request.media_category:
             category = _requested_category(request.media_category, media.type)
-            if media.type == MediaType.MUSIC:
-                _, secondary_categories = _normalize_music_category(media)
-        elif media.type == MediaType.MUSIC:
-            category, secondary_categories = _normalize_music_category(media)
         else:
             category = _safe_relative_name(
                 getattr(media, "category", None) or history.media_category,
@@ -435,13 +368,12 @@ def organize_existing_source(hash_value: str, request: Any, chain: Any, media_ch
         "media_type": getattr(getattr(media, "type", None), "value", media_type),
         "media_source": getattr(media_source, "value", media_source),
         "media_id": str(getattr(media, "media_id", None) or "") or None,
-        "title": getattr(media, "album", None) or getattr(media, "title", None),
+        "title": getattr(media, "title", None),
         "year": str(getattr(media, "year", None) or "") or None,
         "current_save_path": current.as_posix(),
         "target_save_path": target_text,
         "current_content_path": content.as_posix() if content else None,
         "category": category,
-        "secondary_categories": secondary_categories,
         "current_root_name": current_root_name,
         "proposed_root_name": proposed_root_name,
         "rename_supported": rename_supported,

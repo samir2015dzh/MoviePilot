@@ -10,7 +10,6 @@ from app.chain.media import MediaChain
 from app.chain.subscribe.context import _SubscribeCreateContext
 from app.domain.context import MediaInfo
 from app.schemas.media import resolve_media_identity
-from app.schemas.types import MediaType
 
 
 def create_subscription_identity(context: _SubscribeCreateContext) -> SubscriptionIdentity:
@@ -31,9 +30,9 @@ def find_existing_subscription(
     context: _SubscribeCreateContext, repository: SubscriptionQueryPort,
 ) -> SubscriptionSnapshot | None:
     """
-    在持久化前同步确认同用户的跨来源订阅，音乐和显式空用户沿用原查重规则。
+    在持久化前同步确认同用户的跨来源订阅，显式空用户沿用原查重规则。
     """
-    if context.mediainfo is None or context.mediainfo.type == MediaType.MUSIC or context.username == "":
+    if context.mediainfo is None or context.username == "":
         return None
     media = MediaChain()
     lookup = SubscriptionIdentityLookup(media.convert_media_identity, media.async_convert_media_identity)
@@ -47,7 +46,7 @@ async def async_find_existing_subscription(
     """
     在异步和批量创建入口复用完整身份查重，不改写旧订阅的配置与进度。
     """
-    if context.mediainfo is None or context.mediainfo.type == MediaType.MUSIC or context.username == "":
+    if context.mediainfo is None or context.username == "":
         return None
     media = MediaChain()
     lookup = SubscriptionIdentityLookup(media.convert_media_identity, media.async_convert_media_identity)

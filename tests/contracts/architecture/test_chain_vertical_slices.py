@@ -1,5 +1,8 @@
 """
-阶段 4 六个重点 Chain 的纵向切片数量守卫。
+阶段 4 重点 Chain 的纵向切片数量守卫。
+
+自用版删除音乐功能后，MediaChain 唯一的应用服务切片（音乐目录服务）随之删除，不再列入；
+SubscribeChain 的音乐订阅查询切片删除后只剩两个，单独按两个守住，避免为凑数新增委托。
 """
 
 import inspect
@@ -7,7 +10,6 @@ import inspect
 import pytest
 
 from app.chain.download.facade import DownloadChain
-from app.chain.media.facade import MediaChain
 from app.chain.message import MessageChain
 from app.chain.search.facade import SearchChain
 from app.chain.subscribe.facade import SubscribeChain
@@ -22,7 +24,6 @@ from app.chain.transfer.facade import TransferChain
             {
                 "exists": "_subscription_query",
                 "get_subscribe_by_source": "_subscription_query",
-                "has_music_subscribe": "_subscription_query",
             },
         ),
         (
@@ -50,16 +51,6 @@ from app.chain.transfer.facade import TransferChain
             },
         ),
         (
-            MediaChain,
-            {
-                "normalize_music_candidates": "MusicCatalogService",
-                "search": "_music_catalog",
-                "async_search": "_music_catalog",
-                "search_music": "self.search",
-                "async_search_music": "self.async_search",
-            },
-        ),
-        (
             MessageChain,
             {
                 "remote_clear_session": "_message_session_service",
@@ -74,9 +65,10 @@ def test_key_chain_keeps_three_application_service_slices(
     method_tokens: dict[str, str],
 ) -> None:
     """
-    每个重点 Chain 至少三个公开方法必须继续委托窄应用服务。
+    每个重点 Chain 至少三个公开方法必须继续委托窄应用服务；SubscribeChain 见模块说明，至少两个。
     """
-    assert len(method_tokens) >= 3
+    # 音乐订阅查询切片删除后，SubscribeChain 只剩两个真实切片。
+    assert len(method_tokens) >= (2 if chain_type is SubscribeChain else 3)
     missing = []
     for method_name, service_token in method_tokens.items():
         method = getattr(chain_type, method_name)

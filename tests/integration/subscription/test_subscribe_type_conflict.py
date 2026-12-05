@@ -122,7 +122,6 @@ def _execute_match(case: SimpleNamespace) -> str:
     candidates = {"example.com": [case.context]}
     return case.chain._execute_match(
         subscribe=case.subscribe,
-        processed_torrents=candidates,
         candidate_index=CandidateIndex(candidates),
         fresh_fact_lease=FreshFactLease(),
         execution_context=case.execution,

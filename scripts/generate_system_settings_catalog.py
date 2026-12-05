@@ -42,7 +42,6 @@ SECTION_GROUPS = {
     "媒体元数据配置": "media_metadata",
     "TMDB配置": "tmdb",
     "Bangumi配置": "bangumi",
-    "音乐配置": "music",
     "TVDB配置": "tvdb",
     "Fanart配置": "fanart",
     "云盘配置": "cloud_storage",

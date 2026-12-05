@@ -16,7 +16,7 @@ from app.application.messaging.message import MessageQueryService, MessageTempla
 from app.chain.base import ChainBase
 from app.db.oper.message import MessageOper
 from app.db.session import AsyncSessionFactory
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.schemas.message import Message
 from app.schemas.token import TokenPayload
 
@@ -43,15 +43,15 @@ def test_render_preserves_backdrop_and_projects_only_real_poster(has_poster: boo
     assert event["image"] == message.image
 
 
-def test_render_keeps_explicit_poster_and_supports_music_cover() -> None:
+def test_render_keeps_explicit_poster_and_media_poster() -> None:
     """
-    显式海报优先，音乐媒体使用已有封面，无媒体上下文不猜测图片类型。
+    显式海报优先，媒体使用已有海报，无媒体上下文不猜测图片类型。
     """
-    music = MusicInfo(title="测试专辑", cover_url="https://images.example.com/album.jpg")
+    media = MediaInfo(title="测试影片", poster_path="https://images.example.com/poster.jpg")
     message = Message(title="入库完成", poster="https://images.example.com/custom.jpg")
-    assert MessageTemplateHelper.render(message, mediainfo=music).poster == message.poster
-    assert MessageTemplateHelper.render(Message(title="专辑通知"), mediainfo=music).poster == music.cover_url
-    assert MessageTemplateHelper.render(Message(title="普通通知", image=music.cover_url)).poster is None
+    assert MessageTemplateHelper.render(message, mediainfo=media).poster == message.poster
+    assert MessageTemplateHelper.render(Message(title="影片通知"), mediainfo=media).poster == media.poster_path
+    assert MessageTemplateHelper.render(Message(title="普通通知", image=media.poster_path)).poster is None
 
 
 @pytest.mark.parametrize("async_write", [False, True])

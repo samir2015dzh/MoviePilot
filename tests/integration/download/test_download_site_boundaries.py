@@ -271,7 +271,7 @@ async def test_f049_f050_cache_reidentification_merges_and_reports_write_error(f
     original = {'site.invalid': [Context(meta_info=MetaInfo(f'Demo{index}.2026'),
         media_info=MediaInfo(type=MediaType.MOVIE, title=f'Original {index}'),
         torrent_info=TorrentInfo(title=f'Demo{index}.2026', description='', category=MediaType.MOVIE.value)) for index in (1, 2)]}
-    files = {'__torrents_cache__': pickle.dumps(original), '__torrents_music_cache__': pickle.dumps({})}
+    files = {'__torrents_cache__': pickle.dumps(original)}
 
     async def get(filename):
         """

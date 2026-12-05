@@ -215,7 +215,6 @@ def test_subscription_callers_do_not_alias_snapshot_to_any() -> None:
     订阅 Chain 不得以 Any 别名继续消费未声明的数据形状。
     """
     paths = [
-        APP_ROOT / "chain" / "_music.py",
         APP_ROOT / "workflow" / "actions" / "add_subscribe.py",
         APP_ROOT / "application" / "messaging" / "subscribe.py",
         *sorted(SUBSCRIBE_CHAIN_PACKAGE.glob("*.py")),
@@ -257,7 +256,6 @@ def test_subscribe_chain_package_has_single_responsibility_owners() -> None:
         "library.py",
         "match.py",
         "metadata.py",
-        "music.py",
         "notify.py",
         "policy.py",
         "poll.py",
@@ -285,11 +283,6 @@ def test_subscribe_chain_package_has_single_responsibility_owners() -> None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
     assert facade_methods == {
-        "_matches_music_resource",
-        "_music_download_chain",
-        "_music_media_chain",
-        "_music_search_chain",
-        "_music_site_keywords",
         "reconcile_rule_group_references",
         "remove_site",
         "sync_library_progress_after_transfer",
@@ -339,7 +332,6 @@ def test_subscribe_chain_package_has_single_responsibility_owners() -> None:
         "refresh": "app.chain.subscribe.refresh",
         "refresh_subscribe_progress": "app.chain.subscribe.refresh",
         "_SubscribeChain__finish_subscribe": "app.chain.subscribe.completion",
-        "_reconcile_music_album_progress": "app.chain.subscribe.music",
         "_SubscribeChain__build_completion_notification": "app.chain.subscribe.notify",
         "_remove_site": "app.chain.subscribe.reconcile",
         "_sync_library_progress_after_transfer": "app.chain.subscribe.library",

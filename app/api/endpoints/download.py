@@ -2,7 +2,7 @@
 提供下载任务查询、控制和手动添加接口，保留当前用户与媒体身份。
 """
 
-from typing import Annotated, Any, List, Optional, Union
+from typing import Annotated, Any, List, Optional
 
 import anyio
 from fastapi import Body, Depends
@@ -36,8 +36,7 @@ from app.chain.download import DownloadChain
 from app.chain.download.submission import convert_download_identity_to_tmdb
 from app.chain.media import MediaChain
 from app.domain.authorization import has_web_permission
-from app.domain.context import Context, MediaInfo, MusicInfo, SubtitleInfo, TorrentInfo
-from app.domain.media import is_music_media_source, normalize_music_type
+from app.domain.context import Context, MediaInfo, SubtitleInfo, TorrentInfo
 from app.domain.meta.metabase import MetaBase
 from app.domain.metainfo import MetaInfo
 from app.foundation.url import UrlUtils
@@ -55,17 +54,12 @@ from app.schemas.download import DownloadTaskUpdateRequest as _SchemaDownloadTas
 from app.schemas.download import SubtitleDownloadData as _SchemaSubtitleDownloadData
 from app.schemas.file import FileURI as _SchemaFileURI
 from app.schemas.media import normalize_media_source, resolve_media_identity
-from app.schemas.music import MusicInfo as _SchemaMusicInfo
 from app.schemas.response import Response as _SchemaResponse
 from app.schemas.token import TokenPayload as _SchemaTokenPayload
 from app.schemas.transfer import DownloaderTorrent as _SchemaDownloaderTorrent
 from app.schemas.types import (
-    MUSIC_ARTIST_COLLECTION_CATEGORY,
-    MUSIC_ENTITY_ARTIST,
-    MUSIC_ENTITY_RECORDING,
     MediaSource,
     MediaType,
-    MusicTargetEntityType,
     SystemConfigKey,
 )
 
@@ -106,23 +100,12 @@ def _prepare_subtitle_download(
 def _build_unrecognized_media_info(
     torrent: _SchemaTorrentInfo,
     metainfo: MetaBase,
-    is_music: bool = False,
-    music_type: Optional[str] = None,
-) -> MediaInfo | MusicInfo:
+) -> MediaInfo:
     """
-    为用户确认的未识别资源构造最小下载上下文，影视与音乐统一处理。
+    为用户确认的未识别资源构造最小下载上下文。
 
-    影视以种子分类兜底媒体类型并保留标题年份，音乐按解析标题构造音乐信息，
-    两者都不再要求识别出统一媒体信息即可继续下载。
+    以种子分类兜底媒体类型并保留标题年份，不再要求识别出统一媒体信息即可继续下载。
     """
-    if is_music:
-        raw_year = metainfo.year
-        music_year = int(raw_year) if isinstance(raw_year, str) and raw_year.isdigit() else raw_year if isinstance(raw_year, int) else None
-        return MusicInfo(
-            title=metainfo.title or torrent.title,
-            year=music_year,
-            music_type=music_type or MUSIC_ENTITY_RECORDING,
-        )
     try:
         media_type = MediaType(torrent.category)
     except (TypeError, ValueError):
@@ -191,21 +174,20 @@ def _resolve_converted_tmdb_media(
 
 def _convert_manual_download_media(
     metainfo: MetaBase,
-    mediainfo: MediaInfo | MusicInfo,
-) -> tuple[MetaBase, MediaInfo | MusicInfo, Optional[dict[str, JsonData]]]:
+    mediainfo: MediaInfo,
+) -> tuple[MetaBase, MediaInfo, Optional[dict[str, JsonData]]]:
     """
     在全局识别源为 TMDB 时，将手动下载携带的非 TMDB 影视媒体对象转换为 TMDB 主身份。
 
-    仅对电影和电视剧生效；已有 TMDB 身份、音乐、非 TMDB 识别源以及无法可靠转换或核验的目标
+    仅对电影和电视剧生效；已有 TMDB 身份、非 TMDB 识别源以及无法可靠转换或核验的目标
     均保持原媒体与元数据对象不变。
 
     :param metainfo: 种子标题解析出的元数据
-    :param mediainfo: 请求传入的影视或音乐媒体对象
+    :param mediainfo: 请求传入的影视媒体对象
     :return: ``(最终元数据, 最终媒体对象, 原来源追溯字典)``；未转换时追溯字典为 None
     """
     if (
-        not isinstance(mediainfo, MediaInfo)
-        or mediainfo.type not in (MediaType.MOVIE, MediaType.TV)
+        mediainfo.type not in (MediaType.MOVIE, MediaType.TV)
         or not _is_tmdb_recognize_source()
     ):
         return metainfo, mediainfo, None
@@ -227,7 +209,7 @@ def _convert_manual_download_media(
 def _origin_media_for_converted_add(
     media_source: MediaSource | None,
     media_id: str | None,
-    mediainfo: MediaInfo | MusicInfo,
+    mediainfo: MediaInfo,
 ) -> Optional[dict[str, JsonData]]:
     """
     判断无媒体信息下载是否发生了非 TMDB 到 TMDB 的主身份转换，并返回原来源追溯记录。
@@ -237,7 +219,7 @@ def _origin_media_for_converted_add(
     :param mediainfo: 最终用于提交下载的媒体对象
     :return: 发生跨来源转换时返回 ``{"media_source": ..., "media_id": ...}``，否则返回 None
     """
-    if not isinstance(mediainfo, MediaInfo) or media_source is None or media_id is None:
+    if media_source is None or media_id is None:
         return None
     origin_source, origin_id = resolve_media_identity(
         media_source=media_source,
@@ -263,10 +245,7 @@ def _resolve_explicit_download_media(
     metainfo: MetaBase,
     media_source: MediaSource,
     media_id: str,
-    *,
-    is_music: bool,
-    music_type: Optional[str],
-) -> tuple[MetaBase, MediaInfo | MusicInfo | None]:
+) -> tuple[MetaBase, MediaInfo | None]:
     """
     使用显式来源身份识别下载媒体，适用时优先按 TMDB 识别源转换主身份并保留失败回退。
     """
@@ -276,8 +255,7 @@ def _resolve_explicit_download_media(
         media_id=media_id,
     )
     if (
-        not is_music
-        and normalized_source
+        normalized_source
         and normalized_id
         and _should_convert_download_identity_to_tmdb(
             torrent_in,
@@ -298,8 +276,6 @@ def _resolve_explicit_download_media(
         meta=metainfo,
         media_source=media_source,
         media_id=media_id,
-        mtype=MediaType.MUSIC if is_music else None,
-        music_type=music_type,
     )
     return metainfo, mediainfo
 
@@ -308,23 +284,12 @@ def _resolve_add_media(
     torrent_in: _SchemaTorrentInfo,
     media_source: MediaSource | None,
     media_id: str | None,
-    music_type: MusicTargetEntityType | None,
     allow_unrecognized: bool,
-) -> tuple[MetaBase | None, MediaInfo | MusicInfo | None,
+) -> tuple[MetaBase | None, MediaInfo | None,
            _SchemaResponse[_SchemaDownloadAddedData] | None]:
     """
     校验媒体身份并为无媒体信息下载构建识别上下文。
     """
-    normalized_music_type = normalize_music_type(music_type, allow_artist=False)
-    if music_type is not None and not normalized_music_type:
-        return (
-            None,
-            None,
-            _SchemaResponse(
-                success=False,
-                message="音乐实体类型无效，仅支持 recording 或 album",
-            ),
-        )
     if (media_source is None) != (media_id is None):
         return (
             None,
@@ -334,40 +299,19 @@ def _resolve_add_media(
                 message="媒体来源和媒体 ID 必须同时提供",
             ),
         )
-    is_music = (
-        torrent_in.category in (MediaType.MUSIC, MediaType.MUSIC.value, "music")
-        or is_music_media_source(media_source)
-        or normalized_music_type is not None
-    )
-    if is_music and media_source and not is_music_media_source(media_source):
-        return (
-            None,
-            None,
-            _SchemaResponse(
-                success=False,
-                message="音乐下载只能使用音乐元数据源",
-            ),
-        )
-    if is_music and not normalized_music_type:
-        normalized_music_type = MUSIC_ENTITY_RECORDING
-    metainfo = MetaInfo(title=torrent_in.title or "", subtitle=torrent_in.description,
-                        mtype=MediaType.MUSIC if is_music else None)
+    metainfo = MetaInfo(title=torrent_in.title or "", subtitle=torrent_in.description)
     if media_source and media_id:
         metainfo, mediainfo = _resolve_explicit_download_media(
             torrent_in,
             metainfo,
             media_source,
             media_id,
-            is_music=is_music,
-            music_type=normalized_music_type,
         )
     else:
         mediainfo = MediaChain().recognize_by_meta(
             metainfo,
             media_source=media_source,
             obtain_images=False,
-            mtype=MediaType.MUSIC if is_music else None,
-            music_type=normalized_music_type,
         )
     if mediainfo:
         return metainfo, mediainfo, None
@@ -386,8 +330,6 @@ def _resolve_add_media(
         _build_unrecognized_media_info(
             torrent_in,
             metainfo,
-            is_music=is_music,
-            music_type=normalized_music_type,
         ),
         None,
     )
@@ -417,7 +359,7 @@ def current(name: Optional[str] = None, _: ApiPrincipal = Depends(get_current_do
     response_model=_SchemaResponse[_SchemaDownloadAddedData],
 )
 def download(
-    media_in: Union[_SchemaMusicInfo, _SchemaMediaInfo],
+    media_in: _SchemaMediaInfo,
     torrent_in: _SchemaTorrentInfo,
     downloader: Annotated[str | None, Body()] = None,
     save_path: Annotated[str | None, Body()] = None,
@@ -426,13 +368,9 @@ def download(
     """
     添加下载任务（含媒体信息）
     """
-    mediainfo: MediaInfo | MusicInfo
-    if isinstance(media_in, _SchemaMusicInfo):
-        mediainfo = MusicInfo.from_dict(media_in.model_dump())
-    else:
-        mediainfo = MediaInfo()
-        mediainfo.from_dict(media_in.model_dump())
-    metainfo = MetaInfo(title=torrent_in.title or "", subtitle=torrent_in.description, mtype=mediainfo.type)
+    mediainfo = MediaInfo()
+    mediainfo.from_dict(media_in.model_dump())
+    metainfo = MetaInfo(title=torrent_in.title or "", subtitle=torrent_in.description)
     metainfo, mediainfo, origin_media = _convert_manual_download_media(metainfo, mediainfo)
     # 种子信息
     torrentinfo = TorrentInfo()
@@ -459,72 +397,6 @@ def download(
 
 
 @router.post(
-    "/artist-collection",
-    summary="添加艺术家合集下载",
-    response_model=_SchemaResponse[_SchemaDownloadAddedData],
-)
-def download_artist_collection(
-    artist_name: Annotated[str, Body(min_length=1)],
-    artist_id: Annotated[str, Body(min_length=1)],
-    media_source: Annotated[MediaSource, Body()],
-    torrent_in: _SchemaTorrentInfo,
-    downloader: Annotated[str | None, Body()] = None,
-    save_path: Annotated[str | None, Body()] = None,
-    current_user: ApiPrincipal = Depends(get_current_active_user),
-) -> Any:
-    """
-    按艺术家身份添加一个合集种子，不将其伪装为单张专辑。
-
-    艺术家身份保留到下载历史和后续合集整理中。library_category 是下载目录分类快照；
-    启用资源分类子目录时，任务直接下载到 Artist Collection 下，避免事后移动文件破坏做种。
-
-    :param artist_name: 艺术家名称，会去除首尾空白
-    :param artist_id: 对应音乐来源中的艺术家标识
-    :param media_source: 提供艺术家身份的音乐元数据来源
-    :param torrent_in: 待下载的种子信息
-    :param downloader: 指定下载器，None 使用默认选择
-    :param save_path: 指定下载目录，None 使用配置目录
-    :param current_user: 经过认证的操作用户，作为下载历史归属
-    :return: 下载添加结果，成功时包含下载任务标识
-    """
-    name = artist_name.strip()
-    identity = artist_id.strip()
-    if not is_music_media_source(media_source):
-        return _SchemaResponse(success=False, message="艺术家合集只能使用音乐元数据源")
-
-    mediainfo = MusicInfo(
-        media_source=media_source,
-        media_id=identity,
-        music_type=MUSIC_ENTITY_ARTIST,
-        title=f"{name} 艺术家合集",
-        artists=[name],
-        album_artist=name,
-        album_type=MUSIC_ARTIST_COLLECTION_CATEGORY,
-        library_category=MUSIC_ARTIST_COLLECTION_CATEGORY,
-    )
-    metainfo = MetaInfo(
-        title=torrent_in.title or "",
-        subtitle=torrent_in.description,
-        mtype=MediaType.MUSIC,
-    )
-    torrentinfo = TorrentInfo()
-    torrentinfo.from_dict(torrent_in.model_dump())
-    if downloader is not None:
-        torrentinfo.site_downloader = downloader
-    context = Context(meta_info=metainfo, media_info=mediainfo, torrent_info=torrentinfo)
-    did = DownloadChain().download_single(
-        context=context,
-        username=current_user.name,
-        save_path=save_path,
-        source="Manual",
-        user_specified=True,
-    )
-    if not did:
-        return _SchemaResponse(success=False, message="艺术家合集任务添加失败")
-    return _SchemaResponse(success=True, data={"download_id": did})
-
-
-@router.post(
     "/add",
     summary="添加下载（不含媒体信息）",
     response_model=_SchemaResponse[_SchemaDownloadAddedData],
@@ -533,7 +405,6 @@ def add(
     torrent_in: _SchemaTorrentInfo,
     media_source: Annotated[MediaSource | None, Body()] = None,
     media_id: Annotated[str | None, Body()] = None,
-    music_type: Annotated[MusicTargetEntityType | None, Body()] = None,
     allow_unrecognized: Annotated[bool, Body()] = False,
     downloader: Annotated[str | None, Body()] = None,
     # 保存路径, 支持<storage>:<path>（如rclone:/MP, smb:/server/share/Movies）或已配置下载目录的名称（别名）
@@ -547,7 +418,6 @@ def add(
         torrent_in,
         media_source,
         media_id,
-        music_type,
         allow_unrecognized,
     )
     if error:

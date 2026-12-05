@@ -407,7 +407,7 @@ def test_bootstrap_module_switch_defaults_on_and_honors_explicit_disable() -> No
     assert should_run_host_module(spec, enabled_snapshot) is True
     assert should_run_host_module(spec, disabled_snapshot) is False
 
-    for module_id in ("FileManagerModule", "MusicBrainzModule", "SubtitleModule"):
+    for module_id in ("FileManagerModule", "SubtitleModule"):
         protected_spec = SimpleNamespace(id=module_id, activation=ActivationPolicy.BOOTSTRAP)
         assert should_run_host_module(protected_spec, disabled_snapshot) is True
 
@@ -839,7 +839,7 @@ from app.runtime.extensions.module.adapter import (
 
 registry = build_host_module_registry()
 specs = registry.list_specs()
-assert len(specs) == 42
+assert len(specs) == 35
 
 adapter = HostModuleAdapter()
 lifecycle_events = []
@@ -890,7 +890,7 @@ from app.schemas.types import EventType
 
 registry = build_host_module_registry()
 specs = registry.list_specs()
-assert len(specs) == 42
+assert len(specs) == 35
 spec_by_id = {spec.id: spec for spec in specs}
 
 events = {spec.id: [] for spec in specs}
@@ -1062,7 +1062,7 @@ from app.runtime.extensions.module.adapter import (
 
 registry = build_host_module_registry()
 specs = registry.list_specs()
-assert len(specs) == 42
+assert len(specs) == 35
 configured_specs = tuple(
     spec for spec in specs
     if spec.activation is ActivationPolicy.WHEN_CONFIGURED
@@ -1161,7 +1161,6 @@ def empty_config(self, key=None):
     return {} if key is None else []
 
 SystemConfigOper.get = empty_config
-settings.ACOUSTID_API_KEY = None
 settings.FANART_API_KEY = None
 settings.FANART_ENABLE = False
 
@@ -1171,19 +1170,18 @@ from app.application.module import configure_module_runtime
 configure_module_runtime(lambda: ModuleManager())
 
 manager = ModuleManager()
-assert len(manager.list_specs()) == 42
+assert len(manager.list_specs()) == 35
 assert manager.get_specs() == manager.list_specs()
 
 from app.api.endpoints.module import modulelist
 response = modulelist(None)
-assert len(response.data["modules"]) == 17
+assert len(response.data["modules"]) == 12
 
 switchable_ids = {spec.id for spec in manager.list_switchable_specs()}
 assert {
     "FileManagerModule",
     "FilterModule",
     "IndexerModule",
-    "MusicBrainzModule",
     "PostgreSQLModule",
     "RedisModule",
     "SubtitleModule",
@@ -1294,7 +1292,6 @@ from app.db.oper.systemconfig import SystemConfigOper
 SystemConfigOper.get = lambda self, key=None: {} if key is None else []
 
 from app.runtime.config import settings
-settings.ACOUSTID_API_KEY = None
 settings.FANART_API_KEY = None
 settings.FANART_ENABLE = False
 
@@ -1302,7 +1299,7 @@ from app.runtime.extensions.module.manager import ModuleManager
 
 manager = ModuleManager()
 modules = manager.get_modules()
-assert len(modules) == len(manager.list_specs()) == 42
+assert len(modules) == len(manager.list_specs()) == 35
 for spec in manager.list_specs():
     implementation = modules[spec.id]
     assert implementation.get_name() == spec.metadata["name"]

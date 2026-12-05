@@ -36,12 +36,12 @@ from app.schemas.types import ChainEventType, EventType, MediaType, SystemConfig
 
 def test_every_event_enum_has_complete_contract() -> None:
     """
-    55 个广播/链式事件必须全部登记并绑定 typed payload。
+    52 个广播/链式事件必须全部登记并绑定 typed payload。
     """
     expected = {*EventType, *ChainEventType}
 
     assert set(EVENT_CONTRACTS) == expected
-    assert len(EVENT_CONTRACTS) == 55
+    assert len(EVENT_CONTRACTS) == 52
     for contract in EVENT_CONTRACTS.values():
         assert contract.mode in {"broadcast", "chain"}
         assert contract.payload_contract
@@ -179,25 +179,6 @@ def test_download_and_transfer_typed_contracts_accept_legacy_runtime_objects() -
                 "transfer_history_id": 1,
             },
         ) == ()
-
-
-def test_music_runtime_objects_are_checked_as_typed_snapshots() -> None:
-    """
-    音乐运行时对象保留给插件，同时通过快照契约明确 type/music_type。
-    """
-    from app.domain.context import MusicInfo
-
-    media = MusicInfo(title="Song", artists=["Artist"], album="Album")
-    context = Context(media_info=media)
-
-    assert validate_event_payload(
-        EventType.DownloadAdded,
-        {"hash": "music-hash", "context": context},
-    ) == ()
-    assert validate_event_payload(
-        EventType.TransferComplete,
-        {"mediainfo": media},
-    ) == ()
 
 
 def test_snapshot_contract_metadata_declares_mutable_chain_boundaries() -> None:

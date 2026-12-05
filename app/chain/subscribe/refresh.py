@@ -155,8 +155,6 @@ class SubscribeRefreshOwner(SubscribeMetadataOwner):
             candidates = torrents_chain.refresh(
                 sites=sites,
                 progress_callback=_update_refresh_progress if progress_callback else None,
-                # 存在音乐订阅时额外抓取站点音乐专用入口，音乐不一定在默认种子首页
-                include_music=self.has_music_subscribe(mtype),
                 site_observer=site_facts.append,
             )
         except Exception:
@@ -316,15 +314,12 @@ class SubscribeRefreshOwner(SubscribeMetadataOwner):
                 )
                 continue
             # 先按订阅的主媒体身份预热对应数据源，再对 TMDB 额外预热分集接口。
-            if mtype == MediaType.MUSIC:
-                mediainfo = await self._async_recognize_music_subscribe(subscribe)
-            else:
-                mediainfo = await MediaChain().async_recognize_media(
-                    mtype=mtype,
-                    **subscribe_recognize_kwargs(subscribe),
-                    episode_group=subscribe.episode_group,
-                    cache=False,
-                )
+            mediainfo = await MediaChain().async_recognize_media(
+                mtype=mtype,
+                **subscribe_recognize_kwargs(subscribe),
+                episode_group=subscribe.episode_group,
+                cache=False,
+            )
             if not mediainfo:
                 logger.warn(
                     f"未识别到媒体信息，标题：{subscribe.name}，"
@@ -387,7 +382,7 @@ class SubscribeRefreshOwner(SubscribeMetadataOwner):
             exist_flag, no_exists = DownloadChain().get_no_exists_info(
                 meta=meta, mediainfo=mediainfo, totals=totals,
                 totals_are_episode_numbers=bool(subscribe.manual_total_episode),
-                # 仅电视剧服务能区分查询失败与未找到；电影/音乐查询失败仍按未找到处理。
+                # 仅电视剧服务能区分查询失败与未找到；电影查询失败仍按未找到处理。
                 raise_on_query_failure=mediainfo.type == MediaType.TV,
             )
         elif meta.type != MediaType.TV and self._SubscribeChain__is_best_version_complete(subscribe):
@@ -456,7 +451,7 @@ class SubscribeRefreshOwner(SubscribeMetadataOwner):
                     downloaded_episodes=downloaded,
                 ),
             )
-        if meta.type in (MediaType.MOVIE, MediaType.MUSIC):
+        if meta.type == MediaType.MOVIE:
             return bool(downloaded), no_exists
         return False, no_exists
 

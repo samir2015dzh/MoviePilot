@@ -38,14 +38,14 @@ def test_agent_media_keys_are_scoped_to_supported_operations(
     仅在接口接受 Agent 媒体键时显示英文取值。
     """
     section = api_categories[category].split(f"### `{operation}`\n", 1)[1].split("\n### `", 1)[0]
-    assert f"`{field}` (string(movie,tv,music)" in section
+    assert f"`{field}` (string(movie,tv)" in section
 
 
 def test_distinct_media_type_contracts_are_preserved(api_categories: dict[str, str]) -> None:
     """
     推荐的 all、订阅枚举和数据库过滤字段不得被同名字段覆盖。
     """
-    assert "`media_type` (string(all,movie,tv,music); default `all`)" in api_categories["recommendation"]
+    assert "`media_type` (string(all,movie,tv); default `all`)" in api_categories["recommendation"]
     assert "`mtype` (MediaType|null)" in api_categories["subscription"]
     assert "`mtype*` (string):" in api_categories["subscription"]
     assert "`mtype` (string|null):" in api_categories["library"]
@@ -57,10 +57,9 @@ def test_regeneration_retains_operation_guidance(api_categories: dict[str, str])
     """
     生成器必须保留无法从原始 schema 得出的业务和超时说明。
     """
-    assert "Music uses exact identity only." in api_categories["subscription"]
+    assert "a card with no year only matches a subscription with no year." in api_categories["subscription"]
     assert "paused subscription without enabling it" in api_categories["subscription"]
     assert "Omitted fields keep their stored values." in api_categories["subscription"]
-    assert "MUSIC_METADATA_TO_SIMPLIFIED" in api_categories["music"]
     assert "290 seconds" in api_categories["search"]
     assert "300 seconds" in api_categories["search"]
     assert "600 seconds by default" in api_categories["search"]

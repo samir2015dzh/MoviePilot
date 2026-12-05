@@ -164,7 +164,7 @@ def widget_subscription_features(user: UserSnapshot) -> tuple[str, ...]:
     features = user.permissions.get("features")
     features = features if isinstance(features, Mapping) else {}
     return tuple(
-        feature for feature in ("subscribe.movie", "subscribe.tv", "subscribe.music")
+        feature for feature in ("subscribe.movie", "subscribe.tv")
         if user.is_superuser or (user.permissions.get("subscribe") is True and features.get(feature) is not False)
     )
 
