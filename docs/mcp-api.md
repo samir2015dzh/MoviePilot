@@ -124,18 +124,17 @@ Server 使用独立 SQL 表长期保存关系，不属于识别缓存清理范�
 和 Authorization 区分缓存变体；切换身份后重新校验访问。其它业务 API
 继续按 `no-store` 读取。
 
-### 最新入库观看状态与电视剧选集
+### 最新入库观看状态与已入库单集
 
 `library.latest`（`GET /api/v1/mediaserver/latest`）为当前查询账号返回最新入库条目，新增可空
 `item_type`、`played`、`unplayed_count`。Emby 的 Series/Season 未看集数只统计已有未看集，
 不统计缺集；电影没有集数角标。旧服务、字段缺失或不支持观看状态时保留 `null`，不可补零或据入库标记判定已看完。
-绑定凭据优先且失效不回退管理员，详情见 [媒体查询内容契约](media-server-query.md)。
+查询账号为与当前 MoviePilot 账号同名的 Emby 用户，匹配不到时回退配置账号或管理员，详情见 [媒体查询内容契约](media-server-query.md)。条目不含跳转到 Emby 的链接。
 
 电视剧详情页先调用 `GET /api/v1/mediaserver/episodes?itemid=<series-item-id>`，返回
 `data` 中按季号和集号映射的已入库单集媒体服务器 ID。季号 `0` 表示特别篇；缺集不会返回。
 可选 `server` 参数精确绑定条目所属服务器，避免不同服务器复用条目 ID 时选错内容。
-客户端让用户选择季和集后，以选中集的 ID 调用 `GET /api/v1/mediaserver/play/{itemid}`
-获取 Emby 网页播放地址，不能把系列或整季 ID 当作单集条目。
+宿主只告知 Emby 中已有哪些剧集，不提供跳转到 Emby 播放的地址。
 
 ### 插件生命周期忙碌与超时
 

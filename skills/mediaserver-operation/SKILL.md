@@ -1,13 +1,13 @@
 ---
 name: mediaserver-operation
-version: 7
+version: 8
 description: >-
   Use this skill when the user asks to inspect, diagnose, or directly operate a
   configured Emby server. It discovers provider capabilities on demand and
   supports libraries,
   native movie search, episode coverage, recent media, resume state,
-  playback sessions, statistics, scans, metadata refreshes, and provider play
-  URLs without adding permanent tools.
+  playback sessions, statistics, scans, and metadata refreshes without adding
+  permanent tools. It does not produce links that open the provider's own UI.
 allowed-tools: execute_command
 ---
 
@@ -47,10 +47,10 @@ required Python version.
   `played`, and `unplayed_count` for the querying account. Emby
   Series/Season counts mean existing unwatched episodes, never missing episodes.
   Unsupported or absent fields stay unknown; never infer watched state from
-  library membership or replace unknown counts with zero. Refresh the same
-  account/server/item scope after playback; bound-credential failures do not
-  fall back to an administrator. These fields do not extend this skill's
-  provider-native action arguments.
+  library membership or replace unknown counts with zero. MoviePilot queries
+  with the configured API key and the Emby user whose name matches the
+  MoviePilot account, falling back to the configured user or an administrator.
+  These fields do not extend this skill's provider-native action arguments.
 - A provider result is not automatically a MoviePilot transfer, subscription,
   or history fact. Use the appropriate MoviePilot API for those workflows.
 
@@ -164,7 +164,6 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 | `library.scan` | 触发媒体库扫描。; no arguments |
 | `metadata.refresh` | 刷新匹配条目的服务端元数据。; arguments: `items*` |
 | `playback.sessions` | 读取正在进行的播放会话。; no arguments |
-| `playback.url` | 生成单个条目的服务播放链接。; arguments: `item_id*` |
 | `server.statistics` | 读取媒体数量及服务统计。; no arguments |
 | `server.user.library_folders` | 读取当前用户可见的媒体库目录。; no arguments |
 | `server.users.count` | 读取服务用户数量。; no arguments |
@@ -240,10 +239,6 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 读取正在进行的播放会话。 Effect: `safe_read`. Providers: `emby`.
 - `arguments`: `{}`
 
-### `playback.url`
-生成单个条目的服务播放链接。 Effect: `safe_read`. Providers: `emby`.
-- `item_id*` (string): 所选媒体服务器返回的原生条目标识。
-
 ### `server.statistics`
 读取媒体数量及服务统计。 Effect: `safe_read`. Providers: `emby`.
 - `arguments`: `{}`
@@ -277,7 +272,7 @@ Emby read actions accept an optional `query` object. Omitting `query` or setting
 ```
 
 The field groups are `library`, `original_title`, `year`, `identity`, `path`,
-`user_state`, `images`, `counts` and `link`. Matching and scope checks
+`user_state`, `images` and `counts`. Matching and scope checks
 retain their required dependencies.
 Adapters translate supported options into remote request parameters. Servers may
 still return default attributes when their protocol cannot select those fields.
