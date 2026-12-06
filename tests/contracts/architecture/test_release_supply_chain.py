@@ -17,7 +17,12 @@ DOCKERFILE = ROOT / "docker" / "Dockerfile"
 RELEASE_WORKFLOW = ROOT / ".github" / "workflows" / "build-v3.yml"
 BETA_WORKFLOW = ROOT / ".github" / "workflows" / "beta.yml"
 PR_AGENT_WORKFLOW = ROOT / ".github" / "workflows" / "pr-agent.yml"
-CODEX_EVENT_WORKFLOW = ROOT / ".github" / "workflows" / "moviepilot-codex-events.yml"
+CODEX_WORKFLOWS = (
+    "moviepilot-codex-events.yml",
+    "moviepilot-codex-ci.yml",
+    "moviepilot-codex-run.yml",
+    "moviepilot-codex-fix.yml",
+)
 WORKFLOW_ROOT = ROOT / ".github" / "workflows"
 
 ALLOWED_ACTION_REFS = {
@@ -275,23 +280,15 @@ def test_all_workflows_are_valid_yaml() -> None:
         assert isinstance(workflow.get("jobs"), dict), workflow_path
 
 
-def test_codex_event_intake_replaces_legacy_pr_agent_trigger() -> None:
+def test_pr_agent_stays_manual_and_codex_automation_is_absent() -> None:
     """
-    旧 PR-Agent 仅保留手工入口，Issue/PR 自动分析统一交给 Codex 事件桥。
+    本 fork 不使用 Codex 自动化：旧 PR-Agent 仅保留手工入口，上游继承的 Codex 工作流不得回流。
     """
     legacy_workflow = _load_workflow(PR_AGENT_WORKFLOW)
     assert set(legacy_workflow["on"]) == {"workflow_dispatch"}
 
-    workflow = _load_workflow(CODEX_EVENT_WORKFLOW)
-    assert "issues" in workflow["on"]
-    assert "pull_request_target" in workflow["on"]
-    assert workflow["permissions"] == {"actions": "write", "contents": "read"}
-    steps = workflow["jobs"]["dispatch"]["steps"]
-    assert len(steps) == 1
-    dispatch_step = steps[0]
-    assert "gh workflow run" in dispatch_step["run"]
-    assert "OPENAI_API_KEY" not in dispatch_step["run"]
-    assert "TELEGRAM_BOT_TOKEN" not in dispatch_step["run"]
+    workflows = ROOT / ".github" / "workflows"
+    assert [name for name in CODEX_WORKFLOWS if (workflows / name).exists()] == []
 
 
 def test_release_uses_github_cli_for_tag_and_release_lifecycle() -> None:
