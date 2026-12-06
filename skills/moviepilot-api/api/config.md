@@ -5,7 +5,7 @@ Configuration discovery, identifiers, user settings, and system setting updates.
 ## Operations
 
 ### `config.identifiers.get`
-`GET /api/v1/system/identifiers`; policy effect: `safe_read`.
+`GET /api/v1/system/identifiers`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取完整的自定义媒体识别词列表。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -13,7 +13,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `config.identifiers.update`
-`POST /api/v1/system/identifiers`; policy effect: `reversible_write`.
+`POST /api/v1/system/identifiers`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 替换完整的自定义媒体识别词列表。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -21,7 +21,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `expected_identifiers` (array<string>|null): 最近读取的完整有序列表；提供时若现有列表已变化则拒绝替换; `identifiers` (array<string>): 按顺序排列的完整自定义识别词规则列表
 
 ### `config.public.get`
-`GET /api/v1/system/setting/public/{key}`; policy effect: `safe_read`.
+`GET /api/v1/system/setting/public/{key}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 按精确键读取一个明确公开的系统设置项。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `key*` (string): 用于缩小预览范围的可选精确插件数据键。
@@ -29,7 +29,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `config.system.describe`
-`GET /api/v1/system/settings/describe/{setting_key}`; policy effect: `safe_read`.
+`GET /api/v1/system/settings/describe/{setting_key}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取一个精确设置项的契约、当前值和修订号。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `setting_key*` (string): config.system.get 发现结果返回的精确已登记设置键。
@@ -37,15 +37,15 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `config.system.get`
-`GET /api/v1/system/settings`; policy effect: `safe_read`.
+`GET /api/v1/system/settings`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 发现已登记系统设置，或读取一个精确设置项。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
-- `query`: `group` (string|null; default `all`): 省略 setting_key 时使用的发现分组。调用 config.system.list 可获取完整、机器可读的分组索引；此兼容端点接受全部已登记分组，包括 settings 和 systemconfig。; `include_values` (boolean|null): 是否返回完整值；查询单个精确设置键时默认为 True，发现设置列表时默认为 False。; `keyword` (string|null): 用于发现匹配设置键、分组或标签的子串，不区分大小写。; `setting_key` (string|null): 精确设置键，接受 APP_DOMAIN 或 LLM_MODEL 等 Settings 字段名、Downloaders 或 MediaServers 等 SystemConfigKey 值或枚举名，以及能唯一解析的别名；省略时按列表发现设置。; `show_secrets` (boolean; default `False`): 是否返回未脱敏的秘密值；默认为 False，启用时仍需通过确认保护。
+- `query`: `group` (string|null; default `all`): 省略 setting_key 时使用的发现分组。调用 config.system.list 可获取完整、机器可读的分组索引；此兼容端点接受全部已登记分组，包括 settings 和 systemconfig。; `include_values` (boolean|null): 是否返回完整值；查询单个精确设置键时默认为 True，发现设置列表时默认为 False。; `keyword` (string|null): 用于发现匹配设置键、分组或标签的子串，不区分大小写。; `setting_key` (string|null): 精确设置键，接受 APP_DOMAIN 或 TRANSFER_AI_QUEUE_ENABLE 等 Settings 字段名、Downloaders 或 MediaServers 等 SystemConfigKey 值或枚举名，以及能唯一解析的别名；省略时按列表发现设置。; `show_secrets` (boolean; default `False`): 是否返回未脱敏的秘密值；默认为 False，启用时仍需通过确认保护。
 - `body`: none
 
 ### `config.system.list`
-`GET /api/v1/system/settings/catalog`; policy effect: `safe_read`.
+`GET /api/v1/system/settings/catalog`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出已登记系统设置的精简机器可读契约。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -53,7 +53,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `config.system.update`
-`POST /api/v1/system/settings`; policy effect: `reversible_write`.
+`POST /api/v1/system/settings`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 更新一个精确的已登记系统设置项。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -61,7 +61,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `expected_revision` (string|null): 此设置最近读取的版本；提供时若期间有其他写入则拒绝更新，新 Agent 客户端应始终提供; `match_field` (string|null): 列表项匹配字段；下载器、媒体服务器、通知、目录和存储默认用 name，通知场景开关默认用 type，其他对象列表需显式指定; `match_value` (value): 与匹配字段比较的值；省略时使用 value 中对应字段，标量列表直接使用 value; `operation` (string(replace,merge_dict,upsert_list_item,remove_list_item); default `replace`): replace 整体替换；merge_dict 浅层合并对象；upsert_list_item 插入或替换匹配项；remove_list_item 删除匹配项; `remove_keys` (array<string>): 完成 merge_dict 合并后需要删除的对象键; `setting_key*` (string): 精确的设置键，可使用 Settings 字段名、SystemConfigKey 值或枚举名，以及能唯一解析的别名；未知时先调用 config.system.get 按组或关键词查询; `value` (value): 新值或列表项；replace 提交完整值，merge_dict 提交待合并的对象片段，列表增删操作提交单个对象或标量
 
 ### `config.user.get`
-`GET /api/v1/system/global/user`; policy effect: `safe_read`.
+`GET /api/v1/system/global/user`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取当前用户功能开关、运行时能力和实际权限。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -74,16 +74,16 @@ Do not enumerate setting keys in this Skill. Settings change as MoviePilot evolv
 
 | `source` | Contents | Persistence |
 | :--- | :--- | :--- |
-| `settings` | Runtime `Settings` fields such as APP_DOMAIN or LLM_MODEL | Type-converted and persisted to `app.env`, then applied to the current process |
+| `settings` | Runtime `Settings` fields such as APP_DOMAIN or TRANSFER_AI_QUEUE_ENABLE | Type-converted and persisted to `app.env`, then applied to the current process |
 | `systemconfig` | Database-backed business configuration such as downloaders, media servers, directories, and notifications | Written through the configuration service with plugin admission and change events |
 
 The `systemconfig` database table is only the physical store for the second source. Use `config.system.get/update` for normal reads and writes. Direct SQL is reserved for an explicitly authorized repair when the managed API cannot complete the operation.
 
 ### Discover definitions
 
-1. Call `config.system.get` with `query={"group":"settings","keyword":"LLM"}` or another group/keyword. Discovery defaults to summaries instead of full values.
+1. Call `config.system.get` with `query={"group":"settings","keyword":"TRANSFER"}` or another group/keyword. Discovery defaults to summaries instead of full values.
 2. Each returned setting includes `setting_key`, `source`, `group`, `label`, and a `definition` object with `declared_type`, current `value_shape`, `nullable`, `sensitive`, allowed `update_operations`, `default_match_field`, and `persistence`.
-3. Read one exact value with `query={"setting_key":"LLM_MODEL"}`. Exact-key reads include the value by default.
+3. Read one exact value with `query={"setting_key":"TRANSFER_AI_QUEUE_ENABLE"}`. Exact-key reads include the value by default.
 4. Use `show_secrets=true` only when an administrator explicitly requests the plaintext value; secret reads remain confirmation-protected.
 
 ### Update settings

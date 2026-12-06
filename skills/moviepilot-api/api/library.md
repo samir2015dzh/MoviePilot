@@ -5,7 +5,7 @@ Library existence checks and latest-media inspection.
 ## Operations
 
 ### `library.exists`
-`GET /api/v1/mediaserver/exists`; policy effect: `safe_read`.
+`GET /api/v1/mediaserver/exists`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 按规范媒体身份查询已配置媒体服务器中的库存。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -14,7 +14,7 @@ Identity scope: `bound_user`; required role: `user`.
 - **Agent note:** The media-type field name is `mtype` (placed inside `query`). Do **not** reuse the `type` field from the recognition result — `type` is not a valid field for this operation, and the gateway will reject it with `invalid_input`.
 
 ### `library.latest`
-`GET /api/v1/mediaserver/latest`; policy effect: `safe_read`.
+`GET /api/v1/mediaserver/latest`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 为当前用户列出指定媒体服务器实例最近入库的项目。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.

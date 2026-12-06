@@ -162,20 +162,6 @@
         "replacement": "app.sdk.security",
         "target": "app.sdk.security"
       },
-      "app.db.agentchat_oper": {
-        "introduced": "v3.0.0",
-        "is_package": false,
-        "owner": "db",
-        "replacement": "app.db.oper.agentchat",
-        "target": "app.db.oper.agentchat"
-      },
-      "app.db.agenttask_oper": {
-        "introduced": "v3.0.0",
-        "is_package": false,
-        "owner": "db",
-        "replacement": "app.db.oper.agenttask",
-        "target": "app.db.oper.agenttask"
-      },
       "app.db.downloadfailure_oper": {
         "introduced": "v3.0.0",
         "is_package": false,
@@ -281,13 +267,6 @@
         "replacement": "app.sdk.utilities",
         "target": "app.sdk.string"
       },
-      "app.helper.agent": {
-        "introduced": "v3.0.0",
-        "is_package": false,
-        "owner": "application",
-        "replacement": "app.application.messaging.agent",
-        "target": "app.application.messaging.agent"
-      },
       "app.helper.browser": {
         "introduced": "v3.0.0",
         "is_package": false,
@@ -364,13 +343,6 @@
         "owner": "application",
         "replacement": "app.application.messaging.interaction",
         "target": "app.application.messaging.interaction"
-      },
-      "app.helper.llm": {
-        "introduced": "v3.0.0",
-        "is_package": false,
-        "owner": "agent",
-        "replacement": "app.agent.llm.helper",
-        "target": "app.agent.llm.helper"
       },
       "app.helper.locale": {
         "introduced": "v3.0.0",
@@ -511,13 +483,6 @@
         "owner": "application",
         "replacement": "app.sdk.network",
         "target": "app.application.site.sites"
-      },
-      "app.helper.skill": {
-        "introduced": "v3.0.0",
-        "is_package": false,
-        "owner": "agent",
-        "replacement": "app.agent.skills.registry",
-        "target": "app.agent.skills.registry"
       },
       "app.helper.storage": {
         "introduced": "v3.0.0",
@@ -834,107 +799,6 @@
           "target_name": "RedisBackend"
         }
       },
-      "app.agent": {
-        "AgentChain": {
-          "replacement": "app.chain.agent.AgentChain",
-          "target_module": "app.chain.agent",
-          "target_name": "AgentChain"
-        },
-        "AgentManager": {
-          "replacement": "app.agent.manager.AgentManager",
-          "target_module": "app.agent.manager",
-          "target_name": "AgentManager"
-        },
-        "HEARTBEAT_SESSION_PREFIX": {
-          "replacement": "app.agent.orchestrator.HEARTBEAT_SESSION_PREFIX",
-          "target_module": "app.agent.orchestrator",
-          "target_name": "HEARTBEAT_SESSION_PREFIX"
-        },
-        "MoviePilotAgent": {
-          "replacement": "app.agent.orchestrator.MoviePilotAgent",
-          "target_module": "app.agent.orchestrator",
-          "target_name": "MoviePilotAgent"
-        },
-        "ReplyMode": {
-          "replacement": "app.agent.contracts.ReplyMode",
-          "target_module": "app.agent.contracts",
-          "target_name": "ReplyMode"
-        },
-        "UNSUPPORTED_IMAGE_INPUT_MESSAGE": {
-          "replacement": "app.agent.orchestrator.UNSUPPORTED_IMAGE_INPUT_MESSAGE",
-          "target_module": "app.agent.orchestrator",
-          "target_name": "UNSUPPORTED_IMAGE_INPUT_MESSAGE"
-        },
-        "agent_manager": {
-          "replacement": "app.agent.manager.agent_manager",
-          "target_module": "app.agent.manager",
-          "target_name": "agent_manager"
-        }
-      },
-      "app.agent.llm": {
-        "LLMHelper": {
-          "replacement": "app.agent.llm.helper.LLMHelper",
-          "target_module": "app.agent.llm.helper",
-          "target_name": "LLMHelper"
-        }
-      },
-      "app.agent.orchestrator": {
-        "AGENT_SESSION_QUEUE_MAX_SIZE": {
-          "replacement": "app.agent.session.AGENT_SESSION_QUEUE_MAX_SIZE",
-          "target_module": "app.agent.session",
-          "target_name": "AGENT_SESSION_QUEUE_MAX_SIZE"
-        },
-        "AgentChain": {
-          "replacement": "app.chain.agent.AgentChain",
-          "target_module": "app.chain.agent",
-          "target_name": "AgentChain"
-        },
-        "AgentManager": {
-          "replacement": "app.agent.manager.AgentManager",
-          "target_module": "app.agent.manager",
-          "target_name": "AgentManager"
-        },
-        "AgentManagerQueueFullError": {
-          "replacement": "app.agent.session.AgentManagerQueueFullError",
-          "target_module": "app.agent.session",
-          "target_name": "AgentManagerQueueFullError"
-        },
-        "AgentManagerUnavailableError": {
-          "replacement": "app.agent.session.AgentManagerUnavailableError",
-          "target_module": "app.agent.session",
-          "target_name": "AgentManagerUnavailableError"
-        },
-        "ReplyMode": {
-          "replacement": "app.schemas.types.ReplyMode",
-          "target_module": "app.schemas.types",
-          "target_name": "ReplyMode"
-        },
-        "_MessageTask": {
-          "replacement": "app.agent.session._MessageTask",
-          "target_module": "app.agent.session",
-          "target_name": "_MessageTask"
-        },
-        "_async_finish_processing_status": {
-          "replacement": "app.agent.session._async_finish_processing_status",
-          "target_module": "app.agent.session",
-          "target_name": "_async_finish_processing_status"
-        },
-        "_async_start_processing_status": {
-          "replacement": "app.agent.session._async_start_processing_status",
-          "target_module": "app.agent.session",
-          "target_name": "_async_start_processing_status"
-        },
-        "_finish_processing_status": {
-          "replacement": "app.agent.session._finish_processing_status",
-          "target_module": "app.agent.session",
-          "target_name": "_finish_processing_status"
-        },
-        "agent_manager": {
-          "replacement": "app.agent.manager.agent_manager",
-          "target_module": "app.agent.manager",
-          "target_name": "agent_manager"
-        }
-      },
       "app.application.transfer": {
         "TransferQueue": {
           "replacement": "app.application.transfer.workflow.TransferQueue",
@@ -1050,11 +914,6 @@
         }
       },
       "app.schemas": {
-        "BaseMessage": {
-          "replacement": "langchain_core.messages.BaseMessage",
-          "target_module": "langchain_core.messages",
-          "target_name": "BaseMessage"
-        },
         "ChannelCapabilities": {
           "replacement": "app.schemas.notification.ChannelCapabilities",
           "target_module": "app.schemas.notification",
@@ -1074,11 +933,6 @@
           "replacement": "app.schemas.message.IncomingMessage",
           "target_module": "app.schemas.message",
           "target_name": "IncomingMessage"
-        },
-        "ConversationMemory": {
-          "replacement": "app.agent.memory.ConversationMemory",
-          "target_module": "app.agent.memory",
-          "target_name": "ConversationMemory"
         },
         "MessageChannel": {
           "replacement": "app.schemas.types.NotificationChannel",
@@ -1129,18 +983,6 @@
           "replacement": "app.schemas.message.MessageHistoryItem",
           "target_module": "app.schemas.message",
           "target_name": "MessageHistoryItem"
-        }
-      },
-      "app.schemas.agent": {
-        "ConversationMemory": {
-          "replacement": "app.agent.memory.ConversationMemory",
-          "target_module": "app.agent.memory",
-          "target_name": "ConversationMemory"
-        },
-        "ReplyMode": {
-          "replacement": "app.schemas.types.ReplyMode",
-          "target_module": "app.schemas.types",
-          "target_name": "ReplyMode"
         }
       },
       "app.schemas.message": {
@@ -1316,8 +1158,8 @@
     ]
   },
   "event_facts": {
-    "consumer_event_reference_count": 18,
-    "consumer_registration_count": 18,
+    "consumer_event_reference_count": 16,
+    "consumer_registration_count": 16,
     "consumers": [
       {
         "caller": "app.chain.download.facade",
@@ -1558,48 +1400,12 @@
         "qualname": "Scheduler",
         "receiver_kind": "canonical_singleton",
         "registration_kind": "decorator"
-      },
-      {
-        "caller": "app.startup.initializers.agent",
-        "dynamic": false,
-        "events": [
-          "EventType.ConfigChanged"
-        ],
-        "fingerprint": "829bb1b5d09ee66c26f4f500a25e12a768f041a8bcc5dab8954453a186fe0909",
-        "handler": "_handle_agent_config_changed",
-        "invalid": false,
-        "method": "add_event_listener",
-        "priority": "<default>",
-        "qualname": "AgentInitializer.__init__",
-        "receiver_kind": "canonical_singleton",
-        "registration_kind": "listener"
-      },
-      {
-        "caller": "app.startup.initializers.modules",
-        "dynamic": false,
-        "events": [
-          "EventType.NoticeMessage"
-        ],
-        "fingerprint": "043b1451d0995070b782b4c0e78186cbb1c019c9cfd23500cd9c84c0d1992218",
-        "handler": "dispatch_web_agent_message_event",
-        "invalid": false,
-        "method": "add_event_listener",
-        "priority": "<default>",
-        "qualname": "_initialize_modules",
-        "receiver_kind": "constructed_manager",
-        "registration_kind": "listener"
       }
     ],
     "dynamic_consumer_count": 0,
     "dynamic_producer_count": 2,
-    "event_count": 48,
+    "event_count": 46,
     "event_index": {
-      "ChainEventType.AgentLLMProvider": {
-        "consumer_fingerprints": [],
-        "producer_fingerprints": [
-          "116ecada5d578c2e43147a9c6f3f358d501f90d36f06a64b2c5f1ce7d1d56bb3"
-        ]
-      },
       "ChainEventType.AuthIntercept": {
         "consumer_fingerprints": [],
         "producer_fingerprints": [
@@ -1709,12 +1515,6 @@
           "53209a80725488f0e86383754ddf16eb5bab800f9608d28326053b752707e112"
         ]
       },
-      "EventType.AgentTokensUsage": {
-        "consumer_fingerprints": [],
-        "producer_fingerprints": [
-          "4ad68eb85ac40fcb73bb545c2b5c09bbcbc46a49b2ad2d006d0c9c5074af7f6c"
-        ]
-      },
       "EventType.AudioTransferComplete": {
         "consumer_fingerprints": [],
         "producer_fingerprints": [
@@ -1739,7 +1539,6 @@
         "consumer_fingerprints": [
           "26cc40efaa5ed089e42e73509e2668b83e3634c343fea7a5e8f3a45d68fba275",
           "713e0ff077b9f76ea4b6695ca730dd2360f25059f677c1d6496cb2a4ffc8e1c4",
-          "829bb1b5d09ee66c26f4f500a25e12a768f041a8bcc5dab8954453a186fe0909",
           "c53927bd5752ec004ac403f6dc07fca7b253f0db152fc773643972d7c3bf5d34",
           "d9bdeb099671adce3e7e0325809a7c4ed47e2388b7195e8af996118da1e1c2cb"
         ],
@@ -1799,9 +1598,7 @@
         ]
       },
       "EventType.NoticeMessage": {
-        "consumer_fingerprints": [
-          "043b1451d0995070b782b4c0e78186cbb1c019c9cfd23500cd9c84c0d1992218"
-        ],
+        "consumer_fingerprints": [],
         "producer_fingerprints": [
           "268702e19e01537b7e5c13981506cd3d75696d5da749ca0bd4c32eea1d7905a8",
           "42f78d867c3555fe7ce92874c84226a6cd420535cb8addaf7d9f6c97d8b58a1d"
@@ -1926,36 +1723,12 @@
         ]
       }
     },
-    "fact_count": 87,
+    "fact_count": 83,
     "invalid_consumer_count": 0,
     "invalid_producer_count": 0,
-    "producer_call_count": 69,
-    "producer_event_reference_count": 67,
+    "producer_call_count": 67,
+    "producer_event_reference_count": 65,
     "producers": [
-      {
-        "caller": "app.agent.orchestrator",
-        "dynamic": false,
-        "events": [
-          "ChainEventType.AgentLLMProvider"
-        ],
-        "fingerprint": "116ecada5d578c2e43147a9c6f3f358d501f90d36f06a64b2c5f1ce7d1d56bb3",
-        "invalid": false,
-        "method": "async_send_event",
-        "qualname": "MoviePilotAgent._resolve_llm_runtime_config",
-        "receiver_kind": "canonical_singleton"
-      },
-      {
-        "caller": "app.agent.orchestrator",
-        "dynamic": false,
-        "events": [
-          "EventType.AgentTokensUsage"
-        ],
-        "fingerprint": "4ad68eb85ac40fcb73bb545c2b5c09bbcbc46a49b2ad2d006d0c9c5074af7f6c",
-        "invalid": false,
-        "method": "send_event",
-        "qualname": "MoviePilotAgent._send_agent_tokens_usage_event",
-        "receiver_kind": "canonical_singleton"
-      },
       {
         "caller": "app.api.dependencies.history",
         "dynamic": false,
@@ -2757,27 +2530,10 @@
         "receiver_kind": "canonical_singleton"
       }
     ],
-    "static_consumer_count": 18,
-    "static_producer_call_count": 67
+    "static_consumer_count": 16,
+    "static_producer_call_count": 65
   },
   "event_specs": {
-    "ChainEventType.AgentLLMProvider": {
-      "delivery": "ephemeral",
-      "error_behavior": "stop_chain",
-      "input_contract": "AgentLLMProviderEventData",
-      "legacy_reason": null,
-      "mode": "chain",
-      "ordering": "priority_serial",
-      "output_contract": null,
-      "payload_contract": "AgentLLMProviderEventData",
-      "payload_mode": "runtime",
-      "schema_version": 1,
-      "sensitive_fields": [
-        "api_key"
-      ],
-      "validation_mode": "diagnostic",
-      "visibility": "plugin_public"
-    },
     "ChainEventType.AuthIntercept": {
       "delivery": "ephemeral",
       "error_behavior": "stop_chain",
@@ -3033,21 +2789,6 @@
       "ordering": "priority_serial",
       "output_contract": null,
       "payload_contract": "TransferRenameBuildEventData",
-      "payload_mode": "runtime",
-      "schema_version": 1,
-      "sensitive_fields": [],
-      "validation_mode": "diagnostic",
-      "visibility": "plugin_public"
-    },
-    "EventType.AgentTokensUsage": {
-      "delivery": "ephemeral",
-      "error_behavior": "notify",
-      "input_contract": "AgentTokensUsageEventData",
-      "legacy_reason": null,
-      "mode": "broadcast",
-      "ordering": "priority_queue",
-      "output_contract": null,
-      "payload_contract": "AgentTokensUsageEventData",
       "payload_mode": "runtime",
       "schema_version": 1,
       "sensitive_fields": [],
@@ -7751,10 +7492,10 @@
     }
   },
   "run_module": {
-    "call_count": 216,
+    "call_count": 187,
     "dynamic_call_count": 0,
     "dynamic_calls": [],
-    "method_count": 190,
+    "method_count": 177,
     "methods": {
       "anilist_credits": [
         {
@@ -8308,101 +8049,10 @@
           "mode": "sync"
         }
       ],
-      "download_discord_file_bytes": [
-        {
-          "caller": "app.chain.message",
-          "count": 2,
-          "mode": "sync"
-        }
-      ],
-      "download_feishu_file_bytes": [
-        {
-          "caller": "app.chain.message",
-          "count": 2,
-          "mode": "sync"
-        }
-      ],
-      "download_feishu_image_to_data_url": [
-        {
-          "caller": "app.chain.message",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
       "download_file": [
         {
           "caller": "app.chain.storage",
           "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "download_qq_file_bytes": [
-        {
-          "caller": "app.chain.message",
-          "count": 2,
-          "mode": "sync"
-        }
-      ],
-      "download_slack_file_bytes": [
-        {
-          "caller": "app.chain.message",
-          "count": 2,
-          "mode": "sync"
-        }
-      ],
-      "download_slack_file_to_data_url": [
-        {
-          "caller": "app.chain.message",
-          "count": 2,
-          "mode": "sync"
-        }
-      ],
-      "download_synologychat_file_bytes": [
-        {
-          "caller": "app.chain.message",
-          "count": 2,
-          "mode": "sync"
-        }
-      ],
-      "download_telegram_file_bytes": [
-        {
-          "caller": "app.chain.message",
-          "count": 4,
-          "mode": "sync"
-        }
-      ],
-      "download_telegram_file_to_base64": [
-        {
-          "caller": "app.chain.message",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "download_vocechat_file_bytes": [
-        {
-          "caller": "app.chain.message",
-          "count": 2,
-          "mode": "sync"
-        }
-      ],
-      "download_vocechat_image_to_data_url": [
-        {
-          "caller": "app.chain.message",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "download_wechat_image_to_data_url": [
-        {
-          "caller": "app.chain.message",
-          "count": 3,
-          "mode": "sync"
-        }
-      ],
-      "download_wechat_media_bytes": [
-        {
-          "caller": "app.chain.message",
-          "count": 5,
           "mode": "sync"
         }
       ],
@@ -9867,18 +9517,8 @@
       },
       {
         "kind": "import",
-        "name": "get_agent_task_next_run",
-        "target": "app.application.scheduling.get_agent_task_next_run"
-      },
-      {
-        "kind": "import",
         "name": "list_scheduler_jobs",
         "target": "app.application.scheduling.list_scheduler_jobs"
-      },
-      {
-        "kind": "import",
-        "name": "remove_agent_task_job",
-        "target": "app.application.scheduling.remove_agent_task_job"
       },
       {
         "kind": "import",
@@ -9892,18 +9532,8 @@
       },
       {
         "kind": "import",
-        "name": "start_agent_task",
-        "target": "app.application.scheduling.start_agent_task"
-      },
-      {
-        "kind": "import",
         "name": "start_scheduler_job",
         "target": "app.application.scheduling.start_scheduler_job"
-      },
-      {
-        "kind": "import",
-        "name": "update_agent_task_job",
-        "target": "app.application.scheduling.update_agent_task_job"
       },
       {
         "kind": "import",

@@ -5,7 +5,7 @@ Download submission, configured clients, paths, active tasks, and download histo
 ## Operations
 
 ### `download.add`
-`POST /api/v1/download/add`; policy effect: `external_side_effect`.
+`POST /api/v1/download/add`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 将一个种子提交到 MoviePilot 标准下载流程。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -13,7 +13,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: `allow_unrecognized` (boolean; default `False`): 无法解析规范媒体身份时，是否仍允许下载。; `downloader` (string|null): 已配置下载器的实例名称。; `media_id` (string|null): 来源原生媒体标识，始终与搜索返回的精确 media_source 配对。; `media_source` (MediaSource|null): 元数据来源标识，保留与 media_id 一同返回的精确值。; `save_path` (string|null): 下载或订阅使用的下载器端配置保存路径，或已配置下载目录的精确名称别名。; `torrent_in*` (TorrentInfo): search.results 或 search.torrents 返回的完整候选种子。
 
 ### `download.clients`
-`GET /api/v1/download/clients`; policy effect: `safe_read`.
+`GET /api/v1/download/clients`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出已启用下载器的实例名称和提供方类型，不返回凭据。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -22,7 +22,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `download.history.delete`
-`DELETE /api/v1/history/download`; policy effect: `destructive_write`.
+`DELETE /api/v1/history/download`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 删除一条下载历史记录。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -30,7 +30,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `channel` (string|null): 下载渠道; `classification_policy_revision` (integer|null): 执行时分类策略版本; `classification_rule_id` (string|null): 命中的分类规则标识; `classification_source` (string|null): 最终分类来源; `date` (string|null): 创建时间; `download_hash` (string|null): 下载器Hash; `episode_group` (string|null): 自定义剧集组; `episodes` (string|null): 集Exx; `id*` (integer): 记录标识; `image` (string|null): 背景图; `media_category` (string|null): 实际媒体类别兼容路径快照; `media_category_id` (string|null): 实际媒体类别稳定标识; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `note` (JsonData-Input|null): 备注; `path` (string|null): 保存路程; `poster` (string|null): 海报; `seasons` (string|null): 季Sxx; `title` (string|null): 标题; `torrent_description` (string|null): 种子描述; `torrent_name` (string|null): 种子名称; `torrent_site` (string|null): 站点; `type` (string|null): 类型：电影、电视剧; `userid` (string|null): 下载用户; `username` (string|null): 下载用户名; `year` (string|null): 年份
 
 ### `download.history.list`
-`GET /api/v1/history/download`; policy effect: `safe_read`.
+`GET /api/v1/history/download`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 按时间倒序分页读取下载历史。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list and the endpoint's documented pagination or limit defaults remain in effect. `collection.result_count` reports the returned items and `collection.total_count` reports the exact total. For a count-only request, use the smallest valid page and read that metadata instead of querying the database after item truncation.
@@ -39,7 +39,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `download.paths`
-`GET /api/v1/download/paths`; policy effect: `safe_read`.
+`GET /api/v1/download/paths`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出可传给 download.add 的下载器保存路径 URI；每项非空 name 也可作为 save_path。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -48,7 +48,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `download.tasks.active`
-`GET /api/v1/download/`; policy effect: `safe_read`.
+`GET /api/v1/download/`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出正在下载的任务及其规范媒体上下文。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.

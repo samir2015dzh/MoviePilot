@@ -1,35 +1,5 @@
 {
   "$defs": {
-    "AgentCommandRunRequest": {
-      "description": "斜杠命令执行请求。",
-      "properties": {
-        "command": {
-          "description": "要执行的完整斜杠命令",
-          "title": "Command",
-          "type": "string"
-        }
-      },
-      "required": [
-        "command"
-      ],
-      "title": "AgentCommandRunRequest",
-      "type": "object"
-    },
-    "BatchTransferHistoryRedoRequest": {
-      "description": "AI 辅助批量重新整理中明确指定的历史记录标识。",
-      "properties": {
-        "history_ids": {
-          "description": "历史记录 ID 列表",
-          "items": {
-            "type": "integer"
-          },
-          "title": "History Ids",
-          "type": "array"
-        }
-      },
-      "title": "BatchTransferHistoryRedoRequest",
-      "type": "object"
-    },
     "Body_add_api_v1_download_add_post": {
       "description": "下载提交请求。",
       "properties": {
@@ -95,40 +65,6 @@
         "torrent_in"
       ],
       "title": "Body_add_api_v1_download_add_post",
-      "type": "object"
-    },
-    "Body_recommend_search_results_api_v1_search_recommend_post": {
-      "description": "传给已配置模型的种子搜索结果及推荐控制参数。",
-      "properties": {
-        "check_only": {
-          "default": false,
-          "description": "仅检查状态，不启动新任务",
-          "title": "Check Only",
-          "type": "boolean"
-        },
-        "filtered_indices": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "integer"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "筛选后的索引列表",
-          "title": "Filtered Indices"
-        },
-        "force": {
-          "default": false,
-          "description": "强制重新推荐，清除旧结果",
-          "title": "Force",
-          "type": "boolean"
-        }
-      },
-      "title": "Body_recommend_search_results_api_v1_search_recommend_post",
       "type": "object"
     },
     "ClassificationCategory": {
@@ -1015,6 +951,21 @@
         }
       },
       "title": "ClassificationTarget",
+      "type": "object"
+    },
+    "CommandRunRequest": {
+      "description": "斜杠命令执行请求。",
+      "properties": {
+        "command": {
+          "description": "要执行的完整斜杠命令",
+          "title": "Command",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "title": "CommandRunRequest",
       "type": "object"
     },
     "CustomFilterRuleCreateRequest": {
@@ -4592,6 +4543,166 @@
       "title": "TorrentInfo",
       "type": "object"
     },
+    "TransferAiQueueClaimRequest": {
+      "additionalProperties": false,
+      "description": "认领 AI 队列条目的请求；owner 为自报名称，lease_seconds 为租约秒数（60–3600）。",
+      "properties": {
+        "lease_seconds": {
+          "default": 900,
+          "description": "租约秒数，默认 900（15 分钟）",
+          "maximum": 3600.0,
+          "minimum": 60.0,
+          "title": "Lease Seconds",
+          "type": "integer"
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "调用方自报名称，仅用于展示租约持有者",
+          "title": "Owner"
+        }
+      },
+      "title": "TransferAiQueueClaimRequest",
+      "type": "object"
+    },
+    "TransferAiQueueResolveRequest": {
+      "additionalProperties": false,
+      "description": "回写 AI 队列处理结果；必须携带认领返回的 claim_token 与幂等键，action 为 replan、skip 或 manual。",
+      "properties": {
+        "action": {
+          "description": "replan 提交核实后的媒体身份重新规划；skip 放弃且不再自动入队；manual 转人工复核",
+          "enum": [
+            "replan",
+            "skip",
+            "manual"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "claim_token": {
+          "description": "认领时返回的 claim_token",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Claim Token",
+          "type": "string"
+        },
+        "episode": {
+          "anyOf": [
+            {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "修正后的单集集号；为空时保留原集数范围",
+          "title": "Episode"
+        },
+        "idempotency_key": {
+          "description": "调用方生成的幂等键；同一键重复提交返回首次结果",
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9._:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "media_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "replan 时必填：来源原生 ID",
+          "title": "Media Id"
+        },
+        "media_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MediaSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "replan 时必填：核实的媒体来源"
+        },
+        "media_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "movie",
+                "tv"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "replan 时必填：电影或电视剧",
+          "title": "Media Type"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "处理说明",
+          "title": "Note"
+        },
+        "season": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "修正后的季号，0 为特别篇；为空时保留原值",
+          "title": "Season"
+        },
+        "settlement_revision": {
+          "anyOf": [
+            {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "replan 时必填：认领响应中的 settlement_revision",
+          "title": "Settlement Revision"
+        }
+      },
+      "required": [
+        "claim_token",
+        "idempotency_key",
+        "action"
+      ],
+      "title": "TransferAiQueueResolveRequest",
+      "type": "object"
+    },
     "TransferHistory-Input": {
       "description": "一条文件整理历史记录。",
       "properties": {
@@ -5524,7 +5635,7 @@
                   "type": "null"
                 }
               ],
-              "description": "精确设置键，接受 APP_DOMAIN 或 LLM_MODEL 等 Settings 字段名、Downloaders 或 MediaServers 等 SystemConfigKey 值或枚举名，以及能唯一解析的别名；省略时按列表发现设置。",
+              "description": "精确设置键，接受 APP_DOMAIN 或 TRANSFER_AI_QUEUE_ENABLE 等 Settings 字段名、Downloaders 或 MediaServers 等 SystemConfigKey 值或枚举名，以及能唯一解析的别名；省略时按列表发现设置。",
               "title": "Setting Key"
             },
             "show_secrets": {
@@ -9692,26 +9803,6 @@
     },
     {
       "additionalProperties": false,
-      "description": "使用已配置推荐模型对种子搜索结果排序或推荐。请求方法：POST；路径：/api/v1/search/recommend。操作效果：external_side_effect；身份范围：bound_user。所需角色：user。",
-      "properties": {
-        "body": {
-          "$ref": "#/$defs/Body_recommend_search_results_api_v1_search_recommend_post",
-          "description": "search.recommend 的请求内容。使用已配置推荐模型对种子搜索结果排序或推荐。严格使用下列类型和字段。"
-        },
-        "operation_id": {
-          "const": "search.recommend",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id"
-      ],
-      "title": "search.recommend",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
       "description": "读取最近一次种子搜索的上下文和结果集。请求方法：GET；路径：/api/v1/search/last/context。操作效果：safe_read；身份范围：bound_user。所需角色：user。",
       "properties": {
         "operation_id": {
@@ -10880,7 +10971,7 @@
     },
     {
       "additionalProperties": false,
-      "description": "列出智能体可分发的斜杠命令。请求方法：GET；路径：/api/v1/message/agent/commands。操作效果：safe_read；身份范围：admin。所需角色：system_admin。集合响应：data 保持列表形式；同时省略 page 和 count 可保留原有完整结果。网关成功响应会增加 collection.result_count 和精确的 collection.total_count。查询数量或摘要时，请传入 page=1 和 count=1，再读取 collection.total_count；不要仅因条目数据被截断就查询数据库。",
+      "description": "列出可分发的斜杠命令。请求方法：GET；路径：/api/v1/message/commands。操作效果：safe_read；身份范围：admin。所需角色：system_admin。集合响应：data 保持列表形式；同时省略 page 和 count 可保留原有完整结果。网关成功响应会增加 collection.result_count 和精确的 collection.total_count。查询数量或摘要时，请传入 page=1 和 count=1，再读取 collection.total_count；不要仅因条目数据被截断就查询数据库。",
       "properties": {
         "operation_id": {
           "const": "slash.list",
@@ -10889,7 +10980,7 @@
         },
         "query": {
           "additionalProperties": false,
-          "description": "slash.list 的筛选和控制参数。列出智能体可分发的斜杠命令。仅使用下列已声明字段。",
+          "description": "slash.list 的筛选和控制参数。列出可分发的斜杠命令。仅使用下列已声明字段。",
           "properties": {
             "count": {
               "anyOf": [
@@ -10936,10 +11027,10 @@
     },
     {
       "additionalProperties": false,
-      "description": "通过 MoviePilot 消息入口执行一条完整斜杠命令。请求方法：POST；路径：/api/v1/message/agent/commands/run。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
+      "description": "通过 MoviePilot 消息入口执行一条完整斜杠命令。请求方法：POST；路径：/api/v1/message/commands/run。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
       "properties": {
         "body": {
-          "$ref": "#/$defs/AgentCommandRunRequest",
+          "$ref": "#/$defs/CommandRunRequest",
           "description": "slash.run 的请求内容。通过 MoviePilot 消息入口执行一条完整斜杠命令。严格使用下列类型和字段。"
         },
         "operation_id": {
@@ -12813,6 +12904,105 @@
     },
     {
       "additionalProperties": false,
+      "description": "运行只读 Doctor 诊断，返回配置、依赖、存储、数据库与网络检查结果；deep=true 时执行耗时更长的深度检查。请求方法：GET；路径：/api/v1/system/doctor。操作效果：safe_read；身份范围：admin。所需角色：system_admin。",
+      "properties": {
+        "operation_id": {
+          "const": "system.doctor",
+          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
+          "type": "string"
+        },
+        "query": {
+          "additionalProperties": false,
+          "description": "system.doctor 的筛选和控制参数。运行只读 Doctor 诊断，返回配置、依赖、存储、数据库与网络检查结果；deep=true 时执行耗时更长的深度检查。仅使用下列已声明字段。",
+          "properties": {
+            "deep": {
+              "default": false,
+              "description": "是否执行耗时更长的深度检查",
+              "title": "Deep",
+              "type": "boolean"
+            },
+            "include_details": {
+              "default": true,
+              "description": "是否返回发现项的详情、建议与上下文",
+              "title": "Include Details",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "operation_id"
+      ],
+      "title": "system.doctor",
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "按来源读取主程序、插件或订阅日志的有界尾部片段，可按关键字与级别过滤。请求方法：GET；路径：/api/v1/system/logs/read。操作效果：safe_read；身份范围：admin。所需角色：system_admin。",
+      "properties": {
+        "operation_id": {
+          "const": "system.log.read",
+          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
+          "type": "string"
+        },
+        "query": {
+          "additionalProperties": false,
+          "description": "system.log.read 的筛选和控制参数。按来源读取主程序、插件或订阅日志的有界尾部片段，可按关键字与级别过滤。仅使用下列已声明字段。",
+          "properties": {
+            "keyword": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "不区分大小写的关键字筛选",
+              "title": "Keyword"
+            },
+            "level": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "级别筛选，多个级别用逗号分隔，例如 ERROR,WARNING",
+              "title": "Level"
+            },
+            "logfile": {
+              "default": "moviepilot.log",
+              "description": "相对于日志目录的日志文件名，例如 moviepilot.log 或 plugins/插件名.log",
+              "maxLength": 255,
+              "title": "Logfile",
+              "type": "string"
+            },
+            "tail": {
+              "default": 200,
+              "description": "返回最近多少条记录",
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Tail",
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "operation_id"
+      ],
+      "title": "system.log.read",
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
       "description": "列出宿主模块与服务类型选项，供界面选择器使用。请求方法：GET；路径：/api/v1/system/module-catalog。操作效果：safe_read；身份范围：bound_user。所需角色：user。",
       "properties": {
         "operation_id": {
@@ -13403,6 +13593,150 @@
     },
     {
       "additionalProperties": false,
+      "description": "以租约领取一条 AI 队列条目，返回 claim_token；同一条目已被他人领取且租约未过期时返回冲突。请求方法：POST；路径：/api/v1/transfer/ai-queue/{history_id}/claim。操作效果：reversible_write；身份范围：admin。所需角色：system_admin。",
+      "properties": {
+        "body": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TransferAiQueueClaimRequest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "transfer.ai_queue.claim 的请求内容。以租约领取一条 AI 队列条目，返回 claim_token；同一条目已被他人领取且租约未过期时返回冲突。严格使用下列类型和字段。",
+          "title": "Payload"
+        },
+        "operation_id": {
+          "const": "transfer.ai_queue.claim",
+          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
+          "type": "string"
+        },
+        "path_params": {
+          "additionalProperties": false,
+          "description": "transfer.ai_queue.claim 的资源标识参数。以租约领取一条 AI 队列条目，返回 claim_token；同一条目已被他人领取且租约未过期时返回冲突。仅使用下列已声明字段。",
+          "properties": {
+            "history_id": {
+              "description": "历史查询操作返回的持久化整理或订阅历史标识。",
+              "title": "History Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "history_id"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "operation_id",
+        "path_params"
+      ],
+      "title": "transfer.ai_queue.claim",
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "列出已进入 AI 整理队列、等待外部智能体处理的失败整理，附带识别上下文、剩余重试预算与租约状态。请求方法：GET；路径：/api/v1/transfer/ai-queue。操作效果：safe_read；身份范围：admin。所需角色：system_admin。集合响应：data 保持列表形式，网关成功响应会增加 collection.result_count。端点或其上游来源未提供总数时，省略 collection.total_count。",
+      "properties": {
+        "operation_id": {
+          "const": "transfer.ai_queue.list",
+          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
+          "type": "string"
+        },
+        "query": {
+          "additionalProperties": false,
+          "description": "transfer.ai_queue.list 的筛选和控制参数。列出已进入 AI 整理队列、等待外部智能体处理的失败整理，附带识别上下文、剩余重试预算与租约状态。仅使用下列已声明字段。",
+          "properties": {
+            "limit": {
+              "default": 20,
+              "description": "最多返回条数",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "since": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "排他游标：只返回主键大于该值的条目",
+              "title": "Since"
+            },
+            "status": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "状态筛选，逗号分隔；默认 pending，传 all 表示全部",
+              "title": "Status"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "operation_id"
+      ],
+      "title": "transfer.ai_queue.list",
+      "type": "object",
+      "x-moviepilot-collection": {
+        "body_shape": "list",
+        "default_pagination": "endpoint-defined",
+        "result_count_field": "collection.result_count",
+        "total_count_field": null
+      }
+    },
+    {
+      "additionalProperties": false,
+      "description": "提交已领取条目的处理结果：replan 提交核实后的媒体身份、skip 不再处理、manual 转人工；同一幂等键重复提交返回首次结果。请求方法：POST；路径：/api/v1/transfer/ai-queue/{history_id}/resolve。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/TransferAiQueueResolveRequest",
+          "description": "transfer.ai_queue.resolve 的请求内容。提交已领取条目的处理结果：replan 提交核实后的媒体身份、skip 不再处理、manual 转人工；同一幂等键重复提交返回首次结果。严格使用下列类型和字段。"
+        },
+        "operation_id": {
+          "const": "transfer.ai_queue.resolve",
+          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
+          "type": "string"
+        },
+        "path_params": {
+          "additionalProperties": false,
+          "description": "transfer.ai_queue.resolve 的资源标识参数。提交已领取条目的处理结果：replan 提交核实后的媒体身份、skip 不再处理、manual 转人工；同一幂等键重复提交返回首次结果。仅使用下列已声明字段。",
+          "properties": {
+            "history_id": {
+              "description": "历史查询操作返回的持久化整理或订阅历史标识。",
+              "title": "History Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "history_id"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "operation_id",
+        "path_params",
+        "body"
+      ],
+      "title": "transfer.ai_queue.resolve",
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
       "description": "根据文件样本推荐剧集编号提取模板。请求方法：POST；路径：/api/v1/transfer/episode-format/recommend。操作效果：safe_read；身份范围：admin。所需角色：system_admin。",
       "properties": {
         "body": {
@@ -13625,59 +13959,6 @@
         "body"
       ],
       "title": "transfer.history.delete",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "对一条整理历史启动 AI 辅助重新整理。请求方法：POST；路径：/api/v1/history/transfer/{history_id}/ai-redo。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "operation_id": {
-          "const": "transfer.history.redo",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "transfer.history.redo 的资源标识参数。对一条整理历史启动 AI 辅助重新整理。仅使用下列已声明字段。",
-          "properties": {
-            "history_id": {
-              "description": "历史查询操作返回的持久化整理或订阅历史标识。",
-              "title": "History Id",
-              "type": "integer"
-            }
-          },
-          "required": [
-            "history_id"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "transfer.history.redo",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "对明确列出的整理历史记录启动 AI 辅助批量重新整理。请求方法：POST；路径：/api/v1/history/transfer/ai-redo。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "body": {
-          "$ref": "#/$defs/BatchTransferHistoryRedoRequest",
-          "description": "transfer.history.redo_batch 的请求内容。对明确列出的整理历史记录启动 AI 辅助批量重新整理。严格使用下列类型和字段。"
-        },
-        "operation_id": {
-          "const": "transfer.history.redo_batch",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id",
-        "body"
-      ],
-      "title": "transfer.history.redo_batch",
       "type": "object"
     },
     {
@@ -14129,7 +14410,6 @@
         "scheduler.list",
         "scheduler.progress",
         "scheduler.run",
-        "search.recommend",
         "search.results",
         "search.title",
         "search.torrents",
@@ -14195,6 +14475,8 @@
         "subscription.user.list",
         "subtitle.search.media",
         "subtitle.search.title",
+        "system.doctor",
+        "system.log.read",
         "system.module.catalog",
         "system.module.list",
         "system.module.settings",
@@ -14213,13 +14495,14 @@
         "torrent.cache.get",
         "torrent.cache.refresh",
         "torrent.cache.reidentify",
+        "transfer.ai_queue.claim",
+        "transfer.ai_queue.list",
+        "transfer.ai_queue.resolve",
         "transfer.episode_format.recommend",
         "transfer.file",
         "transfer.history",
         "transfer.history.clear",
         "transfer.history.delete",
-        "transfer.history.redo",
-        "transfer.history.redo_batch",
         "transfer.history.register",
         "transfer.history.replan",
         "transfer.manual_history",

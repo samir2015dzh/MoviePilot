@@ -5,7 +5,7 @@ Subtitle title and media search.
 ## Operations
 
 ### `subtitle.search.media`
-`GET /api/v1/search/subtitle/media/{media_id}`; policy effect: `external_side_effect`.
+`GET /api/v1/search/subtitle/media/{media_id}`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 按规范媒体身份和可选季、集搜索字幕提供方。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -14,7 +14,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subtitle.search.title`
-`GET /api/v1/search/subtitle/title`; policy effect: `external_side_effect`.
+`GET /api/v1/search/subtitle/title`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 按自由文本标题和可选媒体条件搜索字幕提供方。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.

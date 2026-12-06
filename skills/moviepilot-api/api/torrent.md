@@ -5,7 +5,7 @@ Torrent-cache inspection, refresh, re-identification, and deletion.
 ## Operations
 
 ### `torrent.cache.clear`
-`DELETE /api/v1/torrent/cache`; policy effect: `destructive_write`.
+`DELETE /api/v1/torrent/cache`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 删除全部种子上下文缓存。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -13,7 +13,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `torrent.cache.delete`
-`DELETE /api/v1/torrent/cache/{domain}/{torrent_hash}`; policy effect: `destructive_write`.
+`DELETE /api/v1/torrent/cache/{domain}/{torrent_hash}`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 按站点域名和缓存哈希删除一个种子上下文缓存。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `domain*` (string): 用于匹配和请求的站点主机名或域名。; `torrent_hash*` (string): torrent.cache.get 返回的精确站点域名条目的缓存哈希。
@@ -21,7 +21,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `torrent.cache.get`
-`GET /api/v1/torrent/cache`; policy effect: `safe_read`.
+`GET /api/v1/torrent/cache`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 查看种子上下文缓存及已识别的媒体身份。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -29,7 +29,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `torrent.cache.refresh`
-`POST /api/v1/torrent/cache/refresh`; policy effect: `external_side_effect`.
+`POST /api/v1/torrent/cache/refresh`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 从已配置 RSS 或爬虫来源刷新种子缓存。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -37,7 +37,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `torrent.cache.reidentify`
-`POST /api/v1/torrent/cache/reidentify/{domain}/{torrent_hash}`; policy effect: `reversible_write`.
+`POST /api/v1/torrent/cache/reidentify/{domain}/{torrent_hash}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 替换或重新计算一个种子缓存上下文的媒体身份。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `domain*` (string): 用于匹配和请求的站点主机名或域名。; `torrent_hash*` (string): torrent.cache.get 返回的精确站点域名条目的缓存哈希。

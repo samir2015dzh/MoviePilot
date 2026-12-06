@@ -35,7 +35,7 @@ other clients.
 ## Operations
 
 ### `media.cache.clear`
-`DELETE /api/v1/tmdb/cache`; policy effect: `destructive_write`.
+`DELETE /api/v1/tmdb/cache`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 清空仅管理员可访问的 TMDB 识别缓存。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -43,7 +43,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `media.cache.delete`
-`DELETE /api/v1/tmdb/cache/{cache_key}`; policy effect: `destructive_write`.
+`DELETE /api/v1/tmdb/cache/{cache_key}`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 按精确缓存键删除一条管理员可访问的 TMDB 识别缓存。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `cache_key*` (string): 对应识别缓存查询操作返回的精确缓存键。
@@ -51,7 +51,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `media.cache.get`
-`GET /api/v1/tmdb/cache`; policy effect: `safe_read`.
+`GET /api/v1/tmdb/cache`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 查看仅管理员可访问的 TMDB 识别缓存及统计数量。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -59,7 +59,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `media.classification.fields`
-`GET /api/v1/media/classification/fields`; policy effect: `safe_read`.
+`GET /api/v1/media/classification/fields`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取媒体分类字段目录及来源能力。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -67,7 +67,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `media.classification.policy.get`
-`GET /api/v1/media/classification/policy`; policy effect: `safe_read`.
+`GET /api/v1/media/classification/policy`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取当前生效的自动媒体分类策略。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -75,7 +75,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `media.classification.policy.history`
-`GET /api/v1/media/classification/history`; policy effect: `safe_read`.
+`GET /api/v1/media/classification/history`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取已发布媒体分类策略的有界历史。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -83,7 +83,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `media.classification.policy.impact`
-`POST /api/v1/media/classification/impact`; policy effect: `safe_read`.
+`POST /api/v1/media/classification/impact`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 使用有界近期样本估算尚未发布的分类策略产生的变化。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -91,7 +91,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `example_limit` (integer; default `20`; minimum `0.0`; maximum `50.0`): 响应中最多返回的变化样本明细数量; `expected_revision*` (integer; minimum `1.0`): 本次影响分析使用的活动策略基线 revision; `policy*` (ClassificationPolicy-Input): 完整的自动媒体分类策略或策略草稿。; `sample_limit` (integer; default `100`; minimum `1.0`; maximum `200.0`): 近期历史或显式事实的最大比较数量; `samples` (array<ClassificationFacts>): 可选显式事实；为空时使用近期下载和整理历史样本
 
 ### `media.classification.policy.preview`
-`POST /api/v1/media/classification/preview`; policy effect: `safe_read`.
+`POST /api/v1/media/classification/preview`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 为选定媒体或规范化事实预览自动分类结果。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -99,7 +99,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: `input*` (ClassificationFactsPreviewInput|ClassificationMediaPreviewInput): 可判别的预览输入; `policy` (ClassificationPolicy-Input|null): 可选未发布策略；省略时使用当前活动策略
 
 ### `media.classification.policy.rollback`
-`POST /api/v1/media/classification/rollback/{revision}`; policy effect: `reversible_write`.
+`POST /api/v1/media/classification/rollback/{revision}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 把选定历史媒体分类策略作为新修订发布。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `revision*` (integer): 已发布分类策略修订号或预期修订号。
@@ -107,7 +107,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `expected_revision*` (integer; minimum `1.0`): 客户端读取策略时的活动 revision
 
 ### `media.classification.policy.update`
-`PUT /api/v1/media/classification/policy`; policy effect: `reversible_write`.
+`PUT /api/v1/media/classification/policy`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 校验并发布完整的自动媒体分类策略。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -115,7 +115,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `expected_revision*` (integer; minimum `0.0`): 客户端读取策略时的活动 revision; `policy*` (ClassificationPolicy-Input): 完整的自动媒体分类策略或策略草稿。
 
 ### `media.classification.policy.validate`
-`POST /api/v1/media/classification/validate`; policy effect: `safe_read`.
+`POST /api/v1/media/classification/validate`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 校验尚未发布的自动媒体分类策略，不保存。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -123,7 +123,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `policy*` (ClassificationPolicy-Input): 完整的自动媒体分类策略或策略草稿。
 
 ### `media.detail`
-`GET /api/v1/media/{media_id}`; policy effect: `safe_read`.
+`GET /api/v1/media/{media_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 从选定元数据来源读取规范媒体详情。
 Identity scope: `public`; required role: `user`.
 - `path_params`: `media_id*` (string): 来源原生媒体标识，始终与搜索返回的精确 media_source 配对。
@@ -131,7 +131,7 @@ Identity scope: `public`; required role: `user`.
 - `body`: none
 
 ### `media.episode_group.seasons`
-`GET /api/v1/media/group/seasons/{episode_group}`; policy effect: `safe_read`.
+`GET /api/v1/media/group/seasons/{episode_group}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出精确 TMDB 剧集组标识所定义的季。
 Identity scope: `public`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -140,7 +140,7 @@ Identity scope: `public`; required role: `user`.
 - `body`: none
 
 ### `media.episode_groups`
-`GET /api/v1/media/groups/{tmdbid}`; policy effect: `safe_read`.
+`GET /api/v1/media/groups/{tmdbid}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出指定电视剧在 TMDB 中可用的其他剧集组。
 Identity scope: `public`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -149,7 +149,7 @@ Identity scope: `public`; required role: `user`.
 - `body`: none
 
 ### `media.episode_schedule`
-`GET /api/v1/tmdb/{tmdbid}/{season}`; policy effect: `safe_read`.
+`GET /api/v1/tmdb/{tmdbid}/{season}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取 TMDB 中指定季的剧集上映信息。
 Identity scope: `public`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -158,7 +158,7 @@ Identity scope: `public`; required role: `user`.
 - `body`: none
 
 ### `media.person.credits`
-`GET /api/v1/{source}/person/credits/{person_id}`; policy effect: `safe_read`.
+`GET /api/v1/{source}/person/credits/{person_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取选定元数据来源中指定人物的作品。
 Identity scope: `public`; required role: `user`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
@@ -167,7 +167,7 @@ Identity scope: `public`; required role: `user`.
 - `body`: none
 
 ### `media.person.search`
-`GET /api/v1/media/search`; policy effect: `safe_read`.
+`GET /api/v1/media/search`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 在选定元数据来源中搜索人物。
 Identity scope: `public`; required role: `user`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
@@ -176,7 +176,7 @@ Identity scope: `public`; required role: `user`.
 - `body`: none
 
 ### `media.recognize`
-`GET /api/v1/media/recognize`; policy effect: `safe_read`.
+`GET /api/v1/media/recognize`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 根据标题、副标题或自定义规则上下文识别媒体身份。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -185,7 +185,7 @@ Identity scope: `bound_user`; required role: `user`.
 - **Agent note:** Recognition returns a context containing `media_info`, not a candidate list. A failed match still returns parsed `meta_info` with the applied recognition words, so treat recognition as successful only when `media_info` is present. Check its title and media type against the user's request. If recognition is missing or ambiguous, use `media.search` and compare candidates by title, type, and year. Preserve the selected result's exact `media_source` + `media_id` for `search.torrents`.
 
 ### `media.recognize_file`
-`GET /api/v1/media/recognize_file`; policy effect: `safe_read`.
+`GET /api/v1/media/recognize_file`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 根据精确文件名和可选路径上下文识别规范媒体身份。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -193,7 +193,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `media.scrape`
-`POST /api/v1/media/scrape/{storage}`; policy effect: `external_side_effect`.
+`POST /api/v1/media/scrape/{storage}`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 为一个存储项目生成或刷新元数据。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `storage*` (string|null): 操作使用的已配置存储名称或存储类型。
@@ -201,7 +201,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `basename` (string|null): 不含扩展名的文件基本名称; `change_time_ns` (integer|null): 本地状态变化时间的 Unix 纳秒值，JSON 使用十进制字符串；用于同路径清理核验，未提供时为 None; `children` (array<FileItem-Input>|null): 子节点; `drive_id` (string|null): 云盘驱动器标识; `extension` (string|null): 文件后缀; `fileid` (string|null): 存储服务分配的文件标识; `modify_time` (number|null): 文件修改时间的 Unix 时间戳，单位为秒，未提供时为 None; `modify_time_ns` (integer|null): 本地修改时间的 Unix 纳秒值，JSON 使用十进制字符串避免精度丢失；旧快照或远端未提供时为 None; `name` (string|null): 文件名; `parent_fileid` (string|null): 父ID; `path` (string|null; default `/`): 文件路径; `pickcode` (string|null): 115 文件下载提取码; `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None; `storage` (string|null; default `local`): 存储实例 ID 或旧类型别名，默认 local 表示本地存储; `thumbnail` (string|null): 缩略图; `type` (string|null): 条目类型，dir 表示目录，file 表示文件; `url` (string|null): 访问地址
 
 ### `media.search`
-`GET /api/v1/media/search`; policy effect: `safe_read`.
+`GET /api/v1/media/search`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 在选定元数据来源中搜索规范媒体。
 Identity scope: `public`; required role: `user`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
@@ -210,7 +210,7 @@ Identity scope: `public`; required role: `user`.
 - `body`: none
 
 ### `media.seasons`
-`GET /api/v1/media/seasons`; policy effect: `safe_read`.
+`GET /api/v1/media/seasons`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 按精确媒体身份读取季列表，或回退到标题与年份查询。
 Identity scope: `public`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -219,7 +219,7 @@ Identity scope: `public`; required role: `user`.
 - `body`: none
 
 ### `media.sources`
-`GET /api/v1/media/source`; policy effect: `safe_read`.
+`GET /api/v1/media/source`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出当前已登记的媒体元数据来源。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.

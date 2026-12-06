@@ -4,8 +4,24 @@ Version, update, restart, module, network, and usage operations.
 
 ## Operations
 
+### `system.doctor`
+`GET /api/v1/system/doctor`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
+Purpose: 运行只读 Doctor 诊断，返回配置、依赖、存储、数据库与网络检查结果；deep=true 时执行耗时更长的深度检查。
+Identity scope: `admin`; required role: `system_admin`.
+- `path_params`: none
+- `query`: `deep` (boolean; default `False`): 是否执行耗时更长的深度检查; `include_details` (boolean; default `True`): 是否返回发现项的详情、建议与上下文
+- `body`: none
+
+### `system.log.read`
+`GET /api/v1/system/logs/read`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
+Purpose: 按来源读取主程序、插件或订阅日志的有界尾部片段，可按关键字与级别过滤。
+Identity scope: `admin`; required role: `system_admin`.
+- `path_params`: none
+- `query`: `keyword` (string|null): 不区分大小写的关键字筛选; `level` (string|null): 级别筛选，多个级别用逗号分隔，例如 ERROR,WARNING; `logfile` (string; default `moviepilot.log`): 相对于日志目录的日志文件名，例如 moviepilot.log 或 plugins/插件名.log; `tail` (integer; default `200`; minimum `1`; maximum `1000`): 返回最近多少条记录
+- `body`: none
+
 ### `system.module.catalog`
-`GET /api/v1/system/module-catalog`; policy effect: `safe_read`.
+`GET /api/v1/system/module-catalog`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出宿主模块与服务类型选项，供界面选择器使用。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -13,7 +29,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `system.module.list`
-`GET /api/v1/system/modulelist`; policy effect: `safe_read`.
+`GET /api/v1/system/modulelist`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出已启用模块标识及本地化名称。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -21,7 +37,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `system.module.settings`
-`GET /api/v1/system/module-settings`; policy effect: `safe_read`.
+`GET /api/v1/system/module-settings`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出管理员可启用或停用的内置模块。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -29,7 +45,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `system.module.test`
-`GET /api/v1/system/moduletest/{moduleid}`; policy effect: `external_side_effect`.
+`GET /api/v1/system/moduletest/{moduleid}`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 对指定已启用模块执行内置可用性测试。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `moduleid*` (string): system.module.list 返回的精确已加载模块标识。
@@ -37,7 +53,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `system.network.targets`
-`GET /api/v1/system/nettest/targets`; policy effect: `safe_read`.
+`GET /api/v1/system/nettest/targets`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出获准网络测试目标及脱敏目标地址，不暴露请求路径、查询参数或凭据。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -46,7 +62,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `system.network.test`
-`GET /api/v1/system/nettest`; policy effect: `external_side_effect`.
+`GET /api/v1/system/nettest`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 测试一个获准目标，或受约束的历史 URL 输入的连通性。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -54,7 +70,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `system.restart`
-`GET /api/v1/system/restart`; policy effect: `external_side_effect`.
+`GET /api/v1/system/restart`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 重启当前 MoviePilot 进程。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -62,7 +78,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `system.update.check`
-`POST /api/v1/system/update/check`; policy effect: `external_side_effect`.
+`POST /api/v1/system/update/check`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 检查最新站点资源包，发现更新版本时刷新已下载但尚未安装的旧资源包。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -70,7 +86,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `system.update.download`
-`POST /api/v1/system/update/download`; policy effect: `external_side_effect`.
+`POST /api/v1/system/update/download`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 后台下载并校验最新站点资源包。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -78,7 +94,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body` (SiteResourceUpdateRequest|null): system.update.download 的请求内容。后台下载并校验最新站点资源包。严格使用下列类型和字段。
 
 ### `system.update.install`
-`POST /api/v1/system/update/install`; policy effect: `external_side_effect`.
+`POST /api/v1/system/update/install`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 安装已下载且通过校验的站点资源包并重启。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -86,7 +102,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body` (SiteResourceUpdateRequest|null): system.update.install 的请求内容。安装已下载且通过校验的站点资源包并重启。严格使用下列类型和字段。
 
 ### `system.update.status`
-`GET /api/v1/system/update/status`; policy effect: `safe_read`.
+`GET /api/v1/system/update/status`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取站点资源包的检查、下载、校验或安装状态。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -94,7 +110,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `system.usage.statistics`
-`GET /api/v1/system/usage/statistic`; policy effect: `safe_read`.
+`GET /api/v1/system/usage/statistic`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取当前用户可访问的安装版本和运行使用报告。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -102,7 +118,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `system.versions`
-`GET /api/v1/system/versions`; policy effect: `safe_read`.
+`GET /api/v1/system/versions`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出 GitHub 中可用的 MoviePilot 发布版本。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.

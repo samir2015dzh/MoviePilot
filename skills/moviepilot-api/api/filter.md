@@ -5,7 +5,7 @@ Built-in and custom filter rules, groups, and rule testing.
 ## Operations
 
 ### `filter.builtin`
-`GET /api/v1/rule/builtin`; policy effect: `safe_read`.
+`GET /api/v1/rule/builtin`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出内置种子过滤规则。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -13,7 +13,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `filter.custom`
-`GET /api/v1/rule/custom`; policy effect: `safe_read`.
+`GET /api/v1/rule/custom`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出用户自定义的种子过滤规则。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -21,7 +21,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `filter.custom.add`
-`POST /api/v1/rule/custom`; policy effect: `reversible_write`.
+`POST /api/v1/rule/custom`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 创建一条自定义种子过滤规则。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -29,7 +29,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `exclude` (string|null): 排除; `include` (string|null): 包含; `name*` (string): 显示名称; `publish_time` (string|null): 距离发布经过的分钟数；单值为最小等待时间，区间表示允许的时间范围; `rule_id*` (string): 新建过滤规则的唯一标识; `seeders` (string|null): 允许的最少做种人数; `size_range` (string|null): 单集平均文件大小范围，单位为 MiB；a-b、>a、<a 均包含边界，空值不限制
 
 ### `filter.custom.delete`
-`DELETE /api/v1/rule/custom/{rule_id}`; policy effect: `destructive_write`.
+`DELETE /api/v1/rule/custom/{rule_id}`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 删除一条自定义种子过滤规则。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `rule_id*` (string): 自定义过滤规则的稳定标识。
@@ -37,7 +37,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `filter.custom.update`
-`PUT /api/v1/rule/custom/{rule_id}`; policy effect: `reversible_write`.
+`PUT /api/v1/rule/custom/{rule_id}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 更新一条自定义种子过滤规则。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `rule_id*` (string): 自定义过滤规则的稳定标识。
@@ -45,7 +45,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `exclude` (string|null): 排除; `include` (string|null): 包含; `name` (string|null): 显示名称; `new_rule_id` (string|null): 修改后的规则标识; `publish_time` (string|null): 距离发布经过的分钟数；单值为最小等待时间，区间表示允许的时间范围; `seeders` (string|null): 允许的最少做种人数; `size_range` (string|null): 单集平均文件大小范围，单位为 MiB；a-b、>a、<a 均包含边界，空值不限制
 
 ### `filter.group.add`
-`POST /api/v1/rule/groups`; policy effect: `reversible_write`.
+`POST /api/v1/rule/groups`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 创建一个命名过滤规则组。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -53,7 +53,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `category` (string|null): 媒体分类; `media_type` (string(movie,tv)|null): 适用媒体类型 Agent-facing values: movie,tv. Use this exact field name in its documented bucket.; `name*` (string): 显示名称; `rule_string*` (string): 规则串
 
 ### `filter.group.delete`
-`DELETE /api/v1/rule/groups/{name}`; policy effect: `destructive_write`.
+`DELETE /api/v1/rule/groups/{name}`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 删除一个命名过滤规则组。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `name*` (string): 站点、存储项目、订阅或规则组的可读名称。
@@ -61,7 +61,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `filter.group.update`
-`PUT /api/v1/rule/groups/{name}`; policy effect: `reversible_write`.
+`PUT /api/v1/rule/groups/{name}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 更新或重命名一个过滤规则组。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `name*` (string): 站点、存储项目、订阅或规则组的可读名称。
@@ -69,7 +69,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `category` (string|null): 媒体分类; `media_type` (string(movie,tv)|null): 适用媒体类型 Agent-facing values: movie,tv. Use this exact field name in its documented bucket.; `new_name` (string|null): 修改后的名称; `rule_string` (string|null): 规则串
 
 ### `filter.groups`
-`GET /api/v1/rule/groups`; policy effect: `safe_read`.
+`GET /api/v1/rule/groups`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出命名过滤规则组。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -77,7 +77,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `filter.test`
-`GET /api/v1/system/ruletest`; policy effect: `external_side_effect`.
+`GET /api/v1/system/ruletest`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 使用精确命名规则组测试标题及可选副标题。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none

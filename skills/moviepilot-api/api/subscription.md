@@ -15,7 +15,7 @@ REST route does not add an MCP operation, and requests without explicit bounds r
 ## Operations
 
 ### `subscription.add`
-`POST /api/v1/subscribe/`; policy effect: `reversible_write`.
+`POST /api/v1/subscribe/`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 创建一个电影或电视剧订阅。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -23,7 +23,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: `backdrop` (string|null): 背景图; `best_version` (integer|null): 是否洗版; `best_version_full` (integer|null): 是否只洗全集整包; `classification_policy_revision` (integer|null): 历史执行时分类策略版本，活动订阅中为空; `classification_rule_id` (string|null): 历史命中的分类规则标识，活动订阅中为空; `classification_source` (string|null): 历史最终分类来源，活动订阅中为空; `completed_episode` (integer|null): 已完成集数; `current_priority` (integer|null): 当前优先级; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `downloader` (string|null): 下载器; `effect` (string|null): 特效; `episode_group` (string|null): 剧集组; `episode_priority` (object|null): 洗版时已下载剧集的优先级状态; `exclude` (string|null): 排除; `execution_status` (SubscriptionExecutionStatus|null): 当前搜索或下载执行状态，只用于响应投影; `filter` (string|null): 过滤规则; `filter_groups` (array<string>|null): 过滤规则组; `id` (integer|null): 记录标识; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `lack_episode` (integer|null; default `0`): 缺失集数; `last_search` (string|null): 最近一次主动搜索开始时间，仅供读取; `last_update` (string|null): 最后更新时间; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `name` (string|null): 订阅名称; `note` (array<integer>|null): 附加信息; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `save_path` (string|null): 保存路径; `search_imdbid` (integer|null; default `0`): 是否使用 imdbid 搜索; `search_interval` (integer|null): 定时搜索间隔（小时）；空值跟随系统设置; `season` (integer|null): 季号; `sites` (array<integer>|null): 订阅站点; `start_episode` (integer|null; default `0`): 开始集数; `state` (string|null): 状态：N-新建， R-订阅中; `total_episode` (integer|null; default `0`): 总集数; `type` (string|null): 订阅类型 电影/电视剧; `username` (string|null): 订阅用户; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
 
 ### `subscription.delete`
-`DELETE /api/v1/subscribe/{subscribe_id}`; policy effect: `destructive_write`.
+`DELETE /api/v1/subscribe/{subscribe_id}`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 删除一个当前订阅。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `subscribe_id*` (integer): subscription.list 返回的持久化订阅标识。
@@ -31,7 +31,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.delete_by_media`
-`DELETE /api/v1/subscribe/media/{media_id}`; policy effect: `destructive_write`.
+`DELETE /api/v1/subscribe/media/{media_id}`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 删除当前用户可访问且匹配规范媒体身份的订阅。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `media_id*` (string): 来源原生媒体标识，始终与搜索返回的精确 media_source 配对。
@@ -39,7 +39,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.execution.cancel`
-`PUT /api/v1/subscribe/execution/batches/{batch_id}/cancel`; policy effect: `external_side_effect`.
+`PUT /api/v1/subscribe/execution/batches/{batch_id}/cancel`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 请求取消一个尚未越过下载副作用边界的持久化订阅搜索批次。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `batch_id*` (string): 稳定的订阅搜索批次标识。
@@ -47,7 +47,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.execution.get`
-`GET /api/v1/subscribe/execution/batches/{batch_id}`; policy effect: `safe_read`.
+`GET /api/v1/subscribe/execution/batches/{batch_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取当前用户可见的一个持久化订阅搜索批次。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `batch_id*` (string): 稳定的订阅搜索批次标识。
@@ -55,7 +55,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.execution.list`
-`GET /api/v1/subscribe/execution/batches`; policy effect: `safe_read`.
+`GET /api/v1/subscribe/execution/batches`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出当前用户可见的近期持久化订阅搜索批次。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
@@ -64,7 +64,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.files`
-`GET /api/v1/subscribe/files/{subscribe_id}`; policy effect: `safe_read`.
+`GET /api/v1/subscribe/files/{subscribe_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取可访问订阅的本地媒体库及整理文件覆盖情况。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `subscribe_id*` (integer): subscription.list 返回的持久化订阅标识。
@@ -72,7 +72,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.find`
-`GET /api/v1/subscribe/media/{media_id}`; policy effect: `safe_read`.
+`GET /api/v1/subscribe/media/{media_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 按规范媒体身份和可选季查找一个可访问订阅。 For movies and TV, if exact identity misses and mtype is supplied, first confirm cross-source subscriptions through a shared TMDB identity, preserving season, episode group and owner boundaries. If projection fails and title is supplied, retain the type/title/year fallback as a display hint. An exact year ranks first; a subscription with no year may match when the card has a year, while a card with no year only matches a subscription with no year.
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `media_id*` (string): 来源原生媒体标识，始终与搜索返回的精确 media_source 配对。
@@ -80,7 +80,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.follow.add`
-`POST /api/v1/subscribe/follow`; policy effect: `reversible_write`.
+`POST /api/v1/subscribe/follow`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 修改实例级关注的订阅分享用户列表。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -88,7 +88,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `subscription.follow.delete`
-`DELETE /api/v1/subscribe/follow`; policy effect: `reversible_write`.
+`DELETE /api/v1/subscribe/follow`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 从实例级关注列表移除一个订阅分享用户。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -96,7 +96,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `subscription.follow.list`
-`GET /api/v1/subscribe/follow`; policy effect: `safe_read`.
+`GET /api/v1/subscribe/follow`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取实例级关注的订阅分享用户列表。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -105,7 +105,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `subscription.fork`
-`POST /api/v1/subscribe/fork`; policy effect: `external_side_effect`.
+`POST /api/v1/subscribe/fork`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 根据共享订阅定义创建一个本地订阅。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -113,7 +113,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: `backdrop` (string|null): 背景图; `count` (integer|null; default `0`): 复用人次; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `effect` (string|null): 特效; `episode_group` (string|null): 自定义剧集组; `exclude` (string|null): 排除; `id` (integer|null): 分享ID; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `name` (string|null): 订阅名称; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `season` (integer|null): 季号; `share_comment` (string|null): 分享说明; `share_title` (string|null): 分享标题; `share_uid` (string|null): 分享人唯一ID; `share_user` (string|null): 分享人; `subscribe_id` (integer|null): 订阅ID; `total_episode` (integer|null; default `0`): 总集数; `type` (string|null): 订阅类型 电影/电视剧; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
 
 ### `subscription.get`
-`GET /api/v1/subscribe/{subscribe_id}`; policy effect: `safe_read`.
+`GET /api/v1/subscribe/{subscribe_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 按持久化订阅标识读取一个可访问订阅。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `subscribe_id*` (integer): subscription.list 返回的持久化订阅标识。
@@ -121,7 +121,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.history`
-`GET /api/v1/subscribe/history/{mtype}`; policy effect: `safe_read`.
+`GET /api/v1/subscribe/history/{mtype}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出已完成或已归档的订阅记录。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list and the endpoint's documented pagination or limit defaults remain in effect. `collection.result_count` reports the returned items and `collection.total_count` reports the exact total. For a count-only request, use the smallest valid page and read that metadata instead of querying the database after item truncation.
@@ -130,7 +130,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.history.delete`
-`DELETE /api/v1/subscribe/history/{history_id}`; policy effect: `destructive_write`.
+`DELETE /api/v1/subscribe/history/{history_id}`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 删除一条可访问的订阅历史记录。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `history_id*` (integer): 历史查询操作返回的持久化整理或订阅历史标识。
@@ -138,7 +138,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.list`
-`GET /api/v1/subscribe/`; policy effect: `safe_read`.
+`GET /api/v1/subscribe/`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出当前订阅。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -147,7 +147,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.metadata.refresh`
-`POST /api/v1/subscribe/check`; policy effect: `external_side_effect`.
+`POST /api/v1/subscribe/check`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 启动全系统订阅 TMDB 元数据刷新。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -155,7 +155,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `subscription.popular`
-`GET /api/v1/subscribe/popular`; policy effect: `safe_read`.
+`GET /api/v1/subscribe/popular`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 按条件和分页读取全站热门订阅。
 Identity scope: `public`; required role: `user`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
@@ -164,7 +164,7 @@ Identity scope: `public`; required role: `user`.
 - `body`: none
 
 ### `subscription.refresh`
-`POST /api/v1/subscribe/refresh`; policy effect: `external_side_effect`.
+`POST /api/v1/subscribe/refresh`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 启动已配置的全系统订阅刷新任务。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -172,7 +172,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `subscription.reset`
-`POST /api/v1/subscribe/reset/{subid}`; policy effect: `reversible_write`.
+`POST /api/v1/subscribe/reset/{subid}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 重置一个可访问订阅，使其可以再次处理。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `subid*` (integer): 需要改变状态或处理进度的持久化订阅标识。
@@ -180,7 +180,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.search`
-`POST /api/v1/subscribe/search/{subscribe_id}`; policy effect: `external_side_effect`.
+`POST /api/v1/subscribe/search/{subscribe_id}`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 立即搜索一个已有订阅。
 Identity scope: `bound_user`; required role: `user`.
 An explicit search can search and download once for a paused subscription without enabling it.
@@ -191,7 +191,7 @@ cancel the execution batch to stop an explicit search. Already submitted downloa
 - `body`: none
 
 ### `subscription.search_all`
-`POST /api/v1/subscribe/search`; policy effect: `external_side_effect`.
+`POST /api/v1/subscribe/search`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 立即搜索当前用户可访问的全部订阅。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -199,7 +199,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.share`
-`POST /api/v1/subscribe/share`; policy effect: `external_side_effect`.
+`POST /api/v1/subscribe/share`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 把一个可访问订阅发布到 MoviePilot 分享服务。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -207,7 +207,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: `backdrop` (string|null): 背景图; `count` (integer|null; default `0`): 复用人次; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `effect` (string|null): 特效; `episode_group` (string|null): 自定义剧集组; `exclude` (string|null): 排除; `id` (integer|null): 分享ID; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `name` (string|null): 订阅名称; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `season` (integer|null): 季号; `share_comment` (string|null): 分享说明; `share_title` (string|null): 分享标题; `share_uid` (string|null): 分享人唯一ID; `share_user` (string|null): 分享人; `subscribe_id` (integer|null): 订阅ID; `total_episode` (integer|null; default `0`): 总集数; `type` (string|null): 订阅类型 电影/电视剧; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
 
 ### `subscription.share.delete`
-`DELETE /api/v1/subscribe/share/{share_id}`; policy effect: `external_side_effect`.
+`DELETE /api/v1/subscribe/share/{share_id}`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 按分享标识删除一条实例级共享订阅发布记录。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `share_id*` (integer): 分享列表操作返回的持久化 MoviePilot Server 分享标识。
@@ -215,7 +215,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `subscription.share.statistics`
-`GET /api/v1/subscribe/share/statistics`; policy effect: `safe_read`.
+`GET /api/v1/subscribe/share/statistics`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取订阅分享者的贡献与复用次数汇总。
 Identity scope: `public`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -224,7 +224,7 @@ Identity scope: `public`; required role: `user`.
 - `body`: none
 
 ### `subscription.shares`
-`GET /api/v1/subscribe/shares`; policy effect: `safe_read`.
+`GET /api/v1/subscribe/shares`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 按条件和分页读取共享订阅。
 Identity scope: `public`; required role: `user`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
@@ -233,7 +233,7 @@ Identity scope: `public`; required role: `user`.
 - `body`: none
 
 ### `subscription.status.update`
-`PUT /api/v1/subscribe/status/{subid}`; policy effect: `reversible_write`.
+`PUT /api/v1/subscribe/status/{subid}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 把一个可访问订阅设为运行、暂停或停止。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `subid*` (integer): 需要改变状态或处理进度的持久化订阅标识。
@@ -241,7 +241,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `subscription.update`
-`PUT /api/v1/subscribe/`; policy effect: `reversible_write`.
+`PUT /api/v1/subscribe/`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 更新一个已有电影或电视剧订阅。
 Identity scope: `bound_user`; required role: `user`.
 - Omitted fields keep their stored values. Send JSON `null` to clear `custom_words`, `keyword`, `save_path`, `episode_group`, `downloader`, `filter`, `include`, `exclude`, `quality`, `resolution`, or `effect`. Form submissions using `""` for these fields are also accepted as explicit clearing. Nonempty strings are preserved without trimming, and numeric `0` remains a value. Name, type, season, and episode counts retain their existing normalization; submit `media_source` and `media_id` together when changing or clearing media identity.
@@ -250,7 +250,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: `backdrop` (string|null): 背景图; `best_version` (integer|null): 是否洗版; `best_version_full` (integer|null): 是否只洗全集整包; `classification_policy_revision` (integer|null): 历史执行时分类策略版本，活动订阅中为空; `classification_rule_id` (string|null): 历史命中的分类规则标识，活动订阅中为空; `classification_source` (string|null): 历史最终分类来源，活动订阅中为空; `completed_episode` (integer|null): 已完成集数; `current_priority` (integer|null): 当前优先级; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `downloader` (string|null): 下载器; `effect` (string|null): 特效; `episode_group` (string|null): 剧集组; `episode_priority` (object|null): 洗版时已下载剧集的优先级状态; `exclude` (string|null): 排除; `execution_status` (SubscriptionExecutionStatus|null): 当前搜索或下载执行状态，只用于响应投影; `filter` (string|null): 过滤规则; `filter_groups` (array<string>|null): 过滤规则组; `id` (integer|null): 记录标识; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `lack_episode` (integer|null; default `0`): 缺失集数; `last_search` (string|null): 最近一次主动搜索开始时间，仅供读取; `last_update` (string|null): 最后更新时间; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `name` (string|null): 订阅名称; `note` (array<integer>|null): 附加信息; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `save_path` (string|null): 保存路径; `search_imdbid` (integer|null; default `0`): 是否使用 imdbid 搜索; `search_interval` (integer|null): 定时搜索间隔（小时）；空值跟随系统设置; `season` (integer|null): 季号; `sites` (array<integer>|null): 订阅站点; `start_episode` (integer|null; default `0`): 开始集数; `state` (string|null): 状态：N-新建， R-订阅中; `total_episode` (integer|null; default `0`): 总集数; `type` (string|null): 订阅类型 电影/电视剧; `username` (string|null): 订阅用户; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
 
 ### `subscription.user.list`
-`GET /api/v1/subscribe/user/{username}`; policy effect: `safe_read`.
+`GET /api/v1/subscribe/user/{username}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出指定可访问 MoviePilot 用户名下的公开订阅。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
