@@ -1,6 +1,6 @@
 ---
 name: database-operation
-version: 25
+version: 26
 description: >-
   Use this skill when you need to inspect, query, maintain, or carefully modify
   the MoviePilot database. This skill uses the bundled scripts/mp-db.py helper,

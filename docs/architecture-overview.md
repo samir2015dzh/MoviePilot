@@ -410,8 +410,8 @@ collector 只接受 canonical `eventmanager`、`EventManager()` 及其有限别�
 `register`/`add_event_listener`；当前宿主有 16 个静态注册点，没有动态注册。
 `app/plugins/**` 插件副本不进入宿主事实。
 
-生产者与消费者共用 `scripts/architecture/event_facts.py` 这一份逐调用事实源。当前宿主有 67 个
-生产调用，其中 65 个静态解析为 65 个事件引用，`Command.send_plugin_event` 的插件事件类型和
+生产者与消费者共用 `scripts/architecture/event_facts.py` 这一份逐调用事实源。当前宿主有 66 个
+生产调用，其中 64 个静态解析为 64 个事件引用，`Command.send_plugin_event` 的插件事件类型和
 `dispatch_event_handler` 的持久事件恢复类型保持动态；后者只接受 `DURABLE_EVENT_TOPICS`
 登记的事件。16 个消费注册中 16 个静态、0 个动态。生成的
 `runtime-contract-baseline.json` 保存 line-free 事实、数量和枚举索引；人工维护的
@@ -808,14 +808,14 @@ flowchart LR
 
 | 指标 | 当前值 |
 |---|---:|
-| Python 模块 | 999 |
-| 内部导入边 | 8,632 |
+| Python 模块 | 936 |
+| 内部导入边 | 7,959 |
 | 非平凡 SCC | 1（27 个模块的 TMDB vendor 精确 containment） |
 | Application / Chain 具体 Adapter 直连 | 0 / 0 |
-| Direct egress | 40（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |
-| Module Contract V2 spec | 204（其中 190 个方法进入 `run_module` 观察面） |
+| Direct egress | 30（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |
+| Module Contract V2 spec | 182（其中 164 个方法进入 `run_module` 观察面） |
 | Event Contract | 46 |
-| Event producer / consumer | 67（65 静态、2 动态）/ 16（16 静态、0 动态） |
+| Event producer / consumer | 66（64 静态、2 动态）/ 16（16 静态、0 动态） |
 | Model/Oper 自动事务与自建 Session | 0 |
 | 组合根外 `SystemConfigOper()` | 0 |
 

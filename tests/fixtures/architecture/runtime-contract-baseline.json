@@ -1715,11 +1715,11 @@
         ]
       }
     },
-    "fact_count": 83,
+    "fact_count": 82,
     "invalid_consumer_count": 0,
     "invalid_producer_count": 0,
-    "producer_call_count": 67,
-    "producer_event_reference_count": 65,
+    "producer_call_count": 66,
+    "producer_event_reference_count": 64,
     "producers": [
       {
         "caller": "app.api.dependencies.history",
@@ -2511,7 +2511,7 @@
       }
     ],
     "static_consumer_count": 16,
-    "static_producer_call_count": 65
+    "static_producer_call_count": 64
   },
   "event_specs": {
     "ChainEventType.AuthIntercept": {
@@ -6953,10 +6953,10 @@
     }
   },
   "run_module": {
-    "call_count": 187,
+    "call_count": 174,
     "dynamic_call_count": 0,
     "dynamic_calls": [],
-    "method_count": 177,
+    "method_count": 164,
     "methods": {
       "anilist_credits": [
         {

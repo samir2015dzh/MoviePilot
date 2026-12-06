@@ -1,6 +1,6 @@
 ---
 name: moviepilot-api
-version: 87
+version: 91
 description: >-
   Use this skill for MoviePilot product operations such as media search, torrent
   search, downloads, subscriptions, library checks, sites, storage, schedulers,
@@ -13,24 +13,23 @@ allowed-tools: moviepilot_api_read moviepilot_api_write moviepilot_api_dangerous
 allowed-api-operations: >-
   media.search media.person.search media.person.credits media.recognize media.scrape
   media.episode_schedule media.detail subscription.add subscription.update subscription.search
-  subscription.list subscription.shares subscription.popular subscription.history
-  subscription.delete download.add download.tasks.active download.clients download.paths
-  download.history.list download.history.delete transfer.history.delete site.update site.list
-  site.userdata site.test site.cookie.update library.exists library.latest storage.settings
-  storage.list transfer.history transfer.history.register transfer.file scheduler.list
-  scheduler.run plugin.installed plugin.market plugin.capabilities plugin.config.get
-  plugin.config.update plugin.source.options plugin.source.install plugin.source.change
-  plugin.reload plugin.install plugin.uninstall slash.list config.identifiers.get
-  config.identifiers.update search.torrents search.results filter.builtin filter.custom
-  filter.groups filter.custom.add filter.custom.update filter.custom.delete filter.group.add
-  filter.group.update filter.group.delete plugin.data config.system.list config.system.describe
-  config.system.get config.system.update slash.run system.versions system.doctor system.log.read
-  system.update.status system.update.check system.update.download system.restart
-  system.update.install dashboard.media.statistics dashboard.storage dashboard.processes
-  dashboard.system dashboard.downloader scheduler.progress dashboard.transfer.statistics
-  dashboard.cpu dashboard.memory dashboard.network media.sources media.recognize_file
-  media.cache.get media.cache.delete media.cache.clear media.classification.fields
-  media.classification.policy.get media.classification.policy.validate
+  subscription.list subscription.history subscription.delete download.add download.tasks.active
+  download.clients download.paths download.history.list download.history.delete
+  transfer.history.delete site.update site.list site.userdata site.test site.cookie.update
+  library.exists library.latest storage.settings storage.list transfer.history
+  transfer.history.register transfer.file scheduler.list scheduler.run plugin.installed
+  plugin.market plugin.capabilities plugin.config.get plugin.config.update plugin.source.options
+  plugin.source.install plugin.source.change plugin.reload plugin.install plugin.uninstall
+  slash.list config.identifiers.get config.identifiers.update search.torrents search.results
+  filter.builtin filter.custom filter.groups filter.custom.add filter.custom.update
+  filter.custom.delete filter.group.add filter.group.update filter.group.delete plugin.data
+  config.system.list config.system.describe config.system.get config.system.update slash.run
+  system.versions system.doctor system.log.read system.update.status system.update.check
+  system.update.download system.restart system.update.install dashboard.media.statistics
+  dashboard.storage dashboard.processes dashboard.system dashboard.downloader scheduler.progress
+  dashboard.transfer.statistics dashboard.cpu dashboard.memory dashboard.network media.sources
+  media.recognize_file media.cache.get media.cache.delete media.cache.clear
+  media.classification.fields media.classification.policy.get media.classification.policy.validate
   media.classification.policy.preview media.classification.policy.impact
   media.classification.policy.history media.classification.policy.update
   media.classification.policy.rollback media.episode_groups media.episode_group.seasons
