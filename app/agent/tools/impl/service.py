@@ -553,7 +553,7 @@ class MediaServerOperationTool(_ServiceOperationTool):
     )
     description: str = Field(
         default=(
-            "操作已配置的 Emby、Jellyfin、Plex、ZSpace、UGREEN、TrimeMedia 或 Vyo 服务。"
+            "操作已配置的 Emby 服务。"
             "输入 schema 为每个动作提供精确分支，包含支持的服务、操作影响、必填字段、类型、默认值、枚举、嵌套字段和跨字段约束。"
         ),
         description="供模型理解工具用途、输入约束和调用边界的说明",

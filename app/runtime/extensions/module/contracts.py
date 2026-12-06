@@ -8,7 +8,7 @@ import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any, Protocol
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -70,21 +70,6 @@ class ModuleErrorPolicy(StrEnum):
 
     # 隔离单个实现方的异常，按聚合规则处理其余实现
     ISOLATE_PROVIDER = "isolate_provider"
-
-
-class ModuleCapability(Protocol):
-    """
-    宿主和新插件可用于声明动态能力的最小 Protocol。
-    """
-
-    def __call__(self, *args: Any, **kwargs: Any) -> Any:
-        """
-        执行模块能力并返回契约声明的结果。
-
-        :param args: 模块方法契约规定的位置参数
-        :param kwargs: 模块方法契约规定的关键字参数
-        :return: 该模块方法契约规定的业务结果；异步实现返回供调度器等待的对象
-        """
 
 
 @dataclass(frozen=True, slots=True)

@@ -116,7 +116,7 @@ def test_derived_task_keeps_outer_plugin_identity_after_configuration_reorder(mo
         assert task.planning_input.options["cleanup_dest_fileitem"]["storage"] == "nas-home"
         assert task.storage_aliases == (("nas-home", "smb") if storage == "smb" else ("nas-backup",))
         assert task.storage_snapshot.get_id("smb") == "nas-home"
-        assert task.planning_input.get_storage_type("nas-backup") == "smb"
+        assert StorageSnapshot.from_payload(task.planning_input.options["_storage_identity"]).get_type("nas-backup") == "smb"
         assert task.planning_input.options["_storage_identity"] == task.storage_snapshot.to_payload()
     assert StorageSnapshot.capture().get_id("smb") == "nas-backup"
 
@@ -137,8 +137,9 @@ def test_new_durable_input_restores_identity_without_rebinding_or_changing_finge
     assert recovered.storage_aliases == ("nas-home", "smb")
     assert restored.fingerprint == original.fingerprint
     assert restored.to_payload() == original.to_payload()
-    assert restored.get_storage_type("nas-backup") == "smb"
-    assert restored.get_storage_type("unknown") == "unknown"
+    restored_snapshot = StorageSnapshot.from_payload(restored.options["_storage_identity"])
+    assert restored_snapshot.get_type("nas-backup") == "smb"
+    assert restored_snapshot.get_type("unknown") == "unknown"
 
 
 @pytest.mark.parametrize("storage_type", ["115网盘Plus", "Alist V3", "_custom", "-custom", "x" * 49])

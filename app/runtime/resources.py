@@ -208,16 +208,6 @@ async def acquire_managed_resource_async(
     raise RuntimeError(f"未知 Managed Resource kind：{kind}")
 
 
-def get_running_managed_resource(capability_id: str) -> Any:
-    """
-    只查询已发布资源；Runtime 未配置时返回 None，不触发初始化。
-    """
-    runtime = _runtime(required=False)
-    if runtime is None:
-        return None
-    return runtime.get_running(capability_id)
-
-
 def managed_resource_snapshot(capability_id: str) -> Any:
     """
     返回资源状态快照；Runtime 未配置时返回 None。
@@ -251,23 +241,6 @@ def stop_managed_resource(capability_id: str, *, reason: str) -> None:
     if kind != MANAGED_RESOURCE_SYNC_KIND:
         raise RuntimeError(f"异步 Managed Resource 不能通过同步入口停止：{capability_id}")
     runtime.stop(capability_id, reason=reason)
-
-
-async def stop_managed_resource_async(capability_id: str, *, reason: str) -> None:
-    """
-    异步停止资源；同步资源移交工作线程。
-    """
-    runtime = _runtime(required=False)
-    if runtime is None:
-        return
-    kind = _resource_kind(runtime, capability_id)
-    if kind == MANAGED_RESOURCE_ASYNC_KIND:
-        await runtime.stop_async(capability_id, reason=reason)
-        return
-    if kind == MANAGED_RESOURCE_SYNC_KIND:
-        await asyncio.to_thread(runtime.stop, capability_id, reason=reason)
-        return
-    raise RuntimeError(f"未知 Managed Resource kind：{kind}")
 
 
 async def shutdown_managed_resource_runtime(*, reason: str) -> bool:

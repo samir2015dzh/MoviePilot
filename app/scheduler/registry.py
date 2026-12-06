@@ -50,15 +50,6 @@ class ExecutionRegistry:
         self._active_generations: dict[str, set[int]] = {}
         self._reservations: dict[str, int] = {}
 
-    def next_generation(self, job_id: str) -> int:
-        """
-        为指定任务原子分配单调递增的 generation。
-        """
-        with self._lock:
-            generation = self._generations.get(job_id, 0) + 1
-            self._generations[job_id] = generation
-            return generation
-
     def assign_generation(self, job_id: str, job: dict[str, Any]) -> int:
         """
         分配 generation 并写入兼容 Facade 使用的任务状态。

@@ -42,12 +42,6 @@ class SchedulerExecutionOwner(_SchedulerOwnerBase):
         """
         return self._lifecycle_state in {"starting", "running"}
 
-    def _next_job_generation(self, job_id: str) -> int:
-        """
-        为同一 job 的下一次注册分配单调 generation。
-        """
-        return self._registry.next_generation(job_id)
-
     def _assign_job_generation(self, job_id: str, job: dict[str, Any]) -> None:
         """
         把注册 generation 写入可变运行时状态，并补齐协程任务的执行预算。

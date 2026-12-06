@@ -304,33 +304,6 @@ class ClassificationPolicyValidationError(ValueError):
         super().__init__("分类策略校验失败")
 
 
-def _build_uncategorized_classification_policy() -> ClassificationPolicy:
-    """
-    构造旧版仅包含媒体类型兜底分类的初始草稿。
-    """
-    categories = [
-        ClassificationCategory(
-            id="movie.uncategorized",
-            media_type="电影",
-            name="未分类",
-            path=["未分类"],
-        ),
-        ClassificationCategory(
-            id="tv.uncategorized",
-            media_type="电视剧",
-            name="未分类",
-            path=["未分类"],
-        ),
-    ]
-    return ClassificationPolicy(
-        categories=categories,
-        fallbacks={
-            "电影": "movie.uncategorized",
-            "电视剧": "tv.uncategorized",
-        },
-    )
-
-
 def build_default_classification_policy() -> ClassificationPolicy:
     """
     构造带稳定兜底和常用影视分类的初始草稿。

@@ -195,17 +195,6 @@ class FileFilterMixin(_TransferOwnerBase):
     _is_media_cover_file = cast(Any, staticmethod(_FileFilterBase._is_media_cover_file))
     _is_media_file = cast(Any, _FileFilterBase._is_media_file)
 
-    def _is_allowed_file(self, fileitem: FileItem) -> bool:
-        """
-        判断文件是否使用允许的扩展名。
-
-        :param fileitem: 待判断的文件项
-        :return: 文件扩展名受支持时返回 True
-        """
-        if not fileitem.extension:
-            return False
-        return f".{fileitem.extension.lower()}" in self._allowed_exts
-
     @staticmethod
     def _is_allow_filesize(fileitem: FileItem, min_filesize: int) -> bool:
         """

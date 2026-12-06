@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
@@ -424,42 +424,6 @@ class PluginIdentityRepository(Protocol):
         :param identity: 拟创建或替换的完整来源身份
         :param expected_revision: 当前已存在身份的预期版本，用于拒绝并发更新
         :return: 当前版本匹配并已暂存替换时为 True；版本不匹配时为 False
-        """
-
-
-class PluginIdentityStore(Protocol):
-    """
-    组合根注入的独立来源身份读取与存量迁移端口。
-    """
-
-    def get(self, plugin_id: str) -> PluginIdentity | None:
-        """
-        读取一个物理插件的来源身份。
-
-        :param plugin_id: 目标插件的物理标识
-        :return: 该物理插件的来源身份；尚未建立时为 None
-        """
-
-    def list(self, plugin_ids: Sequence[str]) -> list[PluginIdentity]:
-        """
-        批量读取指定物理插件的来源身份。
-
-        :param plugin_ids: 需要批量读取身份的物理插件标识
-        :return: 已存在的来源身份列表；未找到的插件不产生条目
-        """
-
-    def compare_and_set(
-        self,
-        identity: PluginIdentity,
-        *,
-        expected_revision: int | None,
-    ) -> PluginIdentity:
-        """
-        首次创建或按版本号更新身份。
-
-        :param identity: 拟创建或替换的完整来源身份
-        :param expected_revision: 预期的当前身份版本；None 表示只允许首次创建
-        :return: 提交后的来源身份；版本竞争通过身份冲突异常报告
         """
 
 

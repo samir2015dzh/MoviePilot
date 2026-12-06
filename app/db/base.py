@@ -331,15 +331,3 @@ class DbOper:
         self._execute_sync_write(
             lambda session: session.execute(delete(model_type))
         )
-
-    async def _stage_async_truncate(self, model_type: type[Base]) -> None:
-        """
-        在显式异步事务中删除模型表的全部记录。
-        """
-        async def stage(session: AsyncSession) -> None:
-            """
-            执行当前异步事务内的全表删除。
-            """
-            await session.execute(delete(model_type))
-
-        await self._execute_async_write(stage)

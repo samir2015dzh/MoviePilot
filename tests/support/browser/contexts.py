@@ -33,12 +33,6 @@ class _FakeElement:
         """
         self.value = value
 
-    def inner_text(self) -> str:
-        """
-        返回元素文本。
-        """
-        return "元素文本"
-
 
 class _FakePage:
     """
@@ -59,7 +53,6 @@ class _FakePage:
         self.timeout = None
         self.clicks = []
         self.fills = []
-        self.selects = []
         self.close_thread_id = None
 
     def set_extra_http_headers(self, headers: dict[str, str]) -> None:
@@ -67,12 +60,6 @@ class _FakePage:
         记录额外请求头。
         """
         self.headers = headers
-
-    def set_default_timeout(self, timeout: int) -> None:
-        """
-        记录默认超时时间。
-        """
-        self.timeout = timeout
 
     def goto(self, url: str, *args, **kwargs) -> _FakeResponse:
         """
@@ -107,12 +94,6 @@ class _FakePage:
         """
         self.clicks.append(selector)
 
-    def select_option(self, selector: str, *args, **kwargs) -> None:
-        """
-        记录下拉选择。
-        """
-        self.selects.append((selector, kwargs.get("value")))
-
     def query_selector(self, selector: str) -> _FakeElement:
         """
         返回模拟元素。
@@ -125,12 +106,6 @@ class _FakePage:
         返回页面标题。
         """
         return f"标题 {self.page_id}"
-
-    def inner_text(self, selector: str) -> str:
-        """
-        返回页面文本。
-        """
-        return f"正文 {self.page_id}"
 
     def content(self) -> str:
         """
@@ -159,12 +134,6 @@ class _FakePage:
                 }
             ]
         return {"ok": True}
-
-    def screenshot(self, *args, **kwargs) -> bytes:
-        """
-        返回模拟截图内容。
-        """
-        return b"image"
 
     def close(self) -> None:
         """

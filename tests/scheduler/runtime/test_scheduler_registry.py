@@ -17,8 +17,8 @@ def test_registry_assigns_monotonic_generations() -> None:
 
     assert registry.assign_generation("job", state) == 1
     assert state["_generation"] == 1
-    assert registry.next_generation("job") == 2
-    assert registry.next_generation("other") == 1
+    assert registry.assign_generation("job", {}) == 2
+    assert registry.assign_generation("other", {}) == 1
     assert registry.current_generation("job") == 2
     assert registry.current_generation("missing") == 0
 
@@ -30,7 +30,7 @@ def test_registry_allocates_unique_generations_across_threads() -> None:
     registry = ExecutionRegistry()
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
         generations = list(
-            executor.map(lambda _index: registry.next_generation("job"), range(64))
+            executor.map(lambda _index: registry.assign_generation("job", {}), range(64))
         )
 
     assert sorted(generations) == list(range(1, 65))

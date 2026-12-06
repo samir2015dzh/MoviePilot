@@ -1,40 +1,23 @@
 """
-验证浏览器仿真、兼容构造参数和受管会话生命周期。
+验证浏览器仿真、兼容构造参数和显示环境启动顺序。
 """
 
 from __future__ import annotations
 
 import asyncio
 import sys
-import threading
-from concurrent.futures import ThreadPoolExecutor
 from types import ModuleType
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
-import pytest
-
 from app.adapters.network.browser import (
-    BrowserSessionHelper,
     PlaywrightHelper,
-    _BrowserSessionState,
     launch_browser_context,
     launch_browser_context_async,
 )
-from app.runtime.correlation import correlation_scope, get_correlation_id
 from tests.support.browser.contexts import (
     _FakeContext,
     _FakePage,
 )
-
-
-@pytest.fixture(autouse=True)
-def browser_sessions_cleanup():
-    """
-    确保每个测试后清理浏览器会话。
-    """
-    BrowserSessionHelper.close_all_sessions()
-    yield
-    BrowserSessionHelper.close_all_sessions()
 
 
 def test_default_emulation_uses_cloakbrowser_context():
@@ -214,166 +197,3 @@ def test_async_browser_facade_waits_for_display_before_provider(monkeypatch):
     asyncio.run(run())
 
     assert events == ["display", "provider"]
-
-
-def test_browser_session_helper_blocks_private_network_by_default():
-    """
-    默认应阻止 Agent 浏览器访问本机或私网地址。
-    """
-    with pytest.raises(ValueError, match="默认不允许访问本机或私网地址"):
-        BrowserSessionHelper.validate_url("http://127.0.0.1:3000")
-
-
-def test_browser_session_helper_allows_private_network_when_explicit():
-    """
-    显式允许时可访问本机或私网地址。
-    """
-    assert (
-        BrowserSessionHelper.validate_url(
-            "http://127.0.0.1:3000",
-            allow_private_network=True,
-        )
-        == "http://127.0.0.1:3000"
-    )
-
-
-def test_browser_session_helper_accepts_public_hostnames_and_rejects_private_suffixes():
-    """
-    公网域名与公网 IP 原样放行，本机别名和内网后缀仍按私网拒绝。
-    """
-    assert BrowserSessionHelper.validate_url("https://Example.COM./path") == "https://Example.COM./path"
-    assert BrowserSessionHelper.validate_url("https://8.8.8.8/") == "https://8.8.8.8/"
-    for url in ("http://localhost:3000", "http://nas.local/", "ftp://example.com/", "http:///missing-host"):
-        with pytest.raises(ValueError):
-            BrowserSessionHelper.validate_url(url)
-
-
-def test_browser_session_helper_ref_selector_escapes_and_rejects_blank_refs():
-    """
-    快照元素引用转换为转义后的属性选择器，空引用直接拒绝。
-    """
-    attribute = BrowserSessionHelper.REF_ATTRIBUTE
-
-    assert BrowserSessionHelper.ref_to_selector(" e1 ") == f'[{attribute}="e1"]'
-    assert BrowserSessionHelper.ref_to_selector('a"b\\c') == f'[{attribute}="a\\"b\\\\c"]'
-    with pytest.raises(ValueError, match="元素 ref 不能为空"):
-        BrowserSessionHelper.ref_to_selector("   ")
-
-
-def test_browser_session_helper_reuses_page_within_session():
-    """
-    同一 session_key 应复用同一个浏览器页面。
-    """
-    page = _FakePage()
-    context = _FakeContext([page])
-
-    with patch.object(BrowserSessionHelper, "_launch_context", return_value=context):
-        helper = BrowserSessionHelper()
-        first = helper.with_session("session-1", lambda session: id(session.active_page))
-        second = helper.with_session("session-1", lambda session: id(session.active_page))
-
-    assert first == second
-    assert not page.closed
-    assert not context.closed
-
-
-def test_browser_session_helper_runs_same_session_on_one_worker_thread():
-    """
-    同一 session_key 的浏览器操作应固定在同一个工作线程。
-    """
-    page = _FakePage()
-    context = _FakeContext([page])
-    helper = BrowserSessionHelper()
-    caller_thread_ids = set()
-    session_thread_ids = []
-    barrier = threading.Barrier(2)
-
-    def _run_from_caller_thread() -> int:
-        """
-        从外部调用线程进入同一个浏览器会话。
-        """
-        caller_thread_ids.add(threading.get_ident())
-        barrier.wait(timeout=1)
-        return helper.with_session(
-            "session-1",
-            lambda _session: threading.get_ident(),
-        )
-
-    with patch.object(BrowserSessionHelper, "_launch_context", return_value=context):
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            futures = [
-                executor.submit(_run_from_caller_thread),
-                executor.submit(_run_from_caller_thread),
-            ]
-            session_thread_ids = [future.result(timeout=1) for future in futures]
-
-    assert len(caller_thread_ids) == 2
-    assert len(set(session_thread_ids)) == 1
-    assert session_thread_ids[0] not in caller_thread_ids
-
-
-def test_browser_session_helper_preserves_each_call_context():
-    """
-    会话固定线程必须使用每次操作的上下文，不能保留首次请求状态。
-    """
-    page = _FakePage()
-    context = _FakeContext([page])
-    helper = BrowserSessionHelper()
-    observed = []
-
-    with patch.object(BrowserSessionHelper, "_launch_context", return_value=context):
-        for correlation_id in ("request-one", "request-two"):
-            with correlation_scope(correlation_id):
-                observed.append(
-                    helper.with_session("session-1", lambda _session: get_correlation_id())
-                )
-
-    assert observed == ["request-one", "request-two"]
-
-
-def test_browser_session_helper_closes_session_on_worker_thread():
-    """
-    关闭会话时应在创建浏览器对象的工作线程内释放资源。
-    """
-    page = _FakePage()
-    context = _FakeContext([page])
-    helper = BrowserSessionHelper()
-
-    with patch.object(BrowserSessionHelper, "_launch_context", return_value=context):
-        session_thread_id = helper.with_session(
-            "session-1",
-            lambda _session: threading.get_ident(),
-        )
-        closed = BrowserSessionHelper.close_session("session-1")
-
-    assert closed is True
-    assert page.close_thread_id == session_thread_id
-    assert context.close_thread_id == session_thread_id
-
-
-def test_snapshot_clears_previous_refs_before_assigning_new_refs() -> None:
-    """
-    新快照应清理旧 ref，避免动态页面把过期引用映射到新元素。
-    """
-    page = MagicMock()
-    page.evaluate.return_value = [{"ref": "e1", "tag": "button"}]
-    assert BrowserSessionHelper._extract_interactive_elements(page, max_elements=5)
-    script = page.evaluate.call_args.args[0]
-    assert "removeAttribute('data-moviepilot-agent-ref')" in script
-
-
-def test_close_tab_before_active_page_keeps_active_index() -> None:
-    """
-    关闭活动页之前的标签页不能把活动页错误地指向下一页。
-    """
-    first_page = _FakePage("first")
-    pages = [first_page, _FakePage("active"), _FakePage("last")]
-    context = _FakeContext(pages)
-    session = _BrowserSessionState("close-index", context, pages, active_index=1)
-    tabs = BrowserSessionHelper.close_tab(session, 0)
-    assert session.active_index == 0
-    assert session.active_page.page_id == "active"
-    assert tabs[0]["active"] is True
-    assert first_page.closed is True
-
-

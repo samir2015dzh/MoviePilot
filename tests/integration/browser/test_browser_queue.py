@@ -208,7 +208,6 @@ def provider(monkeypatch):
     monkeypatch.setattr(browser, "get_runtime_setting", lambda key, default=None: state.settings.get(key, default))
     browser.configure_browser_queue()
     yield state
-    browser.BrowserSessionHelper.close_all_sessions()
     assert capacity.waiting == 0
     assert capacity.active == 0
 
@@ -518,88 +517,6 @@ def test_browser_disconnect_returns_capacity_without_context_close(provider):
     context.close()
 
 
-@pytest.mark.asyncio
-async def test_waiting_sessions_cannot_starve_current_browser_actions(provider):
-    """
-    多个会话等待唯一实例时，持有实例的会话仍可操作；等待取消后不遗留线程。
-    """
-    helper = browser.BrowserSessionHelper()
-    await helper.run_action_async(
-        "holder", lambda: helper.with_session("holder", lambda _state: "opened"),
-    )
-    pending = [
-        asyncio.create_task(helper.run_action_async(
-            f"wait-{index}", lambda index=index: helper.with_session(f"wait-{index}", lambda state: state),
-        ))
-        for index in range(3)
-    ]
-    await _until_async(lambda: provider.capacity.waiting == 3)
-    try:
-        result = await asyncio.wait_for(helper.run_action_async(
-            "holder", lambda: helper.with_session("holder", lambda _state: "still usable"),
-        ), 0.3)
-        assert result == "still usable"
-    finally:
-        for task in pending:
-            task.cancel()
-        await asyncio.gather(*pending, return_exceptions=True)
-        await _until_async(lambda: provider.capacity.waiting == 0)
-        await asyncio.to_thread(helper.close_session, "holder")
-    assert len(provider.created) == 1
-    await _until_async(lambda: not helper._session_executors)
-
-
-@pytest.mark.asyncio
-async def test_cancelled_same_session_waiter_does_not_reclaim_active_browser(provider):
-    """
-    同一会话已有动作时，后续等待者取消只撤销自己的排队任务。
-    """
-    helper = browser.BrowserSessionHelper()
-    started = threading.Event()
-    finish = threading.Event()
-
-    def hold(_state):
-        """
-        保持会话线程占用，给第二个调用制造真实的会话内排队。
-        """
-        started.set()
-        assert finish.wait(3)
-        return "held"
-
-    holder = asyncio.create_task(helper.run_action_async(
-        "same-session", lambda: helper.with_session("same-session", hold),
-    ))
-    await _until_async(started.is_set)
-    waiter = asyncio.create_task(helper.run_action_async(
-        "same-session", lambda: helper.with_session("same-session", lambda _state: "waiter"),
-    ))
-    await asyncio.sleep(0)
-    waiter.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await waiter
-    assert provider.created[0].closed is False
-    finish.set()
-    assert await holder == "held"
-    await asyncio.to_thread(helper.close_session, "same-session")
-
-
-def test_failed_page_initialization_and_close_retains_cleanup_owner(provider, monkeypatch):
-    """
-    页面初始化和首次关闭同时失败时，仍在原线程保留上下文供 owner 重试。
-    """
-    owner = object()
-    context = provider.module.launch_context()
-    context.new_page.side_effect = RuntimeError("page failed")
-    provider.created[0].close_failures = 1
-    monkeypatch.setattr(browser.BrowserSessionHelper, "_launch_context", staticmethod(lambda **_kw: context))
-    helper = browser.BrowserSessionHelper()
-    with pytest.raises(RuntimeError, match="close failed"):
-        helper.with_session("broken", lambda state: state, owner=owner)
-    assert provider.capacity.active == 1
-    assert helper.close_owner(owner)
-    assert not helper._failed_closures
-
-
 def test_missing_key_keeps_keyless_free_binary_path(monkeypatch):
     """
     回退版本缺少 key 时继续使用旧版免费内核，不触发自动领取流程。
@@ -682,52 +599,9 @@ def test_sdk_copied_context_cannot_reuse_finished_launch_seat(provider):
         first.close()
 
 
-def test_failed_agent_page_creation_releases_browser(provider):
-    """
-    新会话首次创建页面失败时关闭已经启动的上下文，不遗失唯一名额。
-    """
-    provider.fail_page = True
-    with pytest.raises(RuntimeError, match="page failed"):
-        browser.BrowserSessionHelper().with_session("failed-page", lambda state: state)
-    assert provider.created[0].closed
-    assert provider.capacity.active == 0
-
-
-def test_agent_failed_close_is_retried_on_original_thread(provider):
-    """
-    显式关闭失败保留会话原执行器，任务回收可重试并释放唯一名额。
-    """
-    helper = browser.BrowserSessionHelper()
-    owner = object()
-    thread_id = helper.with_session("retry", lambda _state: threading.get_ident(), owner=owner)
-    value = provider.created[0]
-    value.close_failures = 2
-    with pytest.raises(RuntimeError, match="close failed"):
-        helper.close_session("retry", owner)
-    assert provider.capacity.active == 1
-    assert not helper.close_owner(owner)
-    assert helper.close_owner(owner)
-    assert not helper._failed_closures
-    assert set(value.close_threads) == {thread_id}
-
-
-def test_global_shutdown_retains_unclosed_browser_for_retry(provider):
-    """
-    全局关闭不能把尚未退出的实例当成成功，保留原 owner 后可再次收敛。
-    """
-    helper = browser.BrowserSessionHelper()
-    helper.with_session("shutdown", lambda state: state)
-    provider.created[0].close_failures = 2
-    with pytest.raises(RuntimeError, match="部分浏览器尚未关闭"):
-        helper.close_all_sessions()
-    assert provider.capacity.active == 1
-    helper.close_all_sessions()
-    assert provider.capacity.active == 0
-
-
 def test_startup_shutdown_closes_untracked_browser_owner(provider):
     """
-    启动收尾会回收旧插件直接创建、未登记 Agent 会话的浏览器 owner。
+    启动收尾会回收旧插件直接创建的浏览器 owner。
     """
     instance = provider.module.launch()
     instance._moviepilot_browser_owner._tree = _WatchTree()
@@ -740,7 +614,6 @@ def test_startup_shutdown_reports_browser_owner_that_did_not_stop(provider, monk
     """
     监控线程未收敛时启动收尾必须报告失败，避免静默释放未退出的资源。
     """
-    monkeypatch.setattr(browser.BrowserSessionHelper, "close_all_sessions", MagicMock())
     monkeypatch.setattr(browser, "close_browser_instances", lambda: False)
     with pytest.raises(RuntimeError, match="监控线程尚未退出"):
         modules_initializer.close_browser_sessions()

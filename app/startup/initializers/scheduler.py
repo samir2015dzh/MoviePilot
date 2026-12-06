@@ -112,14 +112,6 @@ def stop_scheduler() -> Optional[Awaitable[None]]:
     return stop_and_reset()
 
 
-def restart_scheduler() -> None:
-    """
-    重启定时器
-    """
-    configure_scheduler_runtime()
-    Scheduler().init()
-
-
 def init_plugin_scheduler() -> None:
     """
     初始化插件定时器

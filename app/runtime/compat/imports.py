@@ -490,12 +490,3 @@ def install_legacy_import_hook() -> LegacyImportFinder:
     )
     sys.meta_path.insert(index, finder)
     return finder
-
-
-def uninstall_legacy_import_hook() -> None:
-    """
-    移除全部旧导入 Finder，仅供隔离测试恢复进程状态。
-    """
-    sys.meta_path[:] = [
-        finder for finder in sys.meta_path if not isinstance(finder, LegacyImportFinder)
-    ]

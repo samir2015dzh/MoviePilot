@@ -607,16 +607,6 @@ class MoviePilotTool(BaseModel):
         """
         return self._agent_context.get("is_admin") is True
 
-    async def _check_permission(self) -> Optional[str]:
-        """
-        检查管理员工具权限。
-
-        :return: 拒绝原因；允许时为 None
-        """
-        if not self._require_admin or await self.is_admin_user():
-            return None
-        return "抱歉，您没有执行此工具的权限。只有系统管理员才能执行该工具。"
-
     async def send_message(
         self,
         message: Message,

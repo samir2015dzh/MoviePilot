@@ -510,15 +510,6 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
             raise_exception=raise_exception,
         ))
 
-    def tvdb_info(self, tvdbid: int) -> Optional[dict[str, Any]]:
-        """
-        获取TVDB信息
-
-        :param tvdbid: TVDB 电视剧标识
-        :return: TVDB信息
-        """
-        return cast(Optional[dict[str, Any]], self.run_module("tvdb_info", tvdbid=tvdbid))
-
     def tvdb_slug(self, tvdbid: int) -> Optional[str]:
         """
         获取TVDB剧集 slug（别名），用于构建 TheTvDb 直达链接。
