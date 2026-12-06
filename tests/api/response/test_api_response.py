@@ -730,7 +730,7 @@ async def test_mcp_root_auth_error_keeps_jsonrpc_shape():
     assert "success" not in payload
 
 
-def test_servarr_and_cookiecloud_openapi_has_explicit_models():
+def test_cookiecloud_openapi_has_explicit_models():
     """
     兼容协议成功响应必须显式建模，错误响应必须声明统一结构。
     """
@@ -740,7 +740,7 @@ def test_servarr_and_cookiecloud_openapi_has_explicit_models():
     app = create_app()
     init_routers(app)
     schema = app.openapi()
-    compatible_paths = [path for path in schema["paths"] if path.startswith(("/api/v3", "/cookiecloud"))]
+    compatible_paths = [path for path in schema["paths"] if path.startswith("/cookiecloud")]
 
     assert compatible_paths
     for path in compatible_paths:

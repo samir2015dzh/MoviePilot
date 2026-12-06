@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import builtins
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
@@ -38,18 +38,13 @@ from app.application.subscription.contract import (
     SubscriptionIdentity,
     SubscriptionPatch,
     SubscriptionSnapshot,
-    SubscriptionStagingPort,
     SubscriptionWriteResult,
     subscription_added_event_key,
     subscription_added_notification_key,
 )
 from app.application.subscription.write import (
-    AsyncCreateSubscriptionBatchCommand,
     AsyncCreateSubscriptionCommand,
-    AsyncSubscriptionOutboxStager,
-    AsyncUnitOfWork,
     CreateSubscriptionCommand,
-    SubscriptionCreateRequest,
 )
 from app.db.adapters.outbox import (
     SqlAlchemyAsyncOutboxDispatchStore,
@@ -397,33 +392,6 @@ class TransactionalSubscriptionRepository(_TransactionalSubscriptionWriter):
         """
         return self._read(lambda repository: [_project_subscription(record) for record in repository.list(state)])
 
-    async def async_exists(
-        self,
-        media_source: MediaSource,
-        media_id: str,
-        season: Optional[int] = None,
-        episode_group: Optional[str] = None,
-        mtype: Optional[str] = None,
-    ) -> Optional[SubscriptionSnapshot]:
-        """
-        异步按媒体身份、季号及可选剧集组读取命中的订阅快照。
-        """
-
-        async def operation(repository: SubscribeOper) -> Optional[SubscriptionSnapshot]:
-            """
-            在独立 Session 中执行 Servarr 查重并投影快照。
-            """
-            record = await repository.async_exists(
-                media_source=media_source,
-                media_id=media_id,
-                season=season,
-                episode_group=episode_group,
-                mtype=mtype,
-            )
-            return _project_subscription(record) if record is not None else None
-
-        return await self._async_read(operation)
-
     async def async_get(self, subscribe_id: int) -> Optional[SubscriptionSnapshot]:
         """
         异步按主键读取订阅快照。
@@ -437,19 +405,6 @@ class TransactionalSubscriptionRepository(_TransactionalSubscriptionWriter):
             return _project_subscription(record) if record is not None else None
 
         return await self._async_read(operation)
-
-    async def async_delete(self, subscribe_id: int) -> None:
-        """
-        在独立异步事务中删除订阅。
-        """
-
-        async def operation(repository: SubscribeOper) -> None:
-            """
-            在当前独立 Session 中暂存订阅删除。
-            """
-            await repository.async_delete(subscribe_id)
-
-        await self._async_write(operation)
 
     async def async_list(
         self,
@@ -727,49 +682,12 @@ class SessionSubscriptionRepository:
         """
         return [_project_subscription(record) for record in self._sync_repository().list(state)]
 
-    def list_by_media_identity(
-        self,
-        media_source: MediaSource,
-        media_id: str,
-    ) -> builtins.list[SubscriptionSnapshot]:
-        """
-        同步按规范媒体身份读取订阅快照。
-        """
-        records = self._sync_repository().list_by_media_identity(media_source, media_id)
-        return [_project_subscription(record) for record in records]
-
     async def async_get(self, subscribe_id: int) -> Optional[SubscriptionSnapshot]:
         """
         异步按主键读取订阅快照。
         """
         record = await self._async_repository().async_get(subscribe_id)
         return _project_subscription(record) if record is not None else None
-
-    async def async_exists(
-        self,
-        media_source: MediaSource,
-        media_id: str,
-        season: Optional[int] = None,
-        episode_group: Optional[str] = None,
-        mtype: Optional[str] = None,
-    ) -> Optional[SubscriptionSnapshot]:
-        """
-        异步按媒体身份、季号及可选剧集组读取命中的订阅快照。
-        """
-        record = await self._async_repository().async_exists(
-            media_source=media_source,
-            media_id=media_id,
-            season=season,
-            episode_group=episode_group,
-            mtype=mtype,
-        )
-        return _project_subscription(record) if record is not None else None
-
-    async def async_delete(self, subscribe_id: int) -> None:
-        """
-        在调用方异步事务中暂存订阅删除，不提交事务。
-        """
-        await self._async_repository().stage_delete(subscribe_id)
 
     async def async_list(
         self,
@@ -1134,68 +1052,6 @@ class SessionSubscriptionHistoryRepository:
         异步暂存删除订阅历史。
         """
         await self._repository.async_delete(history_id)
-
-
-class SessionSubscriptionBatchWriter:
-    """
-    使用请求级共享异步 Session 原子新增一组订阅并结算提交后效果。
-    """
-
-    def __init__(
-        self,
-        *,
-        repository: SubscriptionStagingPort,
-        unit_of_work: AsyncUnitOfWork,
-        outbox: AsyncSubscriptionOutboxStager,
-        dispatch_store: AsyncOutboxDispatchStore,
-    ) -> None:
-        """
-        注入同一请求事务的写端口和 durable intent 结算能力。
-        """
-        self._command = AsyncCreateSubscriptionBatchCommand(
-            repository=repository,
-            unit_of_work=unit_of_work,
-            outbox=outbox,
-        )
-        self._dispatch_store = dispatch_store
-
-    async def async_add(
-        self,
-        requests: Sequence[SubscriptionCreateRequest],
-    ) -> tuple[SubscriptionWriteResult, ...]:
-        """
-        提交整批订阅后逐条认领并结算与单条新增一致的 intents。
-        """
-
-        async def settle(
-            subscribe_id: int,
-            request: SubscriptionCreateRequest,
-        ) -> None:
-            """
-            在批量事务提交后结算一条订阅的事件和通知 intents。
-            """
-            payload = request.payload.to_payload()
-            notification = (
-                dict(request.notification) if request.notification else None
-            )
-
-            async def invoke() -> None:
-                """
-                复用准备阶段冻结的单条新增提交后副作用。
-                """
-                if request.after_commit is not None:
-                    await request.after_commit(subscribe_id)
-
-            await _deliver_added_effects_async(
-                self._dispatch_store,
-                subscribe_id,
-                payload,
-                notification,
-                invoke,
-                occurrence_id=request.occurrence_id,
-            )
-
-        return await self._command.execute(requests, after_commit=settle)
 
 
 def _added_effect_keys(

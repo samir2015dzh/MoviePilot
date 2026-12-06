@@ -8,7 +8,6 @@ from typing import cast
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Session
 
 from app.api.context import (
     get_async_session,
@@ -18,14 +17,11 @@ from app.api.context import (
     get_subscription_outbox,
     get_subscription_outbox_store,
     get_subscription_repository,
-    get_subscription_session,
     get_subscription_transaction,
-    get_sync_session,
     resolve_background_task_registry,
 )
 from app.application.outbox import AsyncOutboxDispatchStore, AsyncOutboxStager
 from app.application.scheduling import start_scheduler_job
-from app.application.servarr import ServarrSubscriptionService
 from app.application.subscription.contract import (
     SessionSubscriptionPort,
     SubscriptionHistoryStagingPort,
@@ -54,9 +50,6 @@ from app.application.subscription.search import (
 from app.application.subscription.status import (
     SubscriptionExecutionReadRepository,
     SubscriptionExecutionStatusService,
-)
-from app.application.subscription.write import (
-    SubscriptionBatchWritePort,
 )
 from app.chain.media import MediaChain
 from app.runtime.events import eventmanager
@@ -271,40 +264,6 @@ def get_subscription_mutation_service(
         outbox=outbox,
         dispatch_store=dispatch_store,
         publish_modified=_publish_subscribe_modified,
-    )
-
-
-def get_servarr_subscription_batch_writer(
-    repository_port: SubscriptionStagingPort = Depends(get_subscription_repository),
-    unit_of_work: object = Depends(get_subscription_transaction),
-    outbox: AsyncOutboxStager = Depends(get_subscription_outbox),
-    dispatch_store: AsyncOutboxDispatchStore = Depends(get_subscription_outbox_store),
-    runtime: HostRuntime = Depends(get_host_runtime),
-) -> SubscriptionBatchWritePort:
-    """
-    组装 Servarr 多季订阅使用的请求级原子批量写端口。
-    """
-    return runtime.subscription.batch_writer(
-        repository=repository_port,
-        unit_of_work=cast(DeleteUnitOfWork, unit_of_work),
-        outbox=outbox,
-        dispatch_store=dispatch_store,
-    )
-
-
-def get_servarr_subscription_service(
-    async_db: AsyncSession = Depends(get_subscription_session),
-    db: Session = Depends(get_sync_session),
-    unit_of_work: object = Depends(get_subscription_transaction),
-    runtime: HostRuntime = Depends(get_host_runtime),
-) -> ServarrSubscriptionService:
-    """
-    组装 Servarr 兼容路由的请求级订阅数据用例。
-    """
-    return ServarrSubscriptionService(
-        async_repository=runtime.subscription.repository(async_db),
-        sync_repository=runtime.subscription.repository(db),
-        unit_of_work=cast(DeleteUnitOfWork, unit_of_work),
     )
 
 

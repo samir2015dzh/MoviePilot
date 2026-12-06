@@ -211,7 +211,6 @@ def _runtime() -> HostRuntime:
             transaction=_UnitOfWork,
             outbox=_Outbox,
             dispatch_store=_DispatchStore(),
-            batch_writer=SimpleNamespace(),
             rule_group_mutation_scope=SimpleNamespace(),
             async_rule_group_mutation_scope=SimpleNamespace(),
             site_reference_mutation_scope=SimpleNamespace(),

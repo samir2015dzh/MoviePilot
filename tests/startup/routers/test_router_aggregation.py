@@ -94,8 +94,7 @@ def test_init_routers_directly_includes_endpoint_router_specs(monkeypatch):
     assert [tuple(tags or ()) for _, _, tags in v1_calls] == [
         spec.tags for spec in API_V1_ROUTER_SPECS
     ]
-    assert [prefix for _, prefix, _ in include_calls[-2:]] == [
-        "/api/v3",
+    assert [prefix for _, prefix, _ in include_calls[len(API_V1_ROUTER_SPECS):]] == [
         "/cookiecloud",
     ]
 

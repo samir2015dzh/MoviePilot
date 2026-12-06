@@ -35,7 +35,6 @@ SCHEMA_MODULES = (
     "rule",
     "search",
     "storage",
-    "servarr",
     "servcookie",
     "site",
     "subscribe",

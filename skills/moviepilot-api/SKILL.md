@@ -407,7 +407,7 @@ token exchange downloads retain their existing credential rules.
 - Preserve media type, source, media ID, season, and episode group when finding or creating a subscription. Movies and TV series with the same numeric ID are distinct targets. Keep the episode group in source-based lookup.
 - Concurrent creation for the same user and identity returns the existing subscription ID. An update to an existing target identity cancels that update; reread both subscriptions before deciding the next step.
 - Changing the work, season, or episode group resets the previous target's download and upgrade progress. Missing episodes restart from the new total; clearing the episode group also changes the target.
-- Servarr duplicate series additions return the real existing subscription ID. If a cancelled search loses its executor, lease expiry settles the cancellation and permits a new search.
+- If a cancelled search loses its executor, lease expiry settles the cancellation and permits a new search.
 
 ## Collection Counts And Pagination
 

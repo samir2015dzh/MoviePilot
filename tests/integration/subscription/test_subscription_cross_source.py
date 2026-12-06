@@ -13,16 +13,14 @@ from app.api.endpoints.subscribe import subscribe_media_identity
 from app.application.subscription.contract import SubscriptionIdentity, SubscriptionSnapshot
 from app.application.subscription.lookup import SubscriptionIdentityLookup
 from app.application.subscription.query import SubscriptionQueryService
-from app.application.subscription.write import AsyncCreateSubscriptionBatchCommand
 from app.chain.media import MediaChain
 from app.chain.subscribe import identity as identity_owner
 from app.chain.subscribe.context import _SubscribeCreateContext
 from app.chain.subscribe.create import SubscribeCreateOwner
 from app.chain.subscribe.metadata import SubscribeMetadataOwner
-from app.db.adapters.subscription import SessionSubscriptionRepository, TransactionalSubscriptionRepository
+from app.db.adapters.subscription import TransactionalSubscriptionRepository
 from app.db.models.subscribe import Subscribe
 from app.db.session import SessionFactory, async_session_scope
-from app.db.uow import SqlAlchemyAsyncUnitOfWork
 from app.domain.context import MediaInfo
 from app.domain.metainfo import MetaInfo
 from app.schemas.media import MediaStatusQuery
@@ -234,53 +232,6 @@ async def test_creation_reuses_database_subscription_and_preserves_progress(db, 
     assert actual.lack_episode == 3 and actual.save_path == "/library/anime"
     assert not [record for record in repository.list() if record.media_source == MediaSource.TMDB
                 and record.media_id == "259140" and record.username == "alice"]
-
-
-@pytest.mark.asyncio
-async def test_batch_skips_duplicate_season_and_creates_remaining_season(db, projection, monkeypatch):
-    """
-    批量跨源订阅复用旧季 ID，同时正常提交其它季，重复季不产生新的持久副作用。
-    """
-    db.watermark(Subscribe)
-    async with async_session_scope() as session:
-        record = Subscribe(name="舊來源的標題", type=MediaType.TV.value, media_source=MediaSource.Bangumi,
-                           media_id="637802", season=2, username="alice", lack_episode=3)
-        session.add(record)
-        await session.commit()
-        subscribe_id = record.id
-        sync, asynchronous, _ = projection
-        monkeypatch.setattr(identity_owner, "MediaChain", lambda: SimpleNamespace(
-            convert_media_identity=sync, async_convert_media_identity=asynchronous,
-        ))
-        contexts = [(_context(), None), (replace(_context(), season=3), None)]
-        prepare = AsyncMock(side_effect=contexts)
-        repository = SessionSubscriptionRepository(session)
-        outbox = SimpleNamespace(stage=AsyncMock())
-        command = AsyncCreateSubscriptionBatchCommand(repository, SqlAlchemyAsyncUnitOfWork(session), outbox)
-        captured = []
-
-        async def persist(requests):
-            """
-            保留真实批量事务，收集每季的新增或复用结果。
-            """
-            results = await command.execute(requests)
-            captured.extend(results)
-            return results
-
-        owner = SimpleNamespace(
-            subscription_repository=repository,
-            _SubscribeChain__async_prepare_subscribe_create=prepare,
-            _SubscribeChain__build_subscribe_notification=Mock(return_value=None),
-            _SubscribeChain__subscribe_post_commit_context=SubscribeCreateOwner._SubscribeChain__subscribe_post_commit_context,
-        )
-        result = await SubscribeCreateOwner.async_add_batch(
-            owner, title="新來源標題", year="2026", seasons=[2, 3],
-            batch_writer=SimpleNamespace(async_add=persist), username="alice",
-        )
-        assert captured[0].subscribe_id == subscribe_id and not captured[0].created
-        assert captured[1].created and result[0] == captured[1].subscribe_id
-        assert outbox.stage.await_count == 1
-        assert (await repository.async_get(subscribe_id)).lack_episode == 3
 
 
 @pytest.mark.asyncio
