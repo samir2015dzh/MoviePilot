@@ -347,8 +347,8 @@ Call the gateway with this shape:
 `search.recommend` with `check_only=true` reads current status without loading search results.
 Disabled recommendations return `disabled` immediately. `force=true` takes precedence over
 the read-only flag and loads candidates to start a new task.
-The browser endpoints `/media/status` and `/subscribe/calendar` are outside the Agent
-operation catalog; do not invent gateway calls for them.
+The browser endpoint `/media/status` is outside the Agent operation catalog; do not
+invent gateway calls for it.
 
 Select the operation for the task first, then send only fields declared by that operation. Common verification contracts are:
 

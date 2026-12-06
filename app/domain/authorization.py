@@ -89,7 +89,6 @@ WEB_PERMISSION_FEATURE_LABELS = {
     "search.resource": "资源搜索",
     "subscribe.movie": "电影订阅",
     "subscribe.tv": "电视剧订阅",
-    "subscribe.calendar": "订阅日历",
     "manage.downloading": "正在下载",
     "manage.history": "历史记录",
     "manage.filemanager": "文件管理",
@@ -125,7 +124,6 @@ WEB_OPERATION_REQUIREMENTS: dict[str, tuple[WebPermissionRequirement, ...]] = {
     ),
     "media.episode_schedule": (
         ("search", None),
-        ("subscribe", "subscribe.calendar"),
         ("subscribe", None),
     ),
     "media.detail": (("search", None), ("subscribe", None)),

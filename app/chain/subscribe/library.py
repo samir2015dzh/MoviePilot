@@ -24,10 +24,10 @@ class SubscribeLibraryOwner(_SubscribeOwnerBase):
 
     def _sync_library_progress_after_transfer(self, event: Event) -> None:
         """
-        整理成功后同步订阅的入库事实，使订阅卡片与日历立即反映媒体库状态。
+        整理成功后同步订阅的入库事实，使订阅卡片立即反映媒体库状态。
 
         整理成功才是媒体真正进入媒体库的时刻，此前订阅行的缺失集数只在搜索、
-        刷新与检查轮次里按媒体库查询重算，因此刚入库的剧集会在日历上长时间
+        刷新与检查轮次里按媒体库查询重算，因此刚入库的剧集会在订阅卡片上长时间
         显示为未入库。这里把本次交付的集号补写为订阅的入库事实，并同步收缩
         缺失集数，使入库状态在整理完成后立即可见。
 
@@ -74,7 +74,7 @@ class SubscribeLibraryOwner(_SubscribeOwnerBase):
         media_id: str,
     ) -> None:
         """
-        电影整理入库后将订阅记录为已入库，保持日历与卡片状态立即可见。
+        电影整理入库后将订阅记录为已入库，保持订阅卡片状态立即可见。
 
         :param media_source: 整理媒体的来源身份
         :param media_id: 整理媒体的来源原生标识
