@@ -5,7 +5,7 @@
 外部 Agent 改经 MCP 接入，宿主不再保存智能体会话与任务。
 
 版本标识： 2e058b430852
-前置版本： 7cebf08e7bbb
+前置版本： f38d967a80a5
 创建时间： 2026-12-06
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "2e058b430852"
-down_revision = "7cebf08e7bbb"
+down_revision = "f38d967a80a5"
 branch_labels = None
 depends_on = None
 
