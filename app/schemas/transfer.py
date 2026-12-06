@@ -536,3 +536,88 @@ class TransferNamePreviewData(BaseModel):
         default=None,
         description="结合匹配媒体库目录与重命名模板后的完整目标路径；未匹配到已配置整理目录时为空",
     )
+
+
+class TransferAiQueueClaimRequest(BaseModel):
+    """
+    以租约认领一条 AI 队列条目。
+    """
+
+    owner: Optional[str] = Field(default=None, max_length=64, description="调用方自报名称，仅用于展示租约持有者")
+    lease_seconds: int = Field(default=900, ge=60, le=3600, description="租约秒数，默认 900（15 分钟）")
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class TransferAiQueueResolveRequest(BaseModel):
+    """
+    回写 AI 队列条目的处理结果；replan 参数与 transfer.history.replan 一致。
+    """
+
+    claim_token: str = Field(min_length=1, max_length=64, description="认领时返回的 claim_token")
+    idempotency_key: str = Field(
+        min_length=8, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$",
+        description="调用方生成的幂等键；同一键重复提交返回首次结果",
+    )
+    action: Literal["replan", "skip", "manual"] = Field(
+        description="replan 提交核实后的媒体身份重新规划；skip 放弃且不再自动入队；manual 转人工复核",
+    )
+    note: Optional[str] = Field(default=None, max_length=1000, description="处理说明")
+    settlement_revision: Optional[int] = Field(
+        default=None, ge=1, description="replan 时必填：认领响应中的 settlement_revision",
+    )
+    media_source: Optional[MediaSource] = Field(default=None, description="replan 时必填：核实的媒体来源")
+    media_id: Optional[str] = Field(default=None, min_length=1, max_length=128, description="replan 时必填：来源原生 ID")
+    media_type: Optional[Literal["movie", "tv"]] = Field(default=None, description="replan 时必填：电影或电视剧")
+    season: Optional[int] = Field(default=None, ge=0, description="修正后的季号，0 为特别篇；为空时保留原值")
+    episode: Optional[int] = Field(default=None, ge=1, description="修正后的单集集号；为空时保留原集数范围")
+
+    model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def _require_replan_fields(self) -> "TransferAiQueueResolveRequest":
+        """
+        replan 动作必须携带完整的媒体身份与结算版本。
+        """
+        if self.action == "replan" and (
+            self.settlement_revision is None or self.media_source is None
+            or not self.media_id or self.media_type is None
+        ):
+            raise ValueError("replan 需要 settlement_revision、media_source、media_id 与 media_type")
+        return self
+
+
+class TransferAiQueueItemData(BaseModel):
+    """
+    AI 队列条目及其失败整理上下文。
+    """
+
+    id: int = Field(description="队列条目主键")
+    history_id: int = Field(description="失败整理历史主键，认领与回写都以它定位")
+    task_id: Optional[str] = Field(default=None, description="关联持久整理任务")
+    settlement_revision: Optional[int] = Field(default=None, description="入队时的结算版本，replan 时原样回传")
+    status: str = Field(description="pending / claimed / resolved / declined / manual_review")
+    origin: str = Field(description="auto（自动入队）或 manual（用户手动加入）")
+    attempts: int = Field(description="已消耗处理次数")
+    max_attempts: Optional[int] = Field(default=None, description="处理次数上限，达到后转人工复核")
+    remaining_retry_budget: Optional[int] = Field(default=None, description="整理任务剩余自动重试预算")
+    claim_owner: Optional[str] = Field(default=None, description="当前租约持有者")
+    claim_expires_at: Optional[str] = Field(default=None, description="当前租约到期时间（UTC）")
+    claim_token: Optional[str] = Field(default=None, description="仅认领响应返回：回写时携带的租约令牌")
+    last_action: Optional[str] = Field(default=None, description="最近一次处理动作")
+    last_message: Optional[str] = Field(default=None, description="最近一次处理说明")
+    created_at: str = Field(description="入队时间（UTC）")
+    updated_at: str = Field(description="最近更新时间（UTC）")
+    history: Optional[JsonData] = Field(default=None, description="失败整理历史上下文：标题、类型、源路径、错误原因等")
+
+
+class TransferAiQueueResolveData(BaseModel):
+    """
+    AI 队列回写结果。
+    """
+
+    item: JsonData = Field(description="回写后的队列条目")
+    action: Optional[str] = Field(default=None, description="本次动作")
+    accepted: bool = Field(description="动作是否生效；replan 被拒绝时为 false 并重新排队或转人工")
+    message: Optional[str] = Field(default=None, description="结果说明")
+    replayed: bool = Field(default=False, description="是否为同一幂等键的重放结果")

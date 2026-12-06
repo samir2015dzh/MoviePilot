@@ -9,7 +9,7 @@ import pytest
 
 import app.application.settings as settings_module
 from app.agent.policy.api import API_OPERATION_ROUTES
-from app.agent.tools.impl.api import MoviePilotApiTool
+from app.agent.tools.impl.api import MoviePilotApiTool, MoviePilotApiWriteTool
 from app.application.settings.contract import (
     ALL_SETTING_SPECS,
     CORE_SETTING_SPECS,
@@ -94,7 +94,7 @@ def test_settings_catalog_is_lightweight_and_value_free() -> None:
     system = MagicMock()
     service = settings_module.SystemSettingsService(runtime, system, AsyncMock())
 
-    result = service.catalog(group="ai_agent", limit=2)
+    result = service.catalog(group="mcp", limit=2)
 
     assert result["returned_count"] <= 2
     assert result["settings"]
@@ -110,14 +110,14 @@ def test_settings_describe_returns_schema_value_and_revision() -> None:
     describe 阶段应返回单项完整 schema、当前值和稳定 revision。
     """
     runtime = MagicMock()
-    runtime.get.return_value = "gpt-test"
+    runtime.get.return_value = "api.example.invalid"
     system = MagicMock()
     service = settings_module.SystemSettingsService(runtime, system, AsyncMock())
 
-    result = service.describe(setting_key="LLM_MODEL")
+    result = service.describe(setting_key="TMDB_API_DOMAIN")
 
-    assert result["setting_key"] == "LLM_MODEL"
-    assert result["value"] == "gpt-test"
+    assert result["setting_key"] == "TMDB_API_DOMAIN"
+    assert result["value"] == "api.example.invalid"
     assert result["revision"].startswith("sha256:")
     assert result["definition"]["value_schema"]["type"] == "string"
     assert result["definition"]["persistence"] == "app.env"
@@ -155,11 +155,6 @@ async def test_settings_update_rejects_managed_and_internal_generic_writes(monke
         )
     with pytest.raises(ValueError, match="内部状态"):
         await service.update(
-            setting_key=SystemConfigKey.AIAgentConfig.value,
-            value={},
-        )
-    with pytest.raises(ValueError, match="内部状态"):
-        await service.update(
             setting_key=SystemConfigKey.NativePasskeyInstanceUrls.value,
             value=["https://unconfirmed.example"],
         )
@@ -189,12 +184,12 @@ async def test_runtime_settings_revision_is_optional_but_protects_conditional_wr
     monkeypatch.setattr(settings_module, "plugin_system_config_mutation", lambda _key: nullcontext())
     service = settings_module.SystemSettingsService(runtime, system, publish)
 
-    legacy = await service.update(setting_key="LLM_MODEL", value="legacy")
+    legacy = await service.update(setting_key="TMDB_API_DOMAIN", value="legacy")
     assert legacy["changed"] is True
     revision = legacy["revision"]
 
     success = await service.update(
-        setting_key="LLM_MODEL",
+        setting_key="TMDB_API_DOMAIN",
         value="next",
         expected_revision=revision,
     )
@@ -202,7 +197,7 @@ async def test_runtime_settings_revision_is_optional_but_protects_conditional_wr
 
     with pytest.raises(settings_module.SystemSettingConflictError, match="expected_revision"):
         await service.update(
-            setting_key="LLM_MODEL",
+            setting_key="TMDB_API_DOMAIN",
             value="stale",
             expected_revision=revision,
         )
@@ -265,10 +260,11 @@ def test_system_setting_operations_expose_the_three_stage_contract() -> None:
     assert API_OPERATION_ROUTES["config.system.describe"].method == "GET"
     assert API_OPERATION_ROUTES["config.system.describe"].path == "/api/v1/system/settings/describe/{setting_key}"
 
-    schema = MoviePilotApiTool(session_id="contract", user_id="1").get_mcp_input_schema()
+    read_schema = MoviePilotApiTool(session_id="contract", user_id="1").get_mcp_input_schema()
+    schema = MoviePilotApiWriteTool(session_id="contract", user_id="1").get_mcp_input_schema()
     branches = {
         item["properties"]["operation_id"]["const"]: item
-        for item in schema["oneOf"]
+        for item in (*read_schema["oneOf"], *schema["oneOf"])
     }
     assert branches["config.system.list"]["properties"]["query"]["properties"]["limit"]["maximum"] == 500
     assert branches["config.system.describe"]["properties"]["path_params"]["required"] == ["setting_key"]

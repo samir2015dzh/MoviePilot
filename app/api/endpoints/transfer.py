@@ -9,7 +9,11 @@ from fastapi import Depends, HTTPException, Query, status
 
 from app.adapters.web.security.access import verify_apitoken, verify_token
 from app.api.dependencies.auth import get_current_active_manage_user
-from app.api.dependencies.history import get_transfer_execution_repository, get_transfer_history_lookup_service
+from app.api.dependencies.history import (
+    get_transfer_ai_queue_service,
+    get_transfer_execution_repository,
+    get_transfer_history_lookup_service,
+)
 from app.api.endpoints.transferhistory import (
     restore_manual_transfer_history_batch,
     restore_manual_transfer_history_metadata,
@@ -23,6 +27,14 @@ from app.api.response import (
 from app.application.configuration import get_api_runtime_config_snapshot
 from app.application.directory import DirectoryHelper, build_media_library_path
 from app.application.history import TransferHistoryLookupService
+from app.application.transfer.aiqueue import (
+    STATUS_PENDING,
+    TRANSFER_AI_QUEUE_STATUSES,
+    TransferAiQueueError,
+    TransferAiQueueNotFoundError,
+    TransferAiQueueReplan,
+    TransferAiQueueService,
+)
 from app.application.transfer.execution import (
     TransferExecutionCommand,
     TransferExecutionConflictError,
@@ -54,6 +66,10 @@ from app.schemas.transfer import ManualTransferResultData as _SchemaManualTransf
 from app.schemas.transfer import ManualTransferSubmissionData as _SchemaManualTransferSubmissionData
 from app.schemas.transfer import ManualTransferSubmissionItem as _SchemaManualTransferSubmissionItem
 from app.schemas.transfer import ManualTransferTargetPath as _SchemaManualTransferTargetPath
+from app.schemas.transfer import TransferAiQueueClaimRequest as _SchemaTransferAiQueueClaimRequest
+from app.schemas.transfer import TransferAiQueueItemData as _SchemaTransferAiQueueItemData
+from app.schemas.transfer import TransferAiQueueResolveData as _SchemaTransferAiQueueResolveData
+from app.schemas.transfer import TransferAiQueueResolveRequest as _SchemaTransferAiQueueResolveRequest
 from app.schemas.transfer import TransferJob as _SchemaTransferJob
 from app.schemas.transfer import TransferManualReviewData as _SchemaTransferManualReviewData
 from app.schemas.transfer import TransferManualReviewDiscardData as _SchemaTransferManualReviewDiscardData
@@ -441,6 +457,102 @@ def resolve_transfer_manual_review(
             state=resolved.state.value,
             review_revision=resolved.review_revision,
         ),
+    )
+
+
+def _ai_queue_http_error(error: TransferAiQueueError) -> HTTPException:
+    """
+    把队列错误映射为 HTTP 状态：未找到 404，其余冲突 409。
+    """
+    code = status.HTTP_404_NOT_FOUND if isinstance(error, TransferAiQueueNotFoundError) else status.HTTP_409_CONFLICT
+    return HTTPException(status_code=code, detail=str(error))
+
+
+@router.get(
+    "/ai-queue",
+    summary="列出整理失败 AI 队列",
+    response_model=_SchemaResponse[List[_SchemaTransferAiQueueItemData]],
+)
+def list_transfer_ai_queue(
+    status_filter: Annotated[
+        Optional[str],
+        Query(alias="status", max_length=128, description="状态筛选，逗号分隔；默认 pending，传 all 表示全部"),
+    ] = None,
+    since: Annotated[Optional[int], Query(ge=0, description="排他游标：只返回主键大于该值的条目")] = None,
+    limit: Annotated[int, Query(ge=1, le=100, description="最多返回条数")] = 20,
+    _: object = Depends(get_current_active_manage_user),
+    service: TransferAiQueueService = Depends(get_transfer_ai_queue_service),
+) -> Any:
+    """
+    列出等待外部 Agent 处理的失败整理及识别上下文、剩余重试预算与租约状态。
+    """
+    raw = [item.strip() for item in (status_filter or STATUS_PENDING).split(",") if item.strip()]
+    if "all" in raw:
+        statuses: tuple[str, ...] = ()
+    else:
+        unknown = sorted(set(raw) - set(TRANSFER_AI_QUEUE_STATUSES))
+        if unknown:
+            return _SchemaResponse(success=False, message=f"未知状态：{', '.join(unknown)}")
+        statuses = tuple(raw)
+    return _SchemaResponse(success=True, data=service.list_items(statuses=statuses, since=since, limit=limit))
+
+
+@router.post(
+    "/ai-queue/{history_id}/claim",
+    summary="认领整理失败 AI 队列条目",
+    response_model=_SchemaResponse[_SchemaTransferAiQueueItemData],
+)
+def claim_transfer_ai_queue(
+    history_id: int,
+    payload: Optional[_SchemaTransferAiQueueClaimRequest] = None,
+    _: object = Depends(get_current_active_manage_user),
+    service: TransferAiQueueService = Depends(get_transfer_ai_queue_service),
+) -> Any:
+    """
+    以租约认领一条条目并登记一次身份修正授权；已被他人认领且租约未过期时返回 409。
+    """
+    request = payload or _SchemaTransferAiQueueClaimRequest()
+    try:
+        data = service.claim(history_id, owner=request.owner, lease_seconds=request.lease_seconds)
+    except TransferAiQueueError as error:
+        raise _ai_queue_http_error(error) from error
+    return _SchemaResponse(success=True, data=data)
+
+
+@router.post(
+    "/ai-queue/{history_id}/resolve",
+    summary="回写整理失败 AI 队列处理结果",
+    response_model=_SchemaResponse[_SchemaTransferAiQueueResolveData],
+)
+def resolve_transfer_ai_queue(
+    history_id: int,
+    payload: _SchemaTransferAiQueueResolveRequest,
+    _: object = Depends(get_current_active_manage_user),
+    service: TransferAiQueueService = Depends(get_transfer_ai_queue_service),
+) -> Any:
+    """
+    回写处理结果：replan 复用重新规划路径，skip 放弃，manual 转人工复核；同一幂等键重放首次结果。
+    """
+    replan = None
+    if payload.action == "replan":
+        replan = TransferAiQueueReplan(
+            settlement_revision=int(payload.settlement_revision or 0),
+            media_source=payload.media_source.value if payload.media_source else "",
+            media_id=payload.media_id or "",
+            media_type=payload.media_type or "",
+            season=payload.season,
+            episode=payload.episode,
+        )
+    try:
+        data = service.resolve(
+            history_id, claim_token=payload.claim_token, idempotency_key=payload.idempotency_key,
+            action=payload.action, note=payload.note, replan=replan,
+        )
+    except TransferAiQueueError as error:
+        raise _ai_queue_http_error(error) from error
+    message = data.get("message")
+    return _SchemaResponse(
+        success=bool(data.get("accepted")), message=message if isinstance(message, str) else "", data=data,
     )
 
 
