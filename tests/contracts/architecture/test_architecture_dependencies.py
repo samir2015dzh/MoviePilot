@@ -1090,11 +1090,10 @@ def test_modules_initializer_delegates_server_service_composition():
     assert composition_path.is_file()
     assert not list(composition_path.parent.glob("server_*.py"))
     assert "from app.startup.composition.server import configure_server_services" in (initializer_source)
-    assert "configure_server_services(runtime_dependencies.subscription)" in initializer_source
+    assert "configure_server_services()" in initializer_source
     assert "`startup/composition/server.py` owns MoviePilot Server" in (architecture_source)
     for detail in (
         "ServerReportService(",
-        "ServerSharingService(",
         "configure_server_application_services(",
     ):
         assert detail not in initializer_source

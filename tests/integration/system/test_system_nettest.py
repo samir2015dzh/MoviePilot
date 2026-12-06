@@ -201,7 +201,6 @@ class TestNettestSecurity:
                 user_global=AsyncMock(
                     return_value={
                         "USER_UNIQUE_ID": "user-id",
-                        "SUBSCRIBE_SHARE_MANAGE": False,
                     }
                 )
             )

@@ -279,7 +279,7 @@ async def test_batch_skips_duplicate_season_and_creates_remaining_season(db, pro
         )
         assert captured[0].subscribe_id == subscribe_id and not captured[0].created
         assert captured[1].created and result[0] == captured[1].subscribe_id
-        assert outbox.stage.await_count == 2
+        assert outbox.stage.await_count == 1
         assert (await repository.async_get(subscribe_id)).lack_episode == 3
 
 

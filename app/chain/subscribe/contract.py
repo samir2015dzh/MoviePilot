@@ -66,7 +66,6 @@ if TYPE_CHECKING:
         _SubscribeChain__prepare_total_episode_change_fields: Callable[..., Any]
         _SubscribeChain__refresh_subscribe_progress_with_no_exists: Callable[..., Any]
         _SubscribeChain__refresh_total_episode_before_completion: Callable[..., Any]
-        _SubscribeChain__report_completed: Callable[..., Any]
         _SubscribeChain__resolve_total_episode_decrease: Callable[..., Any]
         _acquire_run_lock: Callable[..., Any]
         _execute_search_task: Callable[..., Any]

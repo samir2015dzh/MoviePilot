@@ -412,8 +412,6 @@ class SystemConfigKey(Enum):
     SubscribeDefaultParams = "SubscribeDefaultParams"
     # 洗版默认过滤规则组
     BestVersionFilterRuleGroups = "BestVersionFilterRuleGroups"
-    # 订阅统计
-    SubscribeReport = "SubscribeReport"
     # 用户已安装的插件
     UserInstalledPlugins = "UserInstalledPlugins"
     # 共享源码插件的虚拟运行实例（已迁移到独立表，本键保留作回滚依据）
@@ -429,8 +427,6 @@ class SystemConfigKey(Enum):
     DefaultTvSubscribeConfig = "DefaultTvSubscribeConfig"
     # 用户站点认证参数
     UserSiteAuthParams = "UserSiteAuthParams"
-    # Follow订阅分享者
-    FollowSubscribers = "FollowSubscribers"
     # 通知发送时间
     NotificationSendTime = "NotificationSendTime"
     # AI智能体配置

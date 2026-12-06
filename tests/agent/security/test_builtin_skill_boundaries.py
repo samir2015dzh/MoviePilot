@@ -44,13 +44,11 @@ RETIRED_TOOL_COVERAGE: dict[str, tuple[str, ...]] = {
     "query_plugin_capabilities": ("api:plugin.capabilities",),
     "query_plugin_config": ("api:plugin.config.get",),
     "query_plugin_data": ("api:plugin.data",),
-    "query_popular_subscribes": ("api:subscription.popular",),
     "query_rule_groups": ("api:filter.groups",),
     "query_schedulers": ("api:scheduler.list",),
     "query_site_userdata": ("api:site.userdata",),
     "query_sites": ("api:site.list",),
     "query_subscribe_history": ("api:subscription.history",),
-    "query_subscribe_shares": ("api:subscription.shares",),
     "query_subscribes": ("api:subscription.list",),
     "query_system_settings": ("api:config.system.get",),
     "query_transfer_history": ("api:transfer.history",),
@@ -127,7 +125,7 @@ def test_modified_builtin_skills_have_incremented_versions() -> None:
         "database-operation": "23",
         "feedback-issue": "12",
         "anysearch": "3",
-        "moviepilot-api": "86",
+        "moviepilot-api": "87",
         "moviepilot-update": "8",
         "organize-files": "7",
         "transfer-failed-retry": "8",
@@ -210,7 +208,7 @@ def test_every_retired_business_tool_has_a_live_precise_owner() -> None:
         for tool_class in MoviePilotToolFactory.BUILTIN_TOOL_CLASSES
     }
 
-    assert len(RETIRED_TOOL_COVERAGE) == 69
+    assert len(RETIRED_TOOL_COVERAGE) == 67
     for retired_name, owners in RETIRED_TOOL_COVERAGE.items():
         assert not (PROJECT_ROOT / f"app/agent/tools/impl/{retired_name}.py").exists()
         assert owners, retired_name

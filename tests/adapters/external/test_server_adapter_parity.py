@@ -2,7 +2,6 @@
 MoviePilot 中心服务适配器同步异步一致性测试。
 """
 
-import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -15,16 +14,11 @@ from app.adapters.external.server import MoviePilotServerHelper
 @pytest.fixture(autouse=True)
 def _reset_server_identity_cache():
     """
-    隔离中心服务用户名、权限和共享识别短时缓存，避免同步入口短路异步入口或用例间串值。
+    隔离共享识别短时缓存，避免同步入口短路异步入口或用例间串值。
     """
-    previous_user = MoviePilotServerHelper._github_user
-    MoviePilotServerHelper._github_user = None
     MoviePilotServerHelper.clear_recognize_share_state()
-    asyncio.run(MoviePilotServerHelper._async_fetch_user_permissions.cache_clear())
     yield
-    asyncio.run(MoviePilotServerHelper._async_fetch_user_permissions.cache_clear())
     MoviePilotServerHelper.clear_recognize_share_state()
-    MoviePilotServerHelper._github_user = previous_user
 
 
 def _response(status_code: int, payload: object) -> SimpleNamespace:
@@ -43,117 +37,6 @@ def _settings(monkeypatch, **values) -> None:
         "get_runtime_setting",
         lambda key: values.get(key),
     )
-
-
-@pytest.mark.asyncio
-async def test_github_user_sync_async_use_same_request_plan(monkeypatch) -> None:
-    """
-    GitHub 用户同步异步入口必须使用同一凭据、代理和响应映射。
-    """
-    response = _response(200, {"login": "moviepilot"})
-    sync_client = Mock()
-    sync_client.get_res.return_value = response
-    async_client = Mock()
-    async_client.get_res = AsyncMock(return_value=response)
-    sync_factory = Mock(return_value=sync_client)
-    async_factory = Mock(return_value=async_client)
-    _settings(
-        monkeypatch,
-        GITHUB_HEADERS={"Authorization": "token"},
-        PROXY={"https": "http://proxy"},
-    )
-    monkeypatch.setattr(server_module, "RequestUtils", sync_factory)
-    monkeypatch.setattr(server_module, "AsyncRequestUtils", async_factory)
-
-    sync_result = MoviePilotServerHelper.get_github_user()
-    MoviePilotServerHelper._github_user = None
-    async_result = await MoviePilotServerHelper.async_get_github_user()
-
-    assert sync_result == async_result == "moviepilot"
-    assert sync_factory.call_args.kwargs == async_factory.call_args.kwargs == {
-        "headers": {"Authorization": "token"},
-        "proxies": {"https": "http://proxy"},
-        "timeout": 15,
-    }
-    sync_client.get_res.assert_called_once_with("https://api.github.com/user")
-    async_client.get_res.assert_awaited_once_with("https://api.github.com/user")
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("status_code", "payload", "expected"),
-    [
-        (200, {"is_admin": True}, {"is_admin": True}),
-        (403, {"message": "forbidden"}, {}),
-    ],
-)
-async def test_user_permissions_sync_async_classify_response_identically(
-    monkeypatch,
-    status_code: int,
-    payload: dict,
-    expected: dict,
-) -> None:
-    """
-    用户权限同步异步入口必须共享 HTTP 状态和对象响应分类。
-    """
-    response = _response(status_code, payload)
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "get_github_user",
-        Mock(return_value="moviepilot"),
-    )
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "async_get_github_user",
-        AsyncMock(return_value="moviepilot"),
-    )
-    sync_request = Mock(return_value=response)
-    async_request = AsyncMock(return_value=response)
-    monkeypatch.setattr(MoviePilotServerHelper, "user_permissions", sync_request)
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "async_user_permissions",
-        async_request,
-    )
-
-    sync_result = MoviePilotServerHelper.get_user_permissions()
-    async_result = await MoviePilotServerHelper.async_get_user_permissions()
-
-    assert sync_result == async_result == expected
-    sync_request.assert_called_once_with("moviepilot")
-    async_request.assert_awaited_once_with("moviepilot")
-
-
-@pytest.mark.asyncio
-async def test_user_permissions_sync_async_map_transport_failure_identically(
-    monkeypatch,
-) -> None:
-    """
-    用户权限同步异步传输异常都必须回退为空权限。
-    """
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "get_github_user",
-        Mock(return_value="moviepilot"),
-    )
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "async_get_github_user",
-        AsyncMock(return_value="moviepilot"),
-    )
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "user_permissions",
-        Mock(side_effect=RuntimeError("offline")),
-    )
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "async_user_permissions",
-        AsyncMock(side_effect=RuntimeError("offline")),
-    )
-
-    assert MoviePilotServerHelper.get_user_permissions() == {}
-    assert await MoviePilotServerHelper.async_get_user_permissions() == {}
 
 
 @pytest.mark.asyncio
@@ -288,185 +171,6 @@ async def test_plugin_statistic_sync_async_share_response_classification(
     assert sync_result == async_result == {"DemoPlugin": 3}
     sync_request.assert_called_once_with()
     async_request.assert_awaited_once_with()
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("sync_name", "async_name", "sync_transport", "async_transport"),
-    [
-        ("sub_reg", "async_sub_reg", "subscribe_add", "async_subscribe_add"),
-        ("sub_done", "async_sub_done", "subscribe_done", "async_subscribe_done"),
-    ],
-)
-async def test_subscribe_statistic_sync_async_share_payload_and_result(
-    monkeypatch,
-    sync_name: str,
-    async_name: str,
-    sync_transport: str,
-    async_transport: str,
-) -> None:
-    """
-    订阅新增与完成统计必须共享功能开关、载荷生成和成功分类。
-    """
-    response = _response(200, {})
-    payload = {"media_source": "tmdb", "media_id": "1"}
-    _settings(monkeypatch, SUBSCRIBE_STATISTIC_SHARE=True)
-    payload_builder = Mock(return_value=payload)
-    sync_request = Mock(return_value=response)
-    async_request = AsyncMock(return_value=response)
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "_build_subscribe_statistic_payload",
-        payload_builder,
-    )
-    monkeypatch.setattr(MoviePilotServerHelper, sync_transport, sync_request)
-    monkeypatch.setattr(MoviePilotServerHelper, async_transport, async_request)
-
-    sync_result = getattr(MoviePilotServerHelper, sync_name)({"id": 1})
-    async_result = await getattr(MoviePilotServerHelper, async_name)({"id": 1})
-
-    assert sync_result == async_result is True
-    assert payload_builder.call_count == 2
-    sync_request.assert_called_once_with(payload)
-    async_request.assert_awaited_once_with(payload)
-
-
-@pytest.mark.asyncio
-async def test_subscribe_list_sync_async_share_query_and_result(monkeypatch) -> None:
-    """
-    订阅分享列表同步异步入口必须共享筛选参数和列表响应分类。
-    """
-    response = _response(200, [{"id": 1}])
-    _settings(monkeypatch, SUBSCRIBE_STATISTIC_SHARE=True)
-    sync_request = Mock(return_value=response)
-    async_request = AsyncMock(return_value=response)
-    monkeypatch.setattr(MoviePilotServerHelper, "subscribe_shares", sync_request)
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "async_subscribe_shares",
-        async_request,
-    )
-    MoviePilotServerHelper.get_subscribe_shares.cache_clear()
-    await MoviePilotServerHelper.async_get_subscribe_shares.cache_clear()
-
-    sync_result = MoviePilotServerHelper.get_subscribe_shares(
-        name="Demo",
-        page=2,
-        count=10,
-        genre_id=16,
-        min_rating=7.0,
-        sort_type="rating",
-    )
-    await MoviePilotServerHelper.async_get_subscribe_shares.cache_clear()
-    async_result = await MoviePilotServerHelper.async_get_subscribe_shares(
-        name="Demo",
-        page=2,
-        count=10,
-        genre_id=16,
-        min_rating=7.0,
-        sort_type="rating",
-    )
-
-    expected_params = {
-        "page": 2,
-        "count": 10,
-        "name": "Demo",
-        "genre_id": 16,
-        "min_rating": 7.0,
-        "sort_type": "rating",
-    }
-    assert sync_result == async_result == [{"id": 1}]
-    sync_request.assert_called_once_with(expected_params)
-    async_request.assert_awaited_once_with(expected_params)
-
-
-@pytest.mark.asyncio
-async def test_subscribe_list_cache_evicts_by_ttl_and_retains_distinct_queries(monkeypatch) -> None:
-    """
-    订阅分享列表缓存必须设置有限 TTL 并在多参数查询下保留缓存，不因 maxsize=1 或永不过期返回陈旧数据。
-    """
-    _settings(monkeypatch, SUBSCRIBE_STATISTIC_SHARE=True)
-    sync_calls = 0
-    async_calls = 0
-
-    def sync_request(params: dict[str, object]) -> SimpleNamespace:
-        nonlocal sync_calls
-        sync_calls += 1
-        return _response(200, [{"id": sync_calls, "params": dict(params)}])
-
-    async def async_request(params: dict[str, object]) -> SimpleNamespace:
-        nonlocal async_calls
-        async_calls += 1
-        return _response(200, [{"id": async_calls, "params": dict(params)}])
-
-    monkeypatch.setattr(MoviePilotServerHelper, "subscribe_shares", sync_request)
-    monkeypatch.setattr(MoviePilotServerHelper, "async_subscribe_shares", async_request)
-    MoviePilotServerHelper.get_subscribe_shares.cache_clear()
-    await MoviePilotServerHelper.async_get_subscribe_shares.cache_clear()
-
-    # 1) 多组查询参数不应因 maxsize=1 而互相驱逐
-    first_sync = MoviePilotServerHelper.get_subscribe_shares(name="", page=1, count=30)
-    second_sync = MoviePilotServerHelper.get_subscribe_shares(name="demo", page=1, count=30)
-    repeat_first_sync = MoviePilotServerHelper.get_subscribe_shares(name="", page=1, count=30)
-    assert first_sync == repeat_first_sync
-    assert first_sync != second_sync
-    assert sync_calls == 2
-
-    await MoviePilotServerHelper.async_get_subscribe_shares.cache_clear()
-    first_async = await MoviePilotServerHelper.async_get_subscribe_shares(name="", page=1, count=30)
-    second_async = await MoviePilotServerHelper.async_get_subscribe_shares(name="demo", page=1, count=30)
-    repeat_first_async = await MoviePilotServerHelper.async_get_subscribe_shares(name="", page=1, count=30)
-    assert first_async == repeat_first_async
-    assert first_async != second_async
-    assert async_calls == 2
-
-    # 2) 底层缓存必须配置有限 TTL（cache_type='ttl' 且 ttl > 0），而非无过期时间的 lru
-    def _extract_cached_backend(fn: object) -> object:
-        cur = getattr(fn, "__func__", fn)
-        while hasattr(cur, "__wrapped__"):
-            for cell in getattr(cur, "__closure__", ()) or ():
-                val = cell.cell_contents
-                if hasattr(val, "cache_type") or hasattr(val, "_backend"):
-                    return getattr(val, "_backend", val)
-            cur = cur.__wrapped__
-        raise AssertionError("cached backend not found")
-
-    sync_backend = _extract_cached_backend(MoviePilotServerHelper.get_subscribe_shares)
-    async_backend = _extract_cached_backend(MoviePilotServerHelper.async_get_subscribe_shares)
-    assert getattr(sync_backend, "cache_type", None) == "ttl"
-    assert getattr(sync_backend, "ttl", 0) > 0
-    assert getattr(async_backend, "cache_type", None) == "ttl"
-    assert getattr(async_backend, "ttl", 0) > 0
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("setting_key", "sync_name", "async_name", "message"),
-    [
-        (
-            "SUBSCRIBE_STATISTIC_SHARE",
-            "share_delete",
-            "async_share_delete",
-            "当前没有开启订阅数据共享功能",
-        ),
-    ],
-)
-async def test_share_delete_sync_async_use_same_disabled_result(
-    monkeypatch,
-    setting_key: str,
-    sync_name: str,
-    async_name: str,
-    message: str,
-) -> None:
-    """
-    订阅分享删除入口必须在同步与异步两侧共享禁用状态和失败文案。
-    """
-    _settings(monkeypatch, **{setting_key: False})
-
-    sync_result = getattr(MoviePilotServerHelper, sync_name)(9)
-    async_result = await getattr(MoviePilotServerHelper, async_name)(9)
-
-    assert sync_result == async_result == (False, message)
 
 
 @pytest.mark.asyncio

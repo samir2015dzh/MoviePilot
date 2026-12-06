@@ -1161,11 +1161,6 @@
       "group": "subscriptions",
       "source_file": "app/runtime/config.py"
     },
-    "SUBSCRIBE_STATISTIC_SHARE": {
-      "description": "订阅数据共享",
-      "group": "subscriptions",
-      "source_file": "app/runtime/config.py"
-    },
     "SUPERUSER": {
       "description": "超级管理员用户名；V3 首次启动时为空，由初始化页面设置",
       "group": "authentication",
@@ -1378,11 +1373,6 @@
       "enum_name": "EpisodeFormatRuleTable",
       "source_file": "app/schemas/types.py"
     },
-    "FollowSubscribers": {
-      "description": "Follow订阅分享者",
-      "enum_name": "FollowSubscribers",
-      "source_file": "app/schemas/types.py"
-    },
     "GithubAuth": {
       "description": "GitHub OAuth 设备授权元数据",
       "enum_name": "GithubAuth",
@@ -1496,11 +1486,6 @@
     "SubscribeFilterRuleGroups": {
       "description": "订阅默认过滤规则组",
       "enum_name": "SubscribeFilterRuleGroups",
-      "source_file": "app/schemas/types.py"
-    },
-    "SubscribeReport": {
-      "description": "订阅统计",
-      "enum_name": "SubscribeReport",
       "source_file": "app/schemas/types.py"
     },
     "SubscribeSearchStrategy": {

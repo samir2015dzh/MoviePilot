@@ -432,7 +432,6 @@ class ConfigModel(BaseModel):
     # 订阅配置
     SUBSCRIBE_MODE: str = Field(default="spider", description='订阅模式')
     SUBSCRIBE_RSS_INTERVAL: int = Field(default=30, description='RSS订阅模式刷新时间间隔（分钟）')
-    SUBSCRIBE_STATISTIC_SHARE: bool = Field(default=True, description='订阅数据共享')
     SUBSCRIBE_SEARCH: bool = Field(default=False, description='订阅搜索开关')
     SUBSCRIBE_SEARCH_INTERVAL: int = Field(default=24, description='订阅搜索时间间隔（小时）')
     LOCAL_EXISTS_SEARCH: bool = Field(default=True, description='检查本地媒体库是否存在资源开关')

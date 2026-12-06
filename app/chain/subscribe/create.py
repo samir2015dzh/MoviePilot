@@ -4,7 +4,7 @@
 
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
-from typing import Any, Dict, Optional, Tuple, cast
+from typing import Any, Dict, Optional, Tuple
 
 from app.application.subscription.lookup import subscription_identity
 from app.application.subscription.write import (
@@ -38,16 +38,16 @@ from app.schemas.types import (
 def _build_post_commit_callback(
     owner: Any,
     context: _SubscribePostCommitContext,
-) -> Callable[[int], bool]:
+) -> Callable[[int], None]:
     """
     冻结同步订阅提交后的副作用上下文。
     """
 
-    def after_commit(subscribe_id: int) -> bool:
+    def after_commit(subscribe_id: int) -> None:
         """
         把同步提交后的副作用委托给通知组件。
         """
-        return cast(bool, owner._SubscribeChain__post_subscribe_added(subscribe_id, context))
+        owner._SubscribeChain__post_subscribe_added(subscribe_id, context)
 
     return after_commit
 
@@ -55,16 +55,16 @@ def _build_post_commit_callback(
 def _build_async_post_commit_callback(
     owner: Any,
     context: _SubscribePostCommitContext,
-) -> Callable[[int], Awaitable[bool]]:
+) -> Callable[[int], Awaitable[None]]:
     """
     冻结异步订阅提交后的副作用上下文。
     """
 
-    async def after_commit(subscribe_id: int) -> bool:
+    async def after_commit(subscribe_id: int) -> None:
         """
         把异步提交后的副作用委托给通知组件。
         """
-        return cast(bool, await owner._SubscribeChain__async_post_subscribe_added(subscribe_id, context))
+        await owner._SubscribeChain__async_post_subscribe_added(subscribe_id, context)
 
     return after_commit
 

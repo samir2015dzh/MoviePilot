@@ -95,7 +95,6 @@ LAB_ENVIRONMENT = {
     "PLUGIN_AUTO_RELOAD": "false",
     "PLUGIN_LOCAL_REPO_PATHS": "",
     "PLUGIN_STATISTIC_SHARE": "false",
-    "SUBSCRIBE_STATISTIC_SHARE": "false",
     "USAGE_STATISTIC_SHARE": "false",
     "MEDIA_RECOGNIZE_SHARE": "false",
     "MP_SERVER_HOST": "",

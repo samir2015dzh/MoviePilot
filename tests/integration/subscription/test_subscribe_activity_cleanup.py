@@ -292,7 +292,7 @@ def test_completion_flushes_history_before_subscription_reclamation(store) -> No
         command = CompleteSubscriptionCommand(repository=repository, unit_of_work=SqlAlchemyUnitOfWork(session),
                                               outbox=None, dispatch_store=None, publish=lambda _payload: None)
         command.execute(subscribe.id, snapshot.to_dict(), {"title": snapshot.name},
-                        notify=lambda: None, report=lambda _payload: True)
+                        notify=lambda: None)
     with factory() as session:
         history = session.scalar(select(SubscribeHistory))
         assert history.activity_key == key
@@ -376,7 +376,6 @@ def test_completion_rejects_snapshot_after_subscription_deletion(store) -> None:
                 snapshot.to_dict(),
                 {"title": snapshot.name},
                 notify=lambda: None,
-                report=lambda _payload: True,
             )
         assert session.scalar(select(SubscribeHistory.id)) is None
         assert session.scalar(select(ActivityRow.id)) is None
@@ -402,7 +401,6 @@ def test_metadata_batch_continues_after_stale_completion(store, monkeypatch, cha
     units_of_work = {}
     publish = Mock()
     notify = Mock()
-    report = Mock(return_value=True)
     progress = Mock()
     warning = Mock()
 
@@ -442,7 +440,6 @@ def test_metadata_batch_continues_after_stale_completion(store, monkeypatch, cha
                 subscribe.to_dict(),
                 {"title": subscribe.name},
                 notify=notify,
-                report=report,
                 notification={"title": subscribe.name},
             )
         return subscribe
@@ -461,7 +458,7 @@ def test_metadata_batch_continues_after_stale_completion(store, monkeypatch, cha
     completed = subscriptions if change == "unchanged" else [subscriptions[0], subscriptions[2]]
     expected_ids = {subscribe.id for subscribe in completed}
     assert {call.args[0]["subscribe_id"] for call in publish.call_args_list} == expected_ids
-    assert notify.call_count == report.call_count == len(completed)
+    assert notify.call_count == len(completed)
     for subscribe_id, unit_of_work in units_of_work.items():
         assert unit_of_work.commit.call_count == int(subscribe_id in expected_ids)
         assert unit_of_work.rollback.call_count == int(subscribe_id not in expected_ids)
@@ -474,7 +471,7 @@ def test_metadata_batch_continues_after_stale_completion(store, monkeypatch, cha
         assert set(session.scalars(select(SubscribeHistory.activity_key))) == {
             subscribe.activity_key for subscribe in completed
         }
-        assert len(list(session.scalars(select(OutboxMessage.id)))) == 3 * len(completed)
+        assert len(list(session.scalars(select(OutboxMessage.id)))) == 2 * len(completed)
         expected_active_keys = {replacement_key} if change in {"recreated", "identity_changed"} else set()
         assert set(session.scalars(select(Subscribe.activity_key))) == expected_active_keys
 

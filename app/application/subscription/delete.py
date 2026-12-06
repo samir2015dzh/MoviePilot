@@ -2,7 +2,6 @@
 订阅删除应用用例及其依赖端口。
 """
 
-import inspect
 from contextlib import AbstractAsyncContextManager, AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -24,7 +23,6 @@ from app.application.subscription.contract import (
     SubscribeDeletionCandidate,
     SubscriptionStagingPort,
 )
-from app.runtime.log import logger
 from app.schemas.common import JsonData
 from app.schemas.event import SubscribeDeletedEventData
 
@@ -64,31 +62,25 @@ class AsyncUnitOfWork(Protocol):
 
 
 SubscribeDeletedPublisher = Callable[[dict[str, JsonData]], Awaitable[None]]
-SubscribeDeletedReporter = Callable[[Mapping[str, JsonData]], object | Awaitable[object]]
 SyncSubscribeDeletedPublisher = Callable[[dict[str, JsonData]], None]
-SyncSubscribeDeletedReporter = Callable[[Mapping[str, JsonData]], object]
 
 
 @dataclass(frozen=True, slots=True)
 class _SubscribeDeletionEffects:
     """
-    同步和异步入口共用的删除事件、统计与 outbox 意图。
+    同步和异步入口共用的删除事件与 outbox 意图。
 
     :param event_payload: 用于发布订阅业务事件的字段快照
-    :param report_payload: 用于订阅统计上报的字段快照
     :param event_intent: 与删除事务一同暂存的事件投递意图
-    :param report_intent: 与删除事务一同暂存的统计上报意图
     """
 
     event_payload: dict[str, JsonData]
-    report_payload: dict[str, JsonData]
     event_intent: OutboxIntent
-    report_intent: OutboxIntent
 
 
 class DeleteSubscribeCommand:
     """
-    按权限删除订阅，并在提交成功后依次发送事件和统计上报。
+    按权限删除订阅，并在提交成功后发送删除事件。
     """
 
     def __init__(
@@ -96,7 +88,6 @@ class DeleteSubscribeCommand:
         repository: SubscriptionStagingPort,
         unit_of_work: AsyncUnitOfWork,
         publish_deleted: SubscribeDeletedPublisher,
-        report_deleted: SubscribeDeletedReporter,
         outbox: Optional[AsyncOutboxStager] = None,
         dispatch_store: Optional[AsyncOutboxDispatchStore] = None,
     ) -> None:
@@ -106,7 +97,6 @@ class DeleteSubscribeCommand:
         self._repository = repository
         self._unit_of_work = unit_of_work
         self._publish_deleted = publish_deleted
-        self._report_deleted = report_deleted
         self._outbox = outbox
         self._dispatch_store = dispatch_store
 
@@ -119,7 +109,7 @@ class DeleteSubscribeCommand:
         删除当前用户可访问的订阅。
 
         返回 False 表示订阅未删除；需要区分具体原因时使用 ``execute_with_status``。
-        提交后的事件与上报保持原有顺序，任一副作用失败都会继续向调用方抛出。
+        提交后的事件发布失败会继续向调用方抛出。
         """
         return (await self.execute_with_status(subscribe_id, actor)) == "deleted"
 
@@ -149,10 +139,6 @@ class DeleteSubscribeCommand:
                     effects.event_intent,
                     datetime.now(timezone.utc),
                 )
-                await self._outbox.stage(
-                    effects.report_intent,
-                    datetime.now(timezone.utc),
-                )
             await self._unit_of_work.commit()
         except Exception:
             await self._unit_of_work.rollback()
@@ -166,30 +152,6 @@ class DeleteSubscribeCommand:
             )
         else:
             await self._publish_deleted(effects.event_payload)
-        # 上报适配器会自行白名单过滤公开字段，这里直接传完整删除前快照。
-        try:
-
-            async def report() -> object:
-                """
-                统一等待同步或异步统计上报回调 的确认结果。
-                """
-                result = self._report_deleted(effects.report_payload)
-                return await result if inspect.isawaitable(result) else result
-
-            report_result: object
-            if self._dispatch_store:
-                report_result = await deliver_async_outbox_effect(
-                    self._dispatch_store,
-                    effects.report_intent.event_key,
-                    report,
-                )
-            else:
-                report_result = await report()
-        except Exception as error:
-            logger.warning(f"订阅删除统计上报失败，将由后台重试：{error}")
-        else:
-            if report_result is False:
-                logger.warning("订阅删除统计上报未确认，将由后台重试")
         return "deleted"
 
 
@@ -203,7 +165,6 @@ class SyncDeleteSubscribeCommand:
         repository: SubscriptionStagingPort,
         unit_of_work: SyncUnitOfWork,
         publish_deleted: SyncSubscribeDeletedPublisher,
-        report_deleted: SyncSubscribeDeletedReporter,
         outbox: Optional[OutboxStager] = None,
         dispatch_store: Optional[OutboxDispatchStore] = None,
     ) -> None:
@@ -213,7 +174,6 @@ class SyncDeleteSubscribeCommand:
         self._repository = repository
         self._unit_of_work = unit_of_work
         self._publish_deleted = publish_deleted
-        self._report_deleted = report_deleted
         self._outbox = outbox
         self._dispatch_store = dispatch_store
 
@@ -223,7 +183,7 @@ class SyncDeleteSubscribeCommand:
         actor: SubscribeDeletionActor,
     ) -> bool:
         """
-        同步删除当前用户可访问的订阅，并保持事件和统计的可靠投递顺序。
+        同步删除当前用户可访问的订阅，并可靠投递删除事件。
         """
         candidate = self._repository.get_candidate_sync(subscribe_id)
         if not can_delete_subscribe(candidate, actor):
@@ -239,7 +199,6 @@ class SyncDeleteSubscribeCommand:
             if self._outbox:
                 now = datetime.now(timezone.utc)
                 self._outbox.stage(effects.event_intent, now)
-                self._outbox.stage(effects.report_intent, now)
             self._unit_of_work.commit()
         except Exception:
             self._unit_of_work.rollback()
@@ -253,21 +212,6 @@ class SyncDeleteSubscribeCommand:
             )
         else:
             self._publish_deleted(effects.event_payload)
-        try:
-            report_result: object
-            if self._dispatch_store:
-                report_result = deliver_outbox_effect(
-                    self._dispatch_store,
-                    effects.report_intent.event_key,
-                    lambda: self._report_deleted(effects.report_payload),
-                )
-            else:
-                report_result = self._report_deleted(effects.report_payload)
-        except Exception as error:
-            logger.warning(f"订阅删除统计上报失败，将由后台重试：{error}")
-        else:
-            if report_result is False:
-                logger.warning("订阅删除统计上报未确认，将由后台重试")
         return True
 
 
@@ -290,28 +234,16 @@ def _build_deletion_effects(
     subscribe_info: Mapping[str, JsonData],
 ) -> _SubscribeDeletionEffects:
     """
-    一次性构造两种执行风格共用的事件、上报和持久投递意图。
+    一次性构造两种执行风格共用的事件和持久投递意图。
     """
     event_payload = build_subscribe_deleted_payload(subscribe_id, subscribe_info)
     event_key = cast(str, event_payload["idempotency_key"])
-    report_key = f"{event_key}:report"
-    report_payload = dict(subscribe_info)
-    report_payload["idempotency_key"] = report_key
     return _SubscribeDeletionEffects(
         event_payload=event_payload,
-        report_payload=report_payload,
         event_intent=OutboxIntent(
             event_key=event_key,
             topic=SUBSCRIBE_DELETED_TOPIC,
             payload=event_payload,
-        ),
-        report_intent=OutboxIntent(
-            event_key=report_key,
-            topic="subscribe.deleted.report",
-            payload={
-                "idempotency_key": report_key,
-                "subscribe_info": report_payload,
-            },
         ),
     )
 

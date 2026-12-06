@@ -46,36 +46,6 @@ class _SystemConfig:
         return True
 
 
-class _SubscriptionRepository:
-    """
-    提供同步和异步订阅读取端口的测试仓储。
-    """
-
-    def list(self):
-        """
-        返回同步订阅快照。
-        """
-        return ["sync-list"]
-
-    async def async_list(self):
-        """
-        返回异步订阅快照。
-        """
-        return ["async-list"]
-
-    def get(self, subscribe_id):
-        """
-        返回同步订阅标记。
-        """
-        return ("sync-subscribe", subscribe_id)
-
-    async def async_get(self, subscribe_id):
-        """
-        返回异步订阅标记。
-        """
-        return ("async-subscribe", subscribe_id)
-
-
 @pytest.mark.asyncio
 async def test_server_composition_wires_lazy_local_and_transport_ports(
     monkeypatch,
@@ -95,12 +65,11 @@ async def test_server_composition_wires_lazy_local_and_transport_ports(
         configuration_resolutions.append(True)
         return system_config
 
-    def capture_services(*, report_service, sharing_service):
+    def capture_services(*, report_service):
         """
-        捕获生产组合登记的两个应用服务。
+        捕获生产组合登记的插件上报应用服务。
         """
         configured["report"] = report_service
-        configured["sharing"] = sharing_service
 
     def sync_transport(*args, **kwargs):
         """
@@ -127,41 +96,21 @@ async def test_server_composition_wires_lazy_local_and_transport_ports(
         capture_services,
     )
     helper = server_composition.MoviePilotServerHelper
-    for name in (
-        "plugin_install_report",
-        "subscribe_report",
-        "subscribe_share",
-    ):
-        monkeypatch.setattr(helper, name, sync_transport)
-    for name in (
-        "async_plugin_install_report",
-        "async_subscribe_report",
-        "async_subscribe_share",
-    ):
-        monkeypatch.setattr(helper, name, async_transport)
+    monkeypatch.setattr(helper, "plugin_install_report", sync_transport)
+    monkeypatch.setattr(helper, "async_plugin_install_report", async_transport)
     monkeypatch.setattr(helper, "sanitize_plugin_repo_url", lambda value: value)
-    monkeypatch.setattr(helper, "get_user_uuid", lambda: "user-uuid")
-    monkeypatch.setattr(helper, "_handle_response", lambda _response, _clear: (True, "ok"))
-    monkeypatch.setattr(helper, "_clear_subscribe_share_cache", lambda: None)
 
-    subscriptions = _SubscriptionRepository()
-    server_composition.configure_server_services(subscriptions)
+    server_composition.configure_server_services()
 
     assert configuration_resolutions == []
     assert system_config.calls == []
     assert transport_calls == []
 
     report = configured["report"]
-    sharing = configured["sharing"]
     config_key = SystemConfigKey.UserInstalledPlugins
     assert report._config_reader(config_key) == ["TestPlugin"]
     assert report._config_writer(config_key, ["NextPlugin"]) is True
     assert await report._async_config_writer(config_key, ["AsyncPlugin"]) is True
     assert report._installed_plugins_provider() == ["AsyncPlugin"]
-    assert report._subscribes_provider() == ["sync-list"]
-    assert await report._async_subscribes_provider() == ["async-list"]
-    assert sharing._subscribe_provider(7) == ("sync-subscribe", 7)
-    assert await sharing._async_subscribe_provider(8) == ("async-subscribe", 8)
-    assert sharing._user_uuid_provider() == "user-uuid"
     assert len(configuration_resolutions) == 4
     assert transport_calls == []

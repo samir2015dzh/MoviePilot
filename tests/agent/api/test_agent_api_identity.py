@@ -36,9 +36,6 @@ PUBLIC_CASES = {
     "media.episode_groups": {"path_params": {"tmdbid": 1}},
     "media.episode_group.seasons": {"path_params": {"episode_group": "group"}},
     "media.seasons": {},
-    "subscription.shares": {},
-    "subscription.popular": {"query": {"stype": "movie"}},
-    "subscription.share.statistics": {},
     "plugin.statistics": {},
 }
 
@@ -145,10 +142,6 @@ def test_public_allowlist_only_contains_audited_metadata_queries():
 @pytest.mark.parametrize(
     "operation_id",
     [
-        "subscription.share.delete",
-        "subscription.follow.list",
-        "subscription.follow.add",
-        "subscription.follow.delete",
         "transfer.queue.delete",
     ],
 )
@@ -336,7 +329,7 @@ def test_identity_scopes_cover_every_operation_and_match_rest_dependencies():
             path = re.sub(r"\{[^}]+\}", "{}", "/api/v1" + router_spec.prefix + route.path)
             for method in route.methods:
                 endpoints[method, path] = route
-    assert len(API_OPERATION_SPECS) == len(API_OPERATION_ROUTES) == 204
+    assert len(API_OPERATION_SPECS) == len(API_OPERATION_ROUTES) == 195
     for spec in API_OPERATION_SPECS:
         assert isinstance(spec.identity_scope, ApiIdentityScope)
         if spec.identity_scope is not ApiIdentityScope.PUBLIC:

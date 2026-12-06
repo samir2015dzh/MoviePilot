@@ -505,8 +505,6 @@ SCHEMA_EXPORTS = {
     'SubscribeEpisodesRefreshEventData': ('app.schemas.event', 'SubscribeEpisodesRefreshEventData'),
     'SubscribeLibraryFileInfo': ('app.schemas.subscribe', 'SubscribeLibraryFileInfo'),
     'SubscribeModifiedEventData': ('app.schemas.event', 'SubscribeModifiedEventData'),
-    'SubscribeShare': ('app.schemas.subscribe', 'SubscribeShare'),
-    'SubscribeShareStatistics': ('app.schemas.subscribe', 'SubscribeShareStatistics'),
     'Subscription': ('app.schemas.message', 'Subscription'),
     'SubscriptionActivityEvent': ('app.schemas.subscribe', 'SubscriptionActivityEvent'),
     'SubscriptionActivityPage': ('app.schemas.subscribe', 'SubscriptionActivityPage'),

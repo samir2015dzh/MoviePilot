@@ -333,7 +333,6 @@ def test_subscribe_chain_package_has_single_responsibility_owners() -> None:
         "_SubscribeChain__build_completion_notification": "app.chain.subscribe.notify",
         "_remove_site": "app.chain.subscribe.reconcile",
         "_sync_library_progress_after_transfer": "app.chain.subscribe.library",
-        "follow": "app.chain.subscribe.query",
         "remote_delete": "app.chain.subscribe.interaction",
         "get_episode_priority": "app.chain.subscribe.policy",
     }

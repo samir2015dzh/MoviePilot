@@ -23,16 +23,14 @@ from app.application.subscription.contract import (
     SubscriptionHistoryPatch,
     SubscriptionStagingPort,
 )
-from app.runtime.log import logger
 from app.schemas.common import JsonData
 
 CompletionEffect = Callable[[], None]
-CompletionReporter = Callable[[Mapping[str, JsonData]], object]
 
 
 class CompleteSubscriptionCommand:
     """
-    原子完成订阅，并按通知、事件、统计顺序执行提交后副作用。
+    原子完成订阅，并按通知、事件顺序执行提交后副作用。
     """
 
     def __init__(
@@ -58,12 +56,11 @@ class CompleteSubscriptionCommand:
         subscribe_info: Mapping[str, JsonData],
         mediainfo: Mapping[str, JsonData],
         notify: CompletionEffect,
-        report: CompletionReporter,
         notification: Mapping[str, JsonData] | None = None,
         classification_snapshot: EffectiveClassificationSnapshot | None = None,
     ) -> None:
         """
-        在同一事务中写历史、删订阅并暂存完成事件、通知与统计意图。
+        在同一事务中写历史、删订阅并暂存完成事件与通知意图。
         """
         info = dict(subscribe_info)
         if classification_snapshot is not None:
@@ -88,18 +85,11 @@ class CompleteSubscriptionCommand:
             "mediainfo": dict(mediainfo),
             "idempotency_key": event_key,
         }
-        report_key = completion_report_key(
-            subscribe_id,
-            info,
-            occurrence_id=occurrence_id,
-        )
         notification_key = completion_notification_key(
             subscribe_id,
             info,
             occurrence_id=occurrence_id,
         )
-        report_info = _completion_report_payload(info, report_key)
-        report_payload: dict[str, JsonData] = {"subscribe_info": report_info}
         try:
             self._repository.stage_history(
                 subscribe_id,
@@ -128,14 +118,6 @@ class CompleteSubscriptionCommand:
                         ),
                         now,
                     )
-                self._outbox.stage(
-                    OutboxIntent(
-                        event_key=report_key,
-                        topic="subscribe.complete.report",
-                        payload=report_payload,
-                    ),
-                    now,
-                )
             self._unit_of_work.commit()
         except Exception:
             self._unit_of_work.rollback()
@@ -160,23 +142,6 @@ class CompleteSubscriptionCommand:
             )
         else:
             self._publish(event_payload)
-        if self._dispatch_store:
-            try:
-                report_delivered = deliver_outbox_effect(
-                    self._dispatch_store,
-                    report_key,
-                    lambda: report(report_info),
-                )
-            except Exception as error:
-                logger.warning(f"订阅完成统计上报失败，将由后台重试：{error}")
-            else:
-                if report_delivered is False:
-                    logger.warning("订阅完成统计上报未确认，将由后台重试")
-        else:
-            try:
-                report(report_info)
-            except Exception as error:
-                logger.warning(f"订阅完成统计上报失败：{error}")
 
 
 def completion_event_key(
@@ -196,23 +161,6 @@ def completion_event_key(
     )
 
 
-def completion_report_key(
-    subscribe_id: int,
-    subscribe_info: Mapping[str, JsonData],
-    *,
-    occurrence_id: Optional[str] = None,
-) -> str:
-    """
-    构造可独立重试的订阅完成统计幂等键。
-    """
-    event_key = completion_event_key(
-        subscribe_id,
-        subscribe_info,
-        occurrence_id=occurrence_id,
-    )
-    return f"{event_key}:report"
-
-
 def completion_notification_key(
     subscribe_id: int,
     subscribe_info: Mapping[str, JsonData],
@@ -228,21 +176,6 @@ def completion_notification_key(
         occurrence_id=occurrence_id,
     )
     return f"{event_key}:notification"
-
-
-def _completion_report_payload(
-    subscribe_info: Mapping[str, JsonData],
-    report_key: str,
-) -> dict[str, JsonData]:
-    """
-    保留旧统计接口字段，同时为恢复 handler 固化幂等键。
-    """
-    return {
-        "media_source": subscribe_info.get("media_source"),
-        "media_id": subscribe_info.get("media_id"),
-        "season": subscribe_info.get("season"),
-        "idempotency_key": report_key,
-    }
 
 
 CompletionScope = Callable[[], AbstractContextManager[CompleteSubscriptionCommand]]

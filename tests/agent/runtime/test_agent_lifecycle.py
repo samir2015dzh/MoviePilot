@@ -219,9 +219,7 @@ async def test_agent_initialization_failure_does_not_stop_module_startup(
     monkeypatch.setattr(modules_initializer.EventManager, "start", MagicMock())
     for name in (
         "async_init_plugin_report",
-        "async_init_subscribe_report",
         "get_user_uuid",
-        "get_github_user",
     ):
         monkeypatch.setattr(
             modules_initializer.MoviePilotServerHelper,

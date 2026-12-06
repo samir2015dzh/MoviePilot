@@ -11,13 +11,6 @@
     },
     "target": "asyncio.to_thread"
   },
-  "app/adapters/external/server.py:asyncio.to_thread": {
-    "owners": {
-      "MoviePilotServerHelper.sub_done_async": 1,
-      "MoviePilotServerHelper.sub_reg_async": 1
-    },
-    "target": "asyncio.to_thread"
-  },
   "app/adapters/network/browser.py:asyncio.create_task": {
     "owners": {
       "_BrowserLaunchOwner._close_async_resource": 1,

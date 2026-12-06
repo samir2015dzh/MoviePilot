@@ -111,7 +111,6 @@ _PUBLIC_SYSTEM_CONFIG_KEYS = {
         SystemConfigKey.EpisodeFormatRuleTable,
         SystemConfigKey.DefaultMovieSubscribeConfig,
         SystemConfigKey.DefaultTvSubscribeConfig,
-        SystemConfigKey.FollowSubscribers,
     )
 }
 _PUBLIC_SETTINGS_KEYS = {"PLUGIN_MARKET"}
@@ -511,7 +510,7 @@ async def get_user_global_setting(
         info["LLM_SUPPORT_AUDIO_INPUT"] = False
         info["LLM_SUPPORT_AUDIO_OUTPUT"] = False
 
-    # 追加用户唯一ID和订阅分享管理权限
+    # 追加运行时信息与用户唯一ID
     info.update(
         {
             "PYTHON_FREE_THREADED": is_free_threaded_runtime(),

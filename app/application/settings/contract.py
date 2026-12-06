@@ -415,9 +415,6 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
         operations=_LIST_SCALAR_OPERATIONS,
         dependencies=(SystemConfigKey.UserFilterRuleGroups.value,),
     ),
-    SystemConfigKey.SubscribeReport: _internal_contract(
-        "telemetry", Optional[dict[str, JsonData]]
-    ),
     SystemConfigKey.UserInstalledPlugins: _managed_contract(
         "plugins",
         Optional[list[str]],
@@ -458,13 +455,6 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
         "site.auth.options",
         "site.authenticate",
         sensitive=True,
-    ),
-    SystemConfigKey.FollowSubscribers: _managed_contract(
-        "subscribe_sharing",
-        Optional[list[str]],
-        "subscription.follow.list",
-        "subscription.follow.add",
-        "subscription.follow.delete",
     ),
     SystemConfigKey.NotificationSendTime: _contract(
         "notifications",

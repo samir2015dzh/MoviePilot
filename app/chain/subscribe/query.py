@@ -2,13 +2,11 @@
 订阅查询、关注与现存媒体投影
 """
 
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
+from typing import Any, Dict, List, Optional, Tuple, Union, cast
 
 from app.application.configuration import get_configured_system_config
 from app.application.mediaserver import MEDIA_SERVER_EXISTENCE_QUERY, MediaServerHelper
 from app.application.subscription.contract import (
-    SubscriptionIdentity,
-    SubscriptionRepository,
     SubscriptionSnapshot,
     build_subscribe_meta,
     resolve_subscribe_media_type,
@@ -18,7 +16,6 @@ from app.chain.media import MediaChain
 from app.chain.mediaserver import MediaServerChain
 from app.chain.subscribe.contract import _SubscribeOwnerBase
 from app.chain.subscribe.identity import subscribe_recognize_kwargs
-from app.chain.subscribe.notify import _subscription_share_snapshot
 from app.chain.tmdb import TmdbChain
 from app.domain.context import (
     MediaInfo,
@@ -27,8 +24,6 @@ from app.domain.meta.metabase import MetaBase
 from app.domain.metainfo import MetaInfo
 from app.domain.torrent import normalize_filter_pattern
 from app.runtime.log import logger
-from app.runtime.stop import runtime_stop_state
-from app.schemas.media import normalize_media_source
 from app.schemas.mediaserver import MediaServerQueryOptions
 from app.schemas.mediaserver import NotExistMediaInfo as _SchemaNotExistMediaInfo
 from app.schemas.subscribe import SubscrbieInfo as _SchemaSubscrbieInfo
@@ -168,117 +163,6 @@ class SubscribeQueryOwner(_SubscribeOwnerBase):
             Optional[SubscriptionSnapshot],
             self._subscription_query().get_by_source(self.parse_subscribe_source_keyword(source)),
         )
-
-    @classmethod
-    def follow(
-        cls,
-        progress_callback: Optional[Callable[..., None]] = None,
-        repository: Optional[SubscriptionRepository] = None,
-    ) -> None:
-        """
-        刷新follow的用户分享，并自动添加订阅
-
-        :param progress_callback: 定时服务进度更新回调
-        """
-        self = cls()
-        if repository is not None:
-            self.subscription_repository = repository
-        follow_users: List[str] = get_configured_system_config().get(SystemConfigKey.FollowSubscribers)
-        if not follow_users:
-            if progress_callback:
-                progress_callback(value=100, text="未配置 Follow 订阅用户，跳过刷新")
-            return
-        logger.info("开始刷新follow用户分享订阅 ...")
-        success_count = 0
-        repository = self.subscription_repository
-        share_subscribes = _subscription_share_snapshot().list_shares() or []
-        total_num = len(share_subscribes)
-        if progress_callback:
-            progress_callback(
-                value=0,
-                text=f"开始刷新 Follow 订阅分享，共 {total_num} 条 ...",
-                data={"total": total_num, "finished": 0},
-            )
-        for index, share_sub in enumerate(share_subscribes, start=1):
-            if runtime_stop_state.is_system_stopped:
-                break
-            if progress_callback:
-                progress_callback(
-                    value=(index - 1) / total_num * 100 if total_num else 100,
-                    text=f"正在处理 Follow 订阅分享（{index}/{total_num}）...",
-                    data={"total": total_num, "finished": index - 1},
-                )
-            uid = share_sub.get("share_uid")
-            if uid and uid in follow_users:
-                # 订阅已存在则跳过
-                media_source = normalize_media_source(share_sub.get("media_source"))
-                media_id = str(share_sub.get("media_id") or "").strip()
-                if not media_source or not media_id:
-                    continue
-                identity = SubscriptionIdentity(
-                    media_source=media_source,
-                    media_id=media_id,
-                    type=share_sub.get("type"),
-                    season=share_sub.get("season"),
-                    episode_group=share_sub.get("episode_group"),
-                )
-                if repository.exists(identity):
-                    continue
-                # 已经订阅过跳过
-                if repository.history_exists(identity):
-                    continue
-                for key in list(share_sub.keys()):
-                    if not hasattr(_SchemaSubscribe(), key):
-                        share_sub.pop(key)
-                subscribe_in = _SchemaSubscribe(**share_sub)
-                mtype = MediaType(subscribe_in.type)
-                # 非 TMDB 标题可能携带季号，入库前统一拆分。
-                if normalize_media_source(subscribe_in.media_source) not in (
-                    None,
-                    MediaSource.TMDB,
-                ):
-                    meta = MetaInfo(subscribe_in.name or "")
-                    subscribe_in.name = meta.name
-                    if subscribe_in.season is None:
-                        subscribe_in.season = meta.begin_season
-                if subscribe_in.name:
-                    title = subscribe_in.name
-                else:
-                    title = ""
-                sid, message = type(self)().add(
-                    mtype=mtype,
-                    title=title,
-                    year=subscribe_in.year,
-                    season=subscribe_in.season,
-                    episode_group=subscribe_in.episode_group,
-                    media_source=subscribe_in.media_source,
-                    media_id=subscribe_in.media_id,
-                    username="订阅分享",
-                    best_version=subscribe_in.best_version,
-                    save_path=subscribe_in.save_path,
-                    search_imdbid=subscribe_in.search_imdbid,
-                    custom_words=subscribe_in.custom_words,
-                    media_category_id=subscribe_in.media_category_id,
-                    media_category=subscribe_in.media_category,
-                    filter_groups=subscribe_in.filter_groups,
-                    exist_ok=True,
-                )
-                if sid:
-                    success_count += 1
-                    logger.info(f"follow用户分享订阅 {title} 添加成功")
-                else:
-                    logger.error(f"follow用户分享订阅 {title} 添加失败：{message}")
-        logger.info(f"follow用户分享订阅刷新完成，共添加 {success_count} 个订阅")
-        if progress_callback:
-            progress_callback(
-                value=100,
-                text=f"Follow 订阅分享刷新完成，新增 {success_count} 个订阅",
-                data={
-                    "total": total_num,
-                    "finished": total_num,
-                    "added": success_count,
-                },
-            )
 
     @staticmethod
     def _SubscribeChain__get_default_subscribe_config(mtype: MediaType, default_config_key: str) -> Optional[str]:

@@ -304,7 +304,6 @@ def test_completion_writes_history_and_deletes_subscription_atomically(db) -> No
             snapshot.to_dict(),
             {"title": snapshot.name},
             notify=lambda: None,
-            report=lambda _payload: True,
         )
 
     db.session.expire_all()
