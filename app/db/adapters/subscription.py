@@ -308,23 +308,6 @@ class TransactionalSubscriptionRepository(_TransactionalSubscriptionWriter):
         async with self._async_session() as session:
             return await operation(SubscribeOper(session))
 
-    async def _async_write(
-        self,
-        operation: Callable[[SubscribeOper], Awaitable[T]],
-    ) -> T:
-        """
-        在独立异步 Session 中执行写入并提交事务。
-        """
-        async with self._async_session() as session:
-            unit_of_work = SqlAlchemyAsyncUnitOfWork(session)
-            try:
-                result = await operation(SubscribeOper(session))
-                await unit_of_work.commit()
-                return result
-            except Exception:
-                await unit_of_work.rollback()
-                raise
-
     def exists(self, identity: SubscriptionIdentity) -> bool:
         """
         同步判断媒体身份是否已有订阅。
@@ -340,18 +323,6 @@ class TransactionalSubscriptionRepository(_TransactionalSubscriptionWriter):
                 )
             )
         )
-
-    def history_exists(self, identity: SubscriptionIdentity) -> bool:
-        """
-        同步判断媒体身份是否已有订阅历史。
-        """
-        with self._sync_session() as session:
-            return SubscribeHistoryOper(session).exists(
-                identity.media_source,
-                identity.media_id,
-                identity.season,
-                identity.episode_group,
-            )
 
     def get(self, subscribe_id: int) -> Optional[SubscriptionSnapshot]:
         """
@@ -643,19 +614,6 @@ class SessionSubscriptionRepository:
                 identity.episode_group,
                 identity.type,
             )
-        )
-
-    def history_exists(self, identity: SubscriptionIdentity) -> bool:
-        """
-        同步判断完整媒体身份是否已有订阅历史。
-        """
-        if not isinstance(self._session, Session):
-            raise RuntimeError("订阅历史查询需要同步 Session")
-        return SubscribeHistoryOper(self._session).exists(
-            identity.media_source,
-            identity.media_id,
-            identity.season,
-            identity.episode_group,
         )
 
     def get_by(

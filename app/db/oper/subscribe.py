@@ -573,34 +573,6 @@ class SubscribeOper(DbOper):
             event_payload={column.name: values.get(column.name) for column in subscribe.__table__.columns},
         )
 
-    async def list_candidates_by_identity(
-        self,
-        media_source: MediaSource,
-        media_id: str,
-        season: Optional[int],
-    ) -> List[SubscribeDeletionCandidate]:
-        """
-        按媒体身份读取去重后的订阅删除快照。
-        """
-        subscribes = await self.async_list_by_media_identity(media_source, media_id)
-        candidates = []
-        seen_ids = set()
-        for subscribe in subscribes or []:
-            if season is not None and subscribe.season != season:
-                continue
-            if not subscribe.id or subscribe.id in seen_ids:
-                continue
-            seen_ids.add(subscribe.id)
-            values = subscribe.__dict__
-            candidates.append(
-                SubscribeDeletionCandidate(
-                    subscribe_id=subscribe.id,
-                    username=subscribe.username,
-                    event_payload={column.name: values.get(column.name) for column in subscribe.__table__.columns},
-                )
-            )
-        return candidates
-
     async def list_search_ids(
         self,
         username: Optional[str],

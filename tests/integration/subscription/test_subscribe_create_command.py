@@ -322,3 +322,104 @@ def test_default_async_writer_persists_committed_row(db) -> None:
     persisted = Subscribe.get(db.session, subscribe_id)
     assert persisted is not None
     assert persisted.media_id == "arch-221-async"
+
+
+def test_default_async_writer_settles_event_and_notification_after_commit(db) -> None:
+    """
+    异步独立事务新增后执行提交后编排，事件与通知 intent 一并结算；重复身份不再触发编排。
+    """
+    db.watermark(Subscribe, OutboxMessage)
+    media = _media("arch-221-async-effects")
+    after_commit = AsyncMock()
+    writer = _writer()
+
+    async def add_twice():
+        """
+        在同一事件循环中连续新增同一媒体身份。
+        """
+        first = await async_add_subscribe(
+            mediainfo=media,
+            subscribe_oper=writer,
+            after_commit=after_commit,
+            notification={"title": "异步订阅通知"},
+        )
+        second = await async_add_subscribe(
+            mediainfo=media,
+            subscribe_oper=writer,
+            after_commit=after_commit,
+            notification={"title": "异步订阅通知"},
+        )
+        return first, second
+
+    first, second = asyncio.run(add_twice())
+
+    assert first[1] == "新增订阅成功"
+    assert second == (first[0], "订阅已存在")
+    after_commit.assert_awaited_once_with(first[0])
+    intents = db.session.execute(
+        select(OutboxMessage).where(OutboxMessage.event_key.contains(media.media_id))
+    ).scalars().all()
+    assert len(intents) == 2
+    assert all(intent.status == "completed" for intent in intents)
+
+
+def test_default_async_writer_retries_intents_when_effect_fails(db) -> None:
+    """
+    提交后编排失败时订阅保持已提交，事件与通知 intent 全部转入重试并记录错误。
+    """
+    db.watermark(Subscribe, OutboxMessage)
+    media = _media("arch-221-async-effect-failure")
+    after_commit = AsyncMock(side_effect=RuntimeError("事件投递失败"))
+
+    with pytest.raises(RuntimeError, match="事件投递失败"):
+        asyncio.run(
+            async_add_subscribe(
+                mediainfo=media,
+                subscribe_oper=_writer(),
+                after_commit=after_commit,
+                notification={"title": "异步订阅通知"},
+            )
+        )
+
+    db.session.expire_all()
+    rows = Subscribe.list_by_media_identity(
+        db.session,
+        media_source=MediaSource.TMDB,
+        media_id=media.media_id,
+    )
+    assert len(rows) == 1
+    intents = db.session.execute(
+        select(OutboxMessage).where(OutboxMessage.event_key.contains(media.media_id))
+    ).scalars().all()
+    assert len(intents) == 2
+    assert all(intent.status != "completed" for intent in intents)
+    assert all("事件投递失败" in (intent.last_error or "") for intent in intents)
+
+
+def test_default_sync_writer_retries_intents_when_effect_fails(db) -> None:
+    """
+    同步提交后编排失败时订阅保持已提交，事件与通知 intent 全部转入重试并记录错误。
+    """
+    db.watermark(Subscribe, OutboxMessage)
+    media = _media("arch-221-sync-effect-failure")
+
+    with pytest.raises(RuntimeError, match="同步事件投递失败"):
+        add_subscribe(
+            mediainfo=media,
+            subscribe_oper=_writer(),
+            after_commit=Mock(side_effect=RuntimeError("同步事件投递失败")),
+            notification={"title": "同步订阅通知"},
+        )
+
+    db.session.expire_all()
+    assert len(Subscribe.list_by_media_identity(
+        db.session,
+        media_source=MediaSource.TMDB,
+        media_id=media.media_id,
+    )) == 1
+    intents = db.session.execute(
+        select(OutboxMessage).where(OutboxMessage.event_key.contains(media.media_id))
+    ).scalars().all()
+    assert len(intents) == 2
+    assert all(intent.status != "completed" for intent in intents)
+    assert all("同步事件投递失败" in (intent.last_error or "") for intent in intents)

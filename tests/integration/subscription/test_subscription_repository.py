@@ -2,6 +2,7 @@
 订阅仓储的短 Session 投影与请求事务所有权测试。
 """
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -567,3 +568,71 @@ def test_sync_mutation_rolls_back_row_and_outbox_together(db) -> None:
         .filter(OutboxMessage.id > intent_watermark)
         .all()
     )
+
+
+def test_session_repository_lists_deletion_candidates_by_identity_and_season(db) -> None:
+    """
+    请求级仓储按媒体身份读取删除候选，指定季时只保留该季，未指定季时返回全部季。
+    """
+    rows = [
+        db.add(
+            Subscribe(
+                name="删除候选剧集",
+                type=MediaType.TV.value,
+                media_source=MediaSource.TMDB.value,
+                media_id="deletion-candidates",
+                season=season,
+                username="alice",
+            )
+        )
+        for season in (1, 2)
+    ]
+
+    async def candidates(session: AsyncSession) -> tuple[list, list]:
+        """
+        在同一请求 Session 中分别按季与全部季读取候选。
+        """
+        repository = SessionSubscriptionRepository(session)
+        season_one = await repository.list_candidates_by_identity(
+            SubscriptionIdentity(media_source=MediaSource.TMDB, media_id="deletion-candidates", season=1)
+        )
+        every_season = await repository.list_candidates_by_identity(
+            SubscriptionIdentity(media_source=MediaSource.TMDB, media_id="deletion-candidates")
+        )
+        return season_one, every_season
+
+    season_one, every_season = db.run_async_session(candidates)
+
+    assert [candidate.subscribe_id for candidate in season_one] == [rows[0].id]
+    assert season_one[0].username == "alice"
+    assert season_one[0].event_payload["season"] == 1
+    assert sorted(candidate.subscribe_id for candidate in every_season) == sorted(row.id for row in rows)
+
+
+def test_reference_rewrite_requires_matching_session_kind(db) -> None:
+    """
+    规则组引用重写在同步 Session 中锁定读取全部订阅；会话类型不匹配时直接拒绝。
+    """
+    row = db.add(
+        Subscribe(
+            name="引用重写订阅",
+            type=MediaType.MOVIE.value,
+            media_source=MediaSource.TMDB.value,
+            media_id="reference-rewrite",
+        )
+    )
+
+    with SessionFactory() as session:
+        snapshots = SessionSubscriptionRepository(session).list_for_reference_rewrite()
+        assert row.id in [snapshot.id for snapshot in snapshots]
+
+    async def mismatched(session: AsyncSession) -> None:
+        """
+        异步 Session 调用同步重写入口应被拒绝。
+        """
+        SessionSubscriptionRepository(session).list_for_reference_rewrite()
+
+    with pytest.raises(RuntimeError, match="同步 Session"):
+        db.run_async_session(mismatched)
+    with SessionFactory() as session, pytest.raises(RuntimeError, match="AsyncSession"):
+        asyncio.run(SessionSubscriptionRepository(session).async_list_for_reference_rewrite())

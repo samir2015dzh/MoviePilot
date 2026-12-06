@@ -677,15 +677,6 @@ class SubscriptionQueryPort(Protocol):
         """
         ...
 
-    def history_exists(self, identity: SubscriptionIdentity) -> bool:
-        """
-        同步判断完整媒体身份是否已有订阅历史。
-
-        :param identity: 含来源、原生标识及必要季集维度的订阅身份
-        :return: 存在完整身份匹配的订阅历史时返回 True
-        """
-        ...
-
 
 class SubscriptionHistoryQueryPort(Protocol):
     """

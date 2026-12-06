@@ -245,3 +245,53 @@ def test_cleanup_storage_identity_resolves_only_matching_account_aliases(
             TransHandler._TransHandler__assert_storage_identity(expected, current)
     else:
         TransHandler._TransHandler__assert_storage_identity(expected, current)
+
+
+@pytest.mark.parametrize("transfer_type", ["copy", "move"])
+@pytest.mark.parametrize("outcome", ["uploaded", "upload_failed", "folder_missing"])
+def test_local_to_remote_upload_reports_each_outcome(tmp_path, transfer_type, outcome):
+    """
+    本地到插件远端存储经上传落地；移动只在上传成功后删除源文件，失败时说明原因且保留源文件。
+    """
+    source_file = tmp_path / "movie.mkv"
+    source_file.write_bytes(b"video")
+    source = FileItem(storage="local", path=source_file.as_posix(), name="movie.mkv", type="file", size=5)
+    uploaded = FileItem(storage="nas-backup", path="/library/movie.mkv", name="movie.mkv", type="file")
+    folder = FileItem(storage="nas-backup", path="/library/", name="library", type="dir")
+    source_oper = Mock()
+    target_oper = Mock()
+    target_oper.get_folder.return_value = None if outcome == "folder_missing" else folder
+    target_oper.upload.return_value = uploaded if outcome == "uploaded" else None
+
+    item, error = TransHandler._TransHandler__transfer_command(
+        fileitem=source, target_storage="nas-backup", source_oper=source_oper,
+        target_oper=target_oper, target_file=Path("/library/movie.mkv"), transfer_type=transfer_type,
+    )
+
+    if outcome == "uploaded":
+        assert (item, error) == (uploaded, "")
+        target_oper.upload.assert_called_once_with(folder, source_file, "movie.mkv")
+    else:
+        assert item is None
+        assert ("上传 nas-backup 失败" if outcome == "upload_failed" else "目录获取失败") in error
+    if transfer_type == "move" and outcome == "uploaded":
+        source_oper.delete.assert_called_once_with(source)
+    else:
+        source_oper.delete.assert_not_called()
+
+
+def test_local_to_remote_upload_rejects_missing_source(tmp_path):
+    """
+    本地源文件已不存在时不访问远端存储。
+    """
+    source = FileItem(storage="local", path=(tmp_path / "gone.mkv").as_posix(), name="gone.mkv", type="file")
+    target_oper = Mock()
+
+    item, error = TransHandler._TransHandler__transfer_command(
+        fileitem=source, target_storage="nas-backup", source_oper=Mock(),
+        target_oper=target_oper, target_file=Path("/library/gone.mkv"), transfer_type="copy",
+    )
+
+    assert item is None
+    assert "不存在" in error
+    target_oper.get_folder.assert_not_called()
