@@ -23,11 +23,6 @@ from app.adapters.web.security.access import (
 )
 from app.application import image as image_module
 from app.application import service as service_module
-from app.application.agenttask import (
-    configure_agent_task_execution,
-    get_agent_task_execution_service,
-    reset_agent_task_execution,
-)
 from app.application.chain.context import (
     configure_chain_runtime_context_provider,
     get_chain_runtime_context,
@@ -42,14 +37,6 @@ from app.application.image import (
     reset_image_ports,
 )
 from app.application.messaging import ingress as ingress_module
-from app.application.messaging.chat import (
-    configure_agent_chat_persistence,
-    configure_agent_chat_service,
-    get_configured_agent_chat_persistence,
-    get_configured_agent_chat_service,
-    reset_agent_chat_persistence,
-    reset_agent_chat_service,
-)
 from app.application.messaging.ingress import (
     configure_message_ingress_port,
     reset_message_ingress_port,
@@ -59,20 +46,10 @@ from app.application.module import (
     get_module_manager,
     reset_module_runtime,
 )
-from app.application.network import (
-    configure_network_test_service,
-    get_configured_network_test_service,
-    reset_network_test_service,
-)
 from app.application.outbox import (
     configure_outbox_dispatcher,
     dispatch_pending_outbox,
     reset_outbox_dispatcher,
-)
-from app.application.security.auth import (
-    configure_auth_service,
-    get_configured_auth_service,
-    reset_auth_service,
 )
 from app.application.security.passkey import (
     PasskeyChallengeStore,
@@ -94,16 +71,6 @@ from app.application.service import (
     get_service_configs,
     reset_service_directory,
 )
-from app.application.site.health import (
-    configure_site_health_service,
-    get_configured_site_health_service,
-    reset_site_health_service,
-)
-from app.application.site.query import (
-    configure_site_query_service,
-    get_configured_site_query_service,
-    reset_site_query_service,
-)
 from app.runtime.extensions import service as service_config_module
 from app.runtime.extensions.service import (
     configure_service_config_reader,
@@ -111,11 +78,7 @@ from app.runtime.extensions.service import (
 )
 from app.schemas.system import DownloaderConf
 from app.schemas.types import ModuleType, SystemConfigKey
-from app.startup.initializers import agent as agent_initializer_module
-from app.startup.initializers.agent import (
-    configure_agent_data_context,
-    reset_agent_data_context,
-)
+from app.startup.initializers.agent import reset_mcp_tools, start_mcp_tools
 
 _MISSING = object()
 
@@ -160,94 +123,31 @@ def _exercise_direct_provider(
             configure(previous)
 
 
-@pytest.mark.parametrize(
-    ("configure", "reset", "getter"),
-    [
-        (
-            configure_agent_task_execution,
-            reset_agent_task_execution,
-            get_agent_task_execution_service,
-        ),
-        (configure_auth_service, reset_auth_service, get_configured_auth_service),
-        (
-            configure_network_test_service,
-            reset_network_test_service,
-            get_configured_network_test_service,
-        ),
-        (
-            configure_site_query_service,
-            reset_site_query_service,
-            get_configured_site_query_service,
-        ),
-        (
-            configure_site_health_service,
-            reset_site_health_service,
-            get_configured_site_health_service,
-        ),
-    ],
-    ids=[
-        "agent-task",
-        "auth",
-        "network",
-        "site-query",
-        "site-health",
-    ],
-)
-def test_direct_provider_reset_contract(
-    configure: Callable[[Any], None],
-    reset: Callable[[], None],
-    getter: Callable[[], Any],
-) -> None:
+def test_mcp_tool_data_context_reset_discards_previous_generation() -> None:
     """
-    单对象 owner 在 reset 后稳定失败且新一代身份独立。
+    撤销 MCP 工具数据上下文后，下一代 lifespan 只看到新上下文。
     """
-    _exercise_direct_provider(configure, reset, getter)
+    from app.agent.tools.manager import moviepilot_tool_manager
 
-
-def test_agent_chat_provider_reset_contract() -> None:
-    """
-    Agent 会话查询和持久化端口可分别撤销并重新装配。
-    """
-    _exercise_direct_provider(
-        configure_agent_chat_service,
-        reset_agent_chat_service,
-        get_configured_agent_chat_service,
-    )
-    _exercise_direct_provider(
-        configure_agent_chat_persistence,
-        reset_agent_chat_persistence,
-        get_configured_agent_chat_persistence,
-    )
-
-
-def test_agent_data_context_reset_discards_cached_manager() -> None:
-    """
-    撤销 Agent 数据上下文时同步丢弃上一代 manager 缓存。
-    """
-    previous_context = agent_initializer_module._agent_data_context
-    previous_manager = agent_initializer_module._injected_agent_manager
+    previous = moviepilot_tool_manager._data
     first_context = object()
-    first_manager = object()
     second_context = object()
-    second_manager = object()
     try:
-        # 仅比较依赖代次的对象身份，使用不执行业务的占位对象或工厂。
-        configure_agent_data_context(first_context)  # type: ignore[arg-type]
-        agent_initializer_module._injected_agent_manager = first_manager
+        # 仅比较依赖代次的对象身份，使用不执行业务的占位对象。
+        start_mcp_tools(first_context)  # type: ignore[arg-type]
+        assert moviepilot_tool_manager._data is first_context
 
-        reset_agent_data_context()
-        reset_agent_data_context()
-        with pytest.raises(RuntimeError):
-            agent_initializer_module._get_injected_agent_manager()
+        reset_mcp_tools()
+        reset_mcp_tools()
+        assert moviepilot_tool_manager._data is None
 
-        # 仅比较依赖代次的对象身份，使用不执行业务的占位对象或工厂。
-        configure_agent_data_context(second_context)  # type: ignore[arg-type]
-        agent_initializer_module._injected_agent_manager = second_manager
-        assert agent_initializer_module._get_injected_agent_manager() is second_manager
-        assert agent_initializer_module._get_injected_agent_manager() is not first_manager
+        start_mcp_tools(second_context)  # type: ignore[arg-type]
+        assert moviepilot_tool_manager._data is second_context
     finally:
-        agent_initializer_module._agent_data_context = previous_context
-        agent_initializer_module._injected_agent_manager = previous_manager
+        if previous is None:
+            reset_mcp_tools()
+        else:
+            moviepilot_tool_manager.set_data_context(previous)
 
 
 def test_user_lookup_reset_contract() -> None:

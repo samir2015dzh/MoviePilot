@@ -8,15 +8,12 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 SKILLS_ROOT = PROJECT_ROOT / "skills"
-CORE_PROMPT_PATH = PROJECT_ROOT / "app/agent/prompt/System Core Prompt.txt"
 
 RETIRED_TOOL_COVERAGE: dict[str, tuple[str, ...]] = {
     "add_custom_filter_rule": ("api:filter.custom.add",),
     "add_download_tasks": ("api:download.add",),
     "add_rule_group": ("api:filter.group.add",),
     "add_subscribe": ("api:subscription.add",),
-    "create_agent_task": ("native:agent_task",),
-    "delete_agent_task": ("native:agent_task",),
     "delete_custom_filter_rule": ("api:filter.custom.delete",),
     "delete_download_history": ("api:download.history.delete",),
     "delete_download_tasks": ("downloader:tasks.delete",),
@@ -27,7 +24,6 @@ RETIRED_TOOL_COVERAGE: dict[str, tuple[str, ...]] = {
     "install_plugin": ("api:plugin.install", "api:plugin.source.install"),
     "list_directory": ("api:storage.list",),
     "list_slash_commands": ("api:slash.list",),
-    "query_agent_tasks": ("native:agent_task",),
     "query_builtin_filter_rules": ("api:filter.builtin",),
     "query_custom_filter_rules": ("api:filter.custom",),
     "query_custom_identifiers": ("api:config.identifiers.get",),
@@ -40,7 +36,6 @@ RETIRED_TOOL_COVERAGE: dict[str, tuple[str, ...]] = {
     "query_library_latest": ("api:library.latest", "mediaserver:activity.latest"),
     "query_market_plugins": ("api:plugin.market",),
     "query_media_detail": ("api:media.detail",),
-    "query_personas": ("native:persona",),
     "query_plugin_capabilities": ("api:plugin.capabilities",),
     "query_plugin_config": ("api:plugin.config.get",),
     "query_plugin_data": ("api:plugin.data",),
@@ -54,7 +49,6 @@ RETIRED_TOOL_COVERAGE: dict[str, tuple[str, ...]] = {
     "query_transfer_history": ("api:transfer.history",),
     "recognize_media": ("api:media.recognize",),
     "reload_plugin": ("api:plugin.reload",),
-    "run_agent_task": ("native:agent_task",),
     "run_scheduler": ("api:scheduler.run",),
     "run_slash_command": ("api:slash.run",),
     "scrape_metadata": ("api:media.scrape",),
@@ -63,11 +57,9 @@ RETIRED_TOOL_COVERAGE: dict[str, tuple[str, ...]] = {
     "search_person_credits": ("api:media.person.credits",),
     "search_subscribe": ("api:subscription.search",),
     "search_torrents": ("api:search.torrents",),
-    "switch_persona": ("native:persona",),
     "test_site": ("api:site.test",),
     "transfer_file": ("api:transfer.file",),
     "uninstall_plugin": ("api:plugin.uninstall",),
-    "update_agent_task": ("native:agent_task",),
     "update_custom_filter_rule": ("api:filter.custom.update",),
     "update_custom_identifiers": ("api:config.identifiers.update",),
     "update_download_tasks": (
@@ -79,7 +71,6 @@ RETIRED_TOOL_COVERAGE: dict[str, tuple[str, ...]] = {
         "downloader:tasks.location.set",
         "downloader:tasks.category.set",
     ),
-    "update_persona_definition": ("native:persona",),
     "update_plugin_config": ("api:plugin.config.get", "api:plugin.config.update"),
     "update_rule_group": ("api:filter.group.update",),
     "update_site": ("api:site.update",),
@@ -120,19 +111,16 @@ def test_modified_builtin_skills_have_incremented_versions() -> None:
     本次修改过的内置技能必须递增版本，确保用户端同步更新。
     """
     expected_versions = {
-        "browser-use": "4",
-        "command-dispatch": "2",
-        "database-operation": "25",
+        "command-dispatch": "3",
+        "database-operation": "26",
         "feedback-issue": "13",
-        "anysearch": "3",
-        "moviepilot-api": "90",
-        "moviepilot-update": "8",
-        "organize-files": "7",
-        "transfer-failed-retry": "8",
-        "generate-identifiers": "4",
-        "create-moviepilot-plugin": "10",
-        "create-moviepilot-skill": "3",
-        "publish-moviepilot-plugin": "6",
+        "moviepilot-api": "91",
+        "moviepilot-update": "9",
+        "organize-files": "8",
+        "transfer-failed-retry": "9",
+        "generate-identifiers": "5",
+        "create-moviepilot-plugin": "11",
+        "publish-moviepilot-plugin": "7",
         "downloader-operation": "3",
         "mediaserver-operation": "8",
     }
@@ -152,39 +140,12 @@ def test_retired_moviepilot_cli_skill_is_removed() -> None:
     assert not (SKILLS_ROOT / "moviepilot-update" / "scripts" / "mp-update.py").exists()
 
 
-def test_core_prompt_requires_read_skill_for_skill_documents() -> None:
-    """
-    核心提示必须阻止模型用 read_file 分段读取 SKILL.md。
-    """
-    core_prompt = CORE_PROMPT_PATH.read_text(encoding="utf-8")
-
-    assert "Always use `read_skill`, never `read_file`, to load a skill's SKILL.md" in core_prompt
-    assert "listed supporting Skill document" in core_prompt
-    assert "file=<relative path>" in core_prompt
-    assert "returns up to 512 KiB of the skill body" in core_prompt
-    assert "do not use `read_file` to bypass the limit" in core_prompt
-
-
-def test_core_prompt_preserves_exact_identifiers_from_tool_results() -> None:
-    """
-    核心提示必须阻止模型截断或模式化压缩持久化标识。
-    """
-    core_prompt = CORE_PROMPT_PATH.read_text(encoding="utf-8")
-
-    assert "Copy persistent IDs, hashes, paths, and other exact identifiers character-for-character" in core_prompt
-    assert "Never shorten, normalize, or abbreviate repeated characters" in core_prompt
-    assert "if the exact value is unavailable, report it as unresolved" in core_prompt
-
-
 def test_api_collection_counts_must_use_gateway_metadata_before_database() -> None:
     """
-    核心提示与 API Skill 必须阻止列表截断后错误回退数据库统计。
+    API Skill 必须阻止列表截断后错误回退数据库统计。
     """
-    core_prompt = CORE_PROMPT_PATH.read_text(encoding="utf-8")
     api_skill = _read_skill("moviepilot-api")
 
-    assert "optional legacy pagination should use `page=1,count=1`" in core_prompt
-    assert "Do not query the database merely because" in core_prompt
     assert 'send `query={"page":1,"count":1}`' in api_skill
     assert "Never query the MoviePilot" in api_skill
     assert "database merely to recover a total" in api_skill
@@ -192,10 +153,9 @@ def test_api_collection_counts_must_use_gateway_metadata_before_database() -> No
 
 def test_every_retired_business_tool_has_a_live_precise_owner() -> None:
     """
-    全部 71 个退出业务工具必须由 API、provider Skill 或统一原生工具承接。
+    全部退出的业务工具必须由分级 API 网关或 provider Skill 承接；内置编排专属工具随编排一并删除。
     """
     from app.agent.policy.api import API_OPERATION_ROUTES
-    from app.agent.tools.factory import MoviePilotToolFactory
 
     downloader_actions = runpy.run_path(
         str(SKILLS_ROOT / "downloader-operation/scripts/mp-downloader.py")
@@ -203,12 +163,7 @@ def test_every_retired_business_tool_has_a_live_precise_owner() -> None:
     mediaserver_actions = runpy.run_path(
         str(SKILLS_ROOT / "mediaserver-operation/scripts/mp-mediaserver.py")
     )["ACTIONS"]
-    native_tools = {
-        MoviePilotToolFactory._tool_class_name(tool_class)
-        for tool_class in MoviePilotToolFactory.BUILTIN_TOOL_CLASSES
-    }
-
-    assert len(RETIRED_TOOL_COVERAGE) == 67
+    assert len(RETIRED_TOOL_COVERAGE) == 59
     for retired_name, owners in RETIRED_TOOL_COVERAGE.items():
         assert not (PROJECT_ROOT / f"app/agent/tools/impl/{retired_name}.py").exists()
         assert owners, retired_name
@@ -218,11 +173,9 @@ def test_every_retired_business_tool_has_a_live_precise_owner() -> None:
                 assert owner_name in API_OPERATION_ROUTES, (retired_name, owner)
             elif owner_type == "downloader":
                 assert owner_name in downloader_actions, (retired_name, owner)
-            elif owner_type == "mediaserver":
-                assert owner_name in mediaserver_actions, (retired_name, owner)
             else:
-                assert owner_type == "native"
-                assert owner_name in native_tools, (retired_name, owner)
+                assert owner_type == "mediaserver", (retired_name, owner)
+                assert owner_name in mediaserver_actions, (retired_name, owner)
 
 
 def test_api_and_database_skills_declare_final_boundaries() -> None:
@@ -280,7 +233,7 @@ def test_api_skill_uses_runtime_system_setting_discovery() -> None:
 
     assert "## System Settings Contract" in api_content
     assert "Do not enumerate setting keys in this Skill" in api_content
-    assert '`query={"group":"settings","keyword":"LLM"}`' in api_content
+    assert '`query={"group":"settings","keyword":"TRANSFER"}`' in api_content
     assert "`declared_type`" in api_content
     assert "`update_operations`" in api_content
     assert "`persistence`" in api_content
@@ -314,45 +267,3 @@ def test_refactored_agent_skills_use_english_guidance() -> None:
             guidance = before + verification_marker + after
         assert not re.search(r"[\u3400-\u9fff]", guidance), skill_name
         assert "按接口模型语义传值" not in content
-
-
-def test_agent_core_prompt_does_not_block_plugin_source_edits() -> None:
-    """
-    核心和插件技能共同支持代码修改，并按宿主代际选择目录与运行边界。
-    """
-    core_prompt = CORE_PROMPT_PATH.read_text(encoding="utf-8")
-    plugin_skill = _read_skill("create-moviepilot-plugin")
-    allowed_tools = _frontmatter_value(plugin_skill, "allowed-tools")
-
-    assert "file editing tools, or generated patches to change code" not in core_prompt
-    assert "Plugin development, source changes, and bug fixes are supported tasks" in core_prompt
-    assert "<coding_and_runtime_workflow>" in core_prompt
-    assert "preserve unrelated user changes" in core_prompt
-    assert "code edit request alone does not authorize installation" in core_prompt
-    assert "Default to V2 layout" not in plugin_skill
-    assert "package.v3.json" in plugin_skill
-    assert "docs/Plugin_Development.md" in plugin_skill
-    assert "app.sdk.*" in plugin_skill
-    assert "authorized installation/runtime scope" in plugin_skill
-    assert "write_file" in allowed_tools
-    assert "edit_file" in allowed_tools
-    assert "apply_patch" in allowed_tools
-    assert "search_web" in allowed_tools
-    assert "browse_webpage" in allowed_tools
-
-
-def test_agent_core_prompt_routes_code_tools_safely() -> None:
-    """
-    核心提示词应区分代码搜索、精确编辑和交互式命令场景。
-    """
-    core_prompt = CORE_PROMPT_PATH.read_text(encoding="utf-8")
-
-    assert '`execute_command(action="run")` with `rg`' in core_prompt
-    assert "`replace_all=true` only when every match must change" in core_prompt
-    assert "pick the editing tool by scope" in core_prompt
-    assert "Use `apply_patch` when one logical change spans multiple files" in core_prompt
-    assert "Use `action=run` for short bounded commands" in core_prompt
-    assert "including SSH" in core_prompt
-    assert "Never use shell redirection" in core_prompt
-    assert "matching version of the official documentation" in core_prompt
-    assert "Do not guess signatures from memory" in core_prompt

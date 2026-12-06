@@ -12,7 +12,6 @@ from fastapi import HTTPException, UploadFile
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.adapters.web.security.access import verify_resource_token
 from app.api.deps import (
     get_current_active_manage_user,
     get_current_active_manage_user_async,
@@ -21,7 +20,6 @@ from app.api.deps import (
     get_current_active_user,
     get_current_active_user_async,
 )
-from app.api.endpoints import agent as agent_endpoint
 from app.api.endpoints import dashboard as dashboard_endpoint
 from app.api.endpoints import github as github_endpoint
 from app.api.endpoints import history as history_endpoint
@@ -185,14 +183,13 @@ def test_transfer_history_clear_requires_superuser():
     assert _dependency_of(history_endpoint.empty_transfer_history, "_") is get_current_active_superuser
 
 
-def test_global_mutations_and_agent_file_access_keep_privilege_boundaries():
+def test_global_mutations_keep_privilege_boundaries():
     """
-    全局状态修改和临时附件下载不能退化为普通登录或匿名访问。
+    全局状态修改不能退化为普通登录或匿名访问。
     """
     assert _dependency_of(transfer_endpoint.remove_queue, "_") is get_current_active_manage_user
     assert _dependency_of(history_endpoint.delete_download_history, "_") is get_current_active_manage_user
     assert _dependency_of(message_endpoint.clear_notification_message, "_") is get_current_active_superuser
-    assert _dependency_of(agent_endpoint.download_web_agent_file, "token_payload") is verify_resource_token
 
 
 def test_manage_page_endpoints_accept_manage_permission():
@@ -211,11 +208,12 @@ def test_manage_page_endpoints_accept_manage_permission():
         site_endpoint.update_cookie,
         site_endpoint.refresh_userdata,
         history_endpoint.delete_transfer_history,
-        history_endpoint.ai_redo_transfer_history,
-        history_endpoint.batch_ai_redo_transfer_history,
         transfer_endpoint.match_manual_transfer_target_path,
         transfer_endpoint.manual_transfer,
         transfer_endpoint.recommend_episode_format,
+        transfer_endpoint.list_transfer_ai_queue,
+        transfer_endpoint.claim_transfer_ai_queue,
+        transfer_endpoint.resolve_transfer_ai_queue,
         media_endpoint.scrape,
     ]
     async_endpoints = [
@@ -261,6 +259,26 @@ def test_manage_user_dependencies_admit_superuser_and_manage_permission_only(dep
     assert resolve(manager) is manager
     with pytest.raises(HTTPException) as denied:
         resolve(searcher)
+    assert denied.value.status_code == 403
+
+
+def test_download_viewer_admits_managers_and_search_or_subscribe_users_only():
+    """
+    全局下载查看对管理员与下载管理用户放行，搜索或订阅用户可看本人下载，其余返回 403。
+    """
+    from app.api.dependencies.auth import get_current_download_viewer
+
+    allowed = [
+        SimpleNamespace(is_superuser=True, permissions=None),
+        SimpleNamespace(is_superuser=False, permissions={"manage": True}),
+        SimpleNamespace(is_superuser=False, permissions={"search": True}),
+        SimpleNamespace(is_superuser=False, permissions={"subscribe": True}),
+        SimpleNamespace(is_superuser=False, authorization_id="member", permissions={"download": True}),
+    ]
+    for user in allowed:
+        assert get_current_download_viewer(user) is user
+    with pytest.raises(HTTPException) as denied:
+        get_current_download_viewer(SimpleNamespace(is_superuser=False, permissions={"discovery": True}))
     assert denied.value.status_code == 403
 
 

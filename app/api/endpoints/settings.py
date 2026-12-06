@@ -158,8 +158,8 @@ async def query_settings(
         Optional[str],
         Query(
             description=(
-                '精确设置键，接受 APP_DOMAIN 或 LLM_MODEL 等 Settings 字段名、Downloaders 或 MediaServers 等 Syst'
-                'emConfigKey 值或枚举名，以及能唯一解析的别名；省略时按列表发现设置。'
+                '精确设置键，接受 APP_DOMAIN 或 TRANSFER_AI_QUEUE_ENABLE 等 Settings 字段名、'
+                'Downloaders 或 MediaServers 等 SystemConfigKey 值或枚举名，以及能唯一解析的别名；省略时按列表发现设置。'
             )
         ),
     ] = None,

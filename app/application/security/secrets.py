@@ -37,6 +37,8 @@ _SECRET_SETTING_NAMES = frozenset(
         "cookiecloud_key",
         # 中心知识的源地址与独立令牌整体受保护，Agent 不能通过设置读取凭据。
         "ai_agent_knowledge",
+        # 整理事件 Webhook 地址常把接收方令牌嵌在路径或查询中，查询与日志一律脱敏。
+        "transfer_webhook_url",
     }
 )
 _SECRET_SETTING_ENDINGS = ("_encrypt_key",)

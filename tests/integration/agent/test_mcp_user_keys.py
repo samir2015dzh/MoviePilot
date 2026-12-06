@@ -19,8 +19,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
 from app.adapters.web.security import access
+from app.agent.policy.confirmation import CONFIRMATION_TOKEN_FIELD
 from app.agent.tools.base import MoviePilotTool
-from app.agent.tools.impl.api import MoviePilotApiTool
+from app.agent.tools.impl.api import MoviePilotApiDangerousTool, MoviePilotApiTool, MoviePilotApiWriteTool
 from app.agent.tools.manager import MoviePilotToolsManager
 from app.agent.tools.projection import PROJECTION_MARKER, filter_api_schema_for_user
 from app.api.dependencies.auth import get_current_user
@@ -489,6 +490,40 @@ def test_mcp_auth_priority_and_query_rejection(mcpkey_case, monkeypatch) -> None
         assert resp.status_code == 503
 
 
+def _call_with_confirmation(client: TestClient, api_key: str, tool_name: str, arguments: dict) -> dict:
+    """
+    写操作在 MCP 路径上必须先取得确认挑战，再携带确认令牌以相同参数重试。
+    """
+    def _call(call_arguments: dict) -> dict:
+        response = client.post(
+            "/api/v1/mcp",
+            headers={"X-API-KEY": api_key},
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {"name": tool_name, "arguments": call_arguments},
+            },
+        )
+        return json.loads(response.json()["result"]["content"][0]["text"])
+
+    challenge = _call(dict(arguments))
+    assert challenge["error"] == "confirmation_required"
+    assert challenge["execution_outcome"] == "not_executed"
+    return _call({**arguments, CONFIRMATION_TOKEN_FIELD: challenge[CONFIRMATION_TOKEN_FIELD]})
+
+
+def _api_tier_tools() -> list:
+    """
+    构造读、写、危险三档业务 API 网关工具。
+    """
+    return [
+        MoviePilotApiTool(session_id="test", user_id="api_user"),
+        MoviePilotApiWriteTool(session_id="test", user_id="api_user"),
+        MoviePilotApiDangerousTool(session_id="test", user_id="api_user"),
+    ]
+
+
 def test_mcp_per_user_tool_filtering_schema_and_execution_isolation(mcpkey_case, monkeypatch) -> None:
     """
     非管理员个人密钥只可见并可调用权限内 moviepilot_api 操作，管理员与全局密钥保留全量工具。
@@ -497,14 +532,14 @@ def test_mcp_per_user_tool_filtering_schema_and_execution_isolation(mcpkey_case,
     alice_key = case.service.create_key(101, case.owners["alice"], name="Alice Client").secret
     admin_key = case.service.create_key(1, case.owners["admin"], name="Admin Client").secret
 
-    api_tool = MoviePilotApiTool(session_id="test", user_id="api_user")
+    api_tools = _api_tier_tools()
     manager = MoviePilotToolsManager(
         session_id="mcp-user-isolation",
         user_id="api_user",
         data=SimpleNamespace(users=_AsyncUserLookupAdapter(case.factory)),
     )
     manager.tools = [
-        api_tool,
+        *api_tools,
         _FakeAdminOnlyTool(session_id="test", user_id="api_user"),
         _FakeHostBrowserTool(session_id="test", user_id="api_user"),
     ]
@@ -536,7 +571,7 @@ def test_mcp_per_user_tool_filtering_schema_and_execution_isolation(mcpkey_case,
     app.state.host_runtime = runtime
 
     with patch("app.agent.tools.impl.api.MoviePilotApiExecutor.execute", new=fake_execute), TestClient(app) as client:
-        # 1. 受限用户 tools/list 只可见 moviepilot_api，且 schema 已按网页权限裁剪。
+        # 1. 受限用户 tools/list 只可见业务 API 读写分级网关，且 schema 已按网页权限裁剪。
         alice_list = client.post(
             "/api/v1/mcp",
             headers={"X-API-KEY": alice_key},
@@ -544,8 +579,20 @@ def test_mcp_per_user_tool_filtering_schema_and_execution_isolation(mcpkey_case,
         )
         assert alice_list.status_code == 200
         alice_tools = alice_list.json()["result"]["tools"]
-        assert [tool["name"] for tool in alice_tools] == ["moviepilot_api"]
-        alice_ops = set(alice_tools[0]["inputSchema"]["properties"]["operation_id"]["enum"])
+        assert [tool["name"] for tool in alice_tools] == [
+            "moviepilot_api_read",
+            "moviepilot_api_write",
+            "moviepilot_api_dangerous",
+        ]
+        # 高危档只保留 alice 订阅权限覆盖的删除类操作。
+        assert set(alice_tools[2]["inputSchema"]["properties"]["operation_id"]["enum"]) == {
+            "subscription.delete",
+            "subscription.delete_by_media",
+            "subscription.history.delete",
+        }
+        alice_ops = {
+            op for tool in alice_tools for op in tool["inputSchema"]["properties"]["operation_id"]["enum"]
+        }
         assert {"media.search", "subscription.list", "subscription.add", "search.torrents"}.issubset(alice_ops)
         assert "config.system.list" not in alice_ops
         assert "plugin.installed" not in alice_ops
@@ -558,14 +605,18 @@ def test_mcp_per_user_tool_filtering_schema_and_execution_isolation(mcpkey_case,
             headers={"X-API-KEY": alice_key, "X-MCP-Schema-Mode": "compact"},
             json={"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
         )
-        compact_schema = alice_compact.json()["result"]["tools"][0]["inputSchema"]
+        compact_tools = alice_compact.json()["result"]["tools"]
+        compact_schema = compact_tools[0]["inputSchema"]
         assert compact_schema[PROJECTION_MARKER]["mode"] == "compact"
-        assert "config.system.list" not in compact_schema["properties"]["operation_id"]["enum"]
+        assert all(
+            "config.system.list" not in tool["inputSchema"]["properties"]["operation_id"]["enum"]
+            for tool in compact_tools
+        )
 
         # 3. 受限用户访问管理员工具的 REST 详情或 schema 返回 404。
         assert client.get("/api/v1/mcp/tools/database_operation", headers={"X-API-KEY": alice_key}).status_code == 404
         assert client.get("/api/v1/mcp/tools/browse_webpage/schema", headers={"X-API-KEY": alice_key}).status_code == 404
-        assert client.get("/api/v1/mcp/tools/moviepilot_api/schema", headers={"X-API-KEY": alice_key}).status_code == 200
+        assert client.get("/api/v1/mcp/tools/moviepilot_api_read/schema", headers={"X-API-KEY": alice_key}).status_code == 200
 
         # 4. 受限用户尝试硬调管理员工具或宿主浏览器工具全部被拒绝。
         for forbidden_tool in ("database_operation", "browse_webpage"):
@@ -583,7 +634,7 @@ def test_mcp_per_user_tool_filtering_schema_and_execution_isolation(mcpkey_case,
             assert resp.json()["result"]["isError"] is True
             assert "未找到" in resp.json()["result"]["content"][0]["text"]
 
-        # 5. 受限用户调用管理员专属 operation 被 moviepilot_api 实时权限门禁拦截。
+        # 5. 受限用户调用管理员专属 operation 被业务 API 网关实时权限门禁拦截。
         denied_op = client.post(
             "/api/v1/mcp",
             headers={"X-API-KEY": alice_key},
@@ -591,7 +642,7 @@ def test_mcp_per_user_tool_filtering_schema_and_execution_isolation(mcpkey_case,
                 "jsonrpc": "2.0",
                 "id": 4,
                 "method": "tools/call",
-                "params": {"name": "moviepilot_api", "arguments": {"operation_id": "config.system.list"}},
+                "params": {"name": "moviepilot_api_read", "arguments": {"operation_id": "config.system.list"}},
             },
         )
         denied_payload = json.loads(denied_op.json()["result"]["content"][0]["text"])
@@ -599,41 +650,20 @@ def test_mcp_per_user_tool_filtering_schema_and_execution_isolation(mcpkey_case,
         assert captured_calls == []
 
         # 6. 细粒度媒体类型权限：alice 关闭了 subscribe.tv，订阅电视剧被拒绝，订阅电影放行并以 alice 身份执行。
-        tv_sub = client.post(
-            "/api/v1/mcp",
-            headers={"X-API-KEY": alice_key},
-            json={
-                "jsonrpc": "2.0",
-                "id": 5,
-                "method": "tools/call",
-                "params": {
-                    "name": "moviepilot_api",
-                    "arguments": {
-                        "operation_id": "subscription.add",
-                        "body": {"name": "Test TV", "type": "电视剧"},
-                    },
-                },
-            },
+        tv_payload = _call_with_confirmation(
+            client,
+            alice_key,
+            "moviepilot_api_write",
+            {"operation_id": "subscription.add", "body": {"name": "Test TV", "type": "电视剧"}},
         )
-        assert json.loads(tv_sub.json()["result"]["content"][0]["text"])["error"] == "permission_denied"
+        assert tv_payload["error"] == "permission_denied"
 
-        movie_sub = client.post(
-            "/api/v1/mcp",
-            headers={"X-API-KEY": alice_key},
-            json={
-                "jsonrpc": "2.0",
-                "id": 6,
-                "method": "tools/call",
-                "params": {
-                    "name": "moviepilot_api",
-                    "arguments": {
-                        "operation_id": "subscription.add",
-                        "body": {"name": "Inception", "type": "电影"},
-                    },
-                },
-            },
+        movie_payload = _call_with_confirmation(
+            client,
+            alice_key,
+            "moviepilot_api_write",
+            {"operation_id": "subscription.add", "body": {"name": "Inception", "type": "电影"}},
         )
-        movie_payload = json.loads(movie_sub.json()["result"]["content"][0]["text"])
         assert movie_payload["success"] is True
         assert captured_calls[-1]["user_id"] == "101"
         assert captured_calls[-1]["username"] == "alice"
@@ -650,21 +680,27 @@ def test_mcp_per_user_tool_filtering_schema_and_execution_isolation(mcpkey_case,
                 "id": 7,
                 "method": "tools/call",
                 "params": {
-                    "name": "moviepilot_api",
+                    "name": "moviepilot_api_read",
                     "arguments": {"operation_id": "subscription.list"},
                 },
             },
         )
         assert json.loads(after_revoke_perm.json()["result"]["content"][0]["text"])["error"] == "permission_denied"
 
-        # 8. 超级管理员个人密钥保留全部暴露工具，并以该超管真实账号身份执行 moviepilot_api。
+        # 8. 超级管理员个人密钥保留全部暴露工具，并以该超管真实账号身份执行业务 API。
         admin_list = client.post(
             "/api/v1/mcp",
             headers={"X-API-KEY": admin_key},
             json={"jsonrpc": "2.0", "id": 8, "method": "tools/list", "params": {}},
         )
         admin_tool_names = {tool["name"] for tool in admin_list.json()["result"]["tools"]}
-        assert {"moviepilot_api", "database_operation", "browse_webpage"}.issubset(admin_tool_names)
+        assert {
+            "moviepilot_api_read",
+            "moviepilot_api_write",
+            "moviepilot_api_dangerous",
+            "database_operation",
+            "browse_webpage",
+        }.issubset(admin_tool_names)
 
         admin_api_call = client.post(
             "/api/v1/mcp",
@@ -673,7 +709,7 @@ def test_mcp_per_user_tool_filtering_schema_and_execution_isolation(mcpkey_case,
                 "jsonrpc": "2.0",
                 "id": 9,
                 "method": "tools/call",
-                "params": {"name": "moviepilot_api", "arguments": {"operation_id": "config.system.list"}},
+                "params": {"name": "moviepilot_api_read", "arguments": {"operation_id": "config.system.list"}},
             },
         )
         assert json.loads(admin_api_call.json()["result"]["content"][0]["text"])["success"] is True
@@ -697,7 +733,7 @@ def test_mcp_per_user_tool_filtering_schema_and_execution_isolation(mcpkey_case,
 
 def test_filter_api_schema_for_user_preserves_original_schema() -> None:
     """
-    裁剪 moviepilot_api schema 时返回独立副本，不污染缓存的原 schema。
+    裁剪业务 API schema 时返回独立副本，不污染缓存的原 schema。
     """
     from app.domain.authorization import authorize_web_operation
 
@@ -768,31 +804,31 @@ def test_per_key_read_only_scopes_annotations_origin_and_rate_limit(mcpkey_case,
     assert eff_perms["manage"] is False
     assert eff_perms["search"] is False
 
-    class _FakeReadLogTool(MoviePilotTool):
+    class _FakeKnowledgeSearchTool(MoviePilotTool):
         """
-        测试用只读诊断工具，用于核验 readOnlyHint 注解。
+        测试用只读知识检索工具，用于核验 readOnlyHint 注解。
         """
 
-        name: str = "read_log"
-        description: str = "只读日志工具"
+        name: str = "knowledge_search"
+        description: str = "只读知识检索工具"
         require_admin: bool = True
 
         async def run(self, **kwargs) -> str:
             """
-            返回模拟日志内容。
+            返回模拟检索结果。
             """
-            return "log-ok"
+            return "search-ok"
 
-    api_tool = MoviePilotApiTool(session_id="test", user_id="api_user")
+    api_tools = _api_tier_tools()
     manager = MoviePilotToolsManager(
         session_id="mcp-best-practices",
         user_id="api_user",
         data=SimpleNamespace(users=_AsyncUserLookupAdapter(case.factory)),
     )
     manager.tools = [
-        api_tool,
+        *api_tools,
         _FakeAdminOnlyTool(session_id="test", user_id="api_user"),
-        _FakeReadLogTool(session_id="test", user_id="api_user"),
+        _FakeKnowledgeSearchTool(session_id="test", user_id="api_user"),
     ]
     monkeypatch.setattr(mcp, "moviepilot_tool_manager", manager)
 
@@ -817,7 +853,7 @@ def test_per_key_read_only_scopes_annotations_origin_and_rate_limit(mcpkey_case,
     )
 
     with patch("app.agent.tools.impl.api.MoviePilotApiExecutor.execute", new=fake_execute), TestClient(app) as client:
-        # 2. 超管只读密钥：只见 moviepilot_api 且注解 readOnlyHint=True；写操作不可见且硬调被拒。
+        # 2. 超管只读密钥：只见 moviepilot_api_read 且注解 readOnlyHint=True；写操作不可见且硬调被拒。
         ro_list = client.post(
             "/api/v1/mcp",
             headers={"X-API-KEY": admin_ro.secret},
@@ -825,7 +861,7 @@ def test_per_key_read_only_scopes_annotations_origin_and_rate_limit(mcpkey_case,
         )
         assert ro_list.status_code == 200
         ro_tools = ro_list.json()["result"]["tools"]
-        assert [t["name"] for t in ro_tools] == ["moviepilot_api"]
+        assert [t["name"] for t in ro_tools] == ["moviepilot_api_read"]
         assert ro_tools[0]["annotations"]["readOnlyHint"] is True
         assert ro_tools[0]["annotations"]["destructiveHint"] is False
         ro_ops = set(ro_tools[0]["inputSchema"]["properties"]["operation_id"]["enum"])
@@ -839,10 +875,22 @@ def test_per_key_read_only_scopes_annotations_origin_and_rate_limit(mcpkey_case,
                 "jsonrpc": "2.0",
                 "id": 2,
                 "method": "tools/call",
-                "params": {"name": "moviepilot_api", "arguments": {"operation_id": "subscription.add", "body": {"name": "X", "type": "电影"}}},
+                "params": {"name": "moviepilot_api_write", "arguments": {"operation_id": "subscription.add", "body": {"name": "X", "type": "电影"}}},
             },
         )
-        assert json.loads(ro_write.json()["result"]["content"][0]["text"])["error"] == "permission_denied"
+        assert ro_write.json()["result"]["isError"] is True
+        assert "未找到" in ro_write.json()["result"]["content"][0]["text"]
+        ro_wrong_tier = client.post(
+            "/api/v1/mcp",
+            headers={"X-API-KEY": admin_ro.secret},
+            json={
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {"name": "moviepilot_api_read", "arguments": {"operation_id": "subscription.add", "body": {"name": "X", "type": "电影"}}},
+            },
+        )
+        assert json.loads(ro_wrong_tier.json()["result"]["content"][0]["text"])["error"] == "wrong_tool_tier"
         assert captured == []
 
         ro_read = client.post(
@@ -852,7 +900,7 @@ def test_per_key_read_only_scopes_annotations_origin_and_rate_limit(mcpkey_case,
                 "jsonrpc": "2.0",
                 "id": 3,
                 "method": "tools/call",
-                "params": {"name": "moviepilot_api", "arguments": {"operation_id": "subscription.list"}},
+                "params": {"name": "moviepilot_api_read", "arguments": {"operation_id": "subscription.list"}},
             },
         )
         assert json.loads(ro_read.json()["result"]["content"][0]["text"])["success"] is True
@@ -866,12 +914,12 @@ def test_per_key_read_only_scopes_annotations_origin_and_rate_limit(mcpkey_case,
                 "jsonrpc": "2.0",
                 "id": 4,
                 "method": "tools/call",
-                "params": {"name": "moviepilot_api", "arguments": {"operation_id": "subscription.list"}},
+                "params": {"name": "moviepilot_api_read", "arguments": {"operation_id": "subscription.list"}},
             },
         )
         assert json.loads(scoped_sub.json()["result"]["content"][0]["text"])["error"] == "permission_denied"
 
-        # 4. 未降权超管个人密钥可见完整工具与准确的 read_log / database_operation annotations。
+        # 4. 未降权超管个人密钥可见完整工具与准确的 knowledge_search / database_operation annotations。
         admin_full = case.service.create_key(1, case.owners["admin"], name="Admin Full")
         full_list = client.post(
             "/api/v1/mcp",
@@ -879,9 +927,12 @@ def test_per_key_read_only_scopes_annotations_origin_and_rate_limit(mcpkey_case,
             json={"jsonrpc": "2.0", "id": 5, "method": "tools/list", "params": {}},
         )
         by_name = {t["name"]: t for t in full_list.json()["result"]["tools"]}
-        assert by_name["read_log"]["annotations"]["readOnlyHint"] is True
+        assert by_name["knowledge_search"]["annotations"]["readOnlyHint"] is True
         assert by_name["database_operation"]["annotations"]["destructiveHint"] is True
-        assert by_name["moviepilot_api"]["annotations"]["readOnlyHint"] is False
+        assert by_name["moviepilot_api_read"]["annotations"]["readOnlyHint"] is True
+        assert by_name["moviepilot_api_write"]["annotations"]["readOnlyHint"] is False
+        assert by_name["moviepilot_api_write"]["annotations"]["destructiveHint"] is False
+        assert by_name["moviepilot_api_dangerous"]["annotations"]["destructiveHint"] is True
 
         # 5. Streamable HTTP Origin 校验：非法/跨站 Origin 返回 403，同源与 APP_DOMAIN 放行。
         ping = {"jsonrpc": "2.0", "id": 6, "method": "ping", "params": {}}
@@ -904,3 +955,139 @@ def test_per_key_read_only_scopes_annotations_origin_and_rate_limit(mcpkey_case,
         # 窗口滑过后恢复。
         tiny_clock[0] += 31.0
         assert client.post("/api/v1/mcp", headers={"X-API-KEY": admin_ro.secret}, json=ping).status_code == 200
+
+
+def test_operations_whitelist_filters_tiers_and_skips_confirmation_when_denied(mcpkey_case, monkeypatch) -> None:
+    """
+    操作白名单同时裁剪三级网关的 operation 枚举；白名单外的写操作不签发确认令牌，直接拒绝且不执行。
+    """
+    case = mcpkey_case
+    DEFAULT_MCP_KEY_RATE_LIMITER.reset()
+    scoped = case.service.create_key(
+        1, case.owners["admin"], name="Subscription Agent", operations=["media.search", "subscription.*"],
+    )
+    assert scoped.operations == ["media.search", "subscription.*"]
+
+    manager = MoviePilotToolsManager(
+        session_id="mcp-operations-whitelist",
+        user_id="api_user",
+        data=SimpleNamespace(users=_AsyncUserLookupAdapter(case.factory)),
+    )
+    manager.tools = [*_api_tier_tools(), _FakeAdminOnlyTool(session_id="test", user_id="api_user")]
+    monkeypatch.setattr(mcp, "moviepilot_tool_manager", manager)
+
+    captured: list[str] = []
+
+    async def fake_execute(self, operation_id, *, path_params=None, query=None, body=None):
+        """
+        记录放行后的操作。
+        """
+        captured.append(operation_id)
+        return json.dumps({"success": True, "operation_id": operation_id})
+
+    app = FastAPI()
+    app.include_router(mcp.router, prefix="/api/v1/mcp")
+    runtime = HostRuntime.__new__(HostRuntime)
+    object.__setattr__(runtime, "authentication", SimpleNamespace(mcp_key_scope=case.scope))
+    app.state.host_runtime = runtime
+
+    def _call(client: TestClient, tool_name: str, arguments: dict) -> dict:
+        response = client.post(
+            "/api/v1/mcp",
+            headers={"X-API-KEY": scoped.secret},
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool_name, "arguments": arguments}},
+        )
+        return json.loads(response.json()["result"]["content"][0]["text"])
+
+    with patch("app.agent.tools.impl.api.MoviePilotApiExecutor.execute", new=fake_execute), TestClient(app) as client:
+        listed = client.post(
+            "/api/v1/mcp",
+            headers={"X-API-KEY": scoped.secret},
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+        ).json()["result"]["tools"]
+        enums = {tool["name"]: set(tool["inputSchema"]["properties"]["operation_id"]["enum"]) for tool in listed}
+        # 声明白名单后隐藏原生管理员工具，只保留三级业务网关。
+        assert set(enums) == {"moviepilot_api_read", "moviepilot_api_write", "moviepilot_api_dangerous"}
+        assert "media.search" in enums["moviepilot_api_read"] and "subscription.list" in enums["moviepilot_api_read"]
+        assert "storage.list" not in enums["moviepilot_api_read"]
+        assert "subscription.add" in enums["moviepilot_api_write"] and "download.add" not in enums["moviepilot_api_write"]
+        assert "subscription.delete" in enums["moviepilot_api_dangerous"]
+
+        denied = _call(client, "moviepilot_api_write", {"operation_id": "scheduler.run", "query": {"jobid": "site-sync"}})
+        assert denied["error"] == "permission_denied"
+        assert "操作白名单" in denied["message"]
+        assert CONFIRMATION_TOKEN_FIELD not in denied
+
+        allowed = _call_with_confirmation(
+            client, scoped.secret, "moviepilot_api_write",
+            {"operation_id": "subscription.add", "body": {"name": "X", "type": "电影"}},
+        )
+        assert allowed["success"] is True
+
+    assert captured == ["subscription.add"]
+
+
+def test_mcp_resources_list_read_and_reject_unknown_uris(mcpkey_case, monkeypatch, tmp_path) -> None:
+    """
+    只读资源对只读个人密钥开放：列出 Skill 与文档，按 URI 读取文本，越界、隐藏或超限文件返回 -32002。
+    """
+    from app.agent import resources as resources_module
+
+    case = mcpkey_case
+    DEFAULT_MCP_KEY_RATE_LIMITER.reset()
+    (tmp_path / "skills" / "demo" / "api").mkdir(parents=True)
+    (tmp_path / "skills" / "demo" / "SKILL.md").write_text("# Demo Skill\n", encoding="utf-8")
+    (tmp_path / "skills" / "demo" / "api" / "ops.md").write_text("ops", encoding="utf-8")
+    (tmp_path / "skills" / "demo" / ".env").write_text("SECRET=1", encoding="utf-8")
+    (tmp_path / "skills" / "demo" / "tool.bin").write_bytes(b"\x00")
+    (tmp_path / "skills" / "demo" / "huge.md").write_text("x" * (resources_module.MAX_RESOURCE_BYTES + 1), encoding="utf-8")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "guide.md").write_text("# Guide\n", encoding="utf-8")
+    (tmp_path / "secret.md").write_text("outside", encoding="utf-8")
+    (tmp_path / "skills" / "demo" / "link.md").symlink_to(tmp_path / "secret.md")
+    monkeypatch.setattr(resources_module, "get_runtime_setting", lambda key: str(tmp_path) if key == "ROOT_PATH" else None)
+
+    read_only_key = case.service.create_key(101, case.owners["alice"], name="Docs Reader", read_only=True)
+    app = FastAPI()
+    app.include_router(mcp.router, prefix="/api/v1/mcp")
+    runtime = HostRuntime.__new__(HostRuntime)
+    object.__setattr__(runtime, "authentication", SimpleNamespace(mcp_key_scope=case.scope))
+    app.state.host_runtime = runtime
+
+    def _rpc(client: TestClient, method: str, params: dict) -> dict:
+        return client.post(
+            "/api/v1/mcp",
+            headers={"X-API-KEY": read_only_key.secret},
+            json={"jsonrpc": "2.0", "id": 9, "method": method, "params": params},
+        ).json()
+
+    with TestClient(app) as client:
+        initialized = _rpc(client, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}})
+        assert "resources" in initialized["result"]["capabilities"]
+
+        listed = _rpc(client, "resources/list", {})["result"]["resources"]
+        uris = [item["uri"] for item in listed]
+        assert uris == [
+            "moviepilot://skills/demo/SKILL.md",
+            "moviepilot://skills/demo/api/ops.md",
+            "moviepilot://docs/guide.md",
+        ]
+        assert listed[0]["mimeType"] == "text/markdown"
+        assert "调用相关工具前先读取" in listed[0]["description"]
+
+        content = _rpc(client, "resources/read", {"uri": "moviepilot://skills/demo/SKILL.md"})["result"]["contents"]
+        assert content == [{"uri": "moviepilot://skills/demo/SKILL.md", "mimeType": "text/markdown", "text": "# Demo Skill\n"}]
+        assert _rpc(client, "resources/read", {"uri": "moviepilot://docs/guide.md"})["result"]["contents"][0]["text"] == "# Guide\n"
+
+        for uri in (
+            "moviepilot://skills/../secret.md",
+            "moviepilot://skills/demo/.env",
+            "moviepilot://skills/demo/tool.bin",
+            "moviepilot://skills/demo/huge.md",
+            "moviepilot://skills/demo/link.md",
+            "moviepilot://docs/../secret.md",
+            "moviepilot://other/secret.md",
+            "file:///etc/passwd",
+        ):
+            error = _rpc(client, "resources/read", {"uri": uri})["error"]
+            assert error["code"] == -32002, uri

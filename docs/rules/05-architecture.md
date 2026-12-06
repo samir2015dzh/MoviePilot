@@ -52,7 +52,7 @@ Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/do
 | `app/adapters/` | Technical I/O boundaries — `cache/backends.py` (Redis/file), `network/` (HTTP, browser), `web/` (dynamic plugin route registry, correlation, priority, security and monitoring middleware/endpoints), `observability/` (telemetry exporters), `system/` (plugin package/dependency/health managers, resource installer, `rust.py` `moviepilot_rust` bridge, `code/`, display, timeout-guarded `fsproxy.py`) and `external/` (market transport, WeChat crypto and vendor clients) |
 | `app/db/` | `models/` (SQLAlchemy entities, `load_all_models()` explicit registration and `_identity.py` mapper normalization), `oper/` (entity data access), and `adapters/` (short-UoW repository, staging, `chain.py` settlement and Outbox implementations) |
 | `app/runtime/` | `config.py` / `settings.py`, `log.py` (dependency leaf), `cache.py`, `stop.py` (`StopState`), `tasks.py` (`TaskRegistry`), `execution.py` (`OwnedThreadPoolExecutor`), `correlation.py`, `topology.py`, `event/` bus owners, `extensions/` (`module/`, `plugin/`, `resource.py`) and `compat/` |
-| `app/agent/` | Session manager, lifecycle, background tasks, `MoviePilotAgent` orchestrator, `app/agent/graph.py` (`AgentGraphCache` / `GraphResources` owner), shell/terminal owners and `llm/` (`provider.py` facade over `catalog`, `discovery`, `auth`, `session`, `runtime`, plus `helper.py`) |
+| `app/agent/` | MCP tool surface for external agents: pure-pydantic `tools/` (`base.py`, `factory.py`, `manager.py`, `catalog.py`, `projection.py`, `impl/`), `policy/` (operation registry `api.py`, read/write/dangerous tiers, `confirmation.py` gate, call receipts), `api/` (fixed-route API executor) and `resources.py` (read-only Skill/doc MCP resources). No LLM SDK is imported anywhere reachable from `app/api/endpoints/mcp.py` |
 | `app/startup/` | `composition/` (`HostRuntime` wiring where `startup/composition/server.py` owns MoviePilot Server plugin report composition, `startup/composition/chain.py` owns `ChainRuntimeContext` and legacy transfer-command composition, and `app/startup/composition/outbox.py` owns replay handlers) and `initializers/` (ordered normal/safe-mode startup and bounded shutdown hooks) |
 | `app/sdk/` | Curated plugin-facing contracts (`plugin/`, `media`, `services`, `scheduler.py`, and private `_legacy/` compatibility shims) |
 
@@ -107,7 +107,7 @@ Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/do
   no-argument `Chain()` remains supported via the startup provider.
 - `app/scheduler/` never constructs business `Chain` instances directly —
   `app/startup/initializers/scheduler.py` injects callable-only
-  `SchedulerServices` and the `AgentTask` repository before lifecycle start.
+  `SchedulerServices` before lifecycle start.
 - Underscore files in `app/chain/` (`_recognition.py`, `_messaging.py`,
   `_interaction.py`) are feature mixins declaring minimal host
   contracts via `app/chain/_contracts.py` rather than standalone chains.
@@ -141,40 +141,34 @@ Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/do
   returning `FileItemQueryResult(item=...)` (`None` means unsupported provider,
   whereas `item=None` proves absence and storage/query errors raise). Destructive
   cleanup never infers absence from nullable `get_file_item`.
-- Interactive management for notification channels, storages and LLM providers
-  shares one generic pass-through pattern (`channel_manage`, `storage_manage`,
-  `provider_manage` over `NotificationAction` / `StorageAction` /
-  `LlmProviderAction` and `ManageRequest` on
-  `POST /api/v1/{notification,storage,llm}/manage`, with the named OAuth
-  redirect callback `GET /api/v1/llm/provider-auth/callback/{provider_id}` as
-  the sole route exception). Chains and endpoints never hard-code
-  target-specific parameter schemas.
-- `app.agent` and `app.agent.llm` package roots contain no implementation or
-  eager exports. Host callers import concrete owners (`orchestrator.py`,
-  `graph.py`, `llm/helper.py`, `llm/provider.py`, `tools/base.py`,
-  `tools/manager.py`), while historical plugin paths
-  (`app.agent.llm.LLMHelper`, `app.helper.llm`) resolve through exact
-  `SYMBOL_ALIASES`. Models created by `LLMHelper.get_llm()` own dedicated HTTP
-  clients closed via `LLMHelper.close_llm()`.
-- `app/agent/evidence/` owns per-turn in-memory knowledge and request projection.
-  Tools publish a safe receipt before logging; only the main model receives the
-  temporary content. Summarization inputs and state commands redact it at their
-  producer boundary, while history and recovery remove local references.
-  Evidence never grants tool authority or becomes a cross-turn result cache.
+- Interactive management for notification channels and storages shares one
+  generic pass-through pattern (`channel_manage`, `storage_manage` over
+  `NotificationAction` / `StorageAction` and `ManageRequest` on
+  `POST /api/v1/{notification,storage}/manage`). Chains and endpoints never
+  hard-code target-specific parameter schemas.
+- MoviePilot has no built-in LLM orchestration. The `app.agent` package root
+  contains no implementation or eager exports; host callers import concrete
+  owners (`tools/base.py`, `tools/manager.py`, `policy/api.py`). Historical
+  plugin paths `app.agent.llm*` and `app.helper.llm` are retired, not aliased.
+- Business API operations are split into `moviepilot_api_read`,
+  `moviepilot_api_write` and `moviepilot_api_dangerous` by `api_operation_tier`
+  (effect + recovery). Operations declaring confirmation are always gated on the
+  MCP path by `policy/confirmation.py`; `database_operation` is only registered
+  when `MCP_DATABASE_TOOL_ENABLE` is on; personal keys may carry an
+  `operations` whitelist.
 - `app/application/knowledge.py` owns the locally switchable read-only knowledge use
   case and technical Port. `app/adapters/external/knowledge.py` implements the
   protocol through the host HTTP layer; shared configuration and response DTOs
   live in `app/schemas/knowledge.py`. The public read-only endpoint uses the
   existing `MP_SERVER_HOST` connection and carries no per-install access token.
-  Knowledge tools are controlled by `AI_AGENT_KNOWLEDGE_ENABLE` and response
+  Knowledge tools are controlled by `MCP_KNOWLEDGE_ENABLE` and response
   bodies are not cached by this capability.
 
 ### DB, Repository, Outbox and Durable Transfer Layer
 
 - SQLAlchemy models live in `app/db/models/` and mirror `app/db/oper/`
   one-for-one, except the verified `oper/site.py` (`Passkey`, `SiteIcon`,
-  `SiteStatistic`, `SiteUserData`) and `oper/agenttask.py` (`AgentTaskRun`)
-  consolidations. Every schema change requires an Alembic revision under
+  `SiteStatistic`, `SiteUserData`) consolidation. Every schema change requires an Alembic revision under
   `database/versions/`.
 - Canonical Application, Chain, Agent, API and Startup code accesses
   persistence through Application-owned `Protocol` ports (`site/contract.py`,
@@ -307,7 +301,9 @@ Event producer and consumer facts are collected solely by
 | `app/application/subscription/` & `db/adapters/subscription.py` | Frozen subscription/history DTOs, media translation (`write.py`) and short-session/caller-Session repositories |
 | `app/application/history/` & `db/adapters/history/` | Frozen download/transfer history snapshots and query/write/staging ports |
 | `app/application/search/session.py` & `chain/search/` | Page-checkpoint search session ports, `SearchChain` facade and shared media execution |
-| `app/application/agent.py` & `app/agent/` | Agent facade, `AgentManager`, `graph.py` resource cache, session/task/lifecycle/shell/terminal owners and `llm/` (`provider.py`, `helper.py`) |
+| `app/application/agent.py` & `app/agent/` | `AgentDataContext` (user lookup + central knowledge) consumed by the MCP tool surface |
+| `app/application/transfer/aiqueue.py` & `db/adapters/transfer/aiqueue.py` | Failed-transfer AI queue (lease claim, idempotent resolve, manual review) and its webhook intents |
+| `app/application/webhook.py` | Signed outbound webhook request building and delivery, dispatched through the Outbox `webhook.delivery` topic |
 | `app/application/system.py` & `network.py` | System settings/site-resource-update/log/Wiki use cases and SSRF-guarded network-test catalog |
 
 Run `tests/contracts/architecture/test_architecture_dependencies.py` after any ownership, package-root

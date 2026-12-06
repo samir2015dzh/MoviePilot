@@ -40,6 +40,7 @@ if TYPE_CHECKING:
         SyncSubscriptionMutationScope,
     )
     from app.application.system import SystemService
+    from app.application.transfer.aiqueue import TransferAiQueueRepository
     from app.application.transfer.execution import TransferExecutionRepository
     from app.application.transfer.workflow import TransferAdmissionRepository
 
@@ -131,6 +132,7 @@ class ChainRuntimeContext:
     stop_state: StopState = field(default_factory=lambda: runtime_stop_state)
     system_service: Optional[SystemService] = None
     download_pending_repository: Optional[DownloadPendingRepository] = None
+    transfer_ai_queue_repository: Optional[TransferAiQueueRepository] = None
 
 
 def _unconfigured_chain_runtime_context() -> ChainRuntimeContext:

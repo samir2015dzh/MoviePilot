@@ -73,9 +73,9 @@ def _requester(client):
 
 def test_runtime_setting_declares_lab_default_enabled():
     """
-    运行时设置目录默认允许 Agent 注入知识工具。
+    运行时设置目录默认向 MCP 暴露中心知识工具。
     """
-    assert Settings.model_fields["AI_AGENT_KNOWLEDGE_ENABLE"].default is True
+    assert Settings.model_fields["MCP_KNOWLEDGE_ENABLE"].default is True
 
 
 @pytest.mark.asyncio
@@ -85,17 +85,17 @@ async def test_runtime_toggle_is_read_each_time_and_disables_service(monkeypatch
     """
     from app.startup.composition import agent as composition
 
-    state = {"AI_AGENT_KNOWLEDGE_ENABLE": True, "MP_SERVER_HOST": ORIGIN}
+    state = {"MCP_KNOWLEDGE_ENABLE": True, "MP_SERVER_HOST": ORIGIN}
     monkeypatch.setattr(composition, "get_runtime_setting", lambda key, default=None: state.get(key, default))
     port = MagicMock(query=AsyncMock(return_value=KnowledgeOutcome("no_match")))
-    service = KnowledgeService(composition._agent_knowledge_config, port, lambda: "v3.2.5")
+    service = KnowledgeService(composition._knowledge_config, port, lambda: "v3.2.5")
     enabled_signature = service.signature()
     assert service.current_config() is not None
-    state["AI_AGENT_KNOWLEDGE_ENABLE"] = False
+    state["MCP_KNOWLEDGE_ENABLE"] = False
     assert service.signature() == "disabled"
     assert await service.search("合成规则") == KnowledgeOutcome("disabled")
     port.query.assert_not_awaited()
-    state["AI_AGENT_KNOWLEDGE_ENABLE"] = True
+    state["MCP_KNOWLEDGE_ENABLE"] = True
     state["MP_SERVER_HOST"] = ""
     assert service.current_config() is None
     assert service.signature() != enabled_signature

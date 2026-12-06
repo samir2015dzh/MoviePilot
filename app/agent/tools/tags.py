@@ -48,8 +48,6 @@ class ToolTag(str, Enum):
     Plugin = "plugin"
     # 定时作业查询与调度
     Scheduler = "scheduler"
-    # 持久化自主任务管理
-    AgentTask = "agent_task"
     # 本地文件读取和修改
     File = "file"
     # 本地目录查询和管理

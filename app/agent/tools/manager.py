@@ -1,5 +1,5 @@
 """
-面向 HTTP API 管理工具目录、参数兼容转换和受策略约束的执行。
+面向 MCP / HTTP / CLI 管理工具目录、参数兼容转换和受策略约束的执行。
 """
 
 from __future__ import annotations
@@ -11,12 +11,6 @@ import uuid
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-from app.agent.terminal.ownership import (
-    TerminalScope,
-    bind_terminal_scope,
-    close_terminal_scope,
-    current_terminal_scope,
-)
 from app.runtime.log import logger
 
 if TYPE_CHECKING:
@@ -54,7 +48,7 @@ class MoviePilotToolsManager:
         data: Optional[AgentDataContext] = None,
     ):
         """
-        初始化面向 HTTP API 的工具目录和终端所有权。
+        初始化面向 MCP / HTTP API 的工具目录。
 
         :param user_id: 可信入口解析的用户标识，默认 api_user
         :param session_id: 工具会话标识；None 时生成独立随机标识
@@ -64,7 +58,6 @@ class MoviePilotToolsManager:
         """
         self.user_id = user_id
         self.session_id = session_id if session_id is not None else uuid.uuid4().hex
-        self._terminal_scope = TerminalScope(user_id=user_id, task_id=self.session_id, kind="operator")
         self.is_admin = is_admin
         self.policy_orchestrator = policy_orchestrator
         self._data = data
@@ -122,18 +115,15 @@ class MoviePilotToolsManager:
         工厂负责插件 revision 前后稳定窗口；manager 只发布完整快照，避免
         并发调用观察到一半刷新后的工具列表。
         """
-        from app.agent.loader import get_tool_factory
+        from app.agent.tools.factory import MoviePilotToolFactory
 
         try:
-            catalog = get_tool_factory().create_catalog(
+            catalog = MoviePilotToolFactory.create_catalog(
                 session_id=self.session_id,
                 user_id=self.user_id,
-                channel=None,
                 source="api",
                 username="API Client",
-                stream_handler=None,
                 agent_context={"is_admin": self.is_admin},
-                include_external_service_tools=True,
                 data=self._data,
             )
             self.catalog = catalog
@@ -285,13 +275,13 @@ class MoviePilotToolsManager:
         在 manager 锁内建立并校验唯一、可执行的当前工具目录。
         """
         if self.catalog is None or [id(tool) for tool in self.catalog.tools] != [id(tool) for tool in self.tools]:
-            from app.agent.loader import get_tool_factory
             from app.agent.tools.catalog import ToolCatalogSnapshot
+            from app.agent.tools.factory import MoviePilotToolFactory
 
             self.catalog = ToolCatalogSnapshot.from_tools(
                 self.tools,
                 plugin_revision=self._plugin_agent_tools_revision,
-                factory_revision=get_tool_factory().catalog_factory_revision(),
+                factory_revision=MoviePilotToolFactory.catalog_factory_revision(),
             )
         return self.catalog.require_unique() if self.catalog is not None else None
 
@@ -422,7 +412,6 @@ class MoviePilotToolsManager:
         arguments: Dict[str, Any],
         policy_orchestrator: AgentToolPolicyOrchestrator,
         policy_context: ToolPolicyContext,
-        bind_scope: bool,
     ) -> str:
         """
         在宿主策略观测、超时保护与统一结果格式化约束下执行单个工具实例。
@@ -430,12 +419,25 @@ class MoviePilotToolsManager:
         from app.agent.policy.orchestrator import call_policy_hook
         from app.agent.tools.base import (
             ToolExecutionTimeoutError,
+            ToolInputError,
             format_tool_result_for_agent,
         )
 
         observation = None
         try:
-            normalized_arguments = self._normalize_arguments(tool_instance, arguments)
+            normalized_arguments = tool_instance.parse_arguments(self._normalize_arguments(tool_instance, arguments))
+        except ToolInputError as error:
+            return json.dumps(
+                {
+                    "success": False,
+                    "error": "invalid_input",
+                    "message": str(error),
+                    "execution_outcome": "failed",
+                    "recovery": "按工具 inputSchema 修正参数后重试。",
+                },
+                ensure_ascii=False,
+            )
+        try:
             observation = call_policy_hook(
                 "start",
                 policy_orchestrator.start,
@@ -443,12 +445,7 @@ class MoviePilotToolsManager:
                 tool=tool_instance,
                 arguments=normalized_arguments,
             )
-            if bind_scope:
-                # 嵌套宿主调用保留任务身份；独立内部入口使用该管理器的专属作用域。
-                with bind_terminal_scope(current_terminal_scope() or self._terminal_scope):
-                    result = await tool_instance.run_with_timeout(**normalized_arguments)
-            else:
-                result = await tool_instance.run_with_timeout(**normalized_arguments)
+            result = await tool_instance.run_with_timeout(**normalized_arguments)
             str_result = format_tool_result_for_agent(
                 result,
                 tool_name=tool_name,
@@ -490,7 +487,7 @@ class MoviePilotToolsManager:
 
     async def call_tool(self, tool_name: str, arguments: Dict[str, Any]) -> str:
         """
-        在权限、策略和终端所有权约束下异步执行指定工具。
+        在权限和策略观测约束下异步执行指定工具。
 
         :param tool_name: 当前工具目录中的精确名称
         :param arguments: 待规范化和验证的调用参数
@@ -521,12 +518,12 @@ class MoviePilotToolsManager:
             arguments=arguments,
             policy_orchestrator=policy_orchestrator,
             policy_context=policy_context,
-            bind_scope=True,
         )
 
     async def call_user_api_tool(
         self,
         *,
+        tool_name: str,
         user_id: int,
         username: str,
         owner: str,
@@ -536,9 +533,12 @@ class MoviePilotToolsManager:
         arguments: Dict[str, Any],
         read_only: bool = False,
         scopes: tuple[str, ...] | None = None,
+        operations: tuple[str, ...] | None = None,
     ) -> str:
         """
-        使用个人 MCP API 密钥对应的真实用户身份与实时权限执行 ``moviepilot_api``。
+        使用个人 MCP API 密钥对应的真实用户身份与实时权限执行一个业务 API 网关工具。
+
+        :param tool_name: 业务 API 网关工具名称（读 / 写 / 危险级别之一）
 
         :param user_id: 通过个人密钥认证解析的本地用户主键
         :param username: 对应用户的账号名称
@@ -546,10 +546,12 @@ class MoviePilotToolsManager:
         :param is_admin: 当前密钥结合实时账号后的有效超级管理员状态
         :param permissions: 当前密钥结合实时账号后的有效网页权限映射
         :param key_id: 本次认证使用的个人密钥 UUID
-        :param arguments: 待规范化和执行的 ``moviepilot_api`` 参数
+        :param arguments: 待规范化和执行的业务 API 参数
         :param read_only: 该密钥是否限制为只读模式
         :param scopes: 该密钥声明的可选权限分类子集
+        :param operations: 该密钥声明的业务 API 操作白名单
         :return: 格式化后的工具执行结果文本
+        :raises ValueError: 工具名称不是业务 API 网关工具
         """
         from app.agent.policy.contracts import (
             AuthSource,
@@ -558,8 +560,20 @@ class MoviePilotToolsManager:
             ToolPolicyContext,
         )
         from app.agent.policy.orchestrator import DEFAULT_TOOL_POLICY_ORCHESTRATOR
-        from app.agent.tools.impl.api import MoviePilotApiTool
+        from app.agent.tools.impl.api import (
+            MoviePilotApiDangerousTool,
+            MoviePilotApiReadTool,
+            MoviePilotApiTool,
+            MoviePilotApiWriteTool,
+        )
 
+        tool_classes: dict[str, type[MoviePilotApiTool]] = {
+            tool_class.model_fields["name"].default: tool_class
+            for tool_class in (MoviePilotApiReadTool, MoviePilotApiWriteTool, MoviePilotApiDangerousTool)
+        }
+        tool_class = tool_classes.get(tool_name)
+        if tool_class is None:
+            raise ValueError(f"工具 '{tool_name}' 未找到")
         session_id = f"mcp-key:{key_id}"
         agent_context: Dict[str, Any] = {
             "is_admin": is_admin,
@@ -569,8 +583,9 @@ class MoviePilotToolsManager:
             "execution_user_identity": owner,
             "mcp_key_read_only": read_only,
             "mcp_key_scopes": scopes,
+            "mcp_key_operations": operations,
         }
-        tool_instance = MoviePilotApiTool(
+        tool_instance = tool_class(
             session_id=session_id,
             user_id=str(user_id),
             data=self._data,
@@ -594,14 +609,7 @@ class MoviePilotToolsManager:
             arguments=arguments,
             policy_orchestrator=policy_orchestrator,
             policy_context=policy_context,
-            bind_scope=False,
         )
-
-    async def close(self) -> bool:
-        """
-        封闭本内部调用方的终端作用域，真实进程未收敛时允许调用方重试。
-        """
-        return await close_terminal_scope(self._terminal_scope)
 
     @staticmethod
     def _convert_to_json_schema(args_schema: Any) -> Dict[str, Any]:

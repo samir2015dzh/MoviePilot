@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from functools import partial
 from hashlib import sha256
 
+from app.adapters.network.webhook import post_webhook
 from app.application.chain.events import (
     restore_download_added,
     restore_download_processing,
@@ -25,6 +26,13 @@ from app.application.outbox import (
     reset_outbox_dispatcher,
     validate_durable_event_handlers,
 )
+from app.application.transfer.aiqueue import (
+    WEBHOOK_DELIVERY_TOPIC,
+    WEBHOOK_EVENT_TRANSFER_FAILED,
+    build_webhook_intent,
+    transfer_failed_webhook_data,
+)
+from app.application.webhook import WEBHOOK_TIMEOUT_SECONDS, deliver_webhook, webhook_configured
 from app.command import CommandChain
 from app.db.adapters.outbox import SqlAlchemyOutboxDispatchStore
 from app.db.session import SessionFactory
@@ -53,9 +61,21 @@ def _stage_event_handlers(event_type: EventType, message: ClaimedOutboxMessage) 
                 "event_payload": message.payload,
             },
         ))
+    if event_type is EventType.TransferFailed and webhook_configured():
+        # 出站 webhook 与插件处理器一起冻结，地址与密钥在投递时读取。
+        intents.append(build_webhook_intent(
+            WEBHOOK_EVENT_TRANSFER_FAILED, message.event_key, transfer_failed_webhook_data(message.payload),
+        ))
     SqlAlchemyOutboxDispatchStore(SessionFactory).stage_fanout(
         message, tuple(intents), datetime.now(timezone.utc),
     )
+
+
+def _dispatch_webhook(message: ClaimedOutboxMessage) -> None:
+    """
+    签名并投递出站 webhook；失败抛出不含地址的异常以进入有限重试。
+    """
+    deliver_webhook(message.payload, post=partial(post_webhook, timeout=WEBHOOK_TIMEOUT_SECONDS))
 
 
 def build_outbox_handlers() -> dict[
@@ -141,6 +161,7 @@ def build_outbox_handlers() -> dict[
         DOWNLOAD_NOTIFICATION_TOPIC: dispatch_download_notification,
         DOWNLOAD_MODULE_TOPIC: dispatch_download_module,
         DOWNLOAD_SUBTITLE_TOPIC: dispatch_download_subtitle,
+        WEBHOOK_DELIVERY_TOPIC: _dispatch_webhook,
     })
     validate_durable_event_handlers(handlers)
     return handlers

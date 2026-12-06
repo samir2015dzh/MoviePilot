@@ -36,6 +36,7 @@ if TYPE_CHECKING:
         runtime_config: Any
         transfer_admission_repository: Any
         transfer_execution_repository: Any
+        transfer_ai_queue_repository: Any
         transfer_history_repository: Any
 
         _TransferChain__assert_owned_lease: Callable[..., Any]
@@ -93,6 +94,8 @@ if TYPE_CHECKING:
         _is_subtitle_file: Callable[..., Any]
         _finalize_recognition_result: Callable[..., Any]
         _maybe_take_over_failed_transfer: Callable[..., Any]
+        _enqueue_failed_transfer_for_ai_queue: Callable[..., Any]
+        _transfer_ai_queue_service: Callable[..., Any]
         _plan_checkpoint_and_execute: Callable[..., Any]
         _re_transfer: Callable[..., Any]
         _record_scrape_target: Callable[..., Any]

@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -21,8 +20,6 @@ from app.adapters.network.browser import (
     launch_browser_context,
     launch_browser_context_async,
 )
-from app.agent.terminal.ownership import TerminalScope, close_terminal_scope
-from app.agent.tools.impl.browse_webpage import BrowserAction, BrowseWebpageTool
 from app.runtime.correlation import correlation_scope, get_correlation_id
 from tests.support.browser.contexts import (
     _FakeContext,
@@ -240,6 +237,29 @@ def test_browser_session_helper_allows_private_network_when_explicit():
     )
 
 
+def test_browser_session_helper_accepts_public_hostnames_and_rejects_private_suffixes():
+    """
+    公网域名与公网 IP 原样放行，本机别名和内网后缀仍按私网拒绝。
+    """
+    assert BrowserSessionHelper.validate_url("https://Example.COM./path") == "https://Example.COM./path"
+    assert BrowserSessionHelper.validate_url("https://8.8.8.8/") == "https://8.8.8.8/"
+    for url in ("http://localhost:3000", "http://nas.local/", "ftp://example.com/", "http:///missing-host"):
+        with pytest.raises(ValueError):
+            BrowserSessionHelper.validate_url(url)
+
+
+def test_browser_session_helper_ref_selector_escapes_and_rejects_blank_refs():
+    """
+    快照元素引用转换为转义后的属性选择器，空引用直接拒绝。
+    """
+    attribute = BrowserSessionHelper.REF_ATTRIBUTE
+
+    assert BrowserSessionHelper.ref_to_selector(" e1 ") == f'[{attribute}="e1"]'
+    assert BrowserSessionHelper.ref_to_selector('a"b\\c') == f'[{attribute}="a\\"b\\\\c"]'
+    with pytest.raises(ValueError, match="元素 ref 不能为空"):
+        BrowserSessionHelper.ref_to_selector("   ")
+
+
 def test_browser_session_helper_reuses_page_within_session():
     """
     同一 session_key 应复用同一个浏览器页面。
@@ -331,90 +351,6 @@ def test_browser_session_helper_closes_session_on_worker_thread():
     assert context.close_thread_id == session_thread_id
 
 
-def test_browser_session_helper_isolates_owner_and_closes_owner_sessions():
-    """
-    相同模型 session_key 在不同宿主作用域下不能串用，owner 收口会关闭上下文。
-    """
-    first_page = _FakePage("first")
-    second_page = _FakePage("second")
-    contexts = [_FakeContext([first_page]), _FakeContext([second_page])]
-    helper = BrowserSessionHelper()
-    first_owner = TerminalScope("alice", "task-one", "conversation")
-    second_owner = TerminalScope("alice", "task-two", "conversation")
-
-    with patch.object(BrowserSessionHelper, "_launch_context", side_effect=contexts):
-        assert helper.with_session("shared", lambda session: session.owner, owner=first_owner) is first_owner
-        with pytest.raises(PermissionError):
-            helper.with_session("shared", lambda _session: None, owner=second_owner)
-        assert BrowserSessionHelper.close_owner(first_owner)
-
-    assert first_page.closed and first_page.page_id == "first"
-    assert contexts[0].closed
-    with patch.object(BrowserSessionHelper, "_launch_context", return_value=contexts[1]):
-        assert helper.with_session("shared", lambda session: session.owner, owner=second_owner) is second_owner
-    assert BrowserSessionHelper.close_owner(second_owner)
-    assert second_page.closed and contexts[1].closed
-
-
-def test_browser_session_helper_rejects_closed_owner_before_context_creation():
-    """
-    作用域封口后不得重新创建或复用浏览器上下文。
-    """
-    owner = TerminalScope("alice", "closed-browser-task", "conversation")
-    owner.seal()
-    with patch.object(BrowserSessionHelper, "_launch_context") as launch_context:
-        with pytest.raises(PermissionError, match="所属任务已停止"):
-            BrowserSessionHelper().with_session(
-                "closed", lambda _session: None, owner=owner
-            )
-    launch_context.assert_not_called()
-
-
-@pytest.mark.asyncio
-async def test_close_terminal_scope_closes_browser_owner_without_blocking_event_loop():
-    """
-    通用作用域收口应回收其浏览器上下文，且通过线程避免阻塞事件循环。
-    """
-    page = _FakePage("owned")
-    context = _FakeContext([page])
-    helper = BrowserSessionHelper()
-    owner = TerminalScope("alice", "browser-task", "conversation")
-    with patch.object(BrowserSessionHelper, "_launch_context", return_value=context):
-        helper.with_session("owned", lambda session: session.active_page, owner=owner)
-        assert await close_terminal_scope(owner)
-    assert page.closed and context.closed
-
-
-def test_browse_webpage_returns_snapshot_with_refs_after_goto():
-    """
-    goto 后应返回包含可交互元素 ref 的页面快照。
-    """
-    page = _FakePage()
-    context = _FakeContext([page])
-    tool = BrowseWebpageTool(session_id="session-1", user_id="10001")
-
-    with patch.object(BrowserSessionHelper, "_launch_context", return_value=context):
-        result = tool._execute_browser_action(
-            browser_action=BrowserAction.GOTO,
-            url="https://example.com",
-            selector=None,
-            ref=None,
-            value=None,
-            script=None,
-            content_type="text",
-            timeout=3,
-            cookies=None,
-            user_agent=None,
-            session_key="session-1",
-            tab_index=None,
-            allow_private_network=False,
-        )
-
-    payload = json.loads(result)
-    assert payload["url"] == "https://example.com"
-    assert payload["interactive_elements"][0]["ref"] == "e1"
-
-
 def test_snapshot_clears_previous_refs_before_assigning_new_refs() -> None:
     """
     新快照应清理旧 ref，避免动态页面把过期引用映射到新元素。
@@ -424,36 +360,6 @@ def test_snapshot_clears_previous_refs_before_assigning_new_refs() -> None:
     assert BrowserSessionHelper._extract_interactive_elements(page, max_elements=5)
     script = page.evaluate.call_args.args[0]
     assert "removeAttribute('data-moviepilot-agent-ref')" in script
-
-
-def test_browse_webpage_click_ref_uses_snapshot_selector():
-    """
-    click_ref 应将 ref 转换为快照注入的稳定选择器。
-    """
-    page = _FakePage()
-    context = _FakeContext([page])
-    tool = BrowseWebpageTool(session_id="session-1", user_id="10001")
-
-    with patch.object(BrowserSessionHelper, "_launch_context", return_value=context):
-        result = tool._execute_browser_action(
-            browser_action=BrowserAction.CLICK_REF,
-            url=None,
-            selector=None,
-            ref="e1",
-            value=None,
-            script=None,
-            content_type="text",
-            timeout=3,
-            cookies=None,
-            user_agent=None,
-            session_key="session-1",
-            tab_index=None,
-            allow_private_network=False,
-        )
-
-    payload = json.loads(result)
-    assert payload["success"] is True
-    assert page.clicks == ['[data-moviepilot-agent-ref="e1"]']
 
 
 def test_close_tab_before_active_page_keeps_active_index() -> None:
@@ -471,136 +377,3 @@ def test_close_tab_before_active_page_keeps_active_index() -> None:
     assert first_page.closed is True
 
 
-def test_close_tab_failure_is_reported_as_unknown_state() -> None:
-    """
-    关闭动作异常时实际状态可能已发生，必须要求先核验而非盲目重试。
-    """
-    page = _FakePage("close-error")
-    page.close = MagicMock(side_effect=RuntimeError("provider failure"))
-    context = _FakeContext([page, _FakePage("remaining")])
-    session = _BrowserSessionState("close-error", context, context.pages, active_index=0)
-    tool = BrowseWebpageTool(session_id="session-1", user_id="10001")
-
-    with patch.object(
-        BrowserSessionHelper,
-        "with_session",
-        side_effect=lambda callback, **_kwargs: callback(session),
-    ):
-        result = tool._execute_browser_action(
-            browser_action=BrowserAction.CLOSE_TAB, url=None, selector=None, ref=None, value=None,
-            script=None, content_type="text", timeout=3, cookies=None, user_agent=None,
-            session_key="close-error", tab_index=0, allow_private_network=False,
-        )
-    payload = json.loads(result)
-    assert payload["execution_outcome"] == "unknown"
-    assert "list_tabs" in payload["recovery"]
-
-
-def test_click_redirect_to_private_url_is_unknown_and_requires_recheck() -> None:
-    """
-    点击后的私网重定向不能被当作成功，且不能诱导重复点击。
-    """
-    page = _FakePage("redirect")
-
-    def redirect(_selector: str, *_args, **_kwargs) -> None:
-        """
-        模拟点击后跳转到未授权的私网地址。
-        """
-        page.url = "http://127.0.0.1:1234/private"
-
-    page.click = redirect
-    context = _FakeContext([page])
-    session = _BrowserSessionState("redirect", context, context.pages, active_index=0)
-    tool = BrowseWebpageTool(session_id="session-1", user_id="10001")
-    with patch.object(
-        BrowserSessionHelper,
-        "with_session",
-        side_effect=lambda callback, **_kwargs: callback(session),
-    ):
-        result = tool._execute_browser_action(
-            browser_action=BrowserAction.CLICK, url=None, selector="#go", ref=None, value=None,
-            script=None, content_type="text", timeout=3, cookies=None, user_agent=None,
-            session_key="redirect", tab_index=None, allow_private_network=False,
-        )
-    payload = json.loads(result)
-    assert payload["execution_outcome"] == "unknown"
-    assert "snapshot" in payload["recovery"]
-
-
-def test_browse_webpage_get_cookies_returns_current_domain_cookie_and_ua():
-    """
-    管理员 Cookie 动作应只返回当前页面域名的会话字段。
-    """
-    page = _FakePage()
-    page.url = "https://tracker.example/path"
-    context = _FakeContext(
-        [page],
-        cookies=[
-            {"name": "sid", "value": "browser", "domain": "tracker.example"},
-            {"name": "other", "value": "hidden", "domain": "other.example"},
-        ],
-    )
-    session = type(
-        "Session",
-        (),
-        {"context": context, "active_page": page, "cookies": "seed=1", "user_agent": "UA"},
-    )()
-
-    payload = json.loads(BrowseWebpageTool._action_get_cookies(session, page))
-
-    assert payload["success"] is True
-    assert payload["cookie"] == "seed=1; sid=browser"
-    assert {item["name"] for item in payload["cookies"]} == {"seed", "sid"}
-    assert payload["user_agent"] == "UA"
-
-
-@pytest.mark.asyncio
-async def test_browse_webpage_get_cookies_is_admin_only(monkeypatch: pytest.MonkeyPatch):
-    """
-    普通调用方不得通过浏览器动作读取认证 Cookie。
-    """
-    tool = BrowseWebpageTool(session_id="session-1", user_id="10001")
-    monkeypatch.setattr(
-        BrowseWebpageTool,
-        "is_admin_user",
-        AsyncMock(return_value=False),
-    )
-
-    result = await tool.run(action="get_cookies")
-
-    assert "仅允许管理员" in result
-
-
-@pytest.mark.asyncio
-async def test_browse_webpage_private_network_is_admin_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    """
-    普通调用方设置 allow_private_network 时收到明确原因，且不会执行浏览器动作。
-    """
-    tool = BrowseWebpageTool(session_id="session-1", user_id="10001")
-    monkeypatch.setattr(BrowseWebpageTool, "is_admin_user", AsyncMock(return_value=False))
-    run_blocking = AsyncMock(return_value="{}")
-    monkeypatch.setattr(BrowseWebpageTool, "_run_browser_action", run_blocking)
-
-    payload = json.loads(
-        await tool.run(action="goto", url="http://qbittorrent:8080/", allow_private_network=True)
-    )
-
-    assert payload["success"] is False
-    assert payload["error"] == "admin_required"
-    assert "allow_private_network" in payload["message"]
-    run_blocking.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_browse_webpage_admin_can_allow_private_network(monkeypatch: pytest.MonkeyPatch) -> None:
-    """
-    管理员仍可显式允许访问本机或私网地址。
-    """
-    tool = BrowseWebpageTool(session_id="session-1", user_id="10001")
-    monkeypatch.setattr(BrowseWebpageTool, "is_admin_user", AsyncMock(return_value=True))
-    run_blocking = AsyncMock(return_value=json.dumps({"success": True}))
-    monkeypatch.setattr(BrowseWebpageTool, "_run_browser_action", run_blocking)
-
-    await tool.run(action="goto", url="http://qbittorrent:8080/", allow_private_network=True)
-
-    assert run_blocking.await_args.kwargs["allow_private_network"] is True

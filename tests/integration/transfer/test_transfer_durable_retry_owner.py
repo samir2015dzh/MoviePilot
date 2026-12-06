@@ -455,24 +455,12 @@ def test_manual_replan_without_settlement_revision_obeys_current_lease(
             assert session.get(TransferHistory, history.id) is None
 
 
-def test_disabled_ai_button_does_not_request_scheduler(monkeypatch):
+def test_unavailable_ai_queue_button_does_not_request_scheduler(monkeypatch):
     """
-    AI 未启用时，持久化历史的按钮不会静默执行普通重试。
+    AI 队列未装配时，持久化历史的入队按钮只提示不可用，不会静默执行普通重试。
     """
     repository = _install_retry_port(monkeypatch)
     history = SimpleNamespace(id=83, transfer_task_id="transfer-task-83")
-    monkeypatch.setattr(
-        "app.chain.transfer.retry.build_manual_redo_prompt",
-        lambda _history: (_ for _ in ()).throw(
-            AssertionError("durable 重试不得生成 Agent 破坏性提示词")
-        ),
-    )
-    monkeypatch.setattr(
-        "app.chain.transfer.retry.get_task_registry",
-        lambda: (_ for _ in ()).throw(
-            AssertionError("durable 重试不得提交 Agent 任务")
-        ),
-    )
     messages = []
     chain = object.__new__(TransferChain)
     chain.transfer_execution_repository = repository
@@ -480,12 +468,12 @@ def test_disabled_ai_button_does_not_request_scheduler(monkeypatch):
         get=lambda history_id: history
     )
     chain.runtime_config = SimpleNamespace(
-        ai_agent_enable=False,
+        transfer_ai_queue_enable=False,
         history_url="/history",
     )
     chain.post_message = messages.append
 
-    chain._take_over_transfer_history_by_ai(
+    chain._enqueue_transfer_history_for_ai(
         history_id=83,
         channel=NotificationChannel.Telegram,
         source="telegram-test",
@@ -494,7 +482,7 @@ def test_disabled_ai_button_does_not_request_scheduler(monkeypatch):
     )
 
     assert len(messages) == 1
-    assert "智能助手未启用" in messages[0].title
+    assert messages[0].title == "AI 队列不可用"
     assert _RetryCommand.calls == []
 
 

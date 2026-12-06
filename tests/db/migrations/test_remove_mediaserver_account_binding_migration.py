@@ -60,4 +60,4 @@ def test_revision_chain():
     """
     migration = importlib.import_module(_MIGRATION)
     assert migration.revision == "ea0697a12475"
-    assert migration.down_revision == "f38d967a80a5"
+    assert migration.down_revision == "11aaca98caf3"

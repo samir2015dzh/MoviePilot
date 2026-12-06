@@ -5,7 +5,7 @@ Dashboard statistics and runtime overview projections.
 ## Operations
 
 ### `dashboard.cpu`
-`GET /api/v1/dashboard/cpu`; policy effect: `safe_read`.
+`GET /api/v1/dashboard/cpu`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取宿主机当前 CPU 使用百分比。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -13,7 +13,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `dashboard.downloader`
-`GET /api/v1/dashboard/downloader`; policy effect: `safe_read`.
+`GET /api/v1/dashboard/downloader`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取下载器任务数、速度和可用空间汇总。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -21,7 +21,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `dashboard.media.statistics`
-`GET /api/v1/dashboard/statistic`; policy effect: `safe_read`.
+`GET /api/v1/dashboard/statistic`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取电影、电视剧和剧集媒体库数量汇总。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -29,7 +29,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `dashboard.memory`
-`GET /api/v1/dashboard/memory`; policy effect: `safe_read`.
+`GET /api/v1/dashboard/memory`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取 MoviePilot 进程和宿主机当前内存占用。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -37,7 +37,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `dashboard.network`
-`GET /api/v1/dashboard/network`; policy effect: `safe_read`.
+`GET /api/v1/dashboard/network`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取宿主机当前网络收发计数。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -46,7 +46,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `dashboard.processes`
-`GET /api/v1/dashboard/processes`; policy effect: `safe_read`.
+`GET /api/v1/dashboard/processes`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出当前运行时可见的宿主机进程。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -55,7 +55,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `dashboard.storage`
-`GET /api/v1/dashboard/storage`; policy effect: `safe_read`.
+`GET /api/v1/dashboard/storage`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取本地文件系统容量和可用空间。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -63,7 +63,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `dashboard.system`
-`GET /api/v1/dashboard/system`; policy effect: `safe_read`.
+`GET /api/v1/dashboard/system`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取宿主机、运行时、平台及运行时长摘要。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -71,7 +71,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `dashboard.transfer.statistics`
-`GET /api/v1/dashboard/transfer`; policy effect: `safe_read`.
+`GET /api/v1/dashboard/transfer`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 按时间段读取文件整理数量汇总。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.

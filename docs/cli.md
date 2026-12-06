@@ -65,18 +65,20 @@ moviepilot tool list
 moviepilot tool show <tool_name>
 ```
 
-工具目录使用最终统一模式：MoviePilot 业务能力通过 `moviepilot_api` 的固定
+工具目录使用最终统一模式：MoviePilot 业务能力按风险分为 `moviepilot_api_read`、
+`moviepilot_api_write` 和 `moviepilot_api_dangerous` 三个分级网关，通过固定
 `operation_id` 调用，不再列出或接受 `query_schedulers`、`run_scheduler` 等旧业务
 工具名。对象、数组和布尔参数使用 JSON：
 
 ```shell
-moviepilot tool show moviepilot_api
-moviepilot tool run moviepilot_api operation_id=scheduler.list
-moviepilot tool run moviepilot_api operation_id=scheduler.run 'query={"job_id":"site-sync"}'
+moviepilot tool show moviepilot_api_read
+moviepilot tool run moviepilot_api_read operation_id=scheduler.list
+moviepilot tool run moviepilot_api_write operation_id=scheduler.run 'query={"jobid":"site-sync"}'
 ```
 
-下载器和媒体服务器的 provider 原生高级能力不注册成永久工具；内置 Agent 按需
-加载 `downloader-operation` 或 `mediaserver-operation` Skill，并调用各自固定脚本。
+写入和高危操作首次调用返回 `confirmation_required` 与一次性 `confirmation_token`，
+确认后以相同参数追加 `confirmation_token=<令牌>` 重试；`moviepilot scheduler run`
+由用户显式触发，会自动完成这一步。
 
 ## 完整命令清单
 
@@ -272,15 +274,15 @@ moviepilot tool list
 查看单个工具的参数说明：
 
 ```shell
-moviepilot tool show moviepilot_api
-moviepilot tool show agent_task
+moviepilot tool show moviepilot_api_read
+moviepilot tool show moviepilot_api_write
 ```
 
 运行工具：
 
 ```shell
-moviepilot tool run moviepilot_api operation_id=scheduler.list
-moviepilot tool run moviepilot_api operation_id=media.search 'query={"title":"流浪地球","type":"media"}'
+moviepilot tool run moviepilot_api_read operation_id=scheduler.list
+moviepilot tool run moviepilot_api_read operation_id=media.search 'query={"title":"流浪地球","type":"media"}'
 ```
 
 说明：
@@ -291,18 +293,13 @@ moviepilot tool run moviepilot_api operation_id=media.search 'query={"title":"�
 - 工具命令自动解析本地 REST API 的 `success/message/data` 响应信封；`tool run` 输出
   `data.result` 中的 JSON 或普通文本，返回内容为空时显示成功提示。
 - REST 请求失败时显示服务端错误原因并返回非零退出码，不输出整个工具目录响应。
-- MoviePilot 业务能力统一通过 `moviepilot_api` 的固定 `operation_id` 调用；不接受任意 URL、method、认证头或 Token，也不兼容旧业务工具名
+- MoviePilot 业务能力统一通过分级网关的固定 `operation_id` 调用；操作必须走与其分级一致的网关，否则返回 `wrong_tool_tier`；不接受任意 URL、method、认证头或 Token，也不兼容旧业务工具名
 - 涉及精确媒体身份的 operation 统一使用 `media_source` + `media_id`，两个字段必须成对传递并复用搜索结果
-- `read_skill`、`read_file`、`read_log`、`write_file`、`edit_file` 和 `execute_command`
-  属于内置 Agent 的本地敏感能力，不通过 MCP/`moviepilot tool` 暴露；插件开发时
-  由 Agent 按当前用户权限直接调用这些工具。
-- `read_log` 只能读取日志目录内的 `.log` 文件，单次扫描最近 1MB 并按级别、关键字
-  筛选后返回有限条数的记录；该工具不修改任何文件。
-- `read_skill` 会一次性返回最多 512 KiB 的 `SKILL.md` 和技能目录内其它文件的完整相对路径列表，
-  不应用普通工具结果的 64 KiB 全局大小裁剪；超出时会明确标记截断，Agent 不应再用
-  `read_file` 读取或绕过 `SKILL.md` 限制。
-- `read_file` 单次最多返回 50KB 文件内容；超出时会截断并提示 Agent 使用
-  `start_line`、`end_line` 指定更小的行号范围继续读取。
+- MoviePilot 不再内置 Agent，`read_file`、`write_file`、`edit_file`、`execute_command`
+  等本地敏感能力已随之移除，不通过 MCP/`moviepilot tool` 暴露。Skill 文档通过 MCP
+  只读资源读取，日志通过 `moviepilot_api_read` 的 `system.log.read` 按级别、关键字
+  读取有限条数的记录，自检结果通过 `system.doctor` 读取。
+- Skill 资源单个文件上限 512 KiB，超出的文件不列出、也不可读取，不做截断。
 
 ## Scheduler 命令
 

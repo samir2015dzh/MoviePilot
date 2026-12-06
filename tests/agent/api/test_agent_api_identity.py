@@ -20,11 +20,7 @@ from app.agent.policy.api import (
     resolve_api_operation,
 )
 from app.agent.policy.contracts import ActionEffect, ConfirmationMode, PrincipalRole, ResultSensitivity
-from app.agent.tools.impl.api import MoviePilotApiTool
-from app.db.adapters.user import TransactionalUserRepository
-from app.db.models.user import User
-from app.db.session import SessionFactory, async_session_scope
-from app.schemas.types import NotificationChannel
+from app.agent.tools.impl.api import MoviePilotApiReadTool, MoviePilotApiWriteTool
 
 # 参数独立于生产注册表：每项都经真实输入校验和 HTTP 执行器，不以 safe_read 推断公共性。
 PUBLIC_CASES = {
@@ -38,77 +34,6 @@ PUBLIC_CASES = {
     "media.seasons": {},
     "plugin.statistics": {},
 }
-
-
-@pytest.mark.parametrize("operation_id,arguments", PUBLIC_CASES.items())
-@pytest.mark.parametrize("channel", [NotificationChannel.WechatClawBot, NotificationChannel.Telegram])
-@pytest.mark.parametrize("is_admin", [False, True])
-@pytest.mark.parametrize("user_state", ["unbound", "inactive", "active"])
-def test_public_queries_do_not_require_channel_binding(operation_id, arguments, channel, is_admin, user_state):
-    """
-    所有公共操作通过真实宿主认证执行，绑定缺失或停用均不阻断公共结果。
-    """
-    user = None if user_state == "unbound" else SimpleNamespace(is_active=user_state == "active")
-    users = SimpleNamespace(async_get_by_name=AsyncMock(return_value=user), find_name_by_bindings=Mock())
-    gateway = MoviePilotApiTool(session_id="session", user_id="channel-user", data=SimpleNamespace(users=users))
-    gateway.set_message_attr(channel=channel.value, source="main-bot", username="admin")
-    gateway.set_agent_context({"is_admin": is_admin})
-    response = SimpleNamespace(
-        status_code=200, headers={}, aclose=AsyncMock(),
-        json=lambda: {"success": True, "data": [{"title": "公共资料"}]},
-    )
-    with (
-        patch("app.application.security.auth.build_superuser_token_payload", return_value=SimpleNamespace(
-            sub=7, username="admin", super_user=True,
-        )),
-        patch("app.agent.api.executor.create_access_token", return_value="host-token") as token,
-        patch("app.agent.api.executor.AsyncRequestUtils.request", new=AsyncMock(return_value=response)) as request,
-    ):
-        result = asyncio.run(gateway.run(operation_id, **arguments))
-
-    assert json.loads(result) == {"success": True, "data": [{"title": "公共资料"}]}
-    request.assert_awaited_once()
-    assert request.call_args.kwargs["method"] == API_OPERATION_ROUTES[operation_id].method
-    assert "/api/v1/" in request.call_args.kwargs["url"]
-    token.assert_called_once_with(userid=7, username="admin", super_user=True)
-    users.async_get_by_name.assert_not_awaited()
-    users.find_name_by_bindings.assert_not_called()
-    response.aclose.assert_awaited_once()
-
-
-@pytest.mark.parametrize("operation_id,arguments", [
-    ("subscription.list", {}),
-    ("download.history.list", {}),
-    ("subscription.add", {"body": {"name": "测试电影", "type": "movie"}}),
-    ("library.latest", {"query": {"server": "server"}}),
-    ("media.recognize", {"query": {"title": "测试电影"}}),
-    ("media.recognize_file", {"query": {"path": "/media/file.mkv"}}),
-    ("search.results", {}),
-    ("storage.list", {"body": {"path": "/", "storage": "local", "type": "dir"}}),
-    ("config.user.get", {}),
-    ("config.public.get", {"path_params": {"key": "Storages"}}),
-])
-@pytest.mark.parametrize("user_state", ["unbound", "inactive"])
-def test_instance_and_user_operations_still_require_binding(operation_id, arguments, user_state):
-    """
-    个人和实例数据不能借用公共查询身份，渠道管理员也保留绑定要求。
-    """
-    user = None if user_state == "unbound" else SimpleNamespace(is_active=False)
-    users = SimpleNamespace(
-        async_get_by_name=AsyncMock(return_value=user),
-        find_name_by_bindings=Mock(return_value="disabled" if user else None),
-    )
-    gateway = MoviePilotApiTool(session_id="session", user_id="channel-user", data=SimpleNamespace(users=users))
-    gateway.set_message_attr(channel=NotificationChannel.WechatClawBot.value, source="main-bot", username="admin")
-    gateway.set_agent_context({"is_admin": True})
-    with (
-        patch("app.application.security.auth.build_superuser_token_payload") as identity,
-        patch("app.agent.api.executor.AsyncRequestUtils.request", new=AsyncMock()) as request,
-    ):
-        result = asyncio.run(gateway.run(operation_id, **arguments))
-    assert json.loads(result)["error"] == "operation_unavailable"
-    identity.assert_not_called()
-    request.assert_not_awaited()
 
 
 @pytest.mark.parametrize("operation_id", sorted(set(API_OPERATION_ROUTES) - set(PUBLIC_CASES)))
@@ -169,112 +94,6 @@ def test_public_identity_cannot_be_declared_for_privileged_operations(changes):
         replace(resolve_api_operation("media.search"), **changes)
 
 
-@pytest.mark.parametrize("channel", [NotificationChannel.Telegram, NotificationChannel.WechatClawBot])
-@pytest.mark.parametrize("bound", [False, True])
-def test_channel_nickname_cannot_impersonate_moviepilot_user(db, channel, bound):
-    """
-    渠道展示名与超级管理员同名时，仍只能使用稳定发送者 ID 的实际绑定。
-    """
-    db.add(User(name="admin", is_active=True, is_superuser=True))
-    user = db.add(User(
-        name="alice", is_active=True, is_superuser=False,
-        settings={f"{channel.name.lower()}_userid": "sender"} if bound else {},
-    ))
-    users = TransactionalUserRepository(sync_session=SessionFactory, async_session=async_session_scope)
-    gateway = MoviePilotApiTool(session_id="session", user_id="sender", data=SimpleNamespace(users=users))
-    gateway.set_message_attr(channel=channel.value, source="bot", username="admin")
-    if bound:
-        assert asyncio.run(gateway._resolve_api_identity()) == (str(user.id), "alice", False)
-    else:
-        with pytest.raises(ApiExecutionError, match="未绑定"):
-            asyncio.run(gateway._resolve_api_identity())
-
-
-@pytest.mark.parametrize("channel", [NotificationChannel.Web, NotificationChannel.WebAgent])
-def test_web_identity_uses_authenticated_id_instead_of_stale_name(db, channel):
-    """
-    旧会话用户名与另一个账号同名时，不能替换当前已登录账号身份。
-    """
-    db.add(User(name="old-name", is_active=True, is_superuser=True))
-    user = db.add(User(name="new-name", is_active=True, is_superuser=False))
-    users = TransactionalUserRepository(sync_session=SessionFactory, async_session=async_session_scope)
-    gateway = MoviePilotApiTool(session_id="session", user_id=str(user.id), data=SimpleNamespace(users=users))
-    gateway.set_message_attr(channel=channel.value, source="web", username="old-name")
-    assert asyncio.run(gateway._resolve_api_identity()) == (str(user.id), "new-name", False)
-
-
-@pytest.mark.parametrize("state", ["inactive", "missing"])
-def test_web_identity_cannot_fall_back_after_account_disappears(db, state):
-    """
-    停用或删除的 Web 用户不能依靠数字 ID 回退继续访问个人数据。
-    """
-    user = db.add(User(name="disabled", is_active=False, is_superuser=False))
-    users = TransactionalUserRepository(sync_session=SessionFactory, async_session=async_session_scope)
-    user_id = str(user.id) if state == "inactive" else "999999"
-    gateway = MoviePilotApiTool(session_id="session", user_id=user_id, data=SimpleNamespace(users=users))
-    gateway.set_message_attr(channel=NotificationChannel.WebAgent.value, source="web", username=user.name)
-    with pytest.raises(ApiExecutionError, match="已停用" if state == "inactive" else "重新登录"):
-        asyncio.run(gateway._resolve_api_identity())
-
-
-@pytest.mark.parametrize("source", ["openai", "openai.responses", "anthropic"])
-@pytest.mark.parametrize("is_admin", [False, True])
-def test_api_token_integration_uses_host_identity_only_after_authentication(source, is_admin):
-    """
-    兼容入口的会话 ID 不能当用户 ID，且仅可信管理员上下文可使用宿主身份。
-    """
-    users = SimpleNamespace(async_get_by_id=AsyncMock(), async_get_by_name=AsyncMock())
-    gateway = MoviePilotApiTool(session_id="session", user_id="client-session", data=SimpleNamespace(users=users))
-    gateway.set_message_attr(channel=NotificationChannel.Web.value, source=source, username="admin")
-    gateway.set_agent_context({"is_admin": is_admin})
-    with patch("app.application.security.auth.build_superuser_token_payload", return_value=SimpleNamespace(
-        sub=7, username="admin", super_user=True,
-    )) as identity:
-        if is_admin:
-            assert asyncio.run(gateway._resolve_api_identity()) == ("7", "admin", True)
-            identity.assert_called_once()
-        else:
-            with pytest.raises(ApiExecutionError, match="重新登录"):
-                asyncio.run(gateway._resolve_api_identity())
-            identity.assert_not_called()
-    users.async_get_by_id.assert_not_awaited()
-    users.async_get_by_name.assert_not_awaited()
-
-
-@pytest.mark.parametrize("channel,label", [
-    (NotificationChannel.WechatClawBot, "微信 ClawBot 用户"),
-    (NotificationChannel.Wechat, "企业微信用户"),
-    (NotificationChannel.Telegram, "Telegram用户"),
-])
-def test_binding_failure_contains_correct_profile_field_and_sender_id(channel, label):
-    """
-    各通知渠道给出实际前端字段、当前发送者 ID 和唯一启用绑定要求。
-    """
-    users = SimpleNamespace(find_name_by_bindings=Mock(return_value=None))
-    gateway = MoviePilotApiTool(session_id="session", user_id="actual-sender", data=SimpleNamespace(users=users))
-    gateway.set_message_attr(channel=channel.value, source="bot", username="display-name")
-    result = json.loads(asyncio.run(gateway.run("subscription.list")))
-    assert result["error"] == "operation_unavailable"
-    assert "右上角头像 → 个人信息 → 账号绑定" in result["message"]
-    assert label in result["message"]
-    assert '"actual-sender"' in result["message"]
-    assert "保存并重试" in result["message"]
-    assert "重复绑定" in result["message"]
-    assert "不要填写昵称、群 ID 或机器人 ID" in result["message"]
-    assert "display-name" not in result["message"]
-
-
-def test_background_task_keeps_host_persisted_identity(db):
-    """
-    无渠道的可信后台任务仍按宿主持久化用户名执行，不误用渠道绑定规则。
-    """
-    user = db.add(User(name="task-owner", is_active=True, is_superuser=False))
-    users = TransactionalUserRepository(sync_session=SessionFactory, async_session=async_session_scope)
-    gateway = MoviePilotApiTool(session_id="session", user_id="system", data=SimpleNamespace(users=users))
-    gateway.set_message_attr(channel=None, source=None, username=user.name)
-    assert asyncio.run(gateway._resolve_api_identity()) == (str(user.id), user.name, False)
-
-
 @pytest.mark.parametrize("operation_id,arguments", [
     ("plugin.ratings", {}),
     ("plugin.rating", {"path_params": {"plugin_id": "Example"}}),
@@ -283,12 +102,13 @@ def test_background_task_keeps_host_persisted_identity(db):
 @pytest.mark.parametrize("is_admin", [False, True])
 def test_plugin_rating_gateway_matches_rest_administrator_requirement(operation_id, arguments, is_admin):
     """
-    插件评分包含实例自己的记录，不能按普通公共统计放行。
+    插件评分包含实例自己的记录，只有管理员集成可以调用。
     """
     user = SimpleNamespace(id=11, name="alice", is_active=True, is_superuser=False)
     users = SimpleNamespace(find_name_by_bindings=Mock(return_value=user.name), async_get_by_name=AsyncMock(return_value=user))
-    gateway = MoviePilotApiTool(session_id="session", user_id="sender", data=SimpleNamespace(users=users))
-    gateway.set_message_attr(channel=NotificationChannel.Telegram.value, source="bot", username="admin")
+    tool_class = MoviePilotApiWriteTool if operation_id == "plugin.rating.submit" else MoviePilotApiReadTool
+    gateway = tool_class(session_id="session", user_id="sender", data=SimpleNamespace(users=users))
+    gateway.set_message_attr(channel=None, source="mcp", username="admin")
     gateway.set_agent_context({"is_admin": is_admin})
     with (
         patch("app.application.security.auth.build_superuser_token_payload", return_value=SimpleNamespace(
@@ -304,7 +124,7 @@ def test_plugin_rating_gateway_matches_rest_administrator_requirement(operation_
         identity.assert_called_once()
         assert executor_type.call_args.kwargs["context"].public_read_only is False
     else:
-        assert result["error"] == "permission_denied"
+        assert result["error"] == "operation_unavailable"
         identity.assert_not_called()
         executor_type.return_value.execute.assert_not_awaited()
 
@@ -323,7 +143,7 @@ def test_identity_scopes_cover_every_operation_and_match_rest_dependencies():
             path = re.sub(r"\{[^}]+\}", "{}", "/api/v1" + router_spec.prefix + route.path)
             for method in route.methods:
                 endpoints[method, path] = route
-    assert len(API_OPERATION_SPECS) == len(API_OPERATION_ROUTES) == 195
+    assert len(API_OPERATION_SPECS) == len(API_OPERATION_ROUTES) == 197
     for spec in API_OPERATION_SPECS:
         assert isinstance(spec.identity_scope, ApiIdentityScope)
         if spec.identity_scope is not ApiIdentityScope.PUBLIC:
@@ -344,33 +164,3 @@ def test_identity_scopes_cover_every_operation_and_match_rest_dependencies():
                 assert not any("current_user" in name or "active_" in name for name in dependencies), spec.operation_id
 
 
-def test_channel_executor_carries_sender_id_for_command_receipts(db):
-    """
-    通知渠道调用 API 时以绑定用户鉴权，同时保留渠道发送者 ID 供命令回执投递。
-    """
-    user = db.add(User(
-        name="alice", is_active=True, is_superuser=True,
-        settings={"telegram_userid": "123456789"},
-    ))
-    users = TransactionalUserRepository(sync_session=SessionFactory, async_session=async_session_scope)
-    gateway = MoviePilotApiTool(session_id="session", user_id="123456789", data=SimpleNamespace(users=users))
-    gateway.set_message_attr(channel=NotificationChannel.Telegram.value, source="bot", username="alice")
-
-    executor, _ = asyncio.run(gateway._get_executor())
-
-    assert executor._context.user_id == str(user.id)
-    assert executor._context.channel_user_id == "123456789"
-
-
-def test_background_executor_has_no_channel_user(db):
-    """
-    无渠道的后台任务没有可回复的渠道用户。
-    """
-    user = db.add(User(name="alice", is_active=True, is_superuser=True))
-    users = TransactionalUserRepository(sync_session=SessionFactory, async_session=async_session_scope)
-    gateway = MoviePilotApiTool(session_id="session", user_id=str(user.id), data=SimpleNamespace(users=users))
-    gateway.set_message_attr(channel=None, source=None, username=user.name)
-
-    executor, _ = asyncio.run(gateway._get_executor())
-
-    assert executor._context.channel_user_id is None

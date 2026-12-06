@@ -38,12 +38,12 @@ def test_tool_list_unwraps_rest_envelope(http_request: Mock) -> None:
     """
     工具列表应解包后按名称排序，不能把整个成功信封当错误。
     """
-    http_request.return_value = _http_response([{"name": "read_skill"}, {"name": "moviepilot_api"}])
+    http_request.return_value = _http_response([{"name": "read_skill"}, {"name": "moviepilot_api_read"}])
 
     result = CliRunner().invoke(cli, ["tool", "list"])
 
     assert result.exit_code == 0
-    assert result.output == "moviepilot_api\nread_skill\n"
+    assert result.output == "moviepilot_api_read\nread_skill\n"
 
 
 def test_tool_show_unwraps_rest_envelope(http_request: Mock) -> None:
@@ -134,7 +134,7 @@ def test_scheduler_cli_uses_final_api_gateway_catalog(http_request: Mock) -> Non
     http_request.assert_called_once_with(
         "POST",
         "/api/v1/mcp/tools/call",
-        json_body={"tool_name": "moviepilot_api", "arguments": {"operation_id": "scheduler.list"}},
+        json_body={"tool_name": "moviepilot_api_read", "arguments": {"operation_id": "scheduler.list"}},
         headers={"X-API-KEY": "cli-test-token"},
         timeout=30.0,
         runtime={},
@@ -143,7 +143,7 @@ def test_scheduler_cli_uses_final_api_gateway_catalog(http_request: Mock) -> Non
 
 def test_scheduler_run_uses_structured_operation(http_request: Mock) -> None:
     """
-    scheduler run 应把 job_id 放入固定 operation 的 query。
+    scheduler run 应经写入级工具把 jobid 放入固定 operation 的 query。
     """
     runner = CliRunner()
     http_request.return_value = _http_response({
@@ -157,8 +157,8 @@ def test_scheduler_run_uses_structured_operation(http_request: Mock) -> None:
         "POST",
         "/api/v1/mcp/tools/call",
         json_body={
-            "tool_name": "moviepilot_api",
-            "arguments": {"operation_id": "scheduler.run", "query": {"job_id": "job-1"}},
+            "tool_name": "moviepilot_api_write",
+            "arguments": {"operation_id": "scheduler.run", "query": {"jobid": "job-1"}},
         },
         headers={"X-API-KEY": "cli-test-token"},
         timeout=30.0,

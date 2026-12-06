@@ -1,5 +1,5 @@
 """
-Agent 工具策略观测、脱敏回执与共享执行边界。
+工具策略观测、脱敏回执与共享执行边界。
 """
 
 import asyncio
@@ -8,7 +8,6 @@ import uuid
 from collections.abc import Callable
 from typing import Any, Mapping, Optional, TypeVar, cast
 
-from langchain_core.messages import ToolMessage
 from pydantic import ValidationError
 
 from app.agent.policy.contracts import (
@@ -74,10 +73,8 @@ def _normalize_policy_arguments(tool: Any, arguments: Mapping[str, Any]) -> dict
 
 def _result_payload(result: Any) -> Any:
     """
-    从 LangChain 工具消息中提取模型可见结果供脱敏摘要使用。
+    返回供脱敏摘要使用的工具结果；工具结果已是普通值，原样返回。
     """
-    if isinstance(result, ToolMessage):
-        return result.content
     return result
 
 

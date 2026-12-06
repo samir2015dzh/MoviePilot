@@ -10,17 +10,6 @@ from pydantic import GetJsonSchemaHandler
 from pydantic_core import CoreSchema
 
 
-class ReplyMode(str, Enum):
-    """
-    Agent 最终回复的投递策略，供编排层与调用层共享。
-    """
-
-    # 向配置的消息渠道投递最终回复
-    DISPATCH = "dispatch"
-    # 仅返回最终回复，由调用方决定投递方式
-    CAPTURE_ONLY = "capture_only"
-
-
 # 媒体类型
 class MediaType(Enum):
     """
@@ -267,8 +256,6 @@ class EventType(Enum):
     ConfigChanged = "config.updated"
     # 消息交互动作
     MessageAction = "message.action"
-    # Agent Tokens 用量
-    AgentTokensUsage = "agent.tokens.usage"
 
 
 # EventType中文名称翻译字典
@@ -302,7 +289,6 @@ EVENT_TYPE_NAMES = {
     EventType.ModuleReload: "模块重载",
     EventType.ConfigChanged: "配置项更新",
     EventType.MessageAction: "消息交互动作",
-    EventType.AgentTokensUsage: "Agent Tokens 用量",
 }
 
 
@@ -342,8 +328,6 @@ class ChainEventType(Enum):
     MediaRecognizeConvert = "media.recognize.convert"
     # 存储操作选择
     StorageOperSelection = "storage.operation"
-    # Agent LLM 供应商选择
-    AgentLLMProvider = "agent.llm.provider"
     # 订阅总集数刷新
     SubscribeEpisodesRefresh = "subscribe.episodes.refresh"
     # 订阅完成检查
@@ -419,12 +403,8 @@ class SystemConfigKey(Enum):
     UserSiteAuthParams = "UserSiteAuthParams"
     # 通知发送时间
     NotificationSendTime = "NotificationSendTime"
-    # AI智能体配置
-    AIAgentConfig = "AIAgentConfig"
     # GitHub OAuth 设备授权元数据
     GithubAuth = "GithubAuth"
-    # AI智能体外部MCP服务器配置
-    AIAgentMcpServers = "AIAgentMcpServers"
     # 通知消息格式模板
     NotificationTemplates = "NotificationTemplates"
     # 通知中心清理时间
@@ -519,7 +499,7 @@ class NotificationChannel(Enum):
     Telegram = "Telegram"
     # 网页通知渠道
     Web = "Web"
-    # 网页智能体会话渠道
+    # 已移除的网页智能体会话渠道，仅为读取历史消息保留
     WebAgent = "WebAgent"
 
     @classmethod
@@ -604,29 +584,6 @@ class StorageAction(str, Enum):
     USAGE = "usage"
     # 查询支持的整理方式
     SUPPORT_TRANSTYPE = "support_transtype"
-
-
-# LLM 提供商通用管理动作
-class LlmProviderAction(str, Enum):
-    """
-    LLM 提供商通用管理动作。
-
-    作为提供商管理契约的公共词汇表，具体动作的支持范围与参数语义由提供商实现自行解释
-    """
-    # 查询提供商目录
-    LIST_PROVIDERS = "list_providers"
-    # 查询模型目录
-    LIST_MODELS = "list_models"
-    # 启动授权会话
-    START_AUTH = "start_auth"
-    # 查询授权会话状态
-    AUTH_STATUS = "auth_status"
-    # 轮询授权会话
-    POLL_AUTH = "poll_auth"
-    # 断开授权
-    DISCONNECT = "disconnect"
-    # 测试调用
-    TEST = "test"
 
 
 # 下载器类型

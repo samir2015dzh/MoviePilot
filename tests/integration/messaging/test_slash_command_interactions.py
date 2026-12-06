@@ -20,7 +20,6 @@ ensure_optional_stub("pyquery", PyQuery=object)
 
 from app.application.messaging.interaction import InteractionContext
 from app.application.messaging.site import site_interaction_manager
-from app.application.messaging.skill import skill_interaction_manager
 from app.application.messaging.subscribe import subscribe_interaction_manager
 from app.chain.message import MessageChain
 from app.chain.site import SiteChain
@@ -31,54 +30,13 @@ from app.schemas.types import NotificationChannel
 @pytest.fixture
 def _clear_slash_interactions():
     """
-    隔离测试之间共享的会话与交互状态，并在结束时清理。
+    隔离测试之间共享的交互状态，并在结束时清理。
     """
     try:
         yield
     finally:
-        skill_interaction_manager.clear()
         site_interaction_manager.clear()
         subscribe_interaction_manager.clear()
-
-
-@pytest.mark.usefixtures("_clear_slash_interactions")
-def test_message_routes_text_reply_to_latest_sites_interaction() -> None:
-    """
-    文本回复优先路由到最新的站点交互会话。
-    """
-    chain = MessageChain()
-    skill_interaction_manager.create_or_replace(
-        user_id="10001",
-        channel=NotificationChannel.Wechat,
-        source="wechat-test",
-        username="tester",
-    )
-    site_interaction_manager.create_or_replace(
-        user_id="10001",
-        command="/sites",
-        channel=NotificationChannel.Wechat,
-        source="wechat-test",
-        username="tester",
-    )
-
-    with (
-        patch.object(chain, "_record_user_message"),
-        patch(
-            "app.chain.message.SiteChain.handle_text_interaction",
-            return_value=True,
-        ) as handle_site,
-        patch("app.chain.message.SkillInteractionHandler.handle_text_interaction") as handle_skills,
-    ):
-        chain.handle_message(
-            channel=NotificationChannel.Wechat,
-            source="wechat-test",
-            userid="10001",
-            username="tester",
-            text="禁用 1",
-        )
-
-    handle_site.assert_called_once()
-    handle_skills.assert_not_called()
 
 
 @pytest.mark.usefixtures("_clear_slash_interactions")

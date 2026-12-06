@@ -10,11 +10,9 @@ from sqlalchemy.orm import sessionmaker
 from app.application.maintenance import CleanupPolicy, DataCleanupService
 from app.db.base import Base
 from app.db.maintenance import DatabaseCleanupRepository
-from app.db.models.agentchat import AgentChat
-from app.db.models.agenttask import AgentTask
-from app.db.models.agenttaskrun import AgentTaskRun
-from app.db.models.subscribehistory import SubscribeHistory
 from app.db.models.subscriptionsearch import SubscriptionSearchBatch, SubscriptionSearchTask
+from app.db.models.transferaiqueue import TransferAiQueue
+from app.db.models.transferhistory import TransferHistory
 
 
 def _cleanup_policy() -> CleanupPolicy:
@@ -29,138 +27,9 @@ def _cleanup_policy() -> CleanupPolicy:
         transfer_history_days=0,
         download_failure_days=0,
         subscribe_history_days=30,
-        agent_chat_days=30,
-        agent_task_run_days=30,
         outbox_completed_days=0,
         outbox_dead_days=0,
     )
-
-
-def test_growth_table_cleanup_preserves_live_agent_recovery_state() -> None:
-    """
-    旧历史可回收，但任务引用会话、最后运行和运行中记录必须保留。
-    """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    factory = sessionmaker(bind=engine)
-    old_time = "2026-06-01 12:00:00"
-    recent_time = "2026-08-20 12:00:00"
-
-    with factory() as session:
-        session.add_all([
-            SubscribeHistory(name="old-subscribe", date=old_time),
-            SubscribeHistory(name="recent-subscribe", date=recent_time),
-            AgentChat(
-                session_id="old-unreferenced",
-                title="old-unreferenced",
-                created_at=old_time,
-                updated_at=old_time,
-            ),
-            AgentChat(
-                session_id="task-context",
-                title="task-context",
-                created_at=old_time,
-                updated_at=old_time,
-            ),
-            AgentChat(
-                session_id="recent-chat",
-                title="recent-chat",
-                created_at=recent_time,
-                updated_at=recent_time,
-            ),
-        ])
-        task = AgentTask(
-            name="cleanup-protected-task",
-            content="test",
-            trigger_type="cron",
-            enabled=True,
-            user_id="1",
-            session_id="task-context",
-            last_status="success",
-            last_run_id="latest-run",
-            run_count=2,
-            created_at=old_time,
-            updated_at=old_time,
-        )
-        session.add(task)
-        session.flush()
-        session.add_all([
-            AgentTaskRun(
-                run_id="expired-run",
-                task_id=task.id,
-                trigger_source="scheduled",
-                name=task.name,
-                content=task.content,
-                trigger_type=task.trigger_type,
-                user_id=task.user_id,
-                session_id=task.session_id,
-                status="success",
-                started_at=old_time,
-                finished_at=old_time,
-            ),
-            AgentTaskRun(
-                run_id="latest-run",
-                task_id=task.id,
-                trigger_source="scheduled",
-                name=task.name,
-                content=task.content,
-                trigger_type=task.trigger_type,
-                user_id=task.user_id,
-                session_id=task.session_id,
-                status="success",
-                started_at=old_time,
-                finished_at=old_time,
-            ),
-            AgentTaskRun(
-                run_id="running-run",
-                task_id=task.id,
-                trigger_source="manual",
-                name=task.name,
-                content=task.content,
-                trigger_type=task.trigger_type,
-                user_id=task.user_id,
-                session_id=task.session_id,
-                status="running",
-                started_at=old_time,
-            ),
-            AgentTaskRun(
-                run_id="recent-run",
-                task_id=task.id,
-                trigger_source="manual",
-                name=task.name,
-                content=task.content,
-                trigger_type=task.trigger_type,
-                user_id=task.user_id,
-                session_id=task.session_id,
-                status="failed",
-                started_at=recent_time,
-                finished_at=recent_time,
-            ),
-        ])
-        session.commit()
-
-    report = DataCleanupService(
-        repository=DatabaseCleanupRepository(session_factory=factory),
-        policy_reader=_cleanup_policy,
-        clock=lambda: datetime(2026, 8, 26, 12, 0, 0),
-    ).execute(batch_size=1)
-
-    assert report["tables"]["subscribehistory"]["deleted"] == 1
-    assert report["tables"]["agentchat"]["deleted"] == 1
-    assert report["tables"]["agenttaskrun"]["deleted"] == 1
-    with factory() as session:
-        assert set(session.execute(select(SubscribeHistory.name)).scalars()) == {
-            "recent-subscribe"
-        }
-        assert set(session.execute(select(AgentChat.session_id)).scalars()) == {
-            "task-context",
-            "recent-chat",
-        }
-        assert set(session.execute(select(AgentTaskRun.run_id)).scalars()) == {
-            "latest-run",
-            "running-run",
-            "recent-run",
-        }
 
 
 def test_growth_table_cleanup_prunes_terminal_subscription_search_records() -> None:
@@ -247,8 +116,6 @@ def test_growth_table_cleanup_prunes_terminal_subscription_search_records() -> N
         transfer_history_days=0,
         download_failure_days=0,
         subscribe_history_days=0,
-        agent_chat_days=0,
-        agent_task_run_days=0,
         outbox_completed_days=30,
         outbox_dead_days=0,
     )
@@ -270,3 +137,63 @@ def test_growth_table_cleanup_prunes_terminal_subscription_search_records() -> N
             "batch-running",
             "batch-recent",
         }
+
+
+def test_transfer_ai_queue_cleanup_follows_parent_history() -> None:
+    """
+    父整理历史被删除后，AI 队列条目随整理历史保留期回收；仍有父历史的条目保留。
+    """
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine)
+    stamp = "2026-08-20T12:00:00.000000+00:00"
+
+    with factory() as session:
+        session.add(TransferHistory(id=1, src="/in/a.mkv", status=False, date="2026-08-20 12:00:00"))
+        session.add_all([
+            TransferAiQueue(history_id=1, status="pending", created_at=stamp, updated_at=stamp),
+            TransferAiQueue(history_id=2, status="claimed", created_at=stamp, updated_at=stamp),
+            TransferAiQueue(history_id=3, status="resolved", created_at=stamp, updated_at=stamp),
+        ])
+        session.commit()
+
+    policy = CleanupPolicy(
+        enabled=True, message_days=0, download_history_days=0, site_userdata_days=0,
+        transfer_history_days=30, download_failure_days=0, subscribe_history_days=0,
+        outbox_completed_days=0, outbox_dead_days=0,
+    )
+    service = DataCleanupService(
+        repository=DatabaseCleanupRepository(session_factory=factory),
+        policy_reader=lambda: policy,
+        clock=lambda: datetime(2026, 8, 21, 12, 0, 0),
+    )
+
+    report = service.execute(batch_size=1)
+
+    assert report["tables"]["transferaiqueue"]["deleted"] == 2
+    with factory() as session:
+        assert session.execute(select(TransferAiQueue.history_id)).scalars().all() == [1]
+
+
+def test_transfer_ai_queue_cleanup_is_disabled_with_transfer_history_retention() -> None:
+    """
+    整理历史保留期为 0 时不清理 AI 队列孤立条目。
+    """
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine)
+    stamp = "2026-08-20T12:00:00.000000+00:00"
+    with factory() as session:
+        session.add(TransferAiQueue(history_id=9, status="pending", created_at=stamp, updated_at=stamp))
+        session.commit()
+
+    service = DataCleanupService(
+        repository=DatabaseCleanupRepository(session_factory=factory),
+        policy_reader=_cleanup_policy,
+        clock=lambda: datetime(2026, 8, 21, 12, 0, 0),
+    )
+
+    service.execute(batch_size=10)
+
+    with factory() as session:
+        assert session.execute(select(TransferAiQueue.history_id)).scalars().all() == [9]

@@ -25,8 +25,33 @@ transfer to bypass these checks. A queued correction is not a completed transfer
 
 ## Operations
 
+### `transfer.ai_queue.claim`
+`POST /api/v1/transfer/ai-queue/{history_id}/claim`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
+Purpose: 以租约领取一条 AI 队列条目，返回 claim_token；同一条目已被他人领取且租约未过期时返回冲突。
+Identity scope: `admin`; required role: `system_admin`.
+- `path_params`: `history_id*` (integer): 历史查询操作返回的持久化整理或订阅历史标识。
+- `query`: none
+- `body` (TransferAiQueueClaimRequest|null): transfer.ai_queue.claim 的请求内容。以租约领取一条 AI 队列条目，返回 claim_token；同一条目已被他人领取且租约未过期时返回冲突。严格使用下列类型和字段。
+
+### `transfer.ai_queue.list`
+`GET /api/v1/transfer/ai-queue`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
+Purpose: 列出已进入 AI 整理队列、等待外部智能体处理的失败整理，附带识别上下文、剩余重试预算与租约状态。
+Identity scope: `admin`; required role: `system_admin`.
+- `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
+- `path_params`: none
+- `query`: `limit` (integer; default `20`; minimum `1`; maximum `100`): 最多返回条数; `since` (integer|null): 排他游标：只返回主键大于该值的条目; `status` (string|null): 状态筛选，逗号分隔；默认 pending，传 all 表示全部
+- `body`: none
+
+### `transfer.ai_queue.resolve`
+`POST /api/v1/transfer/ai-queue/{history_id}/resolve`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
+Purpose: 提交已领取条目的处理结果：replan 提交核实后的媒体身份、skip 不再处理、manual 转人工；同一幂等键重复提交返回首次结果。
+Identity scope: `admin`; required role: `system_admin`.
+- `path_params`: `history_id*` (integer): 历史查询操作返回的持久化整理或订阅历史标识。
+- `query`: none
+- `body`: `action*` (string(replan,skip,manual)): replan 提交核实后的媒体身份重新规划；skip 放弃且不再自动入队；manual 转人工复核; `claim_token*` (string; minimum length `1`): 认领时返回的 claim_token; `episode` (integer|null): 修正后的单集集号；为空时保留原集数范围; `idempotency_key*` (string; minimum length `8`): 调用方生成的幂等键；同一键重复提交返回首次结果; `media_id` (string|null): replan 时必填：来源原生 ID; `media_source` (MediaSource|null): replan 时必填：核实的媒体来源; `media_type` (string(movie,tv)|null): replan 时必填：电影或电视剧; `note` (string|null): 处理说明; `season` (integer|null): 修正后的季号，0 为特别篇；为空时保留原值; `settlement_revision` (integer|null): replan 时必填：认领响应中的 settlement_revision
+
 ### `transfer.episode_format.recommend`
-`POST /api/v1/transfer/episode-format/recommend`; policy effect: `safe_read`.
+`POST /api/v1/transfer/episode-format/recommend`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 根据文件样本推荐剧集编号提取模板。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -34,7 +59,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `fileitem` (FileItem-Input|null): 用于推荐集数格式的单个文件或目录; `fileitems` (array<FileItem-Input>|null): 文件项列表（前端多选时传入）
 
 ### `transfer.file`
-`POST /api/v1/transfer/manual`; policy effect: `external_side_effect`.
+`POST /api/v1/transfer/manual`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 执行手动文件转移与整理流程。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -42,7 +67,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `episode_detail` (string|null): 指定集数; `episode_format` (string|null): 自定义格式; `episode_group` (string|null): 剧集组; `episode_offset` (string|null): 集数偏移; `episode_part` (string|null): 指定PART; `fileitem` (FileItem-Input|null): 文件项; `fileitems` (array<FileItem-Input>|null): 文件项列表（前端多选时传入）; `from_history` (boolean|null; default `False`): 复用历史识别信息; `library_category_folder` (boolean|null): 媒体库类别子目录; `library_type_folder` (boolean|null): 媒体库类型子目录; `logid` (integer|null): 日志ID; `logids` (array<integer>|null): 日志ID列表（前端多选历史记录时传入）; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `min_filesize` (integer|null; default `0`): 最低文件大小阈值，单位为 MiB；0 不限制，启用时仅保留严格大于阈值的文件; `preview` (boolean|null; default `False`): 仅预览，不执行整理; `reorganize` (boolean|null; default `False`): 重新整理，清理命中的成功历史及其旧目标; `scrape` (boolean|null): 刮削；为空时跟随目标目录的刮削设置; `season` (integer|null): 季号; `skip_success` (boolean; default `False`): 跳过成功历史，优先于重新整理；预览与执行使用相同过滤范围; `target_path` (string|null): 目标路径; `target_storage` (string|null): 目标存储; `transfer_type` (string|null): 整理方式; `type_name` (string|null): 类型
 
 ### `transfer.history`
-`GET /api/v1/history/transfer`; policy effect: `safe_read`.
+`GET /api/v1/history/transfer`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 按条件和分页读取文件整理历史。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: structured page object; items stay in `data.list` and the exact total stays in `data.total`.
@@ -51,7 +76,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `transfer.history.clear`
-`DELETE /api/v1/history/transfer/all`; policy effect: `destructive_write`.
+`DELETE /api/v1/history/transfer/all`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 删除旧整理历史，保留文件和持久化失败任务记录。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -59,7 +84,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `transfer.history.delete`
-`DELETE /api/v1/history/transfer`; policy effect: `destructive_write`.
+`DELETE /api/v1/history/transfer`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 删除一条整理历史，并可选择同时删除文件。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -67,24 +92,8 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `auto_paused` (boolean; default `False`): 是否因反复失败而自动暂停; `category` (string|null): 实际媒体类别兼容路径快照; `classification_policy_revision` (integer|null): 执行时分类策略版本; `classification_rule_id` (string|null): 命中的分类规则标识; `classification_source` (string|null): 最终分类来源; `cleanup_error` (string|null): 下载器清理失败的原因; `cleanup_status` (string|null): 下载器清理独立于媒体入库结果; `date` (string|null): 日期; `dest` (string|null): 目的目录; `dest_fileitem` (JsonData-Input|null): 目标文件项; `dest_storage` (string|null): 目标存储实例 ID 或兼容旧类型别名; `download_hash` (string|null): 下载器Hash; `episode_group` (string|null): 自定义剧集组; `episodes` (string|null): 集Exx; `errmsg` (string|null): 失败原因; `failure_stage` (string|null): 从失败原因和失败计数派生的用户可操作状态; `files` (JsonData-Input|null): 文件清单; `id*` (integer): 记录标识; `image` (string|null): 海报; `media_category_id` (string|null): 实际媒体类别稳定标识; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `mode` (string|null): 转移模式; `origin` (string=external|null): external 为外部登记；旧行未记录来源; `recovery_action` (string|null): 当前失败状态下可执行的恢复操作; `registration` (TransferRegistrationAudit|null): 外部登记审计与核验说明; `retry_count` (integer|null): 已执行的重试次数; `retry_exhausted` (boolean; default `False`): 是否已耗尽重试次数; `seasons` (string|null): 季Sxx; `src` (string|null): 源目录; `src_fileitem` (JsonData-Input|null): 源文件项（含文件大小等运行时字段，与 to_dict 直出保持一致）; `src_storage` (string|null): 源存储实例 ID 或兼容旧类型别名; `status` (boolean; default `True`): 状态 1-成功，0-失败; `title` (string|null): 标题; `transfer_settlement_revision` (integer|null): 宿主 AI 接管使用的结算版本，不属于公开历史响应; `transfer_task_id` (string|null): durable 整理任务标识仅供宿主入口选择重试协议，不属于公开历史响应; `type` (string|null): 类型：电影、电视剧; `year` (string|null): 年份
 - 失败历史的目标路径与目标快照均为空时，勾选目标删除会返回 `already_missing` 并继续删除记录；源文件仅在 `deletesrc=true` 时处理。持久失败任务仍须通过终态和结算版本校验，独立结算回执保留。
 
-### `transfer.history.redo`
-`POST /api/v1/history/transfer/{history_id}/ai-redo`; policy effect: `external_side_effect`.
-Purpose: 对一条整理历史启动 AI 辅助重新整理。
-Identity scope: `admin`; required role: `system_admin`.
-- `path_params`: `history_id*` (integer): 历史查询操作返回的持久化整理或订阅历史标识。
-- `query`: none
-- `body`: none
-
-### `transfer.history.redo_batch`
-`POST /api/v1/history/transfer/ai-redo`; policy effect: `external_side_effect`.
-Purpose: 对明确列出的整理历史记录启动 AI 辅助批量重新整理。
-Identity scope: `admin`; required role: `system_admin`.
-- `path_params`: none
-- `query`: none
-- `body`: `history_ids` (array<integer>): 历史记录 ID 列表
-
 ### `transfer.history.register`
-`POST /api/v1/history/transfer`; policy effect: `reversible_write`.
+`POST /api/v1/history/transfer`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 管理员登记已完成的外部复制、原生硬链接或移动；严格核验文件事实并记录审计，不操作文件或下载器，同一声明重试返回原回执。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -97,7 +106,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - Use transfer.history with query origin=external to page through external registrations; older records have no recorded origin.
 
 ### `transfer.history.replan`
-`POST /api/v1/history/transfer/{history_id}/replan`; policy effect: `external_side_effect`.
+`POST /api/v1/history/transfer/{history_id}/replan`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 为没有文件副作用的识别失败历史提交已核实的电影或电视剧身份和季集修正，保留原任务及失败证据。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `history_id*` (integer): 历史查询操作返回的持久化整理或订阅历史标识。
@@ -108,7 +117,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - 受理后通过 `transfer.history` 核实整理结果，受理或排队仅表示任务等待执行。
 
 ### `transfer.manual_history`
-`POST /api/v1/transfer/manual/history`; policy effect: `safe_read`.
+`POST /api/v1/transfer/manual/history`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 检查给定存储项目是否已有成功整理历史。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -116,7 +125,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `episode_detail` (string|null): 指定集数; `episode_format` (string|null): 自定义格式; `episode_group` (string|null): 剧集组; `episode_offset` (string|null): 集数偏移; `episode_part` (string|null): 指定PART; `fileitem` (FileItem-Input|null): 文件项; `fileitems` (array<FileItem-Input>|null): 文件项列表（前端多选时传入）; `from_history` (boolean|null; default `False`): 复用历史识别信息; `library_category_folder` (boolean|null): 媒体库类别子目录; `library_type_folder` (boolean|null): 媒体库类型子目录; `logid` (integer|null): 日志ID; `logids` (array<integer>|null): 日志ID列表（前端多选历史记录时传入）; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `min_filesize` (integer|null; default `0`): 最低文件大小阈值，单位为 MiB；0 不限制，启用时仅保留严格大于阈值的文件; `preview` (boolean|null; default `False`): 仅预览，不执行整理; `reorganize` (boolean|null; default `False`): 重新整理，清理命中的成功历史及其旧目标; `scrape` (boolean|null): 刮削；为空时跟随目标目录的刮削设置; `season` (integer|null): 季号; `skip_success` (boolean; default `False`): 跳过成功历史，优先于重新整理；预览与执行使用相同过滤范围; `target_path` (string|null): 目标路径; `target_storage` (string|null): 目标存储; `transfer_type` (string|null): 整理方式; `type_name` (string|null): 类型
 
 ### `transfer.manual_review`
-`GET /api/v1/transfer/tasks/{task_id}/manual-review`; policy effect: `safe_read`.
+`GET /api/v1/transfer/tasks/{task_id}/manual-review`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取一个等待人工复核的持久化整理任务。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `task_id*` (string): transfer.manual_reviews 返回的稳定持久化整理任务标识。
@@ -124,7 +133,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `transfer.manual_review.resolve`
-`POST /api/v1/transfer/tasks/{task_id}/manual-review`; policy effect: `reversible_write`.
+`POST /api/v1/transfer/tasks/{task_id}/manual-review`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 记录一个持久化整理人工复核操作的已授权决定。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `task_id*` (string): transfer.manual_reviews 返回的稳定持久化整理任务标识。
@@ -132,7 +141,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `decision*` (string(not_applied,applied)): 人工判定；不公开 failed，失败终态只能由 durable 结算写入; `operation_id*` (string; minimum length `1`): 待判定的稳定操作标识; `reason` (string; default ``): 人工判定理由，可选; `result_payload` (object|null): 判定为 applied 时必填的外部结果证据
 
 ### `transfer.manual_reviews`
-`GET /api/v1/transfer/tasks/manual-reviews`; policy effect: `safe_read`.
+`GET /api/v1/transfer/tasks/manual-reviews`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 分页读取等待人工复核或重试恢复的持久化整理任务。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: structured page object; items stay in `data.items` and the exact total stays in `data.total`.
@@ -141,7 +150,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `transfer.name`
-`GET /api/v1/transfer/name`; policy effect: `safe_read`.
+`GET /api/v1/transfer/name`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 为源路径和媒体身份预览整理后的目标名称。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -149,7 +158,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `transfer.queue`
-`GET /api/v1/transfer/queue`; policy effect: `safe_read`.
+`GET /api/v1/transfer/queue`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出文件整理队列中的待处理项目。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -158,7 +167,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `transfer.queue.delete`
-`DELETE /api/v1/transfer/queue`; policy effect: `destructive_write`.
+`DELETE /api/v1/transfer/queue`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 从实例整理队列移除一个精确存储项目，并停止其整理。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -166,7 +175,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `basename` (string|null): 不含扩展名的文件基本名称; `change_time_ns` (integer|null): 本地状态变化时间的 Unix 纳秒值，JSON 使用十进制字符串；用于同路径清理核验，未提供时为 None; `children` (array<FileItem-Input>|null): 子节点; `drive_id` (string|null): 云盘驱动器标识; `extension` (string|null): 文件后缀; `fileid` (string|null): 存储服务分配的文件标识; `modify_time` (number|null): 文件修改时间的 Unix 时间戳，单位为秒，未提供时为 None; `modify_time_ns` (integer|null): 本地修改时间的 Unix 纳秒值，JSON 使用十进制字符串避免精度丢失；旧快照或远端未提供时为 None; `name` (string|null): 文件名; `parent_fileid` (string|null): 父ID; `path` (string|null; default `/`): 文件路径; `pickcode` (string|null): 115 文件下载提取码; `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None; `storage` (string|null; default `local`): 存储实例 ID 或旧类型别名，默认 local 表示本地存储; `thumbnail` (string|null): 缩略图; `type` (string|null): 条目类型，dir 表示目录，file 表示文件; `url` (string|null): 访问地址
 
 ### `transfer.target_path`
-`POST /api/v1/transfer/manual/target-path`; policy effect: `safe_read`.
+`POST /api/v1/transfer/manual/target-path`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 根据给定源存储项目解析已配置的整理目标。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none

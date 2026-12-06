@@ -123,7 +123,7 @@ def _policy(*, enabled: bool = True, history_days: int = 0) -> CleanupPolicy:
     :param history_days: 订阅历史保留天数
     :return: 当前用例的维护策略快照
     """
-    return CleanupPolicy(enabled, 0, 0, 0, 0, 0, history_days, 0, 0, 0, 0)
+    return CleanupPolicy(enabled, 0, 0, 0, 0, 0, history_days, 0, 0)
 
 
 @pytest.mark.parametrize("method", ["stage_delete_sync", "delete"])

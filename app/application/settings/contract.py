@@ -17,7 +17,6 @@ from typing_extensions import TypedDict
 
 from app.application.security.secrets import is_secret_setting_key
 from app.runtime.config import Settings
-from app.schemas.agent import AgentMcpServerConfig
 from app.schemas.category import ClassificationPolicyState
 from app.schemas.common import JsonData
 from app.schemas.plugin import PluginFoldersData
@@ -447,18 +446,8 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
         operations=("replace",),
         examples=({"start": "08:00", "end": "23:00"},),
     ),
-    SystemConfigKey.AIAgentConfig: _internal_contract(
-        "ai_agent", Optional[dict[str, JsonData]], sensitive=True
-    ),
     SystemConfigKey.GithubAuth: _internal_contract(
         "dependencies", Optional[dict[str, JsonData]], sensitive=True
-    ),
-    SystemConfigKey.AIAgentMcpServers: _contract(
-        "ai_agent",
-        Optional[list[AgentMcpServerConfig]],
-        operations=_LIST_OBJECT_OPERATIONS,
-        match_field="id",
-        sensitive=True,
     ),
     SystemConfigKey.NotificationTemplates: _contract(
         "notifications", Optional[dict[str, str]], operations=_OBJECT_OPERATIONS
@@ -528,12 +517,8 @@ def _runtime_dependencies(key: str) -> tuple[str, ...]:
     """
     返回可由键名前缀可靠推导的运行时依赖项。
     """
-    if key.startswith("AUDIO_INPUT_"):
-        return ("AI_AGENT_ENABLE", "LLM_SUPPORT_AUDIO_INPUT")
-    if key.startswith("AUDIO_OUTPUT_"):
-        return ("AI_AGENT_ENABLE", "LLM_SUPPORT_AUDIO_OUTPUT")
-    if key.startswith(("LLM_", "AI_AGENT_", "AGENT_")):
-        return () if key == "AI_AGENT_ENABLE" else ("AI_AGENT_ENABLE",)
+    if key == "TRANSFER_WEBHOOK_SECRET":
+        return ("TRANSFER_WEBHOOK_URL",)
     if key.startswith("DB_POSTGRESQL_") or key.startswith("DB_SQLITE_"):
         return ("DB_TYPE",)
     if key.startswith("CACHE_REDIS_"):

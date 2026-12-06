@@ -358,3 +358,39 @@ async def test_async_refresh_cancellation_retains_real_work_owner(monkeypatch):
     finally:
         release.set()
         await registry.shutdown()
+
+
+def test_dispatch_stops_submitting_when_concurrency_is_full(monkeypatch):
+    """
+    在途工作已达并发上限时，到期站点不再提交，只保留下一次到期机会。
+    """
+    owner = _owner()
+    pool = Mock()
+    _isolate(monkeypatch, pool, Mock(side_effect=_result))
+    poll = SubscriptionRefreshPoll(owner, RefreshPolicy(concurrency=1))
+    poll.pending[Mock()] = 99, NOW
+    poll._dispatch(SITES)
+    pool.submit.assert_not_called()
+    assert list(poll.pending.values()) == [(99, NOW)]
+
+
+@pytest.mark.parametrize("finished,running,value,text", [(0, 0, 100, "暂无到期站点"), (2, 1, 50, "已刷新 2 个站点")])
+def test_report_publishes_real_progress(monkeypatch, finished, running, value, text):
+    """
+    进度只汇报真实完成站点数、在途数量和下一次到期时间。
+    """
+    owner = _owner()
+    progress = Mock()
+    _isolate(monkeypatch, Mock(), Mock(side_effect=_result))
+    poll = SubscriptionRefreshPoll(owner, RefreshPolicy(), progress=progress)
+    poll.finished = finished
+    for index in range(running):
+        poll.pending[Mock()] = index, NOW
+    poll._report()
+    progress.assert_called_once()
+    kwargs = progress.call_args.kwargs
+    assert kwargs["value"] == value
+    assert kwargs["text"] == text
+    assert kwargs["data"]["finished"] == finished
+    assert kwargs["data"]["running_sites"] == running
+    assert kwargs["data"]["next_refresh_at"] == poll.schedule.next_due()

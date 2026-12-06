@@ -834,9 +834,7 @@ class TestTransferJobManager:
                 "app.chain.transfer.settlement.add_transfer_fail",
                 lambda **kwargs: SimpleNamespace(id=1),
             ), patch(
-                "app.runtime.config.settings.AI_AGENT_ENABLE", False
-            ), patch(
-                "app.runtime.config.settings.AI_AGENT_RETRY_TRANSFER", False
+                "app.runtime.config.settings.TRANSFER_AI_QUEUE_ENABLE", False
             ):
                 state, _ = chain._TransferChain__default_callback(task, failed_transferinfo)
 
@@ -910,9 +908,7 @@ class TestTransferJobManager:
         ), patch(
             "app.chain.transfer.execution.MediaChain"
         ) as media_chain_cls, patch(
-            "app.runtime.config.settings.AI_AGENT_ENABLE", False
-        ), patch(
-            "app.runtime.config.settings.AI_AGENT_RETRY_TRANSFER", False
+            "app.runtime.config.settings.TRANSFER_AI_QUEUE_ENABLE", False
         ):
             media_chain_cls.return_value.recognize_by_meta.return_value = None
             state, errmsg = chain._TransferChain__handle_transfer(task)
@@ -954,9 +950,7 @@ class TestTransferJobManager:
         ), patch(
             "app.chain.transfer.execution.MediaChain"
         ) as media_chain_cls, patch(
-            "app.runtime.config.settings.AI_AGENT_ENABLE", False
-        ), patch(
-            "app.runtime.config.settings.AI_AGENT_RETRY_TRANSFER", False
+            "app.runtime.config.settings.TRANSFER_AI_QUEUE_ENABLE", False
         ):
             media_chain_cls.return_value.recognize_by_meta.return_value = None
             state, errmsg = chain._TransferChain__handle_transfer(task)
@@ -989,9 +983,7 @@ class TestTransferJobManager:
         ), patch(
             "app.chain.transfer.execution.MediaChain"
         ) as media_chain_cls, patch(
-            "app.runtime.config.settings.AI_AGENT_ENABLE", False
-        ), patch(
-            "app.runtime.config.settings.AI_AGENT_RETRY_TRANSFER", False
+            "app.runtime.config.settings.TRANSFER_AI_QUEUE_ENABLE", False
         ):
             media_chain_cls.return_value.recognize_by_meta.return_value = None
             chain._TransferChain__handle_transfer(task)

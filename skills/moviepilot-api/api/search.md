@@ -4,16 +4,8 @@ Title and torrent search result discovery and recommendation search.
 
 ## Operations
 
-### `search.recommend`
-`POST /api/v1/search/recommend`; policy effect: `external_side_effect`.
-Purpose: 使用已配置推荐模型对种子搜索结果排序或推荐。
-Identity scope: `bound_user`; required role: `user`.
-- `path_params`: none
-- `query`: none
-- `body`: `check_only` (boolean; default `False`): 仅检查状态，不启动新任务; `filtered_indices` (array<integer>|null): 筛选后的索引列表; `force` (boolean; default `False`): 强制重新推荐，清除旧结果
-
 ### `search.results`
-`GET /api/v1/search/last/context`; policy effect: `safe_read`.
+`GET /api/v1/search/last/context`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取最近一次种子搜索的上下文和结果集。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -24,7 +16,7 @@ Identity scope: `bound_user`; required role: `user`.
 - Ordinary searches and legacy streams save `diagnostics=null`, including empty results. Errors and cancellation preserve the previous complete snapshot.
 
 ### `search.title`
-`GET /api/v1/search/title`; policy effect: `external_side_effect`.
+`GET /api/v1/search/title`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 直接按自由文本标题和可选媒体条件搜索种子站点。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
@@ -33,7 +25,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `search.torrents`
-`GET /api/v1/search/media/{media_id}`; policy effect: `safe_read`.
+`GET /api/v1/search/media/{media_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 按规范媒体身份搜索种子站点。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.

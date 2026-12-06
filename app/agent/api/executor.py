@@ -1,5 +1,5 @@
 """
-通过固定宿主 API 路由执行 Agent 业务操作。
+通过固定宿主 API 路由执行 MCP 业务操作。
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ from app.agent.policy.api import (
 )
 from app.agent.policy.contracts import ActionEffect
 from app.agent.policy.sanitizer import stable_type_name
-from app.agent.tools.base import run_agent_blocking
 from app.application.security.token import create_access_token
 from app.runtime.log import logger
 from app.runtime.priority import PRIORITY_HEADER, interactive_key
@@ -44,30 +43,20 @@ class ApiExecutionError(RuntimeError):
 @dataclass(frozen=True)
 class ApiExecutionContext:
     """
-    API 请求使用的 Agent 身份和会话上下文。
+    API 请求使用的调用身份。
 
     :param user_id: 可信入口解析的调用用户标识
     :param username: 用于签发 API 身份的用户名；未提供时为 None
     :param is_admin: 调用身份是否具有管理员权限
-    :param session_id: 关联的 Agent 会话标识；无会话时为 None
-    :param channel: 调用所属消息渠道；直接 API 调用可为 None
-    :param source: 渠道内的消息来源标识；没有来源时为 None
+    :param session_id: 关联的调用会话标识；无会话时为 None
     :param public_read_only: 是否仅允许使用宿主身份查询公共资料；不能复用于其他操作
-    :param channel_user_id: 发起会话的用户在消息渠道内的原始标识，如 Telegram 用户 ID；
-        与渠道一起写入宿主令牌的签名声明，供命令回执等需要回复原渠道的场景使用，
-        不参与 API 用户鉴权；无渠道时为 None
-    :param authorization_id: 统一渠道成员身份；非渠道调用为空
     """
 
     user_id: str
     username: str | None
     is_admin: bool
     session_id: str | None = None
-    channel: str | None = None
-    source: str | None = None
     public_read_only: bool = False
-    channel_user_id: str | None = None
-    authorization_id: str | None = None
 
 
 class MoviePilotApiExecutor:
@@ -141,57 +130,23 @@ class MoviePilotApiExecutor:
             rendered = rendered.replace("{" + name + "}", quote(str(value), safe=""))
         return rendered
 
-    def _build_headers(self, operation_id: str | None = None, method: str | None = None, path: str | None = None) -> dict[str, str]:
+    def _build_headers(self) -> dict[str, str]:
         """
         构造宿主令牌和请求上下文头，并确保头值符合 ASCII 约束。
         """
         user_id = str(self._context.user_id or "")
         if not user_id.isdigit():
-            raise ApiExecutionError("当前 Agent 身份没有可用于 API 鉴权的用户 ID")
+            raise ApiExecutionError("当前调用身份没有可用于 API 鉴权的用户 ID")
         username = self._context.username or user_id
-        if self._context.authorization_id:
-            from app.application.security.authorization import get_channel_authorization
-
-            service = get_channel_authorization()
-            if service is None or not operation_id:
-                raise ApiExecutionError("渠道授权服务不可用")
-            try:
-                user = service.authorize_operation(self._context.authorization_id, operation_id)
-            except PermissionError as error:
-                raise ApiExecutionError(str(error)) from error
-            token = create_access_token(
-                userid=user.id, username=user.name, super_user=user.is_superuser,
-                agent_channel=self._context.channel, agent_channel_user=self._context.channel_user_id,
-                agent_authorization_id=user.authorization_id, agent_operation=operation_id,
-                agent_method=method, agent_path=path,
-            )
-        elif self._context.channel and self._context.channel_user_id and not self._context.public_read_only:
-            # 渠道发起人写入宿主签名声明而非请求头，外部调用者无法伪造命令回执和会话操作的目标。
-            token = create_access_token(
-                userid=int(user_id),
-                username=username,
-                super_user=self._context.is_admin,
-                agent_channel=self._context.channel,
-                agent_channel_user=self._context.channel_user_id,
-            )
-        else:
-            token = create_access_token(
-                userid=int(user_id),
-                username=username,
-                super_user=self._context.is_admin,
-            )
+        token = create_access_token(
+            userid=int(user_id),
+            username=username,
+            super_user=self._context.is_admin,
+        )
         headers = {
             "Authorization": f"Bearer {token}",
             "Accept": "application/json",
         }
-        if self._context.session_id:
-            # 会话标识由渠道内的原始用户标识拼装，微信等渠道可能含中文；与渠道、来源一致做 URL 编码后再发送。
-            headers["X-MoviePilot-Agent-Session"] = quote(str(self._context.session_id), safe="")
-        if self._context.channel:
-            # 渠道值来自通知渠道枚举，也可能来自插件扩展；统一 URL 编码可兼容两者。
-            headers["X-MoviePilot-Agent-Channel"] = quote(self._context.channel, safe="")
-        if self._context.source:
-            headers["X-MoviePilot-Agent-Source"] = quote(self._context.source, safe="")
         execution_key = interactive_key()
         if execution_key:
             headers[PRIORITY_HEADER] = execution_key
@@ -204,7 +159,7 @@ class MoviePilotApiExecutor:
         headers: Mapping[str, Any],
     ) -> Any:
         """
-        把 REST 数量响应头投影为 Agent 可直接读取的附加集合元数据。
+        把 REST 数量响应头投影为调用方可直接读取的附加集合元数据。
         """
         if not isinstance(payload, Mapping):
             return payload
@@ -260,7 +215,7 @@ class MoviePilotApiExecutor:
             if operation_id == "search.torrents"
             else _DEFAULT_API_REQUEST_TIMEOUT_SECONDS
         )
-        headers = await run_agent_blocking("db", self._build_headers, operation_id=operation_id, method=route.method, path=path) if self._context.authorization_id else self._build_headers()
+        headers = self._build_headers()
         request = self._request_factory(
             headers=headers,
             timeout=request_timeout,
@@ -289,7 +244,7 @@ class MoviePilotApiExecutor:
         except ApiExecutionError:
             raise
         except Exception as error:
-            logger.warning(f"Agent API 请求失败: operation={operation_id} error_type={stable_type_name(error)}")
+            logger.warning(f"MCP API 请求失败: operation={operation_id} error_type={stable_type_name(error)}")
             transport_failed = isinstance(error, (AsyncHttpRequestError, ConnectionError, TimeoutError))
             response_unreadable = status_code is not None and status_code < 400
             raise ApiExecutionError(

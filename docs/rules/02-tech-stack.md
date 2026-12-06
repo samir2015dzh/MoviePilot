@@ -44,16 +44,15 @@
 
 ---
 
-## LLM and AI Agent
+## External Agent Integration
 
 | Item | Detail |
 |---|---|
-| Agent runtime | `app/agent/` — custom LLM agent orchestration |
-| LLM abstraction | LangChain-based with multi-provider support |
-| Supported providers | OpenAI-compatible APIs, Anthropic, and other configurable providers |
-| Configuration | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL` in settings |
-| Enable flag | `AI_AGENT_ENABLE` |
-| MCP protocol | JSON-RPC 2.0 at `/api/v1/mcp`; see `docs/mcp-api.md` |
+| Built-in LLM | None. Planning and model choice belong to external agents (Claude Code, Codex, custom) |
+| MCP protocol | JSON-RPC 2.0 at `/api/v1/mcp`; tiers `moviepilot_api_read` / `_write` / `_dangerous`; see `docs/mcp-api.md` |
+| Resources | Read-only Skill and doc resources `moviepilot://skills/...`, `moviepilot://docs/...` |
+| Event push | Signed webhook outbox (`TRANSFER_WEBHOOK_URL`, `TRANSFER_WEBHOOK_SECRET`); see `docs/external-agent-guide.md` |
+| Failed transfers | Optional AI queue (`TRANSFER_AI_QUEUE_ENABLE`) with lease-based claim/resolve |
 
 ---
 

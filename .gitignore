@@ -32,6 +32,8 @@ coverage.json
 htmlcov/
 .vscode
 venv
+# uv 在独立检出中创建的仓内虚拟环境
+.venv/
 moviepilot-site-capture-*.zip
 
 # Pylint 检查报告与缓存

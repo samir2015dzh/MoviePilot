@@ -109,33 +109,23 @@ def test_redis_module_reports_restart_when_redis_not_composed(
     assert RedisModule().test() == (False, "缓存类型已改为Redis，重启后生效")
 
 
-def test_legacy_redis_backend_and_conversation_memory_paths_stay_compatible() -> None:
+def test_legacy_redis_backend_paths_stay_compatible() -> None:
     """
-    Redis 后端与对话记忆模型的旧导入路径惰性解析到同一个对象。
+    Redis 后端的旧导入路径惰性解析到同一个对象。
     """
     result = _run_isolated(
         """
 import json
 
-import app.schemas
 import app.sdk.cache
 from app.adapters.cache.backends import RedisBackend as backends_redis
 from app.adapters.cache.redis import RedisBackend
-from app.agent.memory import ConversationMemory
-from app.schemas.agent import ConversationMemory as legacy_memory
 
 print(json.dumps({
     "sdk": app.sdk.cache.RedisBackend is RedisBackend,
     "backends": backends_redis is RedisBackend,
-    "schema_module": legacy_memory is ConversationMemory,
-    "schema_package": app.schemas.ConversationMemory is ConversationMemory,
 }))
 """
     )
 
-    assert result == {
-        "sdk": True,
-        "backends": True,
-        "schema_module": True,
-        "schema_package": True,
-    }
+    assert result == {"sdk": True, "backends": True}

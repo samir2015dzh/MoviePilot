@@ -198,14 +198,6 @@ class TransferHistoryRegisterResult(BaseModel):
     created: bool = Field(description="此次请求是否新建历史记录")
 
 
-class BatchTransferHistoryRedoRequest(BaseModel):
-    """
-    批量重新整理历史请求。
-    """
-
-    history_ids: list[int] = Field(default_factory=list, description="历史记录 ID 列表")
-
-
 class TransferHistoryDiscardResult(BaseModel):
     """
     损坏整理任务清理结果，标识保留供后续操作的历史记录。

@@ -2,25 +2,11 @@
 提供下载与整理历史查询、清理确认和整理恢复接口。
 """
 
-import asyncio
-import time
-from collections.abc import Coroutine
-from typing import Any, Callable, List, Literal, Optional
+from typing import Any, List, Literal, Optional
 
 from fastapi import Depends, HTTPException, Response
 
 from app.adapters.web.security.access import verify_token
-from app.agent.contracts import ReplyMode
-from app.agent.prompt.transfer import (
-    build_batch_manual_redo_prompt,
-    build_manual_redo_prompt,
-)
-from app.api.context import (
-    get_api_runtime_config,
-    get_background_task_registry,
-    resolve_api_runtime_config,
-    resolve_background_task_registry,
-)
 from app.api.dependencies.auth import (
     get_current_active_manage_user,
     get_current_active_superuser,
@@ -39,8 +25,6 @@ from app.api.response import (
     PositivePageParam,
     ResponseAPIRouter,
 )
-from app.application.agent import get_running_agent_manager
-from app.application.configuration import ApiRuntimeConfig
 from app.application.history import (
     DownloadHistoryMutationCommand,
     HistoryQueryService,
@@ -56,14 +40,7 @@ from app.application.transfer.execution import (
     TransferExecutionCommand,
     TransferExecutionRepository,
 )
-from app.application.transfer.recovery import TransferRecoveryCommand, ai_takeover_rejection
-from app.runtime.log import logger
-from app.runtime.loop import main_loop_registry
-from app.runtime.progress import AsyncProgressHelper
-from app.runtime.tasks import TaskRegistry
-from app.schemas.common import BatchProgressKeyData as _SchemaBatchProgressKeyData
-from app.schemas.common import ProgressKeyData as _SchemaProgressKeyData
-from app.schemas.history import BatchTransferHistoryRedoRequest as _SchemaBatchTransferHistoryRedoRequest
+from app.application.transfer.recovery import TransferRecoveryCommand
 from app.schemas.history import DownloadHistory as _SchemaDownloadHistory
 from app.schemas.history import TransferHistory as _SchemaTransferHistory
 from app.schemas.history import TransferHistoryDeleteResult as _SchemaTransferHistoryDeleteResult
@@ -87,180 +64,6 @@ def normalize_history_ids(history_ids: list[int]) -> list[int]:
         if history_id not in normalized_ids:
             normalized_ids.append(history_id)
     return normalized_ids
-
-
-def _build_progress_output_callback(
-    progress: AsyncProgressHelper,
-    data: dict[str, Any],
-    *,
-    submit: Callable[[Coroutine[Any, Any, Any]], object],
-) -> Callable[[str], None]:
-    """
-    构造同步 Agent 输出回调，并把异步进度更新登记到宿主任务生命周期。
-    """
-
-    def update_output(text: str) -> None:
-        """
-        非阻塞提交一条进度更新，避免同步回调等待缓存 I/O。
-        """
-        submit(progress.update(text=text, data=data))
-
-    return update_output
-
-
-def _start_ai_redo_task(
-    history_id: int,
-    prompt: str,
-    progress_key: str,
-    task_registry: TaskRegistry | None = None,
-) -> None:
-    """
-    在后台任务中启动单条 AI 重新整理任务，并通过异步进度辅助类实时更新进度。
-    """
-    registry = resolve_background_task_registry(task_registry)
-    progress = AsyncProgressHelper(progress_key)
-    update_output = _build_progress_output_callback(
-        progress,
-        {"history_id": history_id},
-        submit=lambda coroutine: registry.submit_threadsafe(
-            coroutine,
-            loop=main_loop_registry.require(),
-            owner="api.history.ai_redo.progress",
-        ),
-    )
-
-    async def runner() -> None:
-        """
-        执行已登记的后台整理重试并更新进度，保证异常也能收口。
-        """
-        try:
-            await progress.start()
-            await progress.update(
-                text=f"智能助手正在准备整理记录 #{history_id} ...",
-                data={"history_id": history_id, "success": True},
-            )
-            manager = get_running_agent_manager()
-            if manager is None:
-                logger.warning("智能助手服务未运行，跳过单条整理历史 AI 重做")
-                raise RuntimeError("智能助手服务未运行")
-            await manager.run_background_prompt(
-                message=prompt,
-                session_prefix=f"__agent_manual_redo_{history_id}",
-                output_callback=update_output,
-                reply_mode=ReplyMode.CAPTURE_ONLY,
-                allow_message_tools=False,
-            )
-            await progress.update(
-                text="智能助手分析完成，请查看整理历史确认文件处理结果",
-                data={"history_id": history_id, "success": True, "completed": True},
-            )
-        except Exception as e:
-            logger.error(f"智能助手后台整理失败：{e}", exc_info=True)
-            await progress.update(
-                text="智能助手整理失败，请稍后重试",
-                data={
-                    "history_id": history_id,
-                    "success": False,
-                    "completed": True,
-                    "error": "智能助手整理失败，请稍后重试",
-                },
-            )
-        finally:
-            await progress.end()
-
-    registry.create(runner(), owner="api.history.ai_redo")
-
-
-def _start_batch_ai_redo_task(
-    history_ids: list[int],
-    prompt: str,
-    progress_key: str,
-    task_registry: TaskRegistry | None = None,
-) -> None:
-    """
-    在后台任务中启动批量 AI 重新整理任务，并通过异步进度辅助类实时更新进度。
-    """
-    registry = resolve_background_task_registry(task_registry)
-    progress = AsyncProgressHelper(progress_key)
-    update_output = _build_progress_output_callback(
-        progress,
-        {"history_ids": history_ids},
-        submit=lambda coroutine: registry.submit_threadsafe(
-            coroutine,
-            loop=main_loop_registry.require(),
-            owner="api.history.ai_redo_batch.progress",
-        ),
-    )
-
-    async def runner() -> None:
-        """
-        执行已登记的后台整理重试并更新进度，保证异常也能收口。
-        """
-        try:
-            await progress.start()
-            await progress.update(
-                text=f"智能助手正在准备批量整理 {len(history_ids)} 条记录 ...",
-                data={"history_ids": history_ids, "success": True},
-            )
-            manager = get_running_agent_manager()
-            if manager is None:
-                logger.warning("智能助手服务未运行，跳过批量整理历史 AI 重做")
-                raise RuntimeError("智能助手服务未运行")
-            await manager.run_background_prompt(
-                message=prompt,
-                session_prefix="__agent_manual_redo_batch",
-                output_callback=update_output,
-                reply_mode=ReplyMode.CAPTURE_ONLY,
-                allow_message_tools=False,
-            )
-            await progress.update(
-                text="智能助手批量分析完成，请查看整理历史确认文件处理结果",
-                data={"history_ids": history_ids, "success": True, "completed": True},
-            )
-        except Exception as e:
-            logger.error(f"智能助手后台批量整理失败：{e}", exc_info=True)
-            await progress.update(
-                text="智能助手批量整理失败，请稍后重试",
-                data={
-                    "history_ids": history_ids,
-                    "success": False,
-                    "completed": True,
-                    "error": "智能助手批量整理失败，请稍后重试",
-                },
-            )
-        finally:
-            await progress.end()
-
-    registry.create(runner(), owner="api.history.ai_redo_batch")
-
-
-def _submit_batch_ai_redo(
-    *,
-    histories: list[_SchemaTransferHistory],
-    all_history_ids: list[int],
-    messages: list[str],
-    task_registry: TaskRegistry,
-) -> _SchemaResponse[dict[str, Any]]:
-    """
-    提交全部已通过状态校验的历史给 Agent，并构造批量进度响应。
-    """
-    history_ids = [history.id for history in histories]
-    progress_key = f"ai_redo_transfer_batch_{int(time.time() * 1000)}"
-    _start_batch_ai_redo_task(
-        history_ids=history_ids,
-        prompt=build_batch_manual_redo_prompt(histories),
-        progress_key=progress_key,
-        task_registry=task_registry,
-    )
-    message = "；".join([*messages, f"已提交 {len(histories)} 条历史给智能助手处理"])
-    return _SchemaResponse(
-        success=True,
-        message=message,
-        data={
-            "progress_key": progress_key,
-            "history_ids": all_history_ids,
-        },
-    )
 
 
 def _resolve_download_history_username(token: _SchemaTokenPayload) -> Optional[str]:
@@ -567,128 +370,6 @@ def replan_transfer_history(
     except (TransferExecutionConflictError, ValueError) as error:
         return _SchemaResponse(success=False, message=str(error))
     return _SchemaResponse(success=result.accepted, message=result.message)
-
-
-async def _grant_manual_identity_authorization(
-        history: Any,
-        execution_repository: TransferExecutionRepository,
-) -> None:
-    """
-    在启动智能助手分析时覆盖任务上唯一的待消费身份修正授权。
-
-    :param history: 本次点击对应的整理历史视图
-    :param execution_repository: 拥有短事务的执行仓储
-    """
-    task_id = getattr(history, "transfer_task_id", None)
-    settlement_revision = getattr(history, "transfer_settlement_revision", None)
-    if not task_id or not settlement_revision:
-        return
-    try:
-        granted = await asyncio.to_thread(
-            TransferExecutionCommand(execution_repository).grant_manual_identity_authorization,
-            history_id=history.id,
-            task_id=task_id,
-            settlement_revision=settlement_revision,
-        )
-    except Exception as error:
-        logger.warning(f"整理历史 {history.id} 的人工身份授权登记失败：{error}")
-        return
-    if not granted:
-        logger.warning(f"整理历史 {history.id} 的任务或结算版本已变化，未登记人工身份授权")
-
-
-@router.post(
-    "/transfer/{history_id}/ai-redo",
-    summary="智能助手重新整理",
-    response_model=_SchemaResponse[_SchemaProgressKeyData],
-)
-async def ai_redo_transfer_history(
-    history_id: int,
-    query: HistoryQueryService = Depends(get_history_query_service),
-    runtime_config: ApiRuntimeConfig = Depends(get_api_runtime_config),
-    _: object = Depends(get_current_active_manage_user),
-    task_registry: TaskRegistry = Depends(get_background_task_registry),
-    execution_repository: TransferExecutionRepository = Depends(get_transfer_execution_repository),
-) -> Any:
-    """
-    手动触发单条历史记录的 AI 重新整理，并返回进度键。
-    """
-    runtime_config = resolve_api_runtime_config(runtime_config)
-    history = await query.get_transfer(history_id)
-    if not history:
-        return _SchemaResponse(success=False, message="整理记录不存在")
-
-    if not runtime_config.ai_agent_enable:
-        return _SchemaResponse(success=False, message="MoviePilot智能助手未启用")
-    rejection = await asyncio.to_thread(
-        ai_takeover_rejection, history_id=history.id, task_id=history.transfer_task_id,
-        repository=execution_repository,
-    )
-    if rejection:
-        return _SchemaResponse(success=False, message=rejection)
-
-    await _grant_manual_identity_authorization(history, execution_repository)
-
-    prompt = build_manual_redo_prompt(history)
-    progress_key = f"ai_redo_transfer_{history_id}_{int(time.time() * 1000)}"
-    _start_ai_redo_task(
-        history_id=history_id,
-        prompt=prompt,
-        progress_key=progress_key,
-        task_registry=task_registry,
-    )
-
-    return _SchemaResponse(success=True, data={"progress_key": progress_key})
-
-
-@router.post(
-    "/transfer/ai-redo",
-    summary="智能助手批量重新整理",
-    response_model=_SchemaResponse[_SchemaBatchProgressKeyData],
-)
-async def batch_ai_redo_transfer_history(
-    payload: _SchemaBatchTransferHistoryRedoRequest,
-    query: HistoryQueryService = Depends(get_history_query_service),
-    runtime_config: ApiRuntimeConfig = Depends(get_api_runtime_config),
-    _: object = Depends(get_current_active_manage_user),
-    task_registry: TaskRegistry = Depends(get_background_task_registry),
-    execution_repository: TransferExecutionRepository = Depends(get_transfer_execution_repository),
-) -> Any:
-    """
-    手动触发多条历史记录的 AI 批量重新整理，并返回进度键。
-    """
-    runtime_config = resolve_api_runtime_config(runtime_config)
-    history_ids = normalize_history_ids(payload.history_ids)
-    if not history_ids:
-        return _SchemaResponse(success=False, message="未提供有效的整理记录")
-
-    histories, missing_ids = await query.get_transfers(history_ids)
-
-    if missing_ids:
-        return _SchemaResponse(
-            success=False,
-            message="整理记录不存在: " + ", ".join(str(history_id) for history_id in missing_ids),
-        )
-
-    if not runtime_config.ai_agent_enable:
-        return _SchemaResponse(success=False, message="MoviePilot智能助手未启用")
-    for history in histories:
-        rejection = await asyncio.to_thread(
-            ai_takeover_rejection, history_id=history.id, task_id=history.transfer_task_id,
-            repository=execution_repository,
-        )
-        if rejection:
-            return _SchemaResponse(success=False, message=f"第 {history.id} 条：{rejection}")
-
-    for history in histories:
-        await _grant_manual_identity_authorization(history, execution_repository)
-
-    return _submit_batch_ai_redo(
-        histories=histories,
-        all_history_ids=[history.id for history in histories],
-        messages=[],
-        task_registry=task_registry,
-    )
 
 
 @router.get(

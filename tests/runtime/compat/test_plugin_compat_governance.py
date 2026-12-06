@@ -190,9 +190,11 @@ def test_official_plugin_legacy_imports_are_exactly_routed_or_retired() -> None:
 
     # app.helper.subscribe 已由宿主删除，不应恢复源码或猜测映射。
     # app.helper.wallpaper 随登录页壁纸功能删除而退役，旧壁纸插件需由插件仓自行适配。
-    assert legacy_imports - routed == {"app.helper.wallpaper"}
+    # app.helper.llm 随内置智能体与 LLM 依赖删除而退役，依赖 LLMHelper 的插件需改为调用外部 Agent。
+    assert legacy_imports - routed == {"app.helper.llm", "app.helper.wallpaper"}
     assert "app.helper.subscribe" not in routed
     assert "app.helper.wallpaper" not in routed
+    assert "app.helper.llm" not in routed
 
 
 def test_plugin_manager_legacy_and_sdk_paths_share_canonical_identity() -> None:

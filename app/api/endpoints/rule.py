@@ -44,9 +44,12 @@ def _service(runtime: HostRuntime) -> FilterRuleService:
     """
     从宿主组合根收窄出规则 API 所需端口。
     """
+    subscriptions = runtime.subscription.standalone
+    if subscriptions is None:
+        raise RuntimeError("订阅仓储尚未由启动组合根装配")
     return FilterRuleService(
-        runtime.agent.subscriptions,
-        runtime.agent.async_rule_group_mutation_scope,
+        subscriptions,
+        runtime.subscription.async_rule_group_mutation_scope,
         runtime.system.publish_config_changed,
     )
 

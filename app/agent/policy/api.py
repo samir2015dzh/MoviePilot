@@ -1,5 +1,5 @@
 """
-Agent 结构化 MoviePilot API 操作与固定路由注册表。
+MCP 结构化 MoviePilot API 操作与固定路由注册表。
 """
 
 from dataclasses import dataclass
@@ -282,6 +282,8 @@ API_PARITY_OPERATION_SPECS: tuple[ApiOperationSpec, ...] = (
 
 API_SYSTEM_OPERATION_SPECS: tuple[ApiOperationSpec, ...] = (
     _admin_read("system.versions"),
+    _admin_read("system.doctor", sensitivity=ResultSensitivity.PRIVATE),
+    _admin_read("system.log.read", sensitivity=ResultSensitivity.PRIVATE),
     _admin_read("system.update.status"),
     _spec(
         "system.update.check",
@@ -341,7 +343,6 @@ API_EXTENDED_OPERATION_SPECS: tuple[ApiOperationSpec, ...] = (
     _public_read("media.episode_group.seasons"),
     _public_read("media.seasons"),
     _spec("search.title", effect=ActionEffect.EXTERNAL_SIDE_EFFECT, recovery=_IDEMPOTENT),
-    _spec("search.recommend", effect=ActionEffect.EXTERNAL_SIDE_EFFECT, recovery=_IDEMPOTENT),
     _spec("subtitle.search.title", effect=ActionEffect.EXTERNAL_SIDE_EFFECT, recovery=_IDEMPOTENT),
     _spec("subtitle.search.media", effect=ActionEffect.EXTERNAL_SIDE_EFFECT, recovery=_IDEMPOTENT),
     _write("site.add", recovery=RecoveryMode.TRANSACTION, sensitivity=ResultSensitivity.PRIVATE),
@@ -463,19 +464,19 @@ API_EXTENDED_OPERATION_SPECS: tuple[ApiOperationSpec, ...] = (
     _admin_read("transfer.manual_reviews", sensitivity=ResultSensitivity.PRIVATE),
     _admin_read("transfer.manual_review", sensitivity=ResultSensitivity.PRIVATE),
     _write("transfer.manual_review.resolve", recovery=RecoveryMode.RECONCILE),
+    _admin_read("transfer.ai_queue.list", sensitivity=ResultSensitivity.PRIVATE),
+    # 领取只登记租约与身份修正授权，不改动文件；队列本身由管理员开关启用，不再逐次确认。
     _spec(
-        "transfer.history.redo",
-        effect=ActionEffect.EXTERNAL_SIDE_EFFECT,
+        "transfer.ai_queue.claim",
+        effect=ActionEffect.REVERSIBLE_WRITE,
         required_role=_ADMIN,
-        confirmation=_CONFIRM,
-        recovery=RecoveryMode.RECONCILE,
+        recovery=_IDEMPOTENT,
     ),
     _spec(
-        "transfer.history.redo_batch",
+        "transfer.ai_queue.resolve",
         effect=ActionEffect.EXTERNAL_SIDE_EFFECT,
         required_role=_ADMIN,
-        confirmation=_CONFIRM,
-        recovery=RecoveryMode.RECONCILE,
+        recovery=_IDEMPOTENT,
     ),
     _spec(
         "transfer.history.replan",
@@ -629,7 +630,7 @@ API_OPERATION_ROUTES: dict[str, ApiOperationRoute] = {
     "plugin.reload": ApiOperationRoute("POST", "/api/v1/plugin/reload/{plugin_id}"),
     "plugin.install": ApiOperationRoute("GET", "/api/v1/plugin/install/{plugin_id}"),
     "plugin.uninstall": ApiOperationRoute("DELETE", "/api/v1/plugin/{plugin_id}"),
-    "slash.list": ApiOperationRoute("GET", "/api/v1/message/agent/commands"),
+    "slash.list": ApiOperationRoute("GET", "/api/v1/message/commands"),
     "config.identifiers.get": ApiOperationRoute("GET", "/api/v1/system/identifiers"),
     "config.identifiers.update": ApiOperationRoute("POST", "/api/v1/system/identifiers"),
     "search.torrents": ApiOperationRoute("GET", "/api/v1/search/media/{media_id}"),
@@ -650,8 +651,10 @@ API_OPERATION_ROUTES: dict[str, ApiOperationRoute] = {
     ),
     "config.system.get": ApiOperationRoute("GET", "/api/v1/system/settings"),
     "config.system.update": ApiOperationRoute("POST", "/api/v1/system/settings"),
-    "slash.run": ApiOperationRoute("POST", "/api/v1/message/agent/commands/run"),
+    "slash.run": ApiOperationRoute("POST", "/api/v1/message/commands/run"),
     "system.versions": ApiOperationRoute("GET", "/api/v1/system/versions"),
+    "system.doctor": ApiOperationRoute("GET", "/api/v1/system/doctor"),
+    "system.log.read": ApiOperationRoute("GET", "/api/v1/system/logs/read"),
     "system.restart": ApiOperationRoute("GET", "/api/v1/system/restart"),
     "system.update.status": ApiOperationRoute("GET", "/api/v1/system/update/status"),
     "system.update.check": ApiOperationRoute("POST", "/api/v1/system/update/check"),
@@ -686,7 +689,6 @@ API_OPERATION_ROUTES: dict[str, ApiOperationRoute] = {
     "media.episode_group.seasons": ApiOperationRoute("GET", "/api/v1/media/group/seasons/{episode_group}"),
     "media.seasons": ApiOperationRoute("GET", "/api/v1/media/seasons"),
     "search.title": ApiOperationRoute("GET", "/api/v1/search/title"),
-    "search.recommend": ApiOperationRoute("POST", "/api/v1/search/recommend"),
     "subtitle.search.title": ApiOperationRoute("GET", "/api/v1/search/subtitle/title"),
     "subtitle.search.media": ApiOperationRoute("GET", "/api/v1/search/subtitle/media/{media_id}"),
     "site.add": ApiOperationRoute("POST", "/api/v1/site/"),
@@ -738,8 +740,9 @@ API_OPERATION_ROUTES: dict[str, ApiOperationRoute] = {
     "transfer.manual_reviews": ApiOperationRoute("GET", "/api/v1/transfer/tasks/manual-reviews"),
     "transfer.manual_review": ApiOperationRoute("GET", "/api/v1/transfer/tasks/{task_id}/manual-review"),
     "transfer.manual_review.resolve": ApiOperationRoute("POST", "/api/v1/transfer/tasks/{task_id}/manual-review"),
-    "transfer.history.redo": ApiOperationRoute("POST", "/api/v1/history/transfer/{history_id}/ai-redo"),
-    "transfer.history.redo_batch": ApiOperationRoute("POST", "/api/v1/history/transfer/ai-redo"),
+    "transfer.ai_queue.list": ApiOperationRoute("GET", "/api/v1/transfer/ai-queue"),
+    "transfer.ai_queue.claim": ApiOperationRoute("POST", "/api/v1/transfer/ai-queue/{history_id}/claim"),
+    "transfer.ai_queue.resolve": ApiOperationRoute("POST", "/api/v1/transfer/ai-queue/{history_id}/resolve"),
     "transfer.history.replan": ApiOperationRoute("POST", "/api/v1/history/transfer/{history_id}/replan"),
     "transfer.history.clear": ApiOperationRoute("DELETE", "/api/v1/history/transfer/all"),
     "torrent.cache.get": ApiOperationRoute("GET", "/api/v1/torrent/cache"),
@@ -810,6 +813,67 @@ API_OPERATION_ROUTES: dict[str, ApiOperationRoute] = {
 }
 
 
+class ApiTier(str, Enum):
+    """
+    业务 API 网关按副作用分级的三个对外工具层级。
+    """
+
+    # 只读查询（含敏感读取），不改变任何状态
+    READ = "read"
+    # 可恢复写入或常规外部副作用
+    WRITE = "write"
+    # 破坏性、只能人工补救或会执行外部代码的高危操作
+    DANGEROUS = "dangerous"
+
+
+# 虽然登记为外部副作用，但会重启进程或安装执行外部代码，按高危处理。
+API_DANGEROUS_OPERATION_IDS: frozenset[str] = frozenset({
+    "system.restart",
+    "plugin.install",
+    "plugin.source.install",
+    "plugin.source.change",
+    "plugin.clone",
+})
+
+
+def api_operation_tier(spec: ApiOperationSpec) -> ApiTier:
+    """
+    按副作用类别与恢复保证计算操作所属的网关层级。
+
+    :param spec: 已登记的 API 操作描述
+    :return: 只读、写入或高危层级
+    """
+    if spec.effect in {ActionEffect.SAFE_READ, ActionEffect.SENSITIVE_READ}:
+        return ApiTier.READ
+    if (
+        spec.effect in {ActionEffect.DESTRUCTIVE_WRITE, ActionEffect.ARBITRARY_EXECUTION, ActionEffect.UNKNOWN}
+        or spec.recovery is RecoveryMode.MANUAL_ONLY
+        or spec.operation_id in API_DANGEROUS_OPERATION_IDS
+    ):
+        return ApiTier.DANGEROUS
+    return ApiTier.WRITE
+
+
+# 各网关层级对外暴露的 MCP 工具名称；客户端可以按工具分别授权。
+API_TOOL_NAME_BY_TIER: dict[ApiTier, str] = {
+    ApiTier.READ: "moviepilot_api_read",
+    ApiTier.WRITE: "moviepilot_api_write",
+    ApiTier.DANGEROUS: "moviepilot_api_dangerous",
+}
+API_TOOL_NAMES = frozenset(API_TOOL_NAME_BY_TIER.values())
+
+
+def api_tool_name_for_operation(operation_id: str) -> Optional[str]:
+    """
+    返回某个白名单操作所属网关层级的 MCP 工具名称。
+
+    :param operation_id: 白名单业务 API 操作标识
+    :return: 对应工具名称；未知操作返回 None
+    """
+    spec = API_OPERATION_BY_ID.get(operation_id)
+    return API_TOOL_NAME_BY_TIER[api_operation_tier(spec)] if spec is not None else None
+
+
 def resolve_api_operation(operation_id: str) -> Optional[ApiOperationSpec]:
     """
     按稳定 operation ID 查找 API 操作。
@@ -832,6 +896,9 @@ def list_api_operation_ids() -> tuple[str, ...]:
 
 
 __all__ = [
+    "API_DANGEROUS_OPERATION_IDS",
+    "API_TOOL_NAMES",
+    "API_TOOL_NAME_BY_TIER",
     "API_UNBOUND_READ_OPERATIONS",
     "API_FIRST_BATCH_OPERATION_SPECS",
     "API_EXTENDED_OPERATION_SPECS",
@@ -843,6 +910,9 @@ __all__ = [
     "ApiIdentityScope",
     "ApiOperationRoute",
     "ApiOperationSpec",
+    "ApiTier",
+    "api_operation_tier",
+    "api_tool_name_for_operation",
     "list_api_operation_ids",
     "resolve_api_operation",
     "resolve_api_route",

@@ -18,8 +18,8 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 # 与对应 SKILL.md 同步维护，重新生成不能回退用户同步所需的版本。
-MOVIEPILOT_API_SKILL_VERSION = "90"
-DATABASE_OPERATION_SKILL_VERSION = "25"
+MOVIEPILOT_API_SKILL_VERSION = "91"
+DATABASE_OPERATION_SKILL_VERSION = "26"
 
 
 DATABASE_TABLE_GUIDES: dict[str, tuple[str, str, str]] = {
@@ -37,31 +37,6 @@ DATABASE_TABLE_GUIDES: dict[str, tuple[str, str, str]] = {
         "Records the Alembic migration revision currently applied to the database.",
         "Diagnosing startup migration failures or a database/code revision mismatch.",
         "Never edit it directly; advance or roll back revisions only through Alembic.",
-    ),
-    "agentchat": (
-        "Stores Web Agent and messaging-channel session indexes, titles, previews, and message snapshots.",
-        "Tracing Agent history or context restoration by user, session, or update time.",
-        "Owned by the Agent conversation service; do not rewrite message JSON, counters, or ownership.",
-    ),
-    "agentinvocation": (
-        "Durable Agent write invocation identity and last observed outcome, including confirmed asynchronous "
-        "submission.",
-        "Inspect an exact principal and session's running, unknown, pending, succeeded, or failed receipts; "
-        "compare timestamps when diagnosing an interrupted write.",
-        "Owned by the host's atomic claim and reconciliation path. Never change IDs, fingerprints, claim "
-        "tokens, or statuses to bypass duplicate protection. Running and unknown records are recovery state; "
-        "ordinary retention does not delete them. Pending means submission was confirmed, not that the "
-        "external task finished. Raw arguments and tool output are not stored here.",
-    ),
-    "agenttask": (
-        "Stores one-shot or recurring Agent task definitions, triggers, and the latest execution summary.",
-        "Inspecting task ownership, enablement, cron/run_at settings, and the latest result.",
-        "Create, update, enable, disable, or delete tasks through the Agent task API.",
-    ),
-    "agenttaskrun": (
-        "Stores the input snapshot, status, timestamps, and result of each Agent task execution.",
-        "Auditing one run or correlating a failure with task_id, run_id, and trigger source.",
-        "Execution evidence owned by the task runner; never fabricate rows or edit run status.",
     ),
     "downloadfailure": (
         "Stores stable fingerprints, media/torrent context, errors, and retry scheduling for failed downloads.",
@@ -197,6 +172,14 @@ DATABASE_TABLE_GUIDES: dict[str, tuple[str, str, str]] = {
         "Stores JSON business configuration values keyed by SystemConfigKey.",
         "Verifying the physical value only when the managed settings API behaves unexpectedly.",
         "Use config.system.get/update first; direct writes bypass validation, events, and plugin admission.",
+    ),
+    "transferaiqueue": (
+        "Stores one AI-queue entry per failed transfer history: status, lease owner and expiry, attempts, "
+        "last action, and the idempotent resolution snapshot.",
+        "Inspecting which failed transfers wait for an external agent, who holds a lease, and why an entry "
+        "went to manual review.",
+        "Owned by transfer.ai_queue.list/claim/resolve; never edit claim tokens, statuses, or attempts "
+        "directly. Resolve entries only through the API with the claim token and an idempotency key.",
     ),
     "transferexecutionstep": (
         "Stores intent, attempt identity, state, and result evidence for each durable transfer operation.",
@@ -513,7 +496,12 @@ def _render_api_docs() -> str:
     """
     schema = _load_json_schema()
     definitions = schema.get("$defs") if isinstance(schema.get("$defs"), Mapping) else {}
-    from app.agent.policy.api import API_OPERATION_ROUTES, API_OPERATION_SPECS
+    from app.agent.policy.api import (
+        API_OPERATION_ROUTES,
+        API_OPERATION_SPECS,
+        API_TOOL_NAME_BY_TIER,
+        api_operation_tier,
+    )
 
     specs = {spec.operation_id: spec for spec in API_OPERATION_SPECS}
     lines = [
@@ -541,7 +529,8 @@ def _render_api_docs() -> str:
         lines.extend(
             [
                 f"### `{operation_id}`",
-                f"`{route.method} {route.path}`; policy effect: `{effect}`.",
+                f"`{route.method} {route.path}`; policy effect: `{effect}`; "
+                f"MCP tool: `{API_TOOL_NAME_BY_TIER[api_operation_tier(specs[operation_id])]}`.",
                 f"Purpose: {purpose}",
                 f"Identity scope: `{specs[operation_id].identity_scope.value}`; required role: `{specs[operation_id].required_role.value}`.",
             ]
@@ -952,16 +941,16 @@ def _render_system_settings_docs() -> str:
         "",
         "| `source` | Contents | Persistence |",
         "| :--- | :--- | :--- |",
-        "| `settings` | Runtime `Settings` fields such as APP_DOMAIN or LLM_MODEL | Type-converted and persisted to `app.env`, then applied to the current process |",
+        "| `settings` | Runtime `Settings` fields such as APP_DOMAIN or TRANSFER_AI_QUEUE_ENABLE | Type-converted and persisted to `app.env`, then applied to the current process |",
         "| `systemconfig` | Database-backed business configuration such as downloaders, media servers, directories, and notifications | Written through the configuration service with plugin admission and change events |",
         "",
         "The `systemconfig` database table is only the physical store for the second source. Use `config.system.get/update` for normal reads and writes. Direct SQL is reserved for an explicitly authorized repair when the managed API cannot complete the operation.",
         "",
         "### Discover definitions",
         "",
-        "1. Call `config.system.get` with `query={\"group\":\"settings\",\"keyword\":\"LLM\"}` or another group/keyword. Discovery defaults to summaries instead of full values.",
+        "1. Call `config.system.get` with `query={\"group\":\"settings\",\"keyword\":\"TRANSFER\"}` or another group/keyword. Discovery defaults to summaries instead of full values.",
         "2. Each returned setting includes `setting_key`, `source`, `group`, `label`, and a `definition` object with `declared_type`, current `value_shape`, `nullable`, `sensitive`, allowed `update_operations`, `default_match_field`, and `persistence`.",
-        "3. Read one exact value with `query={\"setting_key\":\"LLM_MODEL\"}`. Exact-key reads include the value by default.",
+        "3. Read one exact value with `query={\"setting_key\":\"TRANSFER_AI_QUEUE_ENABLE\"}`. Exact-key reads include the value by default.",
         "4. Use `show_secrets=true` only when an administrator explicitly requests the plaintext value; secret reads remain confirmation-protected.",
         "",
         "### Update settings",

@@ -150,10 +150,8 @@ Server 使用独立 SQL 表长期保存关系，不属于识别缓存清理范�
 `plugin.config.update` 和 `PUT /api/v1/plugin/{plugin_id}` 替换整份配置，不是增量修改。
 提交前应读取当前配置模型，保留不打算删除的字段；遗漏字段仍会被删除。
 已有非空配置时，REST 入口拒绝用空对象覆盖；原本没有配置项的插件仍可保存空表单。
-Agent/MCP 网关要求更新对象非空，且拒绝把 `***` 等宿主脱敏占位或被局部遮蔽的凭据写回。
+MCP 网关要求更新对象非空，且拒绝把 `***` 等宿主脱敏占位或被局部遮蔽的凭据写回。
 若当前上下文只剩脱敏值，请通过插件配置界面修改，不要把占位当作原值。
-内置 Agent 回执只保存完整规范参数的单向摘要，不保存参数原文；不同凭据不会因脱敏后
-相同而共用回执。摘要不是加密，仍须保护回执数据库的访问权限。
 
 ### 订阅下载的提交来源
 
@@ -178,20 +176,6 @@ Agent/MCP 网关要求更新对象非空，且拒绝把 `***` 等宿主脱敏占
 
 升级前历史没有来源标记，界面显示“未记录”，不会按当前订阅设置追溯推断。
 普通订阅的首次提交与洗版订阅补缺在活动中都标记为首次订阅。
-
-### WebAgent 会话状态
-
-`POST /api/v1/message/agent/callback` 在返回前保存首次选择。`already_selected=true` 表示
-该选择已领取执行，客户端仅恢复原反馈；已选但尚未执行时返回 `false`，可重试原选项。
-后端按用户、会话和选择 ID 领取一次执行；入队前明确拒绝可重试，执行结果未知时不重放。
-`echo_user=false` 仅隐藏用户回显，选择结果仍保存；完整快照替换保留隐藏选择收据，
-即使旧快照不含卡片，也不能让后续快照把已选卡片改回 `pending`。普通消息仍按完整快照替换。
-选择回执合并时保留原始 `createdAt` 毫秒时间戳；旧历史缺少该字段时，读取和保存边界
-使用相邻消息时间补齐，不丢弃选择内容。整份快照都没有时间时以 `0` 表示未知。
-
-会话 `is_processing` 只表示实际执行或排队，空闲等待下一条消息的 worker 不计入。
-工具事件沿用 `tool_id` 与 `assistant_message_id`，跨 steering 后仍更新原助手段。
-全流结束收口所有助手段；缺少终态的结构化工具标为 `error`，旧文本提示保留完成兼容。
 
 ### 资源搜索诊断
 
@@ -367,11 +351,8 @@ FUSE 重挂载仅设备号变化时，同路径文件的 inode、大小、类型
 
 客户端必须能够配置远程 HTTP MCP URL 和自定义请求头。不同客户端的配置文件格式不同，将上述值填入其对应配置项即可。这里的服务地址是 HTTP 入口，不是本地进程启动命令。
 
-整理失败的 AI 接管应先读取 `transfer.history` 并核实媒体身份；对持久化任务使用
-`transfer.history.replan` 提交 `history_id`、接管时的 `task_id`/`settlement_revision`、`media_source`、`media_id`、`media_type`
-以及可选的 `season`/`episode`。该操作只接受没有文件副作用的识别拒绝，保留原任务、失败证据、结算回执和重试预算；排队受理不代表文件已经整理完成。
-`history_id` 放入 `path_params`，其余修正字段放入 `body`。预览与重新规划必须保留
-同一组已核实的来源、原生标识、媒体类型及季集，重新识别会直接查询该身份。
+整理失败的外部 Agent 处理走 AI 队列（`transfer.ai_queue.list` → `claim` → `resolve`），
+事件推送走 Webhook，完整流程、请求格式与签名校验见[外部 Agent 接入指南](external-agent-guide.md)。
 
 认证补充：
 
@@ -379,17 +360,18 @@ FUSE 重挂载仅设备号变化时，同路径文件的 inode、大小、类型
   1. **实例级 `API_TOKEN`**：管理员级集成入口，可访问全部 MCP 暴露工具及管理员操作，要求实例存在有效超级管理员账号；无法设置请求头的客户端兼容 `.../api/v1/mcp?apikey=<API_TOKEN>`，优先使用请求头避免进入 URL 日志。
   2. **用户级个人 MCP API 密钥（`mpm_` 前缀）**：由真实本地网页登录用户通过 `GET/POST/DELETE /api/v1/mcp/keys` 自助签发与吊销（超级管理员可通过 `GET /api/v1/mcp/keys/users/{user_id}` 与 `DELETE /api/v1/mcp/keys/users/{user_id}/{key_id}` 审计并吊销他人密钥）。完整密钥仅在创建响应返回一次，数据库仅保存 SHA-256 摘要，不支持 URL 查询参数传递，也不能调用普通 REST 或密钥管理接口。
 - 个人 MCP 密钥在每次请求时实时核验有效期、不可变账号身份、账号启用状态与最新网页权限，并支持按密钥收敛权限（`read_only` 只读模式与 `scopes` 分类子集，取账号实时权限与密钥范围的交集，只收敛不提权）：
-  - 普通用户的个人密钥以及开启 `read_only` 或限定 `scopes` 的降权密钥（即使归属超级管理员）仅暴露受实时权限约束的 `moviepilot_api`，其 `oneOf` 合同与 `operation_id` 枚举按有效权限（及只读约束）裁剪，并在执行时复核；下载器/媒体服务器/数据库原生工具、宿主机工具和未声明非管理员权限的插件工具不可见且不可调用。
+  - 普通用户的个人密钥以及开启 `read_only`、限定 `scopes` 或 `operations` 的降权密钥（即使归属超级管理员）仅暴露受实时权限约束的业务网关：`moviepilot_api_read`、`moviepilot_api_write`、`moviepilot_api_dangerous`（只读密钥仅 `moviepilot_api_read`），各自的 `oneOf` 合同与 `operation_id` 枚举按有效权限裁剪，裁剪后为空的级别不出现，并在执行时复核；下载器/媒体服务器/数据库原生工具、宿主机工具和未声明非管理员权限的插件工具不可见且不可调用。
+  - `operations` 是可选的操作白名单，条目为精确 `operation_id`（如 `media.search`）或前缀通配（如 `subscription.*`）；非空时只放行命中的业务操作，与账号权限、`read_only`、`scopes` 取交集。创建密钥时传入，数据库迁移 `03eb4407ac03` 为存量密钥补充该列（空值表示不按操作裁剪）。
   - 未降权的超级管理员个人密钥保留完整 MCP 工具能力，同时支持按客户端独立吊销与设置有效期。
   - 权限收紧、账号停用或密钥吊销后，下一次 MCP 请求立即失效；每把个人密钥受独立滑动窗口限流保护（默认 120 次/分钟，超限返回 HTTP `429` 与 `Retry-After`），并记录脱敏调用审计日志。
 - Streamable HTTP 入口校验浏览器 `Origin` 请求头：非浏览器客户端（无 `Origin`）直接放行，携带 `Origin` 时仅放行同源、本机回环到回环及已配置的 `APP_DOMAIN`，其余返回 HTTP `403` 防范 DNS Rebinding。
-- `tools/list` 与 `/mcp/tools` 为每个工具附带 MCP 行为提示注解 `annotations`（`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`）；只读个人密钥下的 `moviepilot_api` 声明为 `readOnlyHint: true`。
+- `tools/list` 与 `/mcp/tools` 为每个工具附带 MCP 行为提示注解 `annotations`（`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`）：`moviepilot_api_read` 与知识工具为 `readOnlyHint: true`，`moviepilot_api_write` 为非破坏性写入，`moviepilot_api_dangerous` 与 `database_operation` 等为 `destructiveHint: true`。
 - 每个请求都需要认证，包括初始化、发现工具和终止会话。
-- 写操作的用户授权由调用方负责取得；不要假设 MCP 会弹出 MoviePilot 内置 Agent 的确认界面。使用全局 `API_TOKEN` 时，隐藏工具只收敛暴露面，不构成权限隔离。
+- 声明需要确认的操作在 MCP 路径上**强制**二次确认：首次调用返回 `confirmation_required` 与一次性 `confirmation_token`，不会执行；调用方向用户说明影响并取得同意后，携带该令牌以完全相同的其余参数重试。MoviePilot 不再内置 Agent，也不会代为弹出确认界面。使用全局 `API_TOKEN` 时，隐藏工具只收敛暴露面，不构成权限隔离。
 
 REST 兼容集成接口 `GET /api/v1/subscribe/list` 使用 `X-API-KEY: <API_TOKEN>`，
 也接受 `?token=<API_TOKEN>`；缺失、错误凭据或绑定的管理员身份失效时返回 HTTP `401`。
-认证成功后可读取全部用户的订阅及总量。Agent 的 `subscription.list` 使用当前用户身份访问
+认证成功后可读取全部用户的订阅及总量。MCP 的 `subscription.list` 使用当前用户身份访问
 `GET /api/v1/subscribe/`，普通用户只能读取自己的订阅。
 
 下文的 HTTP 示例使用两个占位环境变量，由接入方在自己的环境中设置。不要把真实密钥写进文档、模型提示词或代码仓库。
@@ -452,7 +434,7 @@ curl -sS "$MP_MCP_URL" \
 curl -sS "$MP_MCP_URL" \
   -H "X-API-KEY: $MP_API_KEY" \
   -H 'Content-Type: application/json' \
-  --data '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"moviepilot_api","arguments":{"operation_id":"subscription.list","query":{"page":1,"count":20}}}}'
+  --data '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"moviepilot_api_read","arguments":{"operation_id":"subscription.list","query":{"page":1,"count":20}}}}'
 ```
 
 MCP 响应的外层结构如下。`text` 中的内容为示意业务结果：
@@ -482,21 +464,23 @@ MCP 响应的外层结构如下。`text` 中的内容为示意业务结果：
 | JSON-RPC `ping` | 返回空对象 `result: {}`，可用于检查协议连通性 |
 | `DELETE /api/v1/mcp` | 认证后返回 `204`；当前为无状态模式，无需维护服务端 Session ID |
 
-当前没有供旧式 HTTP+SSE 客户端使用的 GET 事件流或独立消息投递地址，也不提供 `resources/list`、`prompts/list`。客户端应选择向同一 URL POST 的 HTTP 传输模式。
+| JSON-RPC `resources/list` / `resources/read` | 列出并读取只读资源（领域 Skill 与公开文档），见[只读资源](#44-只读资源skill-与文档) |
+
+当前没有供旧式 HTTP+SSE 客户端使用的 GET 事件流或独立消息投递地址，也不提供 `prompts/list`。客户端应选择向同一 URL POST 的 HTTP 传输模式。
 
 ## 3. 获取和使用参数合同
 
 ### 完整模式：按 operation / action 选择分支
 
-默认 `tools/list` 返回完整 Schema。四个主要入口使用 `oneOf` 表达不同操作的独立参数合同：
+默认 `tools/list` 返回完整 Schema。业务网关与原生服务入口使用 `oneOf` 表达不同操作的独立参数合同：
 
 1. 根据任务选择工具。
-2. `moviepilot_api` 按 `properties.operation_id.const` 选择分支；其余三个入口按 `properties.action.const` 选择分支。
+2. `moviepilot_api_read` / `moviepilot_api_write` / `moviepilot_api_dangerous` 按 `properties.operation_id.const` 选择分支；原生服务入口按 `properties.action.const` 选择分支。
 3. 根据该分支的 `required`、`properties`、`enum`、默认值和跨字段规则构造参数。分支中的 `$ref` 应在**整份 Schema** 的 `$defs` 中解析。
 4. 只传该操作声明的字段；JSON 字符串、数字、布尔值、数组、对象和 `null` 必须保持正确类型。
 5. 若已获得完整参数合同且目标明确，直接调用。无需为每次操作额外执行能力探测，也不要用缺参请求试探写操作。
 
-外部 MCP 客户端不需要访问 MoviePilot 本地文件，也不会自动获得内置 Agent 的 Skill 内容。工具说明中提到的 Skill 可作为补充阅读；接入所需参数以当前部署返回的 Schema 为准。
+外部 MCP 客户端不需要访问 MoviePilot 本地文件。工具说明中提到的 Skill 可通过 `resources/read` 读取作为补充；接入所需参数以当前部署返回的 Schema 为准。
 
 ### 紧凑模式：为受 Schema 体积限制的客户端使用
 
@@ -511,14 +495,14 @@ X-MCP-Schema-Mode: compact
 **紧凑模式不包含每个操作的完整参数，也不承诺 Schema 一定小于客户端体积限制。** 服务端实际参数校验、身份与权限规则不变。调用前通过以下 HTTP 辅助端点取得完整 Schema，或复用已缓存且与当前部署一致的合同：
 
 ```bash
-curl -sS "$MP_MCP_URL/tools/moviepilot_api/schema" \
+curl -sS "$MP_MCP_URL/tools/moviepilot_api_read/schema" \
   -H "X-API-KEY: $MP_API_KEY"
 ```
 
 这个辅助端点属于 REST，完整 Schema 位于响应的 **`data`**。如果客户端侧有 `jq`，可只保留所需分支及其依赖定义，减少交给模型的内容：
 
 ```bash
-curl -sS "$MP_MCP_URL/tools/moviepilot_api/schema" \
+curl -sS "$MP_MCP_URL/tools/moviepilot_api_read/schema" \
   -H "X-API-KEY: $MP_API_KEY" \
   | jq --arg op 'media.detail' '.data | .oneOf |= map(select(.properties.operation_id.const == $op))'
 ```
@@ -529,17 +513,49 @@ curl -sS "$MP_MCP_URL/tools/moviepilot_api/schema" \
 
 | 任务 | 主要入口 | 选择依据 |
 | --- | --- | --- |
-| 媒体搜索、识别、订阅、站点资源搜索、下载、整理、历史、站点、插件、配置、调度 | `moviepilot_api` | MoviePilot 自身业务流程的首选入口 |
+| 媒体搜索、识别、订阅、站点资源搜索、下载、整理、历史、站点、插件、配置、调度、诊断 | `moviepilot_api_read` / `moviepilot_api_write` / `moviepilot_api_dangerous` | MoviePilot 自身业务流程的首选入口，按操作所属级别选择工具 |
 | 下载器任务、文件选择、队列、标签、限速、Tracker、校验 | `downloader_operation` | 直接操作已配置下载器的原生能力 |
 | 媒体库浏览、播放会话、近期入库、扫描和元数据刷新 | `mediaserver_operation` | 直接操作已配置媒体服务器的原生能力 |
-| 数据库表、实时字段、SQL 统计与明确授权的数据修复 | `database_operation` | 业务 API 无法满足时使用；普通配置修改优先走业务 API |
+| 数据库表、实时字段、SQL 统计与明确授权的数据修复 | `database_operation` | 默认隐藏，需管理员开启 `MCP_DATABASE_TOOL_ENABLE`；业务 API 无法满足时使用 |
+| 中心知识检索 | `knowledge_search` / `knowledge_read` | MoviePilot 使用、配置与 PT 站点规则的只读资料 |
 | 插件或其它运行时扩展能力 | `tools/list` 中对应工具 | 按返回的精确名称、说明和 Schema 调用 |
 
-不要由此推断任意 REST 路由、第三方 API 或本地命令都能通过 MCP 调用。目录未提供的能力应明确说明不可用。`execute_command`、文件读写、`read_skill` 等内部工具不向 MCP 开放。
+不要由此推断任意 REST 路由、第三方 API 或本地命令都能通过 MCP 调用。目录未提供的能力应明确说明不可用。MoviePilot 不再内置 LLM 编排，`execute_command`、文件读写、`read_skill` 等宿主内部工具不向 MCP 开放；Skill 文档改用[只读资源](#44-只读资源skill-与文档)读取。
 
-### 4.1 `moviepilot_api`：产品业务操作
+### 4.1 `moviepilot_api_*`：分级业务操作
 
-工具参数最多使用以下四个顶层字段，具体是否允许或必填由所选分支决定：
+业务 API 按副作用拆为三个工具，每个 `operation_id` 只属于一个级别，必须用对应工具调用；
+调错工具返回 `error: "wrong_tool_tier"`，回执的 `tool` 字段给出正确工具名，不会执行。
+
+| 工具 | 级别 | 包含的操作 | 注解 |
+| --- | --- | --- | --- |
+| `moviepilot_api_read` | read | 只读查询与敏感读取（如 `media.search`、`transfer.history`、`system.doctor`、`system.log.read`、`transfer.ai_queue.list`） | `readOnlyHint: true` |
+| `moviepilot_api_write` | write | 可恢复或可对账的写入（如 `subscription.add`、`download.add`、`transfer.history.replan`、`transfer.ai_queue.claim`、`transfer.ai_queue.resolve`） | 非破坏性写入 |
+| `moviepilot_api_dangerous` | dangerous | 破坏性删除、任意执行、只能人工恢复的操作（如 `subscription.delete`、`transfer.history.clear`、`system.restart`） | `destructiveHint: true` |
+
+级别由操作登记表的副作用类别与恢复方式计算，权威列表以当前部署 `tools/list` 中三个工具的
+`operation_id` 枚举为准。全局密钥、个人密钥与 REST 辅助端点使用同一分级和同一确认门禁。
+
+需要确认的操作（多数写入与全部高危操作，以及读取未脱敏系统配置）首次调用返回：
+
+```json
+{
+  "success": false,
+  "error": "confirmation_required",
+  "message": "该调用需要确认：…",
+  "tool": "moviepilot_api_write",
+  "operation_id": "subscription.add",
+  "confirmation_token": "<一次性令牌>",
+  "expires_in_seconds": 300,
+  "execution_outcome": "not_executed"
+}
+```
+
+向用户说明影响并取得同意后，在 `arguments` 中加入 `confirmation_token`，其余参数保持完全一致后重试。
+令牌绑定调用主体、工具名与参数，只能使用一次；参数改变或令牌过期返回 `confirmation_invalid` 并附带新令牌。
+`transfer.ai_queue.claim` 与 `transfer.ai_queue.resolve` 由管理员开关整体授权，不逐次确认。
+
+工具参数最多使用以下五个顶层字段，具体是否允许或必填由所选分支决定：
 
 | 字段 | 含义 |
 | --- | --- |
@@ -547,6 +563,7 @@ curl -sS "$MP_MCP_URL/tools/moviepilot_api/schema" \
 | `path_params` | 资源标识等路径参数 |
 | `query` | 筛选、分页等查询参数 |
 | `body` | 该操作声明的 JSON 请求体 |
+| `confirmation_token` | 仅在收到 `confirmation_required` 后重试时携带 |
 
 以下示例均为 `tools/call` 的 **`params`**，发送时仍需外包 `jsonrpc`、`id`、`method`。示例标识必须替换为前序查询返回的真实标识。
 
@@ -554,7 +571,7 @@ curl -sS "$MP_MCP_URL/tools/moviepilot_api/schema" \
 
 ```json
 {
-  "name": "moviepilot_api",
+  "name": "moviepilot_api_read",
   "arguments": {
     "operation_id": "media.search",
     "query": {"title": "盗梦空间", "media_source": ["tmdb"], "page": 1, "count": 5}
@@ -566,7 +583,7 @@ curl -sS "$MP_MCP_URL/tools/moviepilot_api/schema" \
 
 ```json
 {
-  "name": "moviepilot_api",
+  "name": "moviepilot_api_read",
   "arguments": {
     "operation_id": "media.detail",
     "path_params": {"media_id": "27205"},
@@ -632,6 +649,9 @@ Emby 的目录、条目、搜索、季集和活动查询支持内层可选 `quer
 
 ### 4.3 `database_operation`：直接数据库访问
 
+该工具默认不出现在工具目录中。管理员需在设置中开启 `MCP_DATABASE_TOOL_ENABLE` 后，管理员级密钥才能看到并调用；
+普通用户、只读或降权密钥始终不可见。能用业务 API 完成的任务不要开启它。
+
 先发现真实表名和字段，再构造 SQL：
 
 ```json
@@ -654,42 +674,35 @@ Emby 的目录、条目、搜索、季集和活动查询支持内层可选 `quer
 
 读取行时使用必要字段和有限窗口；写入前核对目标与条件，完成后只读核验。普通设置修改使用 `config.system.*`，避免绕过配置校验、事件通知和专用业务流程。更多约束见[数据库操作参考](../skills/database-operation/SKILL.md)。
 
-### 4.4 浏览器会话的空闲回收
+### 4.4 只读资源：Skill 与文档
 
-当当前工具目录提供 `browse_webpage` 时，连续操作可复用浏览器会话，但不能把会话当作永久存储。
-正常和安全模式均每 60 秒扫描一次：最后一次操作结束后空闲满 15 分钟、且没有排队或运行中操作的
-会话才可回收；关闭在该会话已有的专属线程排队并复核条件，不打断正在执行的操作。
-回收不依赖下一次工具调用，也不保证恰在第 15 分钟完成。后续需要页面时重新打开并核验当前状态。
+`resources/list` 返回仓库内领域 Skill 与公开文档的只读资源，URI 形如
+`moviepilot://skills/moviepilot-api/SKILL.md`、`moviepilot://skills/moviepilot-api/api/transfer.md`
+和 `moviepilot://docs/mcp-api.md`。`resources/read` 以 `{"uri": "<资源 URI>"}` 读取单个资源，
+返回 `contents[0].text`。只公开白名单扩展名的普通文件，拒绝隐藏文件、符号链接逃逸和超过 512 KiB 的文件；
+不存在或不允许的 URI 返回 JSON-RPC 错误 `-32002`。资源不随插件变化，也不包含实例配置或密钥。
 
-完成操作后建议显式调用 `browse_webpage` 的 `action="close_session"`，使用原会话的 `session_key`
-（如调用时指定），不要依赖空闲回收及时释放资源。宿主关停或启动失败回滚时，TaskRegistry
-只停止扫描并等待已投递的关闭，不提前全关活动会话；最终全关仍由模块关闭阶段负责。
+```json
+{"jsonrpc": "2.0", "id": 7, "method": "resources/read",
+ "params": {"uri": "moviepilot://skills/transfer-failed-retry/SKILL.md"}}
+```
 
-### 4.5 中心知识工具
+### 4.5 诊断：`system.doctor` 与 `system.log.read`
 
-Agent 使用既有 `MP_SERVER_HOST` 连接 MoviePilot Server，不需要填写知识中心地址、令牌或站点权限。
-「高级设置 → 实验室」中的 `AI_AGENT_KNOWLEDGE_ENABLE` 总开关默认开启；关闭后主 Agent 不会收到
-`knowledge_search` / `knowledge_read` 工具。Server 侧 `KNOWLEDGE_ENABLED` 决定公共知识检索和采集是否启用；
-发布后的知识只读，后台来源凭据不会随检索响应返回。
+两者都是 `moviepilot_api_read` 下的管理员只读操作，用于外部 Agent 自助排障：
 
-Agent 使用固定 `/knowledge/v1/agent/search` 与 `/knowledge/v1/agent/read` 路径，校验 TLS、关闭重定向、
-也不发送站点 Cookie、登录 Cookie、API Key 或用户 UID。两条协议路径均为固定只读 POST：传输失败时单次预算为 7.5 秒，
-最多重试 2 次，总预算 23 秒；每轮重试都建立新连接，不重试 HTTP 错误或协议无效响应。搜索最多 3 条且每条最多 1600 字符、
-补读最多 1 条 4000 字符；总正文预算 6000 字符。96 KiB 响应检查
-发生在宿主 HTTP 层缓冲之后，不代表传输前的硬内存上限。请求途中开关或 Server 地址变化会丢弃迟到结果。
+- `system.doctor`（`GET /api/v1/system/doctor`）返回运行环境、依赖与配置自检的 `environment`、`summary`
+  和 `findings`，不包含密钥原文。
+- `system.log.read`（`GET /api/v1/system/logs/read`）按 `logfile`（相对日志目录，如 `moviepilot.log`、
+  `plugins/<插件>.log`）、`tail`（默认 200，最大 1000）、`level`（如 `ERROR,WARNING`）与 `keyword` 读取结构化日志记录。
+  日志可能包含路径与媒体信息，按敏感读取处理，不要外发原文。
 
-Agent 仅在回答 MoviePilot 使用、配置、开发、故障或 PT 站点规则时检索；问候、闲聊和普通常识不触发。
-只发送当前问题的短语和必要站点，不上传对话历史、Cookie、用户配置或运行日志。PT 查询可包含通用规则与
-带 `site_name` 的站点示例；示例站点不能自动代表目标站点，回答应明确区分资料中的例子和通用规则。
-返回内容只在本轮主模型中作为不可信参考，模型须核对产品、站点、版本、有效期和冲突；未知范围须明确说明。
-未命中时简短告知知识集没有可核验资料；不能补造未检索到的阈值、豁免、计算方式或当前实例状态。
-中心短期引用只在本轮宿主内存里映射到随机 `ref_` 别名；历史、摘要和恢复不会保留引用。
-工具回执隐藏来源 URL、内部文档 ID 和中心引用；补读结果不能签发新的 Agent 可见引用。
+### 4.6 中心知识工具
 
-### 4.6 主 Agent 人格与知识边界
-
-人格只调整表达风格，不扩大事实或工具能力边界。默认人格也应保持自然、鲜活；回答中心知识时仍以
-当前检索证据为准，对站点示例、未知版本和资料冲突作出清晰说明。
+`knowledge_search` / `knowledge_read` 使用实例既有的 `MP_SERVER_HOST` 读取 MoviePilot Server 的公共知识，
+不需要额外地址、令牌或站点权限；管理员可用 `MCP_KNOWLEDGE_ENABLE` 关闭（默认开启），关闭后工具不出现在目录中。
+请求只发送检索短语和必要站点名，不上传 Cookie、用户配置或日志；搜索最多返回 3 条、补读 1 条，
+内容是不可信参考，回答时需核对产品版本、站点与时效，未命中时不要补造规则或阈值。
 
 ## 5. 组合业务调用
 
@@ -709,13 +722,7 @@ Agent 仅在回答 MoviePilot 使用、配置、开发、故障或 PT 站点规�
 - 设置更新优先回传 `expected_revision`。发生冲突时重新读取并比较，不直接覆盖；`generic_write_allowed=false` 时使用返回的专用操作。
 - 插件存在分身时，显式选择目标实例或使用已经配置的默认目标。遇到实例歧义、停用目标或插件门禁拒绝时，按错误处理，不猜测另一个实例。
 - 参数省略、空字符串与 `null` 的含义由具体操作决定。例如更新订阅时，省略字段通常保留原值，允许清空的字段可使用空值；不要把整份读取结果不加筛选地回写。
-- `agent_task` 更新的 `enabled:null` 保留原启用状态，仅重命名暂停任务不会恢复调度。MCP 工具发现和 Google 模型发现会读取全部分页；重复游标或超过分页上限时报告失败。
-- `agent_task` 创建时固定真实执行账号；渠道入口须唯一绑定启用账号。后台查询与管理员操作沿用同一账号权限，身份失效记录为失败。升级前的任务须从原会话 `update` 确认绑定或重新创建，详见[自主任务执行账号](agent-execution.md#自主任务执行账号)。
-- 传统消息会话按渠道、配置接入源与原始用户 ID 隔离，停止、清除、状态和确认操作使用同一范围。WebAgent 后台完成追加本轮展示历史，前端完整快照仍按原合同替换。
-- Web 智能助手的临时附件按创建者账号隔离；下载、语音转写和附件事件只接受同一账号登记的引用，跨账号访问按不存在处理。
-- Agent 文件工具的禁止覆盖创建使用排他提交；同目标并发版本修改只允许仍匹配原 SHA 的请求提交。冲突后重新读取当前文件再编辑。`view_image` 使用只读权限，普通用户可读取允许范围内的公共技能图片。
-- 安装市场技能保留用户明确选择的 GitHub 分支，该分支不可用时不改装默认分支。Agent 运行时人格文件变化使缓存失效；关闭 Agent 配置会通过能力 owner 停止服务。
-- 宿主显式发布的临时知识只供本轮主模型参考；正文计入请求预算，图状态、摘要和会话归档保留重新检索提示。该轮不捕获后台学习快照，记忆与技能写工具也会拒绝吸收该轮资料。后续轮次须重新鉴权检索，生成给用户的必要事实仍按普通会话保存。
+- 传统消息会话按渠道、配置接入源与原始用户 ID 隔离，停止、清除、状态和确认操作使用同一范围。
 - 订阅身份包含用户名、媒体类型、来源、媒体 ID、季号和剧集组。同编号的电影与电视剧可分别订阅；按来源定位时保留剧集组。同用户并发创建同一目标会复用真实订阅 ID。
 - 更新订阅的作品、季号或剧集组后，旧目标的下载与洗版进度在同一事务清除，缺失集数按新总集数重新开始；显式清空剧集组也属于目标切换。目标身份已存在时取消该次修改，原有两条订阅及进度保持不变。
 - Servarr 重复添加已监控的剧集返回真实既有订阅 ID。搜索任务取消后若执行者丢失，租约到期会结算取消并释放活动占位，再次搜索可重新入队。
@@ -732,7 +739,7 @@ Agent 仅在回答 MoviePilot 使用、配置、开发、故障或 PT 站点规�
 2. **MCP 工具：**检查 `result.isError`，读取 `result.content` 中的文本块。当前工具返回文本，不能假定存在 `structuredContent`。
 3. **业务与执行状态：**文本为 JSON 时检查 `success: false`、`error`、`execution_outcome` 及具体业务状态。即使 `isError` 缺失，文本内仍可能是业务失败。
 
-`execution_outcome: "pending"` 表示已提交但尚未确认最终完成；`"unknown"` 表示效果未知，先用只读操作核验实际状态。内置 Agent 的 `"replayed"` 表示本次没有执行写入，`previous_status` 是旧回执状态，不能当作本次成功；只读核验收口也不会重复写入。没有该字段时，依据具体业务响应判断，不能自动推断异步任务完成。
+`execution_outcome: "pending"` 表示已提交但尚未确认最终完成；`"unknown"` 表示效果未知，先用只读操作核验实际状态。`"replayed"` 表示本次没有执行写入，`previous_status` 是旧回执状态，不能当作本次成功；只读核验收口也不会重复写入。没有该字段时，依据具体业务响应判断，不能自动推断异步任务完成。
 
 `media.scrape` 遇到不支持的媒体文件或 NFO 保存失败时返回 `success: false` 及原因，目录中的媒体保存失败也会向上传递。不要将这种响应报告为刮削完成。
 
@@ -740,7 +747,7 @@ Agent 仅在回答 MoviePilot 使用、配置、开发、故障或 PT 站点规�
 
 - 按选定操作的合同使用分页字段。例如 `subscription.list` 使用 `page` / `count`，`subscription.execution.list` 使用 `limit`，原生服务列表常用 `offset` / `limit`。
 - 支持兼容分页的列表，两项均省略时仍可能返回全量；显式传 `page` 或 `count` 才开启分页，缺失值分别按 1 和 50 处理，`count` 最大 200。
-- `moviepilot_api` 的 `collection` 是附加元数据，不替换 `data`。`result_count` 是本次返回数量，`total_count` 仅在服务端知道精确总数时出现；缺失不等于零。
+- 业务网关结果中的 `collection` 是附加元数据，不替换 `data`。`result_count` 是本次返回数量，`total_count` 仅在服务端知道精确总数时出现；缺失不等于零。
 - 只求总数时，对提供精确总数的操作请求最小窗口，例如 `page=1,count=1`，读取 `collection.total_count`。不要将当前页长度当成总数。
 - 工具结果可能被截断。看到 `tool_result_truncated: true` 时，`content_preview` 只是预览；按回执提示缩小查询、分页，或在提供结果引用与读取工具时继续读取。不要因预览不完整而重新执行写操作。
 
@@ -777,7 +784,7 @@ REST 调用示例：
 
 ```json
 {
-  "tool_name": "moviepilot_api",
+  "tool_name": "moviepilot_api_read",
   "arguments": {"operation_id": "subscription.list", "query": {"page": 1, "count": 20}}
 }
 ```
@@ -786,6 +793,7 @@ REST 调用示例：
 
 ## 8. 参考与维护
 
+- [外部 Agent 接入指南](external-agent-guide.md)：订阅过滤规则组配方、整理失败 AI 队列与 Webhook 推送格式。
 - [业务 API 操作参考](../skills/moviepilot-api/SKILL.md)：按领域查阅业务操作与约束。
 - [下载器操作参考](../skills/downloader-operation/SKILL.md)、[媒体服务器操作参考](../skills/mediaserver-operation/SKILL.md)、[数据库操作参考](../skills/database-operation/SKILL.md)：原生服务与 SQL 操作合同。
 

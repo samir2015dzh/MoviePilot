@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.application.security.mcpkey import (
     McpApiKeyRecord,
     McpKeyUnitOfWork,
+    normalize_mcp_key_operations,
     normalize_mcp_key_scopes,
 )
 from app.application.security.user import UserSnapshot
@@ -18,6 +19,17 @@ from app.db.adapters.user import SqlAlchemyUserRepository
 from app.db.models.mcpkey import McpApiKey
 from app.db.models.user import User
 from app.db.oper.mcpkey import McpApiKeyOper
+
+
+def _stored_operations(raw: str | None) -> tuple[str, ...] | None:
+    """
+    解析已落库的操作白名单；历史脏数据无法解析时收敛为拒绝全部操作的空白名单。
+    """
+    try:
+        return normalize_mcp_key_operations(raw)
+    except ValueError:
+        # 白名单非空但无法解析时不能退化为“不裁剪”，用不可匹配条目拒绝全部操作。
+        return ("invalid.*",) if raw and raw.strip() else None
 
 
 def _to_record(row: McpApiKey) -> McpApiKeyRecord:
@@ -36,6 +48,7 @@ def _to_record(row: McpApiKey) -> McpApiKeyRecord:
         created_at=row.created_at,
         expires_at=row.expires_at,
         last_used_at=row.last_used_at,
+        operations=_stored_operations(row.operations),
     )
 
 

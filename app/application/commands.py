@@ -1,13 +1,13 @@
 """
 命令工具服务门面。
 
-Agent 工具与 API 端点对命令注册表的操作统一经本模块调用，
+MCP 网关与 API 端点对命令注册表的操作统一经本模块调用，
 Command 实现由 startup 组合根在生命周期启动阶段注册，避免 application 层
 静态依赖顶层 command 模块。
 
 依赖方向：
 
-    agent.tools / api.endpoints -> application.commands <- startup（注册 Command 类）
+    api.endpoints -> application.commands <- startup（注册 Command 类）
 """
 
 from collections.abc import Callable
@@ -58,6 +58,28 @@ def get_command(name: str) -> Optional[Any]:
     按命令名查询注册表。
     """
     return get_command_object().get(name)
+
+
+def build_command_items() -> list[dict[str, Any]]:
+    """
+    读取当前可用斜杠命令并转换为按分类排序的摘要列表。
+
+    :return: 按分类和命令名排序的命令列表；隐藏命令不返回
+    """
+    items = []
+    for command, data in (get_commands() or {}).items():
+        if not command.startswith("/") or data.get("show") is False:
+            continue
+        items.append(
+            {
+                "command": command,
+                "description": data.get("description") or "",
+                "category": data.get("category") or "其他",
+                "type": data.get("type") or "",
+                "pid": data.get("pid"),
+            }
+        )
+    return sorted(items, key=lambda item: (item["category"], item["command"]))
 
 
 def init_commands(plugin_id: Optional[str] = None) -> None:

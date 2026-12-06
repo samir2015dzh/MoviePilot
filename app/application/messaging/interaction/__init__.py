@@ -348,9 +348,6 @@ def update_or_post_message(
             and channel is not None
             and ChannelCapabilityManager.supports_editing(channel)
     ):
-        edit_kwargs = {}
-        if channel == NotificationChannel.WebAgent:
-            edit_kwargs["metadata"] = {"userid": userid}
         edited = chain.edit_message(
             channel=channel,
             source=source,
@@ -359,7 +356,6 @@ def update_or_post_message(
             title=title,
             text=text,
             buttons=buttons,
-            **edit_kwargs,
         )
         if edited:
             return

@@ -190,7 +190,7 @@ def _patch_lifespan(monkeypatch, *, failing_step: str | None = None) -> dict:
         "stop_plugin_monitor": MagicMock(return_value=True),
         "stop_monitor": MagicMock(),
         "stop_scheduler": MagicMock(),
-        "stop_agent": AsyncMock(return_value=True),
+        "stop_mcp_tools": AsyncMock(return_value=True),
         "stop_transfer": AsyncMock(return_value=True),
         "quiesce_plugins": AsyncMock(return_value=True),
         "settle_events": AsyncMock(return_value=True),
@@ -209,7 +209,7 @@ def _patch_lifespan(monkeypatch, *, failing_step: str | None = None) -> dict:
         "finalize_plugins",
     ):
         monkeypatch.setattr(lifecycle, name, shutdown_steps[name])
-    monkeypatch.setattr(lifecycle, "stop_agent", shutdown_steps["stop_agent"])
+    monkeypatch.setattr(lifecycle, "stop_mcp_tools", shutdown_steps["stop_mcp_tools"])
     monkeypatch.setattr(
         lifecycle,
         "stop_transfer_runtime",
@@ -552,7 +552,7 @@ _ORDERED_SHUTDOWN_STEPS = (
     "stop_plugin_monitor",
     "backup_plugins",
     "stop_monitor",
-    "stop_agent",
+    "stop_mcp_tools",
     "stop_transfer",
     "quiesce_plugins",
     "settle_events",
@@ -598,7 +598,7 @@ def test_scheduler_shutdown_callback_is_awaited_on_lifecycle_loop(monkeypatch) -
         "stop_plugin_monitor",
         "stop_monitor",
         "stop_scheduler",
-        "stop_agent",
+        "stop_mcp_tools",
         "stop_transfer",
         "quiesce_plugins",
         "settle_events",
@@ -827,7 +827,7 @@ def test_lifespan_safe_mode_skips_optional_runtime(monkeypatch):
     ):
         shutdown_steps[name].assert_not_called()
     _assert_completed_once(shutdown_steps["stop_modules"])
-    _assert_completed_once(shutdown_steps["stop_agent"])
+    _assert_completed_once(shutdown_steps["stop_mcp_tools"])
     _assert_completed_once(shutdown_steps["stop_transfer"])
     _assert_completed_once(shutdown_steps["drain_events"])
     _assert_completed_once(shutdown_steps["close_http"])
@@ -920,7 +920,7 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
         "插件备份",
         "命令服务",
         "监控器",
-        "AI智能体会话",
+        "MCP 工具执行器",
         "整理后台服务",
         "插件事件入口",
         "事件尾任务结算",
@@ -952,7 +952,7 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
         "插件服务装配",
         "浏览器空闲回收",
         "消息队列",
-        "AI智能体会话",
+        "MCP 工具执行器",
         "整理后台服务",
         "事件投递屏障",
         "停止信号",
@@ -990,7 +990,7 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
         "后台任务登记器",
         "监控器",
         "定时器",
-        "AI智能体会话",
+        "MCP 工具执行器",
         "整理后台服务",
         "插件事件入口",
         "事件尾任务结算",
@@ -1009,7 +1009,7 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
             "后台任务登记器",
             "监控器",
             "定时器",
-            "AI智能体会话",
+            "MCP 工具执行器",
             "整理后台服务",
             "插件事件入口",
             "事件尾任务结算",
@@ -1273,7 +1273,7 @@ def test_lifespan_cleans_started_owners_after_late_startup_failure(monkeypatch):
         "backup_plugins",
         "stop_monitor",
         "stop_scheduler",
-        "stop_agent",
+        "stop_mcp_tools",
         "stop_transfer",
         "quiesce_plugins",
         "settle_events",
@@ -1314,7 +1314,7 @@ def test_startup_failure_cleanup_honors_transfer_fail_fast(monkeypatch):
         "backup_plugins",
         "stop_monitor",
         "stop_scheduler",
-        "stop_agent",
+        "stop_mcp_tools",
         "stop_transfer",
     ):
         _assert_completed_once(shutdown_steps[name])
@@ -1510,27 +1510,12 @@ async def test_stop_modules_keeps_event_loop_responsive_during_sync_owner_wait(
     assert heartbeat.done()
 
 
-def test_stop_modules_drains_web_agent_tasks_before_persistence(monkeypatch):
+def test_stop_modules_stops_database_runtime_before_providers(monkeypatch):
     """
-    关闭时先收口 Web Agent，再关闭持久化准入和数据库任务。
+    关闭时先收口数据库任务，再撤销 Provider 和关闭连接。
     """
     order = []
     dependencies = _patch_module_shutdown_dependencies(monkeypatch)
-    monkeypatch.setattr(
-        modules_initializer,
-        "shutdown_web_agent_background_tasks",
-        AsyncMock(side_effect=lambda: order.append("web-agent")),
-    )
-    persistence = MagicMock()
-    persistence.begin_shutdown = MagicMock(
-        side_effect=lambda: order.append("persistence-admission")
-    )
-    persistence.shutdown = AsyncMock(side_effect=lambda: order.append("persistence"))
-    monkeypatch.setattr(
-        modules_initializer,
-        "get_configured_agent_chat_persistence",
-        MagicMock(return_value=persistence),
-    )
     database_state = {"active": True}
 
     async def stop_database_runtime() -> None:
@@ -1558,14 +1543,7 @@ def test_stop_modules_drains_web_agent_tasks_before_persistence(monkeypatch):
     converged = asyncio.run(modules_initializer.stop_modules())
 
     assert converged is True
-    assert order == [
-        "web-agent",
-        "persistence-admission",
-        "persistence",
-        "database",
-        "providers",
-        "connection",
-    ]
+    assert order == ["database", "providers", "connection"]
 
 
 def test_stop_modules_closes_shared_redis_pool_last(monkeypatch):
@@ -1574,11 +1552,6 @@ def test_stop_modules_closes_shared_redis_pool_last(monkeypatch):
     """
     order = []
     dependencies = _patch_module_shutdown_dependencies(monkeypatch)
-    monkeypatch.setattr(
-        modules_initializer,
-        "get_configured_agent_chat_persistence",
-        MagicMock(return_value=None),
-    )
     monkeypatch.setattr(modules_initializer, "database_runtime_active", lambda: False)
     dependencies["reset_module_providers"].side_effect = lambda: order.append(
         "providers"
@@ -1598,14 +1571,6 @@ def test_stop_modules_retains_providers_when_database_worker_remains_active(
     数据库 worker 未收敛时不得撤销 Provider 或关闭仍被使用的连接。
     """
     dependencies = _patch_module_shutdown_dependencies(monkeypatch)
-    persistence = MagicMock()
-    persistence.begin_shutdown = MagicMock()
-    persistence.shutdown = AsyncMock()
-    monkeypatch.setattr(
-        modules_initializer,
-        "get_configured_agent_chat_persistence",
-        MagicMock(return_value=persistence),
-    )
     monkeypatch.setattr(
         modules_initializer,
         "stop_database_runtime",
@@ -1660,28 +1625,15 @@ async def test_stop_modules_cancellation_does_not_skip_database_runtime_cleanup(
     """
     started = asyncio.Event()
 
-    async def blocked_web_agent_shutdown():
+    async def blocked_managed_resources():
         started.set()
         await asyncio.Event().wait()
 
     _patch_module_shutdown_dependencies(monkeypatch)
     monkeypatch.setattr(
         modules_initializer,
-        "shutdown_web_agent_background_tasks",
-        blocked_web_agent_shutdown,
-    )
-    monkeypatch.setattr(
-        modules_initializer,
-        "wait_web_agent_background_tasks",
-        AsyncMock(),
-    )
-    persistence = MagicMock()
-    persistence.begin_shutdown = MagicMock()
-    persistence.shutdown = AsyncMock()
-    monkeypatch.setattr(
-        modules_initializer,
-        "get_configured_agent_chat_persistence",
-        MagicMock(return_value=persistence),
+        "stop_managed_resources",
+        blocked_managed_resources,
     )
     database_worker_stopped = asyncio.Event()
     database_state = {"active": True}

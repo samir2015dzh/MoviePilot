@@ -250,10 +250,10 @@ async def test_save_system_config_and_settings_service(monkeypatch):
     assert definition["description"]
     shown = service.query(setting_key=SystemConfigKey.Downloaders.value, include_values=True, show_secrets=True)
     assert shown["settings"][0]["value"][0]["token"] == "secret"
-    assert service.query(group="ai_agent")["include_values"] is False
-    runtime_definition = service.query(setting_key="LLM_MODEL")["settings"][0]["definition"]
+    assert service.query(group="mcp")["include_values"] is False
+    runtime_definition = service.query(setting_key="TRANSFER_WEBHOOK_URL")["settings"][0]["definition"]
     assert runtime_definition["declared_type"]
-    assert runtime_definition["value_shape"] == "str"
+    assert runtime_definition["sensitive"] is True
     assert runtime_definition["update_operations"] == ["replace"]
     assert runtime_definition["persistence"] == "app.env"
     spec = settings_module.resolve_setting_spec(SystemConfigKey.Downloaders.value)
@@ -385,7 +385,8 @@ def test_settings_catalog_redaction_and_projection():
         settings_module.normalize_group("unknown")
     assert settings_module.resolve_setting_spec("Downloaders") is not None
     assert settings_module.list_setting_specs("downloaders")[0].group == "downloaders"
-    assert settings_module.list_setting_specs("ai_agent", keyword="llm")
+    assert settings_module.list_setting_specs("mcp", keyword="webhook")
+    assert settings_module.normalize_group("ai_queue") == "mcp"
     assert settings_module.get_default_list_match_field(SystemConfigKey.Downloaders.value) == "name"
     assert settings_module.redact_secret_value({"apiKey": "secret", "url": "x", "nested": ["plain"]})["apiKey"] == "***"
     assert settings_module.normalize_group(None) == "all"

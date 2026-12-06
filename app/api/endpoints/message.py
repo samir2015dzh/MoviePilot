@@ -13,22 +13,29 @@ from starlette.responses import PlainTextResponse
 from app.adapters.external.wechat import WXBizMsgCrypt
 from app.adapters.web.security.access import verify_apitoken, verify_token
 from app.api.context import get_background_task_registry, resolve_background_task_registry
-from app.api.dependencies.agent import get_message_query_service
 from app.api.dependencies.auth import get_current_active_superuser, get_current_active_user
+from app.api.dependencies.message import get_message_query_service
 from app.api.principal import ApiPrincipal
 from app.api.response import (
+    CompatibleCountParam,
+    CompatiblePageParam,
     PositiveCountParam,
     PositivePageParam,
     ResponseAPIRouter,
 )
+from app.application import commands as command_application
 from app.application.configuration import (
     get_configured_system_config,
 )
 from app.application.messaging.message import MessageQueryService, MessageViewer
 from app.application.notification import get_notification_configs, get_user_notification_types
 from app.chain.message import MessageChain
+from app.runtime.events import eventmanager
 from app.runtime.log import logger
 from app.runtime.tasks import TaskRegistry
+from app.schemas.message import CommandInfo as _SchemaCommandInfo
+from app.schemas.message import CommandRunData as _SchemaCommandRunData
+from app.schemas.message import CommandRunRequest as _SchemaCommandRunRequest
 from app.schemas.message import MessageClearBefore as _SchemaMessageClearBefore
 from app.schemas.message import MessageClearData as _SchemaMessageClearData
 from app.schemas.message import MessageClearScope as _SchemaMessageClearScope
@@ -348,3 +355,47 @@ def incoming_verify(
     if echostr and msg_signature and timestamp and nonce:
         return wechat_verify(echostr, msg_signature, timestamp, nonce, source)
     return "缺少微信回调验证参数"
+
+
+@router.get(
+    "/commands",
+    summary="获取可用斜杠命令",
+    response_model=_SchemaResponse[list[_SchemaCommandInfo]],
+)
+async def list_commands(
+    _: ApiPrincipal = Depends(get_current_active_superuser),
+    page: CompatiblePageParam = None,
+    count: CompatibleCountParam = None,
+) -> _SchemaResponse[list[dict[str, Any]]]:
+    """
+    获取当前已注册且可展示的斜杠命令，仅限超级管理员。
+
+    :return: 按分类排序的命令列表
+    """
+    return _SchemaResponse(success=True, data=command_application.build_command_items())
+
+
+@router.post(
+    "/commands/run",
+    summary="执行斜杠命令",
+    response_model=_SchemaResponse[_SchemaCommandRunData],
+)
+async def run_command(
+    payload: _SchemaCommandRunRequest,
+    _: ApiPrincipal = Depends(get_current_active_superuser),
+) -> _SchemaResponse[Any]:
+    """
+    触发已注册的斜杠命令；命令异步执行，回执不指定渠道收件人。
+
+    :param payload: 包含命令及参数的请求正文
+    :return: 命令触发结果；命令为空或未注册时返回失败信息
+    """
+    try:
+        data = command_application.dispatch_command(
+            payload.command,
+            user_id=None,
+            publish_event=eventmanager.send_event,
+        )
+    except ValueError as error:
+        return _SchemaResponse(success=False, message=str(error))
+    return _SchemaResponse(success=True, message=data.get("message") or "", data=data)

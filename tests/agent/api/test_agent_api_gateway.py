@@ -1,15 +1,14 @@
 """
-Agent API 网关的输入、权限、执行结果与 MCP 发现契约测试。
+MCP 分级 API 网关的输入、权限、执行结果与发现契约测试。
 """
 
 import asyncio
 import json
 import re
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
-from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from app.agent.api.arguments import api_input_contract
 
@@ -29,17 +28,60 @@ from app.agent.policy.api import (
     API_OPERATION_SPECS,
     API_PARITY_OPERATION_SPECS,
     API_SYSTEM_OPERATION_SPECS,
+    ApiTier,
+    api_operation_tier,
+    resolve_api_operation,
 )
 from app.agent.policy.mcp import _apply_field_descriptions
 from app.agent.tools.factory import MoviePilotToolFactory
-from app.agent.tools.impl.agent_task import AgentTaskTool
-from app.agent.tools.impl.api import MoviePilotApiInput, MoviePilotApiTool
-from app.agent.tools.impl.execute_command import ExecuteCommandTool
+from app.agent.tools.impl.api import (
+    MoviePilotApiDangerousTool,
+    MoviePilotApiInput,
+    MoviePilotApiReadTool,
+    MoviePilotApiTool,
+    MoviePilotApiWriteTool,
+)
 from app.agent.tools.manager import MoviePilotToolsManager
-from app.db.adapters.user import TransactionalUserRepository
-from app.db.models.user import User
-from app.db.session import SessionFactory, async_session_scope
-from app.schemas.types import NotificationChannel
+
+_TOOL_CLASS_BY_TIER = {
+    ApiTier.READ: MoviePilotApiReadTool,
+    ApiTier.WRITE: MoviePilotApiWriteTool,
+    ApiTier.DANGEROUS: MoviePilotApiDangerousTool,
+}
+
+
+def _gateway_for(operation_id: str, **kwargs) -> MoviePilotApiTool:
+    """
+    按操作风险级别构造对应的分级网关。
+    """
+    spec = resolve_api_operation(operation_id)
+    assert spec is not None, operation_id
+    kwargs.setdefault("session_id", "session")
+    kwargs.setdefault("user_id", "api_user")
+    return _TOOL_CLASS_BY_TIER[api_operation_tier(spec)](**kwargs)
+
+
+def _full_schema() -> dict:
+    """
+    合并三个分级网关的 MCP 输入合同，供跨级别的合同断言使用。
+    """
+    branches: list[dict] = []
+    definitions: dict = {}
+    for tool_class in _TOOL_CLASS_BY_TIER.values():
+        schema = tool_class(session_id="session", user_id="api_user").get_mcp_input_schema()
+        branches.extend(schema["oneOf"])
+        definitions.update(schema.get("$defs", {}))
+    return {"oneOf": branches, "$defs": definitions}
+
+
+def _superuser_identity():
+    """
+    把管理员集成身份解析替换为固定的持久化超级管理员。
+    """
+    return patch(
+        "app.application.security.auth.build_superuser_token_payload",
+        return_value=SimpleNamespace(sub=7, username="admin", super_user=True),
+    )
 
 
 def test_api_operation_registry_matches_migration_batches() -> None:
@@ -48,9 +90,9 @@ def test_api_operation_registry_matches_migration_batches() -> None:
     """
     assert len(API_FIRST_BATCH_OPERATION_SPECS) == 48
     assert len(API_PARITY_OPERATION_SPECS) == 17
-    assert len(API_SYSTEM_OPERATION_SPECS) == 6
+    assert len(API_SYSTEM_OPERATION_SPECS) == 8
     assert len(API_EXTENDED_OPERATION_SPECS) == 124
-    assert len(API_OPERATION_SPECS) == 195
+    assert len(API_OPERATION_SPECS) == 197
     assert {spec.operation_id for spec in API_OPERATION_SPECS} == set(API_OPERATION_ROUTES)
     assert {
         "download.list",
@@ -84,6 +126,11 @@ def test_api_operation_registry_matches_migration_batches() -> None:
         "database.backups.list",
         "system.module.list",
         "plugin.clone",
+        "system.doctor",
+        "system.log.read",
+        "transfer.ai_queue.list",
+        "transfer.ai_queue.claim",
+        "transfer.ai_queue.resolve",
     }.issubset(API_OPERATION_ROUTES)
 
 
@@ -121,7 +168,7 @@ def test_classification_operations_expose_versioned_policy_contract() -> None:
     assert specs["media.classification.policy.update"].recovery is RecoveryMode.TRANSACTION
     assert specs["media.classification.policy.rollback"].recovery is RecoveryMode.TRANSACTION
 
-    schema = MoviePilotApiTool(session_id="session", user_id="api_user").get_mcp_input_schema()
+    schema = _full_schema()
     branches = {
         item["properties"]["operation_id"]["const"]: item
         for item in schema["oneOf"]
@@ -165,36 +212,48 @@ def test_api_tool_message_displays_secret_safe_major_parameters() -> None:
     assert "sk-secret-value" not in secret_message
 
 
-def test_mcp_tools_list_preserves_all_moviepilot_api_operation_branches() -> None:
+def test_mcp_tools_list_splits_operation_branches_by_tier() -> None:
     """
-    外部 MCP tools/list 必须返回全部 operation 的精确 oneOf，而不是通用字典。
+    外部 MCP tools/list 按读取、写入、危险三级返回精确 oneOf，合起来覆盖全部 operation 且互不重叠。
     """
     manager = MoviePilotToolsManager(session_id="session", user_id="api_user")
-    manager.tools = [MoviePilotApiTool(session_id="session", user_id="api_user")]
+    manager.tools = [
+        tool_class(session_id="session", user_id="api_user") for tool_class in _TOOL_CLASS_BY_TIER.values()
+    ]
 
-    definition = manager.list_tools()[0]
-    operation_ids = {
+    definitions = {definition.name: definition for definition in manager.list_tools()}
+    assert set(definitions) == {"moviepilot_api_read", "moviepilot_api_write", "moviepilot_api_dangerous"}
+    seen: set[str] = set()
+    for tier, tool_class in _TOOL_CLASS_BY_TIER.items():
+        operation_ids = {
+            branch["properties"]["operation_id"]["const"]
+            for branch in definitions[tool_class.model_fields["name"].default].input_schema["oneOf"]
+        }
+        assert operation_ids
+        assert all(api_operation_tier(resolve_api_operation(item)) is tier for item in operation_ids)
+        assert seen.isdisjoint(operation_ids)
+        seen |= operation_ids
+    assert seen == set(API_OPERATION_ROUTES)
+    assert {"system.doctor", "system.log.read", "transfer.ai_queue.list"} <= {
         branch["properties"]["operation_id"]["const"]
-        for branch in definition.input_schema["oneOf"]
+        for branch in definitions["moviepilot_api_read"].input_schema["oneOf"]
+    }
+    assert {"subscription.delete", "system.restart"} <= {
+        branch["properties"]["operation_id"]["const"]
+        for branch in definitions["moviepilot_api_dangerous"].input_schema["oneOf"]
     }
 
-    assert definition.name == "moviepilot_api"
-    assert operation_ids == set(API_OPERATION_ROUTES)
 
-
-def test_local_agent_tool_restores_json_encoded_object_bodies() -> None:
+def test_api_tool_restores_json_encoded_object_bodies() -> None:
     """
-    本地 Agent 工具 schema 不得把 JSON 对象字符串化作为合法请求体。
+    工具输入模型不得把 JSON 对象字符串化作为合法请求体。
 
-    部分模型在 body 声明为 anyOf 联合类型时会把整个请求体编码成 JSON 字符串；
+    部分客户端在 body 声明为 anyOf 联合类型时会把整个请求体编码成 JSON 字符串；
     规范化阶段将其还原为原生对象，非 JSON 的非法字符串仍按合同报错。
     """
-    tool = MoviePilotApiTool(session_id="session", user_id="api_user")
-    schema = tool.tool_call_schema
-    assert not isinstance(schema, dict)
-    body_schema = schema.model_json_schema()["properties"]["body"]
-    body_branches = body_schema["anyOf"]
-    body_types = {branch.get("type") for branch in body_branches}
+    tool = MoviePilotApiWriteTool(session_id="session", user_id="api_user")
+    body_schema = MoviePilotApiInput.model_json_schema()["properties"]["body"]
+    body_types = {branch.get("type") for branch in body_schema["anyOf"]}
 
     assert body_types == {"object", "array", "null"}
 
@@ -217,7 +276,7 @@ def test_local_agent_tool_restores_json_encoded_object_bodies() -> None:
     assert isinstance(restored["body"], dict)
     assert restored["body"]["torrent_in"]["enclosure"] == body["torrent_in"]["enclosure"]
 
-    # LangChain 入模同样必须还原，否则 canonical_arguments 通过后仍会在 Pydantic 阶段失败。
+    # 输入模型同样必须还原，否则 canonical_arguments 通过后仍会在 Pydantic 阶段失败。
     restored_model = MoviePilotApiInput.model_validate(
         {
             "operation_id": "download.add",
@@ -243,10 +302,9 @@ def test_local_agent_tool_restores_json_encoded_object_bodies() -> None:
 
 def test_operation_body_shapes_fit_local_agent_input_schema() -> None:
     """
-    所有 MCP operation 请求体必须可由内置 Agent 输入类型表达。
+    所有 MCP operation 请求体必须可由工具输入类型表达。
     """
-    tool = MoviePilotApiTool(session_id="session", user_id="api_user")
-    api_schema = tool.get_mcp_input_schema()
+    api_schema = _full_schema()
     definitions = api_schema.get("$defs", {})
     string_bodies = set()
 
@@ -270,29 +328,6 @@ def test_operation_body_shapes_fit_local_agent_input_schema() -> None:
     assert string_bodies == set()
 
 
-def test_local_api_schema_forbids_flattened_arguments_and_examples_match_contracts() -> None:
-    """
-    模型实际接收的 schema 禁止额外顶层字段，内联示例均通过真实 operation 合同。
-    """
-    tool = MoviePilotApiTool(session_id="session", user_id="1")
-    definition = convert_to_openai_tool(tool)["function"]
-    schema = definition["parameters"]
-    assert definition["description"] == tool.description
-    assert schema["additionalProperties"] is False
-    assert set(schema["properties"]) == {"operation_id", "path_params", "query", "body"}
-    with pytest.raises(ValueError):
-        MoviePilotApiInput.model_validate({"operation_id": "site.rss", "page": 1})
-
-    examples = tool.description.split("示例中的标识须替换为此前结果中的实际标识：")[1]
-    decoder = json.JSONDecoder()
-    operations = []
-    for _ in range(3):
-        example, end = decoder.raw_decode(examples)
-        operations.append(tool.canonical_arguments(example)["operation_id"])
-        examples = examples[end:].lstrip("； ")
-    assert operations == ["media.detail", "subscription.execution.list", "site.rss"]
-
-
 @pytest.mark.parametrize(("arguments", "expected"), [
     ({"operation_id": "media.detail", "media_id": "secret-value", "media_source": "tmdb"},
      ["media_id 应移入 path_params.media_id", "media_source 应移入 query.media_source"]),
@@ -309,18 +344,16 @@ def test_local_api_schema_forbids_flattened_arguments_and_examples_match_contrac
 @pytest.mark.asyncio
 async def test_gateway_raw_tool_inputs_return_actionable_errors_without_execution(arguments, expected) -> None:
     """
-    覆盖 LangChain 和直接调用入口，错误字段不能静默丢弃、执行或泄露参数值。
+    直接调用入口的错误字段不能静默丢弃、执行或泄露参数值。
     """
     executor = AsyncMock()
-    gateway = MoviePilotApiTool(session_id="session", user_id="1", executor=executor)
-    message = await gateway.ainvoke({"name": gateway.name, "args": arguments, "id": "invalid", "type": "tool_call"})
-    assert message.status == "error"
-    for result in (message.content, await gateway.run(**arguments)):
-        payload = json.loads(result)
-        assert payload["error"] == "invalid_input"
-        assert payload["input_contract"]["operation_id"] == arguments["operation_id"]
-        assert all(item in payload["message"] for item in expected)
-        assert "secret-value" not in result
+    gateway = _gateway_for(arguments["operation_id"], user_id="1", executor=executor)
+    result = await gateway.run(**arguments)
+    payload = json.loads(result)
+    assert payload["error"] == "invalid_input"
+    assert payload["input_contract"]["operation_id"] == arguments["operation_id"]
+    assert all(item in payload["message"] for item in expected)
+    assert "secret-value" not in result
     executor.execute.assert_not_awaited()
 
 
@@ -328,7 +361,7 @@ def test_mcp_collection_contract_distinguishes_exact_and_unavailable_totals() ->
     """
     MCP 必须说明缺省全量、精确总数和外部无总数三种集合语义。
     """
-    schema = MoviePilotApiTool(session_id="session", user_id="api_user").get_mcp_input_schema()
+    schema = _full_schema()
     branches = {
         item["properties"]["operation_id"]["const"]: item
         for item in schema["oneOf"]
@@ -381,7 +414,7 @@ def test_filter_read_parameters_are_query_fields_not_get_request_bodies() -> Non
     """
     规则读取筛选列表必须作为 query 参数公开，避免 Agent 构造无语义 GET body。
     """
-    schema = MoviePilotApiTool(session_id="session", user_id="api_user").get_mcp_input_schema()
+    schema = _full_schema()
     branches = {
         item["properties"]["operation_id"]["const"]: item
         for item in schema["oneOf"]
@@ -399,7 +432,7 @@ def test_plugin_operations_expose_discovery_before_precise_writes() -> None:
     """
     插件配置和来源操作必须给 Agent 可先发现再精确写入的完整合同。
     """
-    schema = MoviePilotApiTool(session_id="session", user_id="api_user").get_mcp_input_schema()
+    schema = _full_schema()
     branches = {
         item["properties"]["operation_id"]["const"]: item
         for item in schema["oneOf"]
@@ -430,10 +463,7 @@ def test_system_settings_mcp_schema_explains_both_setting_sources() -> None:
     """
     外部 MCP Client 应直接看到系统设置发现与精确更新参数语义。
     """
-    schema = MoviePilotApiTool(
-        session_id="session",
-        user_id="api_user",
-    ).get_mcp_input_schema()
+    schema = _full_schema()
     branches = {
         branch["properties"]["operation_id"]["const"]: branch
         for branch in schema["oneOf"]
@@ -455,10 +485,7 @@ def test_api_mcp_schema_gives_every_field_concrete_chinese_guidance() -> None:
     """
     MCP 契约字段必须提供具体的中文说明，不能回退为抽象占位说明。
     """
-    schema = MoviePilotApiTool(
-        session_id="session",
-        user_id="api_user",
-    ).get_mcp_input_schema()
+    schema = _full_schema()
     descriptions = []
 
     def collect(node) -> None:
@@ -492,12 +519,12 @@ def test_policy_classifies_api_operation_by_operation_id() -> None:
     网关策略必须按 operation ID 分类，而不能把整个网关视为普通读取。
     """
     delete_policy = DEFAULT_TOOL_POLICY_REGISTRY.resolve(
-        tool_name="moviepilot_api",
+        tool_name="moviepilot_api_dangerous",
         arguments={"operation_id": "subscription.delete"},
         requires_admin=False,
     )
     unknown_policy = DEFAULT_TOOL_POLICY_REGISTRY.resolve(
-        tool_name="moviepilot_api",
+        tool_name="moviepilot_api_read",
         arguments={"operation_id": "unknown.operation"},
         requires_admin=False,
     )
@@ -514,18 +541,20 @@ def test_gateway_forwards_structured_arguments_to_api_executor() -> None:
     """
     executor = AsyncMock()
     executor.execute.return_value = json.dumps({"success": True})
-    gateway = MoviePilotApiTool(
+    gateway = MoviePilotApiReadTool(
         session_id="session",
         user_id="1",
         executor=executor,
     )
+    gateway.set_agent_context({"is_admin": True})
 
-    result = asyncio.run(
-        gateway.run(
-            operation_id="media.search",
-            query={"page": 1, "title": "示例"},
+    with _superuser_identity():
+        result = asyncio.run(
+            gateway.run(
+                operation_id="media.search",
+                query={"page": 1, "title": "示例"},
+            )
         )
-    )
 
     assert json.loads(result)["success"] is True
     executor.execute.assert_awaited_once_with(
@@ -600,170 +629,98 @@ def test_input_contract_truncates_long_field_description_without_leaking_values(
     assert bounded == description[:179].rstrip() + "…"
 
 
-def test_gateway_rejects_admin_operation_for_non_admin_before_http() -> None:
+def test_gateway_rejects_non_admin_integration_before_http() -> None:
     """
-    管理员 operation 必须在网关层拒绝普通用户，不能只依赖最终端点。
+    非个人密钥入口只接受管理员集成，普通身份在网关层被拒绝，不能只依赖最终端点。
     """
     executor = AsyncMock()
-    gateway = MoviePilotApiTool(
+    gateway = MoviePilotApiReadTool(
         session_id="session",
         user_id="1",
         executor=executor,
     )
     gateway.set_agent_context({"is_admin": False})
 
-    result = asyncio.run(
-        gateway.run(
-            operation_id="config.system.get",
-            query={"group": "settings"},
+    with _superuser_identity() as identity:
+        result = asyncio.run(
+            gateway.run(
+                operation_id="config.system.get",
+                query={"group": "settings"},
+            )
         )
-    )
 
-    assert json.loads(result)["error"] == "permission_denied"
+    assert json.loads(result)["error"] == "operation_unavailable"
+    identity.assert_not_called()
     executor.execute.assert_not_awaited()
+
+
+def test_personal_key_operation_whitelist_rejects_unlisted_operation() -> None:
+    """
+    个人 MCP 密钥的操作白名单在出站前拒绝未列入的操作，前缀通配只放行同前缀操作。
+    """
+    user = SimpleNamespace(
+        id=11, name="alice", is_active=True, is_superuser=False, notification_identity="identity-11",
+        permissions={"search": True, "subscribe": True},
+    )
+    users = SimpleNamespace(async_get_by_id=AsyncMock(return_value=user))
+    executor = AsyncMock()
+    executor.execute.return_value = json.dumps({"success": True})
+    gateway = MoviePilotApiReadTool(
+        session_id="session", user_id="11", executor=executor, data=SimpleNamespace(users=users),
+    )
+    gateway.set_message_attr(channel=None, source="mcp_user", username="alice")
+    gateway.set_agent_context({
+        "execution_user_id": 11,
+        "execution_user_identity": "identity-11",
+        "mcp_key_operations": ["media.*"],
+    })
+
+    denied = json.loads(asyncio.run(gateway.run(operation_id="subscription.list")))
+    allowed = json.loads(asyncio.run(gateway.run(operation_id="media.search", query={"title": "示例"})))
+
+    assert denied["error"] == "permission_denied"
+    assert "subscription.list" in denied["message"]
+    assert allowed["success"] is True
+    executor.execute.assert_awaited_once()
 
 
 def test_gateway_resolves_http_manager_to_persisted_superuser() -> None:
     """
     MCP/HTTP 管理入口应绑定真实管理员，而不是伪造 api_user 身份。
     """
-    gateway = MoviePilotApiTool(session_id="session", user_id="api_user")
+    gateway = MoviePilotApiReadTool(session_id="session", user_id="api_user")
     gateway.set_message_attr(channel=None, source="api", username="API Client")
     gateway.set_agent_context({"is_admin": True})
 
-    with patch(
-        "app.application.security.auth.build_superuser_token_payload",
-        return_value=SimpleNamespace(
-            sub=7,
-            username="admin",
-            super_user=True,
-        ),
-    ):
-        identity = asyncio.run(gateway._resolve_api_identity())
+    with _superuser_identity():
+        identity = asyncio.run(gateway._resolve_superuser_integration_identity())
 
     assert identity == ("7", "admin", True)
 
 
-def test_gateway_maps_verified_channel_admin_only_for_admin_operation() -> None:
-    """
-    通知渠道管理员执行管理员 operation 时应延续旧工具的管理员语义。
-    """
-    gateway = MoviePilotApiTool(session_id="session", user_id="telegram-user")
-    gateway.set_message_attr(
-        channel="telegram",
-        source="main-bot",
-        username="channel-user",
-    )
-    gateway.set_agent_context({"is_admin": True})
-
-    with patch(
-        "app.application.security.auth.build_superuser_token_payload",
-        return_value=SimpleNamespace(
-            sub=7,
-            username="admin",
-            super_user=True,
-        ),
-    ):
-        identity = asyncio.run(
-            gateway._resolve_api_identity(require_system_admin=True)
-        )
-
-    assert identity == ("7", "admin", True)
-
-
-@pytest.mark.parametrize("channel,binding_key", [
-    (NotificationChannel.Telegram, "telegram_userid"),
-    (NotificationChannel.Wechat, "wechat_userid"),
-    (NotificationChannel.WechatClawBot, "wechatclawbot_userid"),
+@pytest.mark.parametrize(("tool_class", "operation_id", "expected_tool"), [
+    (MoviePilotApiReadTool, "subscription.delete", "moviepilot_api_dangerous"),
+    (MoviePilotApiWriteTool, "subscription.list", "moviepilot_api_read"),
+    (MoviePilotApiDangerousTool, "subscription.add", "moviepilot_api_write"),
 ])
-def test_gateway_resolves_channel_binding(db, channel, binding_key) -> None:
+def test_gateway_rejects_operation_from_another_tier(tool_class, operation_id, expected_tool) -> None:
     """
-    渠道发送者 ID 与用户资料中对应渠道的绑定字段一致时解析为真实用户。
+    分级网关只执行本级操作，越级调用在出站前被拒绝并指明应改用的工具。
     """
-    user = db.add(User(name="channel-owner", is_active=True, is_superuser=False, settings={binding_key: "channel-id"}))
-    users = TransactionalUserRepository(sync_session=SessionFactory, async_session=async_session_scope)
-    gateway = MoviePilotApiTool(
-        session_id="session", user_id="channel-id", data=SimpleNamespace(users=users),
-    )
-    gateway.set_message_attr(channel=channel.value, source="main-bot", username="channel-nickname")
-
-    identity = asyncio.run(gateway._resolve_api_identity())
-
-    assert identity == (str(user.id), "channel-owner", False)
-
-
-@pytest.mark.parametrize("is_channel_admin", [False, True])
-@pytest.mark.parametrize("user_id,username", [(11, "alice"), (12, "bob")])
-@pytest.mark.parametrize(
-    "operation_id,arguments",
-    [
-        ("subscription.add", {"body": {"name": "示例"}}),
-        ("subscription.update", {"body": {"id": 1}}),
-        ("subscription.delete", {"path_params": {"subscribe_id": 1}}),
-    ],
-)
-def test_subscription_writes_keep_bound_channel_identity(
-    is_channel_admin, user_id, username, operation_id, arguments,
-) -> None:
-    """
-    不同 Telegram 发送者的订阅写入使用各自绑定用户，不因渠道管理员资格提权。
-    """
-    users = SimpleNamespace(
-        find_name_by_bindings=Mock(return_value=username),
-        async_get_by_name=AsyncMock(return_value=SimpleNamespace(
-            id=user_id, name=username, is_active=True, is_superuser=False,
-        )),
-    )
-    gateway = MoviePilotApiTool(
-        session_id="session", user_id=f"tg-{username}", data=SimpleNamespace(users=users),
-    )
-    gateway.set_message_attr(channel=NotificationChannel.Telegram.value, source="main-bot", username="")
-    gateway.set_agent_context({"is_admin": is_channel_admin})
-    policy = DEFAULT_TOOL_POLICY_REGISTRY.resolve(
-        tool_name="moviepilot_api", arguments={"operation_id": operation_id}, requires_admin=False,
-    )
-    assert policy.required_role is PrincipalRole.USER
-    assert policy.confirmation is ConfirmationMode.REQUIRED
-    with patch("app.agent.tools.impl.api.MoviePilotApiExecutor") as executor_type, patch(
-        "app.application.security.auth.build_superuser_token_payload",
-    ) as superuser:
-        executor_type.return_value.execute = AsyncMock(return_value='{"success": true}')
-        result = asyncio.run(gateway.run(operation_id=operation_id, **arguments))
-
-    assert json.loads(result)["success"] is True
-    context = executor_type.call_args.kwargs["context"]
-    assert (context.user_id, context.username, context.is_admin) == (str(user_id), username, False)
-    users.find_name_by_bindings.assert_called_once_with({"telegram_userid": f"tg-{username}"})
-    superuser.assert_not_called()
-
-
-@pytest.mark.parametrize("is_bound", [False, True])
-def test_subscription_write_rejects_unbound_or_inactive_channel_admin(is_bound) -> None:
-    """
-    渠道管理员未绑定有效用户时不得回退超级管理员创建订阅。
-    """
-    users = SimpleNamespace(
-        find_name_by_bindings=Mock(return_value="disabled" if is_bound else None),
-        async_get_by_name=AsyncMock(return_value=SimpleNamespace(is_active=False)),
-    )
-    gateway = MoviePilotApiTool(
-        session_id="session", user_id="tg-user", data=SimpleNamespace(users=users),
-    )
-    gateway.set_message_attr(channel=NotificationChannel.Telegram.value, source="main-bot", username="")
+    executor = AsyncMock()
+    gateway = tool_class(session_id="session", user_id="1", executor=executor)
     gateway.set_agent_context({"is_admin": True})
-    with patch("app.agent.tools.impl.api.MoviePilotApiExecutor") as executor_type, patch(
-        "app.application.security.auth.build_superuser_token_payload",
-    ) as superuser:
-        result = asyncio.run(gateway.run(operation_id="subscription.add", body={"name": "示例"}))
 
-    assert json.loads(result)["error"] == "operation_unavailable"
-    executor_type.assert_not_called()
-    superuser.assert_not_called()
+    payload = json.loads(asyncio.run(gateway.run(operation_id=operation_id)))
+
+    assert payload["error"] == "wrong_tool_tier"
+    assert payload["tool"] == expected_tool
+    executor.execute.assert_not_awaited()
 
 
 def test_factory_uses_api_catalog_by_default(monkeypatch) -> None:
     """
-    统一工具工厂默认只暴露原生能力和 API 网关。
+    内置工具清单为空且无插件时，工厂不额外注入任何工具。
     """
     monkeypatch.setattr(
         MoviePilotToolFactory,
@@ -780,37 +737,23 @@ def test_factory_uses_api_catalog_by_default(monkeypatch) -> None:
         user_id="user",
     )
 
-    assert [tool.name for tool in tools] == [
-        "send_local_file",
-        "moviepilot_api",
-    ]
+    assert tools == []
 
 
-def test_factory_keeps_native_tools_with_api_catalog(monkeypatch) -> None:
+def test_factory_exposes_three_api_tiers_and_hides_database_tool_by_default(monkeypatch) -> None:
     """
-    统一目录保留原生工具，并追加单一 API 网关。
+    默认目录包含三个分级 API 网关；数据库工具只在显式开启后出现。
     """
-    monkeypatch.setattr(
-        MoviePilotToolFactory,
-        "BUILTIN_TOOL_CLASSES",
-        (AgentTaskTool, ExecuteCommandTool),
-    )
-    monkeypatch.setattr(
-        "app.agent.tools.factory._get_plugin_agent_tools",
-        lambda: [],
-    )
+    monkeypatch.setattr("app.agent.tools.factory._get_plugin_agent_tools", lambda: [])
+    monkeypatch.setattr("app.agent.tools.factory.database_tool_exposed", lambda: False)
+    hidden = [tool.name for tool in MoviePilotToolFactory.create_tools(session_id="session", user_id="user")]
+    monkeypatch.setattr("app.agent.tools.factory.database_tool_exposed", lambda: True)
+    exposed = [tool.name for tool in MoviePilotToolFactory.create_tools(session_id="session", user_id="user")]
 
-    tools = MoviePilotToolFactory.create_tools(
-        session_id="session",
-        user_id="user",
-    )
-
-    assert [tool.name for tool in tools] == [
-        "agent_task",
-        "execute_command",
-        "send_local_file",
-        "moviepilot_api",
-    ]
+    assert hidden[:3] == ["moviepilot_api_read", "moviepilot_api_write", "moviepilot_api_dangerous"]
+    assert "moviepilot_api" not in hidden
+    assert "database_operation" not in hidden
+    assert "database_operation" in exposed
 
 
 def test_mcp_field_guidance_preserves_chinese_contracts_without_mutating_inputs() -> None:

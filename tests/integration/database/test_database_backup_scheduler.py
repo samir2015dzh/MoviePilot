@@ -67,8 +67,6 @@ def _config(**changes) -> SchedulerRuntimeConfig:
         data_cleanup_enable=False,
         sitedata_refresh_interval=None,
         memory_gc_interval=None,
-        ai_agent_enable=False,
-        ai_agent_job_interval=None,
         usage_statistic_share=False,
         site_link=None,
         auto_update_resource=False,
@@ -148,7 +146,6 @@ def test_resource_update_check_is_registered_only_when_enabled(
     monkeypatch.setattr(scheduler_catalog, "BackgroundScheduler", lambda **_kwargs: background_scheduler)
     monkeypatch.setattr(scheduler_catalog, "get_plugin_manager", lambda: Mock())
     monkeypatch.setattr(scheduler_catalog, "get_mediaserver_configs", lambda **_kwargs: [])
-    monkeypatch.setattr(scheduler, "init_agent_task_jobs", lambda: None)
     monkeypatch.setattr(scheduler, "init_plugin_jobs", lambda: None)
 
     scheduler_catalog.SchedulerCatalogOwner._initialize_catalog(
@@ -185,7 +182,6 @@ def test_subscription_search_scans_due_items_only_when_enabled(monkeypatch, enab
     monkeypatch.setattr(scheduler_catalog, "BackgroundScheduler", lambda **_kwargs: background_scheduler)
     monkeypatch.setattr(scheduler_catalog, "get_plugin_manager", lambda: Mock())
     monkeypatch.setattr(scheduler_catalog, "get_mediaserver_configs", lambda **_kwargs: [])
-    monkeypatch.setattr(scheduler, "init_agent_task_jobs", lambda: None)
     monkeypatch.setattr(scheduler, "init_plugin_jobs", lambda: None)
 
     scheduler._initialize_catalog(_config(subscribe_search=enabled, subscribe_search_interval=48))
@@ -241,7 +237,6 @@ def test_cookiecloud_schedule_requires_configuration(monkeypatch, configured) ->
     monkeypatch.setattr(scheduler_catalog, "BackgroundScheduler", lambda **_kwargs: background_scheduler)
     monkeypatch.setattr(scheduler_catalog, "get_plugin_manager", lambda: Mock())
     monkeypatch.setattr(scheduler_catalog, "get_mediaserver_configs", lambda **_kwargs: [])
-    monkeypatch.setattr(scheduler, "init_agent_task_jobs", lambda: None)
     monkeypatch.setattr(scheduler, "init_plugin_jobs", lambda: None)
 
     scheduler._initialize_catalog(

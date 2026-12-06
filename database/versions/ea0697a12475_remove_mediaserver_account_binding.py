@@ -5,7 +5,7 @@
 配置目录下用于派生加密密钥的 .credential_key 文件不属于数据库，迁移不处理。
 
 版本标识： ea0697a12475
-前置版本： f38d967a80a5
+前置版本： 11aaca98caf3
 创建时间： 2026-12-06
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "ea0697a12475"
-down_revision = "f38d967a80a5"
+down_revision = "11aaca98caf3"
 branch_labels = None
 depends_on = None
 

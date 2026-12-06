@@ -38,6 +38,16 @@ class McpApiKeyCreateRequest(BaseModel):
         description="可选权限分类子集（search/subscribe/manage）；为空时继承账号实时权限，非空时取交集",
     )
 
+    operations: list[str] | None = Field(
+        default=None,
+        max_length=200,
+        description=(
+            "可选业务 API 操作白名单，条目为精确 operation_id（如 media.search）或前缀通配"
+            "（如 subscription.*）；为空表示不按操作裁剪，非空时三级业务网关仅放行命中的操作，"
+            "且隐藏原生服务工具"
+        ),
+    )
+
     @field_validator("name")
     @classmethod
     def _normalize_name(cls, value: str) -> str:
@@ -81,6 +91,10 @@ class McpApiKeyInfo(BaseModel):
     scopes: list[McpKeyScope] | None = Field(
         default=None,
         description="该密钥声明的权限分类子集；为空表示按归属账号实时权限生效",
+    )
+    operations: list[str] | None = Field(
+        default=None,
+        description="该密钥声明的业务 API 操作白名单；为空表示不按操作裁剪",
     )
     created_at: float = Field(gt=0, allow_inf_nan=False, description="创建时间的 UTC Unix 秒")
     expires_at: float | None = Field(

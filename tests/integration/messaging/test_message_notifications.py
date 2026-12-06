@@ -118,7 +118,7 @@ def test_message_history_endpoint_returns_all_directions_and_keeps_web_compat() 
     from fastapi.testclient import TestClient
 
     from app.adapters.web.security.access import verify_token
-    from app.api.dependencies.agent import get_message_query_service
+    from app.api.dependencies.message import get_message_query_service
     _clear_messages()
     oper = MessageOper()
     oper.add(title="智能体回复", text="已处理", action=1, mtype=MessageType.Agent)
@@ -673,7 +673,7 @@ def test_message_endpoints_filter_admin_scope_for_normal_user(monkeypatch) -> No
     from fastapi.testclient import TestClient
 
     from app.adapters.web.security.access import verify_token
-    from app.api.dependencies.agent import get_message_query_service
+    from app.api.dependencies.message import get_message_query_service
 
     _clear_messages()
     oper = MessageOper()

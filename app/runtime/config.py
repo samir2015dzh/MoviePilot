@@ -265,8 +265,6 @@ class ConfigModel(BaseModel):
     DATA_CLEANUP_TRANSFER_HISTORY_DAYS: int = Field(default=365 * 3, description='整理历史表保留天数，0为不清理')
     DATA_CLEANUP_DOWNLOAD_FAILURE_DAYS: int = Field(default=7, description='下载失败冷却记录保留天数，0为不清理')
     DATA_CLEANUP_SUBSCRIBE_HISTORY_DAYS: int = Field(default=365 * 3, description='订阅完成历史保留天数，0为不清理')
-    DATA_CLEANUP_AGENT_CHAT_DAYS: int = Field(default=180, description='Agent 会话历史保留天数，0为不清理')
-    DATA_CLEANUP_AGENT_TASK_RUN_DAYS: int = Field(default=180, description='Agent 定时任务运行历史保留天数，0为不清理')
     DATA_CLEANUP_OUTBOX_COMPLETED_DAYS: int = Field(default=30, description='Outbox 已完成记录保留天数，0为不清理')
     DATA_CLEANUP_OUTBOX_DEAD_DAYS: int = Field(default=90, description='Outbox 死信记录保留天数，0为不清理')
 
@@ -589,12 +587,6 @@ class ConfigModel(BaseModel):
     DEPRECATION_ENABLED: Optional[str] = Field(default=None, description='临时放行的废弃标识，多个用,分隔；仅对已进入停用阶段的接口有效，用于观察真实依赖方')
     PLUGIN_LOCAL_REPO_PATHS: Optional[str] = Field(default=None, description='本地插件仓库目录，多个地址使用,分隔')
 
-    # 技能配置
-    SKILL_MARKET: str = Field(default="https://clawhub.ai,"
-            "https://github.com/openai/skills,"
-            "https://github.com/anthropics/skills,"
-            "https://github.com/vercel-labs/agent-skills", description='技能市场仓库地址，多个地址使用,分隔')
-
     # GitHub 与 Python 包索引配置
     GITHUB_TOKEN: Annotated[
         Optional[str],
@@ -669,63 +661,24 @@ class ConfigModel(BaseModel):
         description='Playwright浏览器类型，供智能体浏览器工具和插件直接使用 Playwright 时读取',
     )
 
-    # AI智能体配置
-    AI_AGENT_ENABLE: bool = Field(default=False, description='AI智能体开关')
-    AI_AGENT_KNOWLEDGE_ENABLE: bool = Field(default=True, description='是否允许 Agent 使用 MoviePilot Server 的中心知识工具')
-    AGENT_INTERACTIVE_PRIORITY: bool = Field(default=True, description='为交互式智能助手隔离执行容量，并让新启动的非关键后台服务有限避让')
+    AGENT_INTERACTIVE_PRIORITY: bool = Field(default=True, description='为交互式调用隔离执行容量，并让新启动的非关键后台服务有限避让')
     AGENT_BACKGROUND_DEFER_SECONDS: int = Field(default=30, ge=0, description='交互活跃时非关键后台服务最多避让的秒数，0为不避让；不暂停已开始的任务')
-    AGENT_LLM_TIMEOUT: int = Field(default=180, ge=0, description='Agent单次模型请求的总超时秒数，包含供应商重试；0为不限制')
     SCHEDULER_JOB_TIMEOUT: int = Field(default=3600, ge=0, description='协程调度任务默认执行超时秒数，0为不限制；不强行终止同步线程')
-    AI_AGENT_GLOBAL: bool = Field(default=False, description='合局AI智能体')
-    AI_AGENT_HIDE_ENTRY: bool = Field(default=False, description='是否隐藏前端全局智能体入口')
-    AI_AGENT_OUTPUT_LANGUAGE: str = Field(default="zh-CN", description='内置智能助手输出语言，默认使用简体中文')
-    LLM_PROVIDER: str = Field(default="deepseek", description='LLM提供商（支持内置主流厂商及通用 OpenAI / Anthropic 兼容入口）')
-    LLM_MODEL: str = Field(default="deepseek-v4-flash", description='LLM模型名称')
-    LLM_THINKING_LEVEL: Optional[str] = Field(
-        default="off",
-        description='思考模式/深度配置：off/auto/minimal/low/medium/high/max/xhigh；OpenAI兼容接口保留max/xhigh，仅按已知模型能力降级',
-    )
-    LLM_API_PROTOCOL: str = Field(default="auto", description='OpenAI兼容接口API协议：auto（自动）/ chat_completions / responses')
-    LLM_WEB_SEARCH_MODE: str = Field(
-        default="local",
-        description='联网搜索模式：local（本地）/ builtin（模型服务端）/ auto（自动）/ disabled（关闭）',
-    )
-    LLM_SUPPORT_IMAGE_INPUT: bool = Field(default=True, description='LLM是否支持图片输入，开启后消息图片会按多模态输入发送给模型')
-    LLM_SUPPORT_AUDIO_INPUT: bool = Field(default=False, description='是否启用音频输入，开启后用户语音会先转写为文本再进入 Agent')
-    LLM_SUPPORT_AUDIO_OUTPUT: bool = Field(default=False, description='是否启用音频输出，开启后 Agent 可在支持渠道发送语音回复')
-    LLM_API_KEY: Optional[str] = Field(default=None, description='LLM API密钥')
-    LLM_BASE_URL: Optional[str] = Field(default="https://api.deepseek.com", description='LLM基础URL（用于自定义API端点）')
-    LLM_USE_PROXY: bool = Field(default=True, description='LLM调用是否使用系统代理')
-    LLM_BASE_URL_PRESET: Optional[str] = Field(default=None, description='LLM Base URL 预设标识，用于区分同一 Base URL 下的不同模型目录')
-    LLM_MAX_CONTEXT_TOKENS: int = Field(default=256, description='LLM最大上下文Token数量（K），用于目录缺失回退和未匹配兼容端点的用户上限')
-    LLM_USER_AGENT: Optional[str] = Field(default=None, description='LLM OpenAI兼容接口请求User-Agent')
-    LLM_TEMPERATURE: Optional[float] = Field(default=None, description='LLM温度参数，留空时不覆盖提供商默认值')
-    LLM_MAX_ITERATIONS: int = Field(default=512, description='LLM最大迭代次数')
-    LLM_TOOL_TIMEOUT: int = Field(default=300, description='LLM工具调用超时时间（秒）')
-    LLM_VERBOSE: bool = Field(default=False, description='是否启用详细日志')
-    LLM_MEMORY_RETENTION_DAYS: int = Field(default=1, description='内存记忆保留天数')
-    AI_RECOMMEND_ENABLED: bool = Field(default=False, description='是否启用AI推荐')
-    AI_RECOMMEND_USER_PREFERENCE: str = Field(default="", description='AI推荐用户偏好')
-
-    AI_RECOMMEND_MAX_ITEMS: int = Field(default=50, description='AI推荐条目数量限制')
-    LLM_MAX_TOOLS: int = Field(default=0, description='LLM工具选择中间件最大工具数量，0为不启用工具选择中间件')
-    AI_AGENT_JOB_INTERVAL: int = Field(default=0, description='AI智能体定时任务检查间隔（小时），0为不启用，默认24小时')
-    AI_AGENT_VERBOSE: bool = Field(default=False, description='AI智能体啰嗦模式，开启后会回复工具调用过程')
-    AI_AGENT_RETRY_TRANSFER: bool = Field(default=False, description='AI智能体自动重试整理失败记录开关')
     TRANSFER_FAILURE_NOTIFICATION_AGGREGATION: bool = Field(default=True, description='是否按媒体聚合整理失败通知，关闭时保持逐条发送')
     TRANSFER_SUCCESS_NOTIFICATION_AGGREGATION: bool = Field(default=True, description='是否按批次聚合电影和电视剧的整理成功通知')
 
-    AUDIO_INPUT_PROVIDER: str = Field(default="openai", description='音频输入提供商：openai/openai_chat_audio/mimo/minimax')
-    AUDIO_INPUT_API_KEY: Optional[str] = Field(default=None, description='音频输入 API 密钥')
-    AUDIO_INPUT_BASE_URL: Optional[str] = Field(default=None, description='音频输入基础URL')
-    AUDIO_INPUT_MODEL: str = Field(default="gpt-4o-mini-transcribe", description='音频输入模型')
-    AUDIO_INPUT_LANGUAGE: str = Field(default="zh", description='音频输入识别语言')
-    AUDIO_OUTPUT_PROVIDER: str = Field(default="openai", description='音频输出提供商：openai/openai_chat_audio/mimo/minimax')
-    AUDIO_OUTPUT_API_KEY: Optional[str] = Field(default=None, description='音频输出 API 密钥')
-    AUDIO_OUTPUT_BASE_URL: Optional[str] = Field(default=None, description='音频输出基础URL')
-    AUDIO_OUTPUT_MODEL: str = Field(default="gpt-4o-mini-tts", description='音频输出模型')
-    AUDIO_OUTPUT_VOICE: str = Field(default="alloy", description='音频输出音色/发音人')
-    AUDIO_OUTPUT_INCLUDE_TEXT: bool = Field(default=False, description='回复语音时是否同时附带文字说明')
+    # MCP 与外部 Agent 配置
+    MCP_KNOWLEDGE_ENABLE: bool = Field(default=True, description='是否向 MCP 客户端提供 MoviePilot Server 的中心知识工具')
+    MCP_DATABASE_TOOL_ENABLE: bool = Field(default=False, description='是否向 MCP 管理员客户端提供 database_operation 工具（默认隐藏）')
+    TRANSFER_AI_QUEUE_ENABLE: bool = Field(default=False, description='整理失败记录是否进入 AI 队列，交由外部 Agent 认领处理')
+    TRANSFER_WEBHOOK_URL: Annotated[
+        Optional[str],
+        SettingPolicy(sensitive=True),
+    ] = Field(default=None, description='整理失败与 AI 队列事件推送的 Webhook 地址，留空不推送')
+    TRANSFER_WEBHOOK_SECRET: Annotated[
+        Optional[str],
+        SettingPolicy(sensitive=True),
+    ] = Field(default=None, description='Webhook 签名密钥，用于 HMAC-SHA256 签名')
 
 
 # 每次构造独立记录外部文件字段，避免并发构造配置时互相污染写回保护。

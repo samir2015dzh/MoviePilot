@@ -1382,3 +1382,36 @@ def test_close_release_db_block_respects_deadline_and_keeps_heartbeat() -> None:
     assert chain.close_workers(timeout_seconds=1) is True
     assert heartbeat.is_alive() is False
     assert chain._lease_release_thread is None
+
+
+def test_join_threads_skips_current_and_finished_threads_without_waiting() -> None:
+    """
+    统一截止等待不得 join 当前线程或已退出线程，且不再把它们当作未收敛线程返回。
+    """
+    finished = threading.Thread(target=lambda: None)
+    finished.start()
+    finished.join()
+
+    remaining = TransferChain._TransferChain__join_threads(
+        [threading.current_thread(), finished],
+        time.monotonic() + 1,
+    )
+
+    assert remaining == [threading.current_thread()]
+
+
+def test_lease_heartbeat_loop_renews_each_period_and_clears_own_reference() -> None:
+    """
+    heartbeat 循环每个周期续期一次，退出时只清理指向本线程的引用。
+    """
+    chain = _build_chain()
+    renewals: list[str] = []
+    chain._TransferChain__heartbeat_owned_leases = lambda: renewals.append("renewed")
+    chain._lease_heartbeat_thread = threading.current_thread()
+    waits = iter([False, False, True])
+    stop_event = SimpleNamespace(wait=lambda _timeout: next(waits))
+
+    chain._TransferChain__run_lease_heartbeat(stop_event)
+
+    assert renewals == ["renewed", "renewed"]
+    assert chain._lease_heartbeat_thread is None
