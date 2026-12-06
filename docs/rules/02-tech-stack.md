@@ -82,13 +82,6 @@
 | Telegram | `app/modules/telegram/` |
 | WeChat | `app/modules/wechat/` |
 | WeChatClawBot | `app/modules/wechatclawbot/` |
-| Feishu | `app/modules/feishu/` |
-| Slack | `app/modules/slack/` |
-| Discord | `app/modules/discord/` |
-| VoceChat | `app/modules/vocechat/` |
-| Synology Chat | `app/modules/synologychat/` |
-| WebPush | `app/modules/webpush/` |
-| QQBot | `app/modules/qqbot/` |
 
 ### Metadata Sources
 | Module | Directory |

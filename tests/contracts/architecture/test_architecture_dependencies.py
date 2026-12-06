@@ -147,7 +147,6 @@ RETIRED_CANONICAL_FILES = (
 )
 HOST_MODULE_PACKAGE_EXPORTS = {
     "filemanager": {"FileManagerModule"},
-    "qqbot": {"QQBotModule"},
     "telegram": {"TelegramModule"},
     "trimemedia": {"TrimeMediaModule"},
     "ugreen": {"UgreenModule"},
@@ -1431,7 +1430,6 @@ def test_user_chain_and_agent_ports_are_typed_and_orm_free():
         APP_ROOT / "chain" / "interaction.py",
         APP_ROOT / "chain" / "_messaging.py",
         APP_ROOT / "agent" / "orchestrator.py",
-        APP_ROOT / "modules" / "feishu" / "feishu.py",
     ]
     violations: list[str] = []
     for path in production_paths:

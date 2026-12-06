@@ -1297,10 +1297,7 @@ class MoviePilotAgent:
         """
         if self.channel == NotificationChannel.WebAgent.value:
             return callable(self.protected_output_callback)
-        return bool(self.user_id and self.source) and self.channel in {
-            NotificationChannel.Telegram.value,
-            NotificationChannel.Feishu.value,
-        }
+        return bool(self.user_id and self.source) and self.channel == NotificationChannel.Telegram.value
 
     async def _register_secret_confirmation(
         self,
@@ -1378,10 +1375,7 @@ class MoviePilotAgent:
         """
         按渠道用户身份私聊投递，禁止回退群聊或广播。
         """
-        if self.channel not in {
-            NotificationChannel.Telegram.value,
-            NotificationChannel.Feishu.value,
-        }:
+        if self.channel != NotificationChannel.Telegram.value:
             return False
         try:
             response = await run_in_threadpool(

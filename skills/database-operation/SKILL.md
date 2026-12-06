@@ -1,6 +1,6 @@
 ---
 name: database-operation
-version: 23
+version: 24
 description: >-
   Use this skill when you need to inspect, query, maintain, or carefully modify
   the MoviePilot database. This skill uses the bundled scripts/mp-db.py helper,
@@ -196,7 +196,7 @@ and pass the flag only for an explicitly authorized repair.
 - Purpose: Stores per-instance channel authorization, approval state, scopes, and immutable business ownership.
 - Useful queries: Inspecting requests, member capabilities, suspension, and legacy whitelist migration.
 - Write boundary: Owned by channel authorization; never bypass approval, account linking, or live revocation with direct writes.
-- Columns: `id`, `notification_id`, `channel`, `sender_id`, `display_name`, `status`, `role`, `scopes`, `user_id`, `user_identity`, `linked_user_id`, `aliases`, `created_at`, `updated_at`, `origin`, `reviewed_by`
+- Columns: `id`, `notification_id`, `channel`, `sender_id`, `display_name`, `status`, `role`, `scopes`, `user_id`, `user_identity`, `linked_user_id`, `created_at`, `updated_at`, `origin`, `reviewed_by`
 
 ### `channelbinding`
 - Purpose: Stores web-initiated one-time channel binding digests and their five-minute expiry.

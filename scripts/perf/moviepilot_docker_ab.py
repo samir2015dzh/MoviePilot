@@ -82,12 +82,7 @@ AGENT_TOOL_CATALOG_PREFIXES = (
     "app.agent.tools.impl",
 )
 MODULE_PREFIXES = (
-    "lark_oapi",
-    "slack_bolt",
-    "slack_sdk",
-    "discord",
     "plexapi",
-    "telebot",
     "app.agent",
     "app.agent.tools",
     "app.modules",

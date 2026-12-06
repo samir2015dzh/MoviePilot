@@ -420,25 +420,25 @@ def test_when_configured_manifest_without_selector_is_rejected(
     when_configured 声明缺少 selector 时必须在宿主清单校验阶段失败。
     """
     module_root = tmp_path / "modules"
-    (module_root / "dingtalk").mkdir(parents=True)
-    (module_root / "dingtalk" / "__init__.py").touch()
+    (module_root / "telegram").mkdir(parents=True)
+    (module_root / "telegram" / "__init__.py").touch()
     monkeypatch.setattr(module_adapter, "_MODULE_ROOT", module_root)
     spec = CapabilitySpec(
         schema_version=1,
-        id="DingTalkModule",
+        id="TelegramModule",
         kind="host_module",
-        entrypoint="app.modules.dingtalk:DingTalkModule",
+        entrypoint="app.modules.telegram:TelegramModule",
         activation=ActivationPolicy.WHEN_CONFIGURED,
         metadata={
-            "name": "DingTalk",
+            "name": "Telegram",
             "type": "notification",
-            "subtype": "DingTalk",
+            "subtype": "Telegram",
             "priority": 11,
         },
         selector=None,
         watch=("Notifications",),
         depends_on=(),
-        source=module_root / "dingtalk" / "capability.toml",
+        source=module_root / "telegram" / "capability.toml",
     )
 
     with pytest.raises(ValueError, match="必须声明 selector"):
@@ -839,7 +839,7 @@ from app.runtime.extensions.module.adapter import (
 
 registry = build_host_module_registry()
 specs = registry.list_specs()
-assert len(specs) == 35
+assert len(specs) == 26
 
 adapter = HostModuleAdapter()
 lifecycle_events = []
@@ -890,7 +890,7 @@ from app.schemas.types import EventType
 
 registry = build_host_module_registry()
 specs = registry.list_specs()
-assert len(specs) == 35
+assert len(specs) == 26
 spec_by_id = {spec.id: spec for spec in specs}
 
 events = {spec.id: [] for spec in specs}
@@ -1062,7 +1062,7 @@ from app.runtime.extensions.module.adapter import (
 
 registry = build_host_module_registry()
 specs = registry.list_specs()
-assert len(specs) == 35
+assert len(specs) == 26
 configured_specs = tuple(
     spec for spec in specs
     if spec.activation is ActivationPolicy.WHEN_CONFIGURED
@@ -1170,7 +1170,7 @@ from app.application.module import configure_module_runtime
 configure_module_runtime(lambda: ModuleManager())
 
 manager = ModuleManager()
-assert len(manager.list_specs()) == 35
+assert len(manager.list_specs()) == 26
 assert manager.get_specs() == manager.list_specs()
 
 from app.api.endpoints.module import modulelist
@@ -1189,12 +1189,7 @@ assert {
 }.isdisjoint(switchable_ids)
 
 heavy_prefixes = (
-    "lark_oapi",
-    "slack_bolt",
-    "slack_sdk",
-    "discord",
     "plexapi",
-    "telebot",
 )
 loaded = sorted(
     name
@@ -1237,7 +1232,7 @@ prepare_backend()
 import sys
 from typing import List, Optional, get_type_hints
 
-provider_prefixes = ("qbittorrentapi", "transmission_rpc", "pywebpush")
+provider_prefixes = ("qbittorrentapi", "transmission_rpc")
 
 def loaded_provider_modules():
     return sorted(
@@ -1252,11 +1247,9 @@ def loaded_provider_modules():
 assert loaded_provider_modules() == []
 
 from app.chain.base import ChainBase
-from app.api.endpoints.message import WebPushError, is_webpush_subscription_gone
 from app.schemas.transfer import DownloaderFile
 
 assert get_type_hints(ChainBase.torrent_files)["return"] == Optional[List[DownloaderFile]]
-assert get_type_hints(is_webpush_subscription_gone)["error"] is WebPushError
 assert loaded_provider_modules() == []
 """
     env = os.environ.copy()
@@ -1299,7 +1292,7 @@ from app.runtime.extensions.module.manager import ModuleManager
 
 manager = ModuleManager()
 modules = manager.get_modules()
-assert len(modules) == len(manager.list_specs()) == 35
+assert len(modules) == len(manager.list_specs()) == 26
 for spec in manager.list_specs():
     implementation = modules[spec.id]
     assert implementation.get_name() == spec.metadata["name"]

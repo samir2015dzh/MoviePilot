@@ -245,12 +245,6 @@ def test_api_token_integration_uses_host_identity_only_after_authentication(sour
     (NotificationChannel.WechatClawBot, "微信 ClawBot 用户"),
     (NotificationChannel.Wechat, "企业微信用户"),
     (NotificationChannel.Telegram, "Telegram用户"),
-    (NotificationChannel.Discord, "Discord用户"),
-    (NotificationChannel.Feishu, "飞书用户"),
-    (NotificationChannel.QQ, "QQ 用户 ID 或 QQ 用户 OpenID"),
-    (NotificationChannel.Slack, "Slack用户"),
-    (NotificationChannel.VoceChat, "VoceChat用户"),
-    (NotificationChannel.SynologyChat, "SynologyChat用户"),
 ])
 def test_binding_failure_contains_correct_profile_field_and_sender_id(channel, label):
     """

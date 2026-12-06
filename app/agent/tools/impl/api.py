@@ -527,14 +527,8 @@ class MoviePilotApiTool(MoviePilotTool):
         """
         labels = {
             NotificationChannel.Telegram.value: "Telegram用户",
-            NotificationChannel.Discord.value: "Discord用户",
             NotificationChannel.Wechat.value: "企业微信用户",
-            NotificationChannel.Feishu.value: "飞书用户",
             NotificationChannel.WechatClawBot.value: "微信 ClawBot 用户",
-            NotificationChannel.Slack.value: "Slack用户",
-            NotificationChannel.VoceChat.value: "VoceChat用户",
-            NotificationChannel.SynologyChat.value: "SynologyChat用户",
-            NotificationChannel.QQ.value: "QQ 用户 ID 或 QQ 用户 OpenID（填写与当前发送者 ID 对应的一项）",
         }
         label = labels.get(self._channel or "")
         if label is None:

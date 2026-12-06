@@ -1,6 +1,6 @@
 ---
 name: moviepilot-api
-version: 87
+version: 88
 description: >-
   Use this skill for MoviePilot product operations such as media search, torrent
   search, downloads, subscriptions, library checks, sites, storage, schedulers,
@@ -124,11 +124,10 @@ The separate global subscription integration endpoint requires a valid API_TOKEN
 and administrator identity. It is outside this skill's allowed operations and must
 never be used to bypass user scope.
 
-For QQ, either `qq_userid` or `qq_openid` may match the current channel ID; for
-Feishu, either `feishu_userid` or `feishu_openid` may match. A single matching
-field is sufficient, but the match must identify exactly one active MoviePilot
-user across all candidate fields. Do not copy an openid into the userid field
-as a workaround or bypass an ambiguous binding.
+Telegram, WeChat and WeChat ClawBot each match the current channel ID against
+one binding field (`telegram_userid`, `wechat_userid`, `wechatclawbot_userid`).
+The match must identify exactly one active MoviePilot user. Do not copy another
+user's ID into a binding field as a workaround or bypass an ambiguous binding.
 
 For `subscription.update`, omit settings that should stay unchanged. Send JSON
 `null` to clear a supported optional setting; see [Subscription APIs](api/subscription.md)

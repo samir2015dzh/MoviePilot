@@ -168,7 +168,7 @@ class PromptManager:
         """
         获取智能体提示词。
 
-        :param channel: 消息渠道（Telegram、微信、Slack等）
+        :param channel: 消息渠道（Telegram、企业微信、微信 ClawBot 等）
         :param is_admin: 当前会话主体是否拥有系统管理员上下文
         :param user_permissions_prompt: 非管理员用户的权限边界说明
         :return: 提示词内容

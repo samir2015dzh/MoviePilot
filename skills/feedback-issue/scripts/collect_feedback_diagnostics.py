@@ -55,7 +55,6 @@ _META_NOISE_MODULES = frozenset({
     "message.py",
     "event.py",
     "chain",
-    "discord",
     "telegram",
     "telegram.py",
     "execute_command.py",

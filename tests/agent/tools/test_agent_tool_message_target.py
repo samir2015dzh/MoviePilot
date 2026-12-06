@@ -47,8 +47,8 @@ def test_choice_tool_backfills_original_chat_id_from_session_context():
     """
     notification = _run_choice_tool(
         agent_context={"original_chat_id": "oc_group_123"},
-        channel=NotificationChannel.Feishu.value,
-        source="feishu-test",
+        channel=NotificationChannel.Telegram.value,
+        source="telegram-test",
     )
 
     assert notification.original_chat_id == "oc_group_123"
@@ -106,8 +106,8 @@ def test_send_tool_message_backfills_original_chat_id():
     """
     tool = SendMessageTool(session_id="session-1", user_id="ou_xxx")
     tool.set_message_attr(
-        channel=NotificationChannel.Feishu.value,
-        source="feishu-test",
+        channel=NotificationChannel.Wechat.value,
+        source="wechat-test",
         username="tester",
     )
     tool.set_agent_context(agent_context={"original_chat_id": "oc_group_123"})
@@ -131,8 +131,8 @@ def test_tool_context_includes_original_chat_id():
     agent = MoviePilotAgent(
         session_id="session-1",
         user_id="ou_xxx",
-        channel=NotificationChannel.Feishu.value,
-        source="feishu-test",
+        channel=NotificationChannel.Wechat.value,
+        source="wechat-test",
         username="tester",
         original_chat_id="oc_group_123",
     )

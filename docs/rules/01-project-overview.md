@@ -10,7 +10,7 @@ MoviePilot is a self-hosted media automation platform targeting Chinese-language
 4. **Transfer** — moves or hard-links completed downloads into a structured media library.
 5. **Scraping** — fetches metadata (posters, descriptions, episode info) from TMDB, TheTVDB, Douban, and Bangumi.
 6. **Media Server Integration** — notifies and refreshes Emby, Jellyfin, or Plex after files are organized.
-7. **Messaging** — sends status notifications through Telegram, WeChat, Feishu, Slack, Discord, and other channels.
+7. **Messaging** — sends status notifications through Telegram, WeChat (WeCom) and WeChat ClawBot.
 8. **AI Agent** — provides a conversational agent interface (via MCP and LLM chain) for natural-language management tasks.
 
 ---
@@ -72,7 +72,7 @@ An alternative for users running from source. The `moviepilot` CLI handles insta
 | Download clients | qBittorrent, Transmission, rTorrent |
 | Media servers | Emby, Jellyfin, Plex, TrimMedia, Zspace, Ugreen |
 | Metadata sources | TMDB, TheTVDB, Douban, Bangumi, Fanart |
-| Message channels | Telegram, WeChat, WeChatClawBot, Feishu, Slack, Discord, VoceChat, Synology Chat, WebPush, QQBot |
+| Message channels | Telegram, WeChat, WeChatClawBot |
 | LLM providers | OpenAI-compatible, Anthropic, and other configurable providers |
 
 ---

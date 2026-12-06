@@ -154,7 +154,6 @@ def build_api_runtime_config(settings: Settings) -> ApiRuntimeConfig:
     """
     从可热更新的部署设置构建一次 API 请求配置快照。
     """
-    vapid = settings.VAPID
     return ApiRuntimeConfig(
         access_token_expire_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
         btrfs_fsid_dedup=settings.BTRFS_FSID_DEDUP,
@@ -169,9 +168,6 @@ def build_api_runtime_config(settings: Settings) -> ApiRuntimeConfig:
         audio_extensions=tuple(settings.RMT_AUDIOEXT),
         movie_rename_format=settings.RENAME_FORMAT(MediaType.MOVIE),
         television_rename_format=settings.RENAME_FORMAT(MediaType.TV),
-        vapid_public_key=vapid.get("publicKey", ""),
-        vapid_private_key=vapid.get("privateKey", ""),
-        vapid_subject=vapid.get("subject", ""),
         cookiecloud_enable_local=bool(settings.COOKIECLOUD_ENABLE_LOCAL),
         cookiecloud_auth_header=settings.COOKIECLOUD_AUTH_HEADER,
         cookie_path=settings.COOKIE_PATH,

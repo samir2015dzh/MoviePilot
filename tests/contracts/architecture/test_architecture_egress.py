@@ -40,20 +40,15 @@ FROZEN_EGRESS_EDGES_BY_REASON = {
         ("app.agent.llm.discovery", "google.genai"),
         ("app.agent.llm.discovery", "openai"),
         ("app.agent.tools.impl.search_web", "ddgs"),
-        ("app.modules.discord.discord", "discord"),
         ("app.modules.filemanager.storages.smb", "smbclient"),
         ("app.modules.filemanager.storages.u115", "oss2"),
         ("app.modules.plex.plex", "plexapi"),
         ("app.modules.qbittorrent.qbittorrent", "qbittorrentapi"),
-        ("app.modules.slack.slack", "slack_bolt"),
-        ("app.modules.slack.slack", "slack_sdk"),
         ("app.modules.transmission.transmission", "transmission_rpc"),
     },
     "streaming_protocol": {
         ("app.startup.composition.network", "websocket"),
         ("app.adapters.mediastream", "socket.getaddrinfo"),
-        ("app.adapters.network.feishu", "websocket"),
-        ("app.modules.qqbot.gateway", "websocket"),
         ("app.modules.rtorrent.rtorrent", "socket.create_connection"),
         ("app.modules.rtorrent.rtorrent", "xmlrpc.client.ServerProxy"),
         ("app.modules.wechat.wechatbot", "websocket"),
@@ -123,10 +118,7 @@ FROZEN_EGRESS_FINGERPRINT_BY_EDGE = {
     ("app.cli", "urllib.request"): "71b3e5be2a7d85fdc7a207d15c0e690d7ab96b335b882a3eaec03a1cb4ec1d1b",
     ("app.doctor.checks", "socket.create_connection"): "dfb34d4710353029dcc06e0e0ce3b299bae1a7e71a5743de1d253ac26380f9b6",
     ("app.doctor.checks", "urllib.request"): "d8dd2279263ef58c3b4c59c70451533a4fc27d2ccd76960ca3aff29cd73f3354",
-    # 删除用户历史频道回落的get_channel/fetch_channel各一次；未新增网络能力或其它SDK调用。
-    ("app.modules.discord.discord", "discord"): "2761ef9a9e5a805bfb20ea832c5d34edea12db21ca3eb27c3db7ce512a5ee7f5",
     ("app.modules.emby.emby", "requests"): "6c4c17fe170226ea1272f5859bc119c2775442cabe8ce2a9edcabaf9c37bec31",
-    ("app.adapters.network.feishu", "websocket"): "95aca65eed288e0c7654ab49aad6c535d9313d5e38c44b1cb1768dcdfc772453",
     # SMB 原有读写经同一 owner 的故障包装器调用；新增 delete_session 仅移除失效主机缓存。
     # smbprotocol 新绑定只识别断线异常和状态码，没有新增外连调用方或传输库。
     # 删除两处进程全局 reset_connection_cache；关闭只收敛实例私有连接，没有新增 SDK 出口。
@@ -141,13 +133,9 @@ FROZEN_EGRESS_FINGERPRINT_BY_EDGE = {
     ("app.modules.plex.plex", "plexapi"): "f6849ff7aa40b3f9efd6e3d91f7d476ebf44d7320761c81f9261518f235959e1",
     ("app.modules.plex.plex", "requests"): "e49c0856fd6c99a3409850898aac7e6e3fa611d4e91546634c178fbfd244e8da",
     ("app.modules.qbittorrent.qbittorrent", "qbittorrentapi"): "b2f5a27f0c54cf95ed42fe99848fd6c9c0641caca8bc4ff8006a411cb427066d",
-    ("app.modules.qqbot.gateway", "websocket"): "6f6b7d61f3a95e620e67c450d544f0aa077f087a188d98f32e4501d94c6b37ae",
     ("app.modules.rtorrent.rtorrent", "http.client"): "6adc93b3bc479dfe81197554c7977930a60abc51714f14ef29298eb40730aaf7",
     ("app.modules.rtorrent.rtorrent", "socket.create_connection"): "878114d6b1bda091bd3b3d8aa819831d84381682feba78267592d2593295af90",
     ("app.modules.rtorrent.rtorrent", "xmlrpc.client.ServerProxy"): "2ac64b5670c930bc28bb2135cc4b73891c1cae01a74a9586f74e302878c45c85",
-    # Slack 客户端守卫和返回类型收紧后，扫描器保留了完整调用面；传输边界未增加。
-    ("app.modules.slack.slack", "slack_bolt"): "d970999c7c77ca5e93ec8a2773fa0b3db10df63ecce780b5fd52ca038734666a",
-    ("app.modules.slack.slack", "slack_sdk"): "7559f31e4172ad3bbbaf161e1164ea48b997c56d05c77b49b82626298c39aa14",
     # Session 类型使扫描器识别原有的两处 close；未新增发送或会话关闭路径。
     ("app.modules.themoviedb.tmdbv3api.tmdb", "requests"): "6c4ea48dd83616375a48785f9de9f477268f9236029e57b17ca1d2bde538fd4c",
     # 区分添加与重复响应时只新增 Torrent 值对象构造，仍复用原 SDK 传输与会话握手。

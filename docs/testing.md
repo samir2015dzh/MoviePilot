@@ -74,10 +74,9 @@ focused 测试验证，不要求启动产品全套测试。
 重载窗口和关闭超时保留 owner。父事件完成表示投递记录已持久化，实际执行结果以
 `event.handler.*` 子记录为准；这些离线测试不代表真实插件或媒体服务器验收。
 
-AppPush 的所有用户范围由 `tests/integration/messaging/test_notification_routing_parity.py` 验证：下载、入库和订阅消息
-经同步、异步与持久事件入口到达真实渠道；明确用户和管理员范围保持隔离，组合范围不重复发送。
-`tests/integration/security/test_user_repository.py` 使用临时数据库验证接收集合只含启用账号的不可变身份，
-`tests/modules/apppush/test_apppush.py` 验证无明确范围时不广播，以及单账号投递失败不阻断其他账号；投递 HTTP 均使用替身。
+通知“所有用户”范围由 `tests/integration/messaging/test_notification_routing_parity.py` 验证：下载、入库和订阅消息
+经同步、异步与持久事件入口到达真实渠道；该范围不查询个人设置，各渠道只按默认目标发送一次，
+明确用户和管理员范围保持隔离，组合范围不重复发送。
 
 `tests/db/queries/test_db_error_diagnostics.py` 在临时 SQLite 的同步及异步连接池中注入
 `SQLITE_IOERR_SHORT_READ`：失败事务保留原始异常、不自动重放写入，后续独立事务
@@ -177,15 +176,6 @@ Bangumi、AniList 与插件来源，确认返回值与上报关系一致；季�
 接口用例覆盖参数校验和 429/502/503 翻译。
 新增 `app/application/server/lookup.py` 进入启动导入闭包，三个启动入口的模块数快照各增加 1；
 仅更新该结构事实，原冷导入耗时记录与 3000ms 上限保留。上述用例不访问 TMDB、豆瓣或 Server。
-
-### 飞书长会话流式卡片回归
-
-`tests/modules/feishu/test_feishu.py` 在 CardKit API 边界模拟 `300309` / `200850`：重开同一卡片的
-流式模式后补发完整累积文本，设置、文本和结束关闭共用严格递增的 sequence，
-每次请求使用独立 UUID。恢复操作每次刷新最多尝试一次；恢复失败或普通更新失败时，
-按 2、4、8、16、32、60 秒退避，之后保持 60 秒间隔。冷却期间不请求远端、不重复告警，
-也不消耗序号；返回失败以保留 Agent 未发送文本，成功后清除退避状态。
-用例通过虚拟时钟验证反复到期、恢复失败、异常、最新文本重试和卡片间隔离，不连接飞书。
 
 ### 存储与监控的边界回归
 

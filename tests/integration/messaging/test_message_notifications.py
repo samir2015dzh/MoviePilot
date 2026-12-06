@@ -440,9 +440,9 @@ def test_incoming_verify_log_omits_token(monkeypatch) -> None:
     logged: list[str] = []
     monkeypatch.setattr(message_endpoint.logger, "info", lambda msg, *args, **kwargs: logged.append(str(msg)))
 
-    result = message_endpoint.incoming_verify(token="callback-token-value", source="vocechat")
+    result = message_endpoint.incoming_verify(token="callback-token-value", source="wechat")
 
-    assert result == {"status": "OK"}
+    assert result == "缺少微信回调验证参数"
     assert logged
     assert all("callback-token-value" not in line for line in logged)
 

@@ -634,10 +634,6 @@ MODULE_ALIASES: Dict[str, ModuleAlias] = {
         target="app.application.security.twofactor", replacement="app.application.security.twofactor",
         introduced="v3.0.0", owner="application",
     ),
-    "app.helper.webpush": ModuleAlias(
-        target="app.api.endpoints.message", replacement="app.api.endpoints.message",
-        introduced="v3.0.0", owner="api",
-    ),
     "app.helper.llm": ModuleAlias(
         target="app.agent.llm.helper",
         replacement="app.agent.llm.helper",

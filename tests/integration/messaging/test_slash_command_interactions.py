@@ -313,17 +313,17 @@ def test_fallback_post_keeps_original_message_context() -> None:
 
     update_or_post_message(
         chain=chain,
-        channel=NotificationChannel.Feishu,
-        source="feishu-main",
-        userid="ou_user",
+        channel=NotificationChannel.Telegram,
+        source="telegram-main",
+        userid="10001",
         username="tester",
         title="标题",
         text="正文",
-        original_message_id="om_origin",
-        original_chat_id="oc_group",
+        original_message_id="101",
+        original_chat_id="-100200",
     )
 
     chain.post_message.assert_called_once()
     notification = chain.post_message.call_args[0][0]
-    assert notification.original_message_id == "om_origin"
-    assert notification.original_chat_id == "oc_group"
+    assert notification.original_message_id == "101"
+    assert notification.original_chat_id == "-100200"

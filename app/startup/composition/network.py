@@ -331,35 +331,6 @@ class _MessageIngressAdapter:
             except Exception as error:  # noqa: BLE001 - 释放失败不改变投递结果
                 logger.debug(f"释放本地消息入口响应失败：{error}")
 
-    async def async_post(
-        self,
-        url: str,
-        payload: Mapping[str, Any],
-        *,
-        headers: Mapping[str, str],
-        timeout: float,
-    ) -> Optional[int]:
-        """
-        异步投递消息，关闭响应后返回状态码。
-        """
-        response = await AsyncRequestUtils(
-            timeout=timeout,
-            headers=dict(headers),
-        ).post_res(
-            url,
-            json=dict(payload),
-        )
-        if response is None:
-            return None
-        try:
-            return int(response.status_code)
-        finally:
-            try:
-                await response.aclose()
-            except Exception as error:  # noqa: BLE001 - 释放失败不改变投递结果
-                logger.debug(f"释放本地消息入口响应失败：{error}")
-
-
 class _DownloadHttpAdapter:
     """
     把 RequestUtils 收窄为下载链同步 HTTP 端口。

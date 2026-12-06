@@ -81,10 +81,6 @@ class NotificationTextFormat(Enum):
     MARKDOWN = "markdown"
     # 支持富文本扩展的 Markdown 正文
     RICH_MARKDOWN = "rich_markdown"
-    # 卡片内部使用的 Markdown 正文
-    CARD_MARKDOWN = "card_markdown"
-    # Slack 风格的 mrkdwn 正文
-    MRKDWN = "mrkdwn"
 
 
 @dataclass
@@ -100,7 +96,6 @@ class ChannelCapabilities:
     :param max_message_length: 单条消息最大字符数；为 0 时不限制，用于流式输出分段
     :param fallback_enabled: 不支持所需能力时是否允许降级，默认允许
     :param notification_text_format: 普通通知使用的富文本语法；为空表示不支持专用富文本
-    :param notification_text_bytes: 通知正文的 UTF-8 字节预算；为 0 时由渠道自身控制分段
     :param notification_mode_key: 限制富文本能力的配置键；为空表示不按配置模式限制
     :param notification_mode_value: 配置键必须匹配的值；调用方未传配置时只返回声明的潜在能力
     """
@@ -113,7 +108,6 @@ class ChannelCapabilities:
     max_message_length: int = 0
     fallback_enabled: bool = True
     notification_text_format: Optional[NotificationTextFormat] = None
-    notification_text_bytes: int = 0
     notification_mode_key: Optional[str] = None
     notification_mode_value: Optional[str] = None
 
@@ -151,7 +145,6 @@ class ChannelCapabilityManager:
         NotificationChannel.Wechat: ChannelCapabilities(
             channel=NotificationChannel.Wechat,
             notification_text_format=NotificationTextFormat.MARKDOWN,
-            notification_text_bytes=3000,
             notification_mode_key="WECHAT_MODE",
             notification_mode_value="bot",
             capabilities={
@@ -164,28 +157,6 @@ class ChannelCapabilityManager:
             },
             fallback_enabled=True,
         ),
-        NotificationChannel.Feishu: ChannelCapabilities(
-            channel=NotificationChannel.Feishu,
-            notification_text_format=NotificationTextFormat.CARD_MARKDOWN,
-            capabilities={
-                ChannelCapability.INLINE_BUTTONS,
-                ChannelCapability.MESSAGE_EDITING,
-                ChannelCapability.CALLBACK_QUERIES,
-                ChannelCapability.MARKDOWN,
-                ChannelCapability.RICH_TEXT,
-                ChannelCapability.IMAGES,
-                ChannelCapability.NATIVE_IMAGES,
-                ChannelCapability.LINKS,
-                ChannelCapability.AUDIO_OUTPUT,
-                ChannelCapability.FILE_SENDING,
-                ChannelCapability.PROCESSING_STATUS,
-            },
-            max_buttons_per_row=3,
-            max_button_rows=8,
-            max_button_text_length=20,
-            max_message_length=30000,
-            fallback_enabled=True,
-        ),
         NotificationChannel.WechatClawBot: ChannelCapabilities(
             channel=NotificationChannel.WechatClawBot,
             capabilities={
@@ -196,97 +167,6 @@ class ChannelCapabilityManager:
                 ChannelCapability.FILE_SENDING,
             },
             max_message_length=2800,
-            fallback_enabled=True,
-        ),
-        NotificationChannel.Slack: ChannelCapabilities(
-            channel=NotificationChannel.Slack,
-            notification_text_format=NotificationTextFormat.MRKDWN,
-            capabilities={
-                ChannelCapability.INLINE_BUTTONS,
-                ChannelCapability.MESSAGE_EDITING,
-                ChannelCapability.MESSAGE_DELETION,
-                ChannelCapability.CALLBACK_QUERIES,
-                ChannelCapability.MARKDOWN,
-                ChannelCapability.RICH_TEXT,
-                ChannelCapability.IMAGES,
-                ChannelCapability.NATIVE_IMAGES,
-                ChannelCapability.LINKS,
-                ChannelCapability.MENU_COMMANDS,
-                ChannelCapability.FILE_SENDING,
-                ChannelCapability.PROCESSING_STATUS,
-            },
-            max_buttons_per_row=3,
-            max_button_rows=8,
-            max_button_text_length=25,
-            # Slack 消息限制 40000 字符，预留空间给格式化
-            max_message_length=39000,
-            fallback_enabled=True,
-        ),
-        NotificationChannel.Discord: ChannelCapabilities(
-            channel=NotificationChannel.Discord,
-            notification_text_format=NotificationTextFormat.MARKDOWN,
-            notification_text_bytes=3000,
-            capabilities={
-                ChannelCapability.INLINE_BUTTONS,
-                ChannelCapability.MESSAGE_EDITING,
-                ChannelCapability.MESSAGE_DELETION,
-                ChannelCapability.CALLBACK_QUERIES,
-                ChannelCapability.MARKDOWN,
-                ChannelCapability.RICH_TEXT,
-                ChannelCapability.IMAGES,
-                ChannelCapability.NATIVE_IMAGES,
-                ChannelCapability.LINKS,
-                ChannelCapability.FILE_SENDING,
-                ChannelCapability.PROCESSING_STATUS,
-            },
-            max_buttons_per_row=5,
-            max_button_rows=5,
-            max_button_text_length=80,
-            # Discord 消息限制 2000 字符
-            max_message_length=1800,
-            fallback_enabled=True,
-        ),
-        NotificationChannel.DingTalk: ChannelCapabilities(
-            channel=NotificationChannel.DingTalk,
-            notification_text_format=NotificationTextFormat.MARKDOWN,
-            notification_text_bytes=12000,
-            capabilities={
-                ChannelCapability.MARKDOWN,
-                ChannelCapability.RICH_TEXT,
-                ChannelCapability.IMAGES,
-                ChannelCapability.LINKS,
-            },
-            # 自定义机器人 Markdown 文本上限为 20000 字节，预留标题和图片链接空间。
-            max_message_length=18000,
-            fallback_enabled=True,
-        ),
-        NotificationChannel.SynologyChat: ChannelCapabilities(
-            channel=NotificationChannel.SynologyChat,
-            notification_text_format=NotificationTextFormat.MRKDWN,
-            notification_text_bytes=3000,
-            capabilities={
-                ChannelCapability.MARKDOWN,
-                ChannelCapability.RICH_TEXT,
-                ChannelCapability.IMAGES,
-                ChannelCapability.LINKS,
-            },
-            fallback_enabled=True,
-        ),
-        NotificationChannel.VoceChat: ChannelCapabilities(
-            channel=NotificationChannel.VoceChat,
-            notification_text_format=NotificationTextFormat.MARKDOWN,
-            notification_text_bytes=6000,
-            capabilities={
-                ChannelCapability.MARKDOWN,
-                ChannelCapability.RICH_TEXT,
-                ChannelCapability.IMAGES,
-                ChannelCapability.LINKS,
-            },
-            fallback_enabled=True,
-        ),
-        NotificationChannel.WebPush: ChannelCapabilities(
-            channel=NotificationChannel.WebPush,
-            capabilities={ChannelCapability.LINKS},
             fallback_enabled=True,
         ),
         NotificationChannel.Web: ChannelCapabilities(
@@ -313,22 +193,6 @@ class ChannelCapabilityManager:
                 ChannelCapability.FILE_SENDING,
             },
             fallback_enabled=False,
-        ),
-        NotificationChannel.QQ: ChannelCapabilities(
-            channel=NotificationChannel.QQ,
-            notification_text_format=NotificationTextFormat.MARKDOWN,
-            notification_text_bytes=1500,
-            capabilities={
-                ChannelCapability.RICH_TEXT,
-                ChannelCapability.IMAGES,
-                ChannelCapability.LINKS,
-                ChannelCapability.INLINE_BUTTONS,
-                ChannelCapability.CALLBACK_QUERIES,
-            },
-            max_buttons_per_row=5,
-            max_button_rows=5,
-            max_button_text_length=30,
-            fallback_enabled=True,
         ),
     }
 

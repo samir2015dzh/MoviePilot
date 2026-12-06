@@ -33,8 +33,6 @@ class ChannelAuthorization(Base):
     # 业务账号不可变身份，防止删除后主键复用继承旧授权。
     user_identity: Mapped[str] = mapped_column(String(32), nullable=False)
     linked_user_id: Mapped[int | None] = mapped_column(Integer)
-    # 仅由平台已验证报文登记的同一发送者别名，如飞书 user_id 与 open_id。
-    aliases: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     # 审计时间使用 UTC Unix 秒，来源用于解释旧名单迁移。
     created_at: Mapped[float] = mapped_column(Float, nullable=False)
     updated_at: Mapped[float] = mapped_column(Float, nullable=False)

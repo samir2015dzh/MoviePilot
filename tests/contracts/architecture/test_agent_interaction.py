@@ -304,12 +304,12 @@ def test_legacy_agent_choice_callback_still_supported() -> None:
 
 def test_secret_confirmation_preempts_plugin_interaction_on_message_channels() -> None:
     """
-    TG/飞书确认必须回到已有 Agent 会话，不被其它输入会话消费。
+    Telegram 确认必须回到已有 Agent 会话，不被其它输入会话消费。
     """
     chain = MessageChain()
 
     try:
-        for channel in (NotificationChannel.Telegram, NotificationChannel.Feishu):
+        for channel in (NotificationChannel.Telegram,):
             key = chain._session_user_key("10001", channel, f"{channel.value}-test")
             MessageChain._user_sessions[key] = ("session-secret", datetime.now())
             manager = Mock()

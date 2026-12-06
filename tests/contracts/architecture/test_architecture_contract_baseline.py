@@ -388,7 +388,6 @@ from importlib import import_module
 import sys
 
 contracts = (
-    ('app.modules.qqbot', 'QQBotModule'),
     ('app.modules.telegram', 'TelegramModule'),
     ('app.modules.trimemedia', 'TrimeMediaModule'),
     ('app.modules.ugreen', 'UgreenModule'),

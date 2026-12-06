@@ -974,12 +974,7 @@ class TestAgentToolStreaming:
 
     @pytest.mark.parametrize(
         "channel",
-        [
-            NotificationChannel.Telegram,
-            NotificationChannel.Feishu,
-            NotificationChannel.Slack,
-            NotificationChannel.Discord,
-        ],
+        [NotificationChannel.Telegram],
     )
     def test_editable_channels_update_tool_summary_in_place(self, channel):
         """
@@ -1084,8 +1079,8 @@ class TestAgentToolStreaming:
         校验非 Telegram 渠道不启用富文本，摘要保持原有纯文本格式。
         """
         handler = StreamingHandler()
-        handler._channel = NotificationChannel.Feishu.value
-        handler._source = "feishu-main"
+        handler._channel = NotificationChannel.Wechat.value
+        handler._source = "wechat-main"
         handler.record_tool_call(
             tool_name="execute_command",
             tool_message="执行命令",
@@ -1130,9 +1125,9 @@ class TestAgentToolStreaming:
 
         async def _run():
             handler = StreamingHandler()
-            handler._channel = NotificationChannel.Feishu.value
-            handler._source = "feishu-main"
-            handler._user_id = "ou_user"
+            handler._channel = NotificationChannel.Telegram.value
+            handler._source = "telegram-main"
+            handler._user_id = "10001"
             handler._streaming_enabled = True
             handler.emit("hello")
 
@@ -1146,10 +1141,10 @@ class TestAgentToolStreaming:
                     send_started.set()
                     await allow_send_finish.wait()
                     return MessageResponse(
-                        message_id="om_stream",
-                        chat_id="oc_stream",
-                        channel=NotificationChannel.Feishu,
-                        source="feishu-main",
+                        message_id="tg_stream",
+                        chat_id="chat_stream",
+                        channel=NotificationChannel.Telegram,
+                        source="telegram-main",
                         success=True,
                     )
                 return True
@@ -1158,7 +1153,7 @@ class TestAgentToolStreaming:
                 "app.agent.callback.run_in_threadpool",
                 new=fake_run_in_threadpool,
             ):
-                # 模拟定时刷新已经开始发送首条消息，但飞书 API 尚未返回。
+                # 模拟定时刷新已经开始发送首条消息，但渠道 API 尚未返回。
                 handler._flush_task = asyncio.create_task(handler._flush())
                 await send_started.wait()
                 handler.emit(" world")
@@ -1182,7 +1177,7 @@ class TestAgentToolStreaming:
             "finalize_message",
         ]
         edit_kwargs = calls[1][2]
-        assert edit_kwargs["message_id"] == "om_stream"
+        assert edit_kwargs["message_id"] == "tg_stream"
         assert edit_kwargs["text"] == "hello world"
 
     def test_stop_streaming_uses_generic_finalize_message(self):
@@ -1191,11 +1186,10 @@ class TestAgentToolStreaming:
         """
         handler = StreamingHandler()
         handler._message_response = MessageResponse(
-            message_id="om_stream",
-            chat_id="oc_stream",
-            channel=NotificationChannel.Feishu,
-            source="feishu-main",
-            metadata={"feishu_streaming": {"card_id": "card_stream", "sequence": 2}},
+            message_id="tg_stream",
+            chat_id="chat_stream",
+            channel=NotificationChannel.Telegram,
+            source="telegram-main",
             success=True,
         )
         handler._sent_text = "hello"
@@ -1211,7 +1205,7 @@ class TestAgentToolStreaming:
 
         assert run_in_threadpool_mock.await_count == 1
         assert run_in_threadpool_mock.await_args.args[0].__name__ == "finalize_message"
-        assert run_in_threadpool_mock.await_args.args[1].message_id == "om_stream"
+        assert run_in_threadpool_mock.await_args.args[1].message_id == "tg_stream"
 
     def test_flush_without_channel_context_does_not_send_direct_message(self):
         """
@@ -1257,28 +1251,28 @@ class TestAgentToolStreaming:
         校验刷新发送时保留原始消息上下文。
         """
         handler = StreamingHandler()
-        handler._channel = NotificationChannel.Feishu.value
-        handler._source = "feishu-main"
-        handler._user_id = "ou_user"
+        handler._channel = NotificationChannel.Telegram.value
+        handler._source = "telegram-main"
+        handler._user_id = "10001"
         handler._username = "tester"
-        handler._original_message_id = "om_origin"
-        handler._original_chat_id = "oc_origin"
+        handler._original_message_id = "tg_origin"
+        handler._original_chat_id = "chat_origin"
         handler._streaming_enabled = True
         handler.emit("hello")
 
         with patch("app.agent.callback.run_in_threadpool", new_callable=AsyncMock) as run_in_threadpool_mock:
             run_in_threadpool_mock.return_value = MessageResponse(
-                message_id="om_stream",
-                chat_id="oc_origin",
-                source="feishu-main",
+                message_id="tg_stream",
+                chat_id="chat_origin",
+                source="telegram-main",
                 success=True,
             )
 
             asyncio.run(handler._flush())
 
         notification = run_in_threadpool_mock.await_args.args[1]
-        assert notification.original_message_id == "om_origin"
-        assert notification.original_chat_id == "oc_origin"
+        assert notification.original_message_id == "tg_origin"
+        assert notification.original_chat_id == "chat_origin"
 
     def test_verbose_background_tool_call_does_not_post_message(self):
         """
@@ -1370,7 +1364,7 @@ class TestAgentToolStreaming:
                 result = await tool.run("你好")
             return result, synthesize_speech, send_message
 
-        for channel in (NotificationChannel.Telegram, NotificationChannel.Feishu, NotificationChannel.WebAgent):
+        for channel in (NotificationChannel.Telegram, NotificationChannel.WebAgent):
             result, synthesize_speech, send_message = asyncio.run(_run(channel))
             notification = send_message.await_args.args[-1]
 
@@ -1394,7 +1388,7 @@ class TestAgentToolStreaming:
             运行不支持语音输出渠道的语音发送工具。
             """
             tool = SendVoiceMessageTool(session_id="session-1", user_id="10001")
-            tool.set_message_attr(channel=NotificationChannel.Slack.value, source="slack-main", username="tester")
+            tool.set_message_attr(channel=NotificationChannel.WechatClawBot.value, source="claw-main", username="tester")
 
             with (
                 patch.object(settings, "LLM_SUPPORT_AUDIO_OUTPUT", True),

@@ -249,67 +249,60 @@ def test_channel_binding_requires_one_active_unambiguous_owner(user_repository) 
 
 def test_channel_binding_requires_all_supplied_identifiers(user_repository) -> None:
     """
-    多标识渠道只有全部标识指向同一用户时才允许归属。
+    同时提供多个标识时，只有全部标识指向同一用户才允许归属。
     """
     repository, sync_factory = user_repository
     _insert_user(
         sync_factory,
-        name="feishu-user",
-        settings={"feishu_userid": "u-1", "feishu_openid": "o-1"},
+        name="bound-user",
+        settings={"telegram_userid": "u-1", "wechat_userid": "w-1"},
     )
 
     assert (
         repository.find_name_by_bindings(
             {
-                "feishu_userid": "u-1",
-                "feishu_openid": "o-1",
+                "telegram_userid": "u-1",
+                "wechat_userid": "w-1",
             }
         )
-        == "feishu-user"
+        == "bound-user"
     )
     assert (
         repository.find_name_by_bindings(
             {
-                "feishu_userid": "u-1",
-                "feishu_openid": "wrong",
+                "telegram_userid": "u-1",
+                "wechat_userid": "wrong",
             }
         )
         is None
     )
 
 
-@pytest.mark.parametrize("prefix", ["qq", "feishu"])
-@pytest.mark.parametrize("conflict_suffix", ["userid", "openid"])
-def test_channel_alias_binding_requires_unique_active_owner(user_repository, prefix, conflict_suffix) -> None:
+@pytest.mark.parametrize("key", ["telegram_userid", "wechat_userid", "wechatclawbot_userid"])
+def test_channel_binding_requires_unique_active_owner(user_repository, key) -> None:
     """
-    候选字段的任一匹配仍须归属唯一启用用户，同字段及跨字段冲突均拒绝。
+    渠道绑定必须归属唯一启用用户；停用账号不参与匹配，多位启用用户冲突时拒绝。
     """
     repository, sync_factory = user_repository
-    expected = {f"{prefix}_userid": "channel-id", f"{prefix}_openid": "channel-id"}
-    _insert_user(
-        sync_factory,
-        name="disabled",
-        is_active=False,
-        settings={f"{prefix}_openid": "channel-id"},
-    )
-    assert repository.find_name_by_bindings(expected, match_any=True) is None
+    expected = {key: "channel-id"}
+    _insert_user(sync_factory, name="disabled", is_active=False, settings={key: "channel-id"})
+    assert repository.find_name_by_bindings(expected) is None
 
-    _insert_user(sync_factory, name="active", settings={f"{prefix}_openid": "channel-id"})
-    assert repository.find_name_by_bindings(expected, match_any=True) == "active"
+    _insert_user(sync_factory, name="active", settings={key: "channel-id"})
+    assert repository.find_name_by_bindings(expected) == "active"
 
-    _insert_user(sync_factory, name="conflict", settings={f"{prefix}_{conflict_suffix}": "channel-id"})
-    assert repository.find_name_by_bindings(expected, match_any=True) is None
+    _insert_user(sync_factory, name="conflict", settings={key: "channel-id"})
+    assert repository.find_name_by_bindings(expected) is None
 
 
-@pytest.mark.parametrize("match_any", [False, True])
-def test_channel_binding_rejects_empty_candidates(user_repository, match_any) -> None:
+def test_channel_binding_rejects_empty_candidates(user_repository) -> None:
     """
-    空查询在全部匹配和任一匹配模式下都不得归属现有用户。
+    空查询不得归属现有用户。
     """
     repository, sync_factory = user_repository
     _insert_user(sync_factory)
 
-    assert repository.find_name_by_bindings({}, match_any=match_any) is None
+    assert repository.find_name_by_bindings({}) is None
 
 
 @pytest.mark.asyncio
@@ -565,57 +558,17 @@ async def test_user_delete_and_config_set_cannot_recreate_orphan(tmp_path) -> No
 
 
 @pytest.mark.asyncio
-async def test_notification_targets_use_immutable_identity_and_ignore_user_settings(user_repository):
+async def test_notification_settings_return_detached_binding_snapshot(user_repository):
     """
-    通知目标只取 ORM 身份；改名保留、删除重建更新、停用用户不能注入他人目标。
-    """
-    repository, sync_factory = user_repository
-    user_id = _insert_user(sync_factory, settings={"apppush": "injected-owner"})
-    first = repository.get_notification_settings("alice")["apppush"]
-    assert first != "injected-owner" and len(first) == 32
-    assert (await repository.async_get_notification_settings("alice"))["apppush"] == first
-    with sync_factory() as session:
-        model = session.get(User, user_id)
-        model.name = "renamed"
-        session.commit()
-    assert repository.get_notification_settings("renamed")["apppush"] == first
-    with sync_factory() as session:
-        model = session.get(User, user_id)
-        model.is_active = False
-        session.commit()
-    assert "apppush" not in repository.get_notification_settings("renamed")
-    assert "apppush" not in await repository.async_get_notification_settings("renamed")
-    with sync_factory() as session:
-        session.delete(session.get(User, user_id))
-        session.commit()
-    _insert_user(sync_factory, id=user_id, name="renamed")
-    assert repository.get_notification_settings("renamed")["apppush"] != first
-
-
-@pytest.mark.asyncio
-async def test_notification_broadcast_targets_only_include_active_immutable_identities(user_repository):
-    """
-    所有用户目标由数据库身份生成，过滤停用和空身份账号，不接受个人设置注入。
+    通知设置按用户名返回个人渠道绑定的独立快照，修改快照不影响已存储设置；用户不存在时返回 None。
     """
     repository, sync_factory = user_repository
-    first_id = _insert_user(sync_factory, settings={"apppush": "injected-owner"})
-    second_id = _insert_user(sync_factory, name="bob", is_superuser=False)
-    _insert_user(sync_factory, name="disabled", is_active=False)
-    _insert_user(sync_factory, name="empty", notification_identity="")
-    with sync_factory() as session:
-        expected = tuple(session.get(User, user_id).notification_identity for user_id in (first_id, second_id))
-    assert repository.get_notification_broadcast_targets() == {"apppush": expected}
-    assert await repository.async_get_notification_broadcast_targets() == {"apppush": expected}
-    assert "injected-owner" not in expected
+    _insert_user(sync_factory, settings={"telegram_userid": "42", "wechat_userid": "w-1"})
 
-    with sync_factory() as session:
-        session.get(User, first_id).name = "renamed"
-        session.get(User, second_id).is_active = False
-        session.commit()
-    assert repository.get_notification_broadcast_targets() == {"apppush": expected[:1]}
-    assert await repository.async_get_notification_broadcast_targets() == {"apppush": expected[:1]}
-    with sync_factory() as session:
-        session.get(User, first_id).is_active = False
-        session.commit()
-    assert repository.get_notification_broadcast_targets() == {}
-    assert await repository.async_get_notification_broadcast_targets() == {}
+    settings = repository.get_notification_settings("alice")
+    assert settings == {"telegram_userid": "42", "wechat_userid": "w-1"}
+    assert await repository.async_get_notification_settings("alice") == settings
+    settings["telegram_userid"] = "changed"
+    assert repository.get_notification_settings("alice") == {"telegram_userid": "42", "wechat_userid": "w-1"}
+    assert repository.get_notification_settings("missing") is None
+    assert await repository.async_get_notification_settings("missing") is None

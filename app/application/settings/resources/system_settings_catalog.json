@@ -402,7 +402,7 @@
       "source_file": "app/runtime/config.py"
     },
     "DB_ASYNC_FALLBACK_LIMIT": {
-      "description": "未被池化的事件循环（临时循环）共享的全局并发连接配额。池化路径由连接池自身限流，这里只为 NullPool 兜底路径补上背压，防止临时循环上的突发并发再次无界增长。实测常驻的 feishu/discord 循环不访问数据库，走此路径的只有插件与调度器兜底分支的零星调用，因此取值不必大——它直接计入连接总额度",
+      "description": "未被池化的事件循环（临时循环）共享的全局并发连接配额。池化路径由连接池自身限流，这里只为 NullPool 兜底路径补上背压，防止临时循环上的突发并发再次无界增长。走此路径的只有插件与调度器兜底分支的零星调用，因此取值不必大——它直接计入连接总额度",
       "group": "database",
       "source_file": "app/runtime/config.py"
     },
@@ -614,41 +614,6 @@
     "FANART_LANG": {
       "description": "Fanart语言",
       "group": "fanart",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_ADMINS": {
-      "description": "飞书管理员 Open ID 列表，多个使用 , 分隔",
-      "group": "feishu",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_APP_ID": {
-      "description": "飞书应用 App ID",
-      "group": "feishu",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_APP_SECRET": {
-      "description": "飞书应用 App Secret",
-      "group": "feishu",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_CHAT_ID": {
-      "description": "飞书默认接收群聊 Chat ID",
-      "group": "feishu",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_ENCRYPT_KEY": {
-      "description": "飞书事件加密 Key",
-      "group": "feishu",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_OPEN_ID": {
-      "description": "飞书默认接收用户 Open ID",
-      "group": "feishu",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_VERIFICATION_TOKEN": {
-      "description": "飞书事件校验 Token",
-      "group": "feishu",
       "source_file": "app/runtime/config.py"
     },
     "FLARESOLVERR_URL": {
@@ -1271,21 +1236,6 @@
       "group": "plugins",
       "source_file": "app/runtime/config.py"
     },
-    "VAPID_PRIVATE_KEY": {
-      "description": "Web Push VAPID 私钥（base64url 编码的 P-256 私钥），留空时使用运行期内置默认值；需与 VAPID_PUBLIC_KEY 成对配置",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
-    "VAPID_PUBLIC_KEY": {
-      "description": "Web Push VAPID 公钥（base64url 编码的未压缩 P-256 公钥），留空时使用运行期内置默认值；需与 VAPID_PRIVATE_KEY 成对配置",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
-    "VAPID_SUBJECT": {
-      "description": "Web Push VAPID 联系主体（mailto: 或 https:// 地址），留空时默认使用超级管理员邮箱地址",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
     "WRITE_TIMEOUT": {
       "description": "日志写入等待超时时间，单位秒",
       "group": "logging",
@@ -1301,11 +1251,6 @@
     "AIAgentMcpServers": {
       "description": "AI智能体外部MCP服务器配置",
       "enum_name": "AIAgentMcpServers",
-      "source_file": "app/schemas/types.py"
-    },
-    "AppPushCredentials": {
-      "description": "App 中心推送自动接入的内部凭据状态；按服务地址隔离，不通过通知渠道配置下发",
-      "enum_name": "AppPushCredentials",
       "source_file": "app/schemas/types.py"
     },
     "BestVersionFilterRuleGroups": {

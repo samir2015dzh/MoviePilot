@@ -136,6 +136,25 @@ def test_migration_reuses_unique_account_and_keeps_ambiguous_identity_pending(mo
         assert rows["unique"]["user_id"] == 1 and rows["unique"]["user_identity"] == "identity-1"
         assert rows["duplicate"]["status"] == "pending" and rows["duplicate"]["user_id"] not in {1, 2, 3}
         assert rows["admin"]["role"] == "admin"
+        # 别名列由后续 9eed91893943 迁移移除，其余列与当前模型一致。
         assert set(ChannelAuthorization.__table__.columns.keys()) == {
             column["name"] for column in sa.inspect(connection).get_columns("channelauthorization")
-        }
+        } - {"aliases"}
+
+
+def test_migration_inserts_into_current_model_table_without_aliases(monkeypatch):
+    """
+    未标记版本的旧库先按当前模型建表（无别名列），迁移旧名单时不能写入不存在的列。
+    """
+    migration = importlib.import_module("database.versions.d8a4c6e29170_channel_authorization")
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as connection:
+        _, system = _tables(connection)
+        ChannelAuthorization.__table__.to_metadata(sa.MetaData()).create(connection)
+        connection.execute(system.insert().values(id=1, key="Notifications", value=[
+            {"id": "tg", "name": "TG", "type": "telegram", "config": {"TELEGRAM_ADMINS": "admin"}},
+        ]))
+        monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
+        migration.upgrade()
+        rows = list(connection.execute(sa.select(ChannelAuthorization.__table__)).mappings())
+        assert [(row["sender_id"], row["role"]) for row in rows] == [("admin", "admin")]

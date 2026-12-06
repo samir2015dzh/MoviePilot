@@ -9,10 +9,6 @@
         "name": "AniList",
         "description": "媒体识别、搜索和详情页使用的 AniList 动画数据源。"
       },
-      "DiscordModule": {
-        "name": "Discord",
-        "description": "将系统事件和任务结果发送到 Discord。"
-      },
       "DoubanModule": {
         "name": "豆瓣",
         "description": "电影和电视剧识别、搜索及详情页使用的豆瓣数据源。"
@@ -24,10 +20,6 @@
       "FanartModule": {
         "name": "Fanart",
         "description": "媒体刮削时补充 Fanart.tv 海报、背景和艺术图。"
-      },
-      "FeishuModule": {
-        "name": "飞书",
-        "description": "将系统事件和任务结果发送到飞书机器人。"
       },
       "FileManagerModule": {
         "name": "文件整理",
@@ -65,10 +57,6 @@
         "name": "Qbittorrent",
         "description": "下载器适配器：连接 qBittorrent 并创建、暂停和管理下载任务。"
       },
-      "QQBotModule": {
-        "name": "QQ",
-        "description": "将系统事件和任务结果发送到 QQ 机器人。"
-      },
       "RedisModule": {
         "name": "Redis缓存",
         "description": "保存缓存、队列和跨进程运行状态，支撑任务调度与实时进度。"
@@ -77,17 +65,9 @@
         "name": "Rtorrent",
         "description": "下载器适配器：连接 rTorrent 并创建、暂停和管理下载任务。"
       },
-      "SlackModule": {
-        "name": "Slack",
-        "description": "将系统事件和任务结果发送到 Slack。"
-      },
       "SubtitleModule": {
         "name": "站点字幕",
         "description": "从站点搜索和下载字幕，并参与媒体整理流程。"
-      },
-      "SynologyChatModule": {
-        "name": "Synology Chat",
-        "description": "将系统事件和任务结果发送到 Synology Chat。"
       },
       "TelegramModule": {
         "name": "Telegram",
@@ -112,14 +92,6 @@
       "UgreenModule": {
         "name": "绿联影视",
         "description": "媒体服务器适配器：连接绿联影视并同步媒体库信息。"
-      },
-      "VoceChatModule": {
-        "name": "VoceChat",
-        "description": "将系统事件和任务结果发送到 VoceChat。"
-      },
-      "WebPushModule": {
-        "name": "WebPush",
-        "description": "通过浏览器 Web Push 向用户推送系统消息。"
       },
       "WechatModule": {
         "name": "企业微信",

@@ -17,7 +17,7 @@ BackgroundSubmitter = Callable[..., object]
 @dataclass(frozen=True, slots=True)
 class _MessageIngressRequest:
     """
-    冻结同步与异步本地消息回环共用的请求参数。
+    冻结本地消息回环的请求参数。
 
     :param url: 宿主本地消息接收端点的完整 URL
     :param payload: 待回环投递的渠道消息数据
@@ -35,7 +35,7 @@ class _MessageIngressRequest:
 
 class MessageIngressPort(Protocol):
     """
-    宿主本地消息入口所需的最小同步、异步传输端口。
+    宿主本地消息入口所需的最小同步传输端口。
     """
 
     def post(
@@ -56,26 +56,6 @@ class MessageIngressPort(Protocol):
         :return: 收到的 HTTP 状态码；未获得响应时为 None
         """
         ...
-
-    async def async_post(
-        self,
-        url: str,
-        payload: Mapping[str, Any],
-        *,
-        headers: Mapping[str, str],
-        timeout: float,
-    ) -> Optional[int]:
-        """
-        异步投递 payload，并返回 HTTP 状态码或 None。
-
-        :param url: 宿主本地消息接收端点 URL
-        :param payload: 按 JSON 投递的渠道消息映射
-        :param headers: 包含回环认证凭据的请求头
-        :param timeout: 请求超时时间，单位为秒
-        :return: 收到的 HTTP 状态码；未获得响应时为 None
-        """
-        ...
-
 
 _message_ingress_lock = threading.Lock()
 _message_ingress_port: Optional[MessageIngressPort] = None
@@ -193,28 +173,6 @@ def forward_message_to_host(
     try:
         request = _message_ingress_request(payload, source, timeout)
         status_code = _message_ingress_snapshot().post(
-            request.url,
-            request.payload,
-            headers=request.headers,
-            timeout=request.timeout,
-        )
-        return _message_ingress_confirmed(request, status_code)
-    except Exception as error:
-        return _message_ingress_failed(source, error)
-
-
-async def async_forward_message_to_host(
-    payload: Mapping[str, Any],
-    source: str | None,
-    *,
-    timeout: float = 15,
-) -> bool:
-    """
-    异步转发渠道 payload，供自有事件循环的消息 SDK 复用同一确认语义。
-    """
-    try:
-        request = _message_ingress_request(payload, source, timeout)
-        status_code = await _message_ingress_snapshot().async_post(
             request.url,
             request.payload,
             headers=request.headers,

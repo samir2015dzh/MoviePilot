@@ -435,53 +435,11 @@
     },
     "target": "threading.Thread"
   },
-  "app/modules/discord/discord.py:app.runtime.execution.run_in_threadpool": {
-    "owners": {
-      "Discord._send_file": 1
-    },
-    "target": "app.runtime.execution.run_in_threadpool"
-  },
-  "app/modules/discord/discord.py:asyncio.AbstractEventLoop.create_task": {
-    "owners": {
-      "Discord._start.runner": 1
-    },
-    "target": "asyncio.AbstractEventLoop.create_task"
-  },
-  "app/modules/discord/discord.py:asyncio.create_task": {
-    "owners": {
-      "Discord._start_typing_task": 1
-    },
-    "target": "asyncio.create_task"
-  },
-  "app/modules/discord/discord.py:threading.Thread": {
-    "owners": {
-      "Discord._start": 1
-    },
-    "target": "threading.Thread"
-  },
-  "app/modules/feishu/feishu.py:threading.Thread": {
-    "owners": {
-      "Feishu._start_ws_client": 1
-    },
-    "target": "threading.Thread"
-  },
   "app/modules/indexer/spider/__init__.py:app.runtime.execution.run_in_threadpool": {
     "owners": {
       "SiteSpider.async_get_torrents": 1
     },
     "target": "app.runtime.execution.run_in_threadpool"
-  },
-  "app/modules/qqbot/gateway.py:threading.Thread": {
-    "owners": {
-      "run_gateway.start_heartbeat": 1
-    },
-    "target": "threading.Thread"
-  },
-  "app/modules/qqbot/qqbot.py:threading.Thread": {
-    "owners": {
-      "QQBot._start_gateway": 1
-    },
-    "target": "threading.Thread"
   },
   "app/modules/telegram/telegram.py:threading.Thread": {
     "owners": {

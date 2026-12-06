@@ -368,8 +368,6 @@ class SystemConfigKey(Enum):
     DanmakuBindings = "DanmakuBindings"
     # 消息通知配置
     Notifications = "Notifications"
-    # App 中心推送自动接入的内部凭据状态；按服务地址隔离，不通过通知渠道配置下发
-    AppPushCredentials = "AppPushCredentials"
     # 管理员在官方 App 中明确确认的原生通行密钥实例入口
     NativePasskeyInstanceUrls = "NativePasskeyInstanceUrls"
     # 通知场景开关设置
@@ -525,32 +523,14 @@ class NotificationChannel(Enum):
     """
     # 微信消息渠道
     Wechat = "微信"
-    # 飞书消息渠道
-    Feishu = "飞书"
     # 微信 ClawBot 消息渠道
     WechatClawBot = "微信ClawBot"
     # Telegram 消息渠道
     Telegram = "Telegram"
-    # Slack 消息渠道
-    Slack = "Slack"
-    # Discord 消息渠道
-    Discord = "Discord"
-    # 钉钉消息渠道
-    DingTalk = "钉钉"
-    # 群晖聊天消息渠道
-    SynologyChat = "SynologyChat"
-    # VoceChat 消息渠道
-    VoceChat = "VoceChat"
     # 网页通知渠道
     Web = "Web"
     # 网页智能体会话渠道
     WebAgent = "WebAgent"
-    # 浏览器推送渠道
-    WebPush = "WebPush"
-    # MoviePilot-Server 中转的 App 和主屏幕网页通知渠道
-    AppPush = "AppPush"
-    # QQ 消息渠道
-    QQ = "QQ"
 
     @classmethod
     def _missing_(cls, value: object) -> Optional["NotificationChannel"]:

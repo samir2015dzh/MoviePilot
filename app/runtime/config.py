@@ -56,7 +56,6 @@ from app.runtime.log import (
 from app.runtime.loop import MainLoopRegistry, main_loop_registry
 from app.runtime.stop import runtime_stop_state
 from app.runtime.version import get_app_version
-from app.runtime.webpush import WebPushRegistry, webpush_registry
 from app.schemas.types import MediaType
 
 SettingConverter = Callable[[Any, Any], Tuple[Any, bool]]
@@ -239,8 +238,8 @@ class ConfigModel(BaseModel):
     DB_ASYNC_FALLBACK_LIMIT: int = Field(
         default=10,
         description=(
-            '未被池化的事件循环（临时循环）共享的全局并发连接配额。池化路径由连接池自身限流，这里只为 NullPool 兜底路径补上背压，防止临时循环上的突发并发再次无界增长。实测常驻的 '
-            'feishu/discord 循环不访问数据库，走此路径的只有插件与调度器兜底分支的零星调用，因此取值不必大——它直接计入连接总额度'
+            '未被池化的事件循环（临时循环）共享的全局并发连接配额。池化路径由连接池自身限流，这里只为 NullPool 兜底路径补上背压，防止临时循环上的突发并发再次无界增长。走此路径的只有插件与调度器'
+            '兜底分支的零星调用，因此取值不必大——它直接计入连接总额度'
         ),
     )
     DB_CONNECT_ARGS: dict[str, Any] = Field(
@@ -611,15 +610,6 @@ class ConfigModel(BaseModel):
         description='指定的仓库Github token，多个仓库使用,分隔，格式：{user1}/{repo1}:ghp_****,{user2}/{repo2}:github_pat_****',
     )
 
-    # 飞书通知配置
-    FEISHU_APP_ID: Optional[str] = Field(default=None, description='飞书应用 App ID')
-    FEISHU_APP_SECRET: Optional[str] = Field(default=None, description='飞书应用 App Secret')
-    FEISHU_OPEN_ID: Optional[str] = Field(default=None, description='飞书默认接收用户 Open ID')
-    FEISHU_CHAT_ID: Optional[str] = Field(default=None, description='飞书默认接收群聊 Chat ID')
-    FEISHU_ADMINS: Optional[str] = Field(default=None, description='飞书管理员 Open ID 列表，多个使用 , 分隔')
-    FEISHU_VERIFICATION_TOKEN: Optional[str] = Field(default=None, description='飞书事件校验 Token')
-    FEISHU_ENCRYPT_KEY: Optional[str] = Field(default=None, description='飞书事件加密 Key')
-
     # 性能配置
     BIG_MEMORY_MODE: bool = Field(default=False, description='大内存模式')
     RUST_ACCEL: Annotated[bool, SettingPolicy(validate=_validate_rust_accel)] = Field(
@@ -680,21 +670,6 @@ class ConfigModel(BaseModel):
     API_DOCS_ENABLE: bool = Field(
         default=False,
         description='是否开放 API 文档；开放 /docs、/redoc 与 /api/v1/openapi.json，文档首次生成后常驻约 20–30MB 内存，修改后立即生效',
-    )
-    VAPID_PUBLIC_KEY: Optional[str] = Field(
-        default=None,
-        description='Web Push VAPID 公钥（base64url 编码的未压缩 P-256 公钥），留空时使用运行期内置默认值；需与 VAPID_PRIVATE_KEY 成对配置',
-    )
-    VAPID_PRIVATE_KEY: Annotated[
-        Optional[str],
-        SettingPolicy(sensitive=True),
-    ] = Field(
-        default=None,
-        description='Web Push VAPID 私钥（base64url 编码的 P-256 私钥），留空时使用运行期内置默认值；需与 VAPID_PUBLIC_KEY 成对配置',
-    )
-    VAPID_SUBJECT: Optional[str] = Field(
-        default=None,
-        description='Web Push VAPID 联系主体（mailto: 或 https:// 地址），留空时默认使用超级管理员邮箱地址',
     )
 
     # 存储配置
@@ -860,7 +835,6 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
 
     :cvar model_config: 来源优先级为构造参数、环境变量、环境文件、secrets、默认值
     :ivar _secret_fields: 存在外部 secret 的字段名，包含被高优先级来源遮蔽或无效的文件
-    :ivar _runtime_defaults: 运行期注入的受保护默认键值，不参与持久化、环境变量导出或模型序列化
     """
 
     model_config = SettingsConfigDict(
@@ -870,7 +844,6 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
         secrets_dir=_get_secrets_dir(),
     )
     _secret_fields: set[str] = PrivateAttr(default_factory=set)
-    _runtime_defaults: dict[str, Any] = PrivateAttr(default_factory=dict)
 
     @classmethod
     def settings_customise_sources(
@@ -1457,38 +1430,6 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
         # 如果传入了指定的仓库名称，则返回该仓库的请求头信息，否则返回默认请求头
         return headers.get(repo, self.GITHUB_HEADERS)
 
-    @property
-    def VAPID(self) -> dict[str, str]:
-        """
-        返回 Web Push 使用的 VAPID 配置。
-
-        优先使用显式成对配置的自定义密钥；均留空时回退到运行期注入的默认密钥对，
-        仅配置单边密钥时返回空密钥以避免公私钥错配。
-        """
-        subject = (self.VAPID_SUBJECT or "").strip() or (
-            f"mailto:{self.SUPERUSER or 'moviepilot'}@movie-pilot.org"
-        )
-        custom_public = (self.VAPID_PUBLIC_KEY or "").strip()
-        custom_private = (self.VAPID_PRIVATE_KEY or "").strip()
-        if custom_public and custom_private:
-            return {
-                "subject": subject,
-                "publicKey": custom_public,
-                "privateKey": custom_private,
-            }
-        if custom_public or custom_private:
-            logger.warning("VAPID_PUBLIC_KEY 与 VAPID_PRIVATE_KEY 必须成对配置，当前仅配置了其中一项")
-            return {
-                "subject": subject,
-                "publicKey": "",
-                "privateKey": "",
-            }
-        return {
-            "subject": subject,
-            "publicKey": str(self._runtime_defaults.get("VAPID_PUBLIC_KEY") or "").strip(),
-            "privateKey": str(self._runtime_defaults.get("VAPID_PRIVATE_KEY") or "").strip(),
-        }
-
     def MP_DOMAIN(self, url: Optional[str] = None) -> Optional[str]:
         """
         将相对路径组合为当前 MoviePilot 对外访问地址。
@@ -1544,13 +1485,11 @@ class GlobalVar(object):
         self,
         *,
         loop_registry: Optional[MainLoopRegistry] = None,
-        push_registry: Optional[WebPushRegistry] = None,
     ) -> None:
         """
         绑定兼容门面背后的显式 owner；普通实例保持循环状态隔离。
         """
         self._loop_registry = loop_registry or MainLoopRegistry()
-        self._push_registry = push_registry or webpush_registry
 
     @property
     def CURRENT_EVENT_LOOP(self) -> Optional[AbstractEventLoop]:
@@ -1572,20 +1511,6 @@ class GlobalVar(object):
         兼容属性 patch 清理，删除时仅清空当前投递目标。
         """
         self._loop_registry.replace_compat(None)
-
-    @property
-    def SUBSCRIPTIONS(self) -> List[dict[str, Any]]:
-        """
-        兼容旧代码在持锁后直接访问订阅列表。
-        """
-        return self._push_registry.compat_items
-
-    @property
-    def SUBSCRIPTIONS_LOCK(self) -> threading.Lock:
-        """
-        兼容旧代码保护原始订阅列表的互斥锁。
-        """
-        return self._push_registry.compat_lock
 
     @property
     def STOP_EVENT(self) -> threading.Event:
@@ -1613,24 +1538,6 @@ class GlobalVar(object):
         是否停止。
         """
         return runtime_stop_state.is_system_stopped
-
-    def get_subscriptions(self) -> list[dict[str, Any]]:
-        """
-        获取webpush订阅。
-        """
-        return self._push_registry.list()
-
-    def push_subscription(self, subscription: dict[str, Any]) -> None:
-        """
-        添加或更新webpush订阅。
-        """
-        self._push_registry.upsert(subscription)
-
-    def remove_subscription(self, subscription: dict[str, Any]) -> bool:
-        """
-        根据 endpoint 移除webpush订阅，返回是否实际删除。
-        """
-        return self._push_registry.remove(subscription)
 
     def stop_transfer(self, path: str) -> None:
         """
@@ -1664,7 +1571,4 @@ class GlobalVar(object):
         self._loop_registry.release(owner)
 
 
-global_vars = GlobalVar(
-    loop_registry=main_loop_registry,
-    push_registry=webpush_registry,
-)
+global_vars = GlobalVar(loop_registry=main_loop_registry)
