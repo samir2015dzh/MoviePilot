@@ -270,9 +270,7 @@ def test_default_callback_skips_history_and_notification_when_overwrite_declined
         "app.chain.transfer.settlement.add_transfer_fail",
         make_fail_recorder(add_fail_calls),
     ), patch(
-        "app.runtime.config.settings.AI_AGENT_ENABLE", False
-    ), patch(
-        "app.runtime.config.settings.AI_AGENT_RETRY_TRANSFER", False
+        "app.runtime.config.settings.TRANSFER_AI_QUEUE_ENABLE", False
     ):
         state, errmsg = chain._TransferChain__default_callback(task, transferinfo)
 
@@ -315,9 +313,7 @@ def test_default_callback_keeps_original_failure_semantics_without_success_histo
         "app.chain.transfer.settlement.add_transfer_fail",
         make_fail_recorder(add_fail_calls),
     ), patch(
-        "app.runtime.config.settings.AI_AGENT_ENABLE", False
-    ), patch(
-        "app.runtime.config.settings.AI_AGENT_RETRY_TRANSFER", False
+        "app.runtime.config.settings.TRANSFER_AI_QUEUE_ENABLE", False
     ):
         state, errmsg = chain._TransferChain__default_callback(task, transferinfo)
 
@@ -378,9 +374,7 @@ def test_durable_callback_settles_overwrite_skip_without_history_as_failed():
         "app.chain.transfer.settlement.add_transfer_fail",
         make_fail_recorder(add_fail_calls),
     ), patch(
-        "app.runtime.config.settings.AI_AGENT_ENABLE", False
-    ), patch(
-        "app.runtime.config.settings.AI_AGENT_RETRY_TRANSFER", False
+        "app.runtime.config.settings.TRANSFER_AI_QUEUE_ENABLE", False
     ):
         state, errmsg = chain._TransferChain__default_callback(task, transferinfo)
 
@@ -435,7 +429,7 @@ def test_default_callback_delegates_primary_failure_to_durable_writer():
         "app.chain.transfer.settlement.add_transfer_fail",
         make_fail_recorder(add_fail_calls),
     ), patch(
-        "app.runtime.config.settings.AI_AGENT_ENABLE",
+        "app.runtime.config.settings.TRANSFER_AI_QUEUE_ENABLE",
         False,
     ):
         state, errmsg = chain._TransferChain__default_callback(task, transferinfo)

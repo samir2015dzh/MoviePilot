@@ -9,7 +9,6 @@ from contextlib import AbstractAsyncContextManager, AbstractContextManager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
-from app.application.agent import AgentDataContext
 from app.application.classification.execution import ClassificationExecutionPort
 from app.application.classification.runtime import ClassificationRuntime
 from app.application.configuration import RuntimeConfiguration, RuntimeSettingsService
@@ -18,12 +17,8 @@ from app.application.history import (
     TransferHistoryRepository,
 )
 from app.application.history.registration import LocalEntryProbe, RegistrationScopeFactory
-from app.application.messaging.chat import (
-    AgentChatPersistenceService,
-    AsyncAgentChatRepository,
-    AsyncUnitOfWork,
-)
 from app.application.outbox import AsyncOutboxDispatchStore, AsyncOutboxStager
+from app.application.plugin.data import PluginDataQueryRepository
 from app.application.rules import AsyncRuleGroupMutationService, SyncRuleGroupMutationService
 from app.application.security.mcpkey import McpKeyScopeFactory
 from app.application.site.contract import SiteRepository
@@ -32,9 +27,11 @@ from app.application.subscription.activity import SubscriptionActivityRepository
 from app.application.subscription.contract import (
     SessionSubscriptionPort,
     SubscriptionHistoryStagingPort,
+    SubscriptionRepository,
     SubscriptionSnapshot,
     SubscriptionStagingPort,
 )
+from app.application.subscription.delete import AsyncUnitOfWork
 from app.application.subscription.write import (
     AsyncSubscriptionOutboxStager,
     SubscriptionBatchWritePort,
@@ -43,27 +40,13 @@ from app.application.subscription.write import (
     AsyncUnitOfWork as SubscriptionAsyncUnitOfWork,
 )
 from app.application.system import SystemService
+from app.application.transfer.aiqueue import TransferAiQueueRepository
 from app.application.transfer.execution import TransferExecutionRepository
 from app.runtime.tasks import TaskRegistry
 from app.schemas.types import MediaSource
 
 if TYPE_CHECKING:
     from app.application.messaging.message import MessageHelper, MessageQueueManager
-
-
-class AgentChatRepositoryFactory(Protocol):
-    """
-    由请求会话构造 Agent 会话仓储的工厂端口。
-    """
-
-    def __call__(self, session: object) -> AsyncAgentChatRepository:
-        """
-        绑定请求会话并返回 Agent 会话仓储。
-
-        :param session: 当前请求持有的数据库会话
-        :return: 使用该会话读写聊天记录的仓储
-        """
-        ...
 
 
 class AsyncUnitOfWorkFactory(Protocol):
@@ -305,23 +288,6 @@ class SyncUnitOfWorkFactory(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
-class AgentChatRuntime:
-    """
-    Agent 会话 API 可见的最小数据运行时。
-
-    :param async_session: 请求级异步会话提供器
-    :param repository: 将当前会话绑定为 Agent 聊天仓储的工厂
-    :param transaction: 将当前会话绑定为异步事务端口的工厂
-    :param persistence: Agent 聊天消息持久化服务
-    """
-
-    async_session: AsyncSessionProvider
-    repository: AgentChatRepositoryFactory
-    transaction: AsyncUnitOfWorkFactory
-    persistence: AgentChatPersistenceService
-
-
-@dataclass(frozen=True, slots=True)
 class PersistenceRuntime:
     """
     全部 HTTP 业务领域共享的请求会话与事务工厂。
@@ -384,6 +350,7 @@ class HistoryRuntime:
     :param transfer_mutation_repository: 按请求会话构造整理历史写仓储的工厂
     :param media_server_repository: 构造媒体服务器条目仓储的工厂
     :param transfer_execution_repository: 整理执行状态仓储
+    :param transfer_ai_queue_repository: 整理失败 AI 队列仓储；未装配时为 None
     :param registration_scope: 外部登记的独立短事务工厂
     :param registration_local_entry: 外部登记的本地非跟随文件证明
     """
@@ -395,6 +362,7 @@ class HistoryRuntime:
     transfer_execution_repository: TransferExecutionRepository
     registration_scope: RegistrationScopeFactory
     registration_local_entry: LocalEntryProbe
+    transfer_ai_queue_repository: TransferAiQueueRepository | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -428,6 +396,7 @@ class SubscriptionRuntime:
     :param execution_status_repository: 可选的订阅执行状态仓储工厂；None 表示未接入
     :param search_repository: 可选的订阅搜索仓储；None 表示未接入
     :param activity_repository: 可选的订阅活动仓储；None 表示未接入
+    :param standalone: 供独立读写操作使用的订阅仓储；None 表示未接入
     """
 
     async_session: AsyncSessionProvider
@@ -443,6 +412,7 @@ class SubscriptionRuntime:
     execution_status_repository: SubscriptionExecutionStatusRepositoryFactory | None = None
     search_repository: object | None = None
     activity_repository: SubscriptionActivityRepository | None = None
+    standalone: SubscriptionRepository | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -450,8 +420,6 @@ class HostRuntime:
     """
     宿主组合根构建且在一个 FastAPI lifespan 内共享的运行时对象。
 
-    :param agent_chat: 请求级 Agent 聊天持久化能力
-    :param agent: Agent 数据访问与行为上下文
     :param persistence: 请求级数据库会话和事务工厂
     :param authentication: 用户与通行密钥数据端口
     :param messaging: 消息历史和队列能力
@@ -464,10 +432,9 @@ class HostRuntime:
     :param configuration: 进程级配置快照
     :param settings: 可读写的系统设置服务
     :param tasks: 进程级后台任务登记器
+    :param plugin_data: 插件持久化数据只读查询端口
     """
 
-    agent_chat: AgentChatRuntime
-    agent: AgentDataContext
     persistence: PersistenceRuntime
     authentication: AuthenticationRuntime
     messaging: MessagingRuntime
@@ -480,3 +447,4 @@ class HostRuntime:
     configuration: RuntimeConfiguration
     settings: RuntimeSettingsService
     tasks: TaskRegistry
+    plugin_data: PluginDataQueryRepository

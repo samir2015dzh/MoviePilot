@@ -1221,21 +1221,21 @@ def publish(kind):
 
 def test_collect_event_facts_matches_current_host_inventory() -> None:
     """
-    统一事实覆盖当前 68 个 producer 调用与 18 个 consumer 调用。
+    统一事实覆盖当前 66 个 producer 调用与 16 个 consumer 调用。
     """
     facts = current_event_facts()
     producers = facts["producers"]
     consumers = facts["consumers"]
 
-    assert len(producers) == 68
-    assert sum(not fact["dynamic"] and not fact["invalid"] for fact in producers) == 66
+    assert len(producers) == 66
+    assert sum(not fact["dynamic"] and not fact["invalid"] for fact in producers) == 64
     assert sum(fact["dynamic"] for fact in producers) == 2
     assert sum(fact["invalid"] for fact in producers) == 0
-    assert sum(len(fact["events"]) for fact in producers) == 66
-    assert len(consumers) == 18
-    assert sum(not fact["dynamic"] and not fact["invalid"] for fact in consumers) == 18
+    assert sum(len(fact["events"]) for fact in producers) == 64
+    assert len(consumers) == 16
+    assert sum(not fact["dynamic"] and not fact["invalid"] for fact in consumers) == 16
     assert sum(fact["dynamic"] for fact in consumers) == 0
     assert sum(fact["invalid"] for fact in consumers) == 0
-    assert sum(len(fact["events"]) for fact in consumers) == 18
+    assert sum(len(fact["events"]) for fact in consumers) == 16
     consumer_fingerprints = [fact["fingerprint"] for fact in consumers]
     assert len(consumer_fingerprints) == len(set(consumer_fingerprints))

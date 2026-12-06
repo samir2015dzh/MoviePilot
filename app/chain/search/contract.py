@@ -14,7 +14,6 @@ if TYPE_CHECKING:
         向类型检查器声明稳定门面中各职责组件共用的能力。
         """
 
-        _AI_INDICES_CACHE_KEY: str
         _RESULT_CACHE_KEY: str
         _SEARCH_PARAMS_CACHE_KEY: str
         _SUBTITLE_RESULT_CACHE_KEY: str
@@ -30,7 +29,6 @@ if TYPE_CHECKING:
         _async_search_subtitles_all_sites_stream: Callable[..., Any]
         _async_search_subtitles_for_media: Callable[..., Any]
         _async_search_subtitles_for_media_stream: Callable[..., Any]
-        _build_ai_recommend_status: Callable[..., Any]
         _build_search_keyword: Callable[..., Any]
         _build_search_pages: Callable[..., Any]
         _build_subtitle_meta: Callable[..., Any]
@@ -38,12 +36,9 @@ if TYPE_CHECKING:
         _build_subtitle_season_episodes: Callable[..., Any]
         _build_subtitle_torrent: Callable[..., Any]
         _build_title_search_meta: Callable[..., Any]
-        _calculate_recommend_request_hash: Callable[..., Any]
         _copy_media_input: Callable[..., Any]
-        _extract_recommend_items: Callable[..., Any]
         _filter_title_search_torrents: Callable[..., Any]
         _get_search_resource_pages: Callable[..., Any]
-        _invoke_recommend_llm: Callable[..., Any]
         _iter_site_page_results: Callable[..., Any]
         _iter_provider_batches: Callable[..., Any]
         _iter_provider_events: Callable[..., Any]
@@ -51,7 +46,6 @@ if TYPE_CHECKING:
         _iter_torrent_events: Callable[..., Any]
         _match_subtitle_episode: Callable[..., Any]
         _media_recognize_kwargs: Callable[..., Any]
-        _normalize_ai_indices: Callable[..., Any]
         _normalize_search_params: Callable[..., Any]
         _parse_result: Callable[..., list[Context]]
         _parse_subtitle_result: Callable[..., Any]
@@ -59,7 +53,6 @@ if TYPE_CHECKING:
         _remove_duplicate: Callable[..., Any]
         _remove_duplicate_subtitles: Callable[..., Any]
         _remove_site: Callable[..., Any]
-        _restore_original_indices: Callable[..., Any]
         _save_results: Callable[..., Any]
         _search_all_sites: Callable[..., Any]
         _search_site_torrents_with_budget: Callable[..., Any]
@@ -88,16 +81,6 @@ if TYPE_CHECKING:
         async_search_subtitles_by_id_stream: Callable[..., Any]
         async_search_subtitles_by_title: Callable[..., Any]
         async_search_subtitles_by_title_stream: Callable[..., Any]
-        cancel_ai_recommend: Callable[..., Any]
-        get_current_recommend_status_only: Callable[..., Any]
-        get_recommend_status: Callable[..., Any]
-        @property
-        def is_ai_recommend_enabled(self) -> bool:
-            """
-            返回宿主是否同时启用 Agent 与 AI 搜索推荐。
-            """
-            ...
-
         last_search_params: Callable[..., Any]
         last_search_results: Callable[..., Any]
         process: Callable[..., list[Context]]
@@ -108,6 +91,5 @@ if TYPE_CHECKING:
         save_last_search_params: Callable[..., Any]
         search_by_id: Callable[..., Any]
         search_by_title: Callable[..., Any]
-        start_recommend_task: Callable[..., Any]
 else:
     _SearchOwnerBase = ChainBase

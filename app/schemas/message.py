@@ -344,44 +344,32 @@ class NotificationSwitch(BaseModel):
     telegram: Optional[bool] = Field(default=False, description="TG开关")
 
 
-class AgentWebChatRequest(BaseModel):
+class CommandInfo(BaseModel):
     """
-    Web 智能助手对话请求。
-    """
-
-    class AgentWebChatFile(BaseModel):
-        """
-        Web 智能助手输入附件。
-        """
-
-        ref: str = Field(..., min_length=1, description="附件的访问地址或渠道文件引用")
-        name: Optional[str] = Field(None, description="附件文件名")
-        mime_type: Optional[str] = Field(None, description="附件的 MIME 类型")
-        size: Optional[int] = Field(None, description="附件大小，单位为字节")
-        local_path: Optional[str] = Field(None, description="附件在服务端的本地路径")
-        status: Optional[str] = Field(None, description="附件处理状态")
-
-    text: str = Field(default="", description="用户本轮输入")
-    display_text: Optional[str] = Field(None, description="展示历史中记录的用户可读文本；为空时使用 text")
-    session_id: Optional[str] = Field(None, description="前端会话标识，相同标识复用同一段 Agent 记忆")
-    images: Optional[List[str]] = Field(default_factory=list, description="图片 URL 或 data URL 列表")
-    audio_refs: Optional[List[str]] = Field(default_factory=list, description="语音/音频引用列表")
-    files: Optional[List[AgentWebChatFile]] = Field(default_factory=list, description="文件附件列表")
-    choice_selection: Optional[Dict[str, JsonData]] = Field(default=None, description="用户通过按钮选择时的完整选择快照")
-    original_message_id: Optional[Union[str, int]] = Field(
-        default=None,
-        description="WebAgent 按钮回调关联的原消息 ID，用于传统交互原地编辑卡片",
-    )
-    original_chat_id: Optional[Union[str, int]] = Field(default=None, description="WebAgent 按钮回调关联的原聊天 ID，用于传统交互原地编辑卡片")
-    echo_user: bool = Field(default=True, description="是否在展示历史中记录本轮用户消息")
-
-
-class AgentWebChoiceRequest(BaseModel):
-    """
-    Web 智能助手按钮选择请求。
+    可用斜杠命令摘要。
     """
 
-    session_id: Optional[str] = Field(None, description="前端会话标识，用于保持与原对话窗口的关联")
-    callback_data: str = Field(..., min_length=1, description="Agent 工具生成的按钮回调数据")
-    original_message_id: Optional[Union[str, int]] = Field(default=None, description="WebAgent 原助手消息 ID，用于传统按钮回调原地编辑")
-    original_chat_id: Optional[Union[str, int]] = Field(default=None, description="WebAgent 原聊天 ID，用于传统按钮回调原地编辑")
+    command: str = Field(description="命令")
+    description: str = Field(default="", description="命令说明")
+    category: str = Field(default="其他", description="命令分类")
+    type: str = Field(default="", description="命令类型")
+    pid: Optional[str | int] = Field(default=None, description="插件 ID")
+
+
+class CommandRunRequest(BaseModel):
+    """
+    触发斜杠命令的请求。
+    """
+
+    command: str = Field(description="要执行的完整斜杠命令")
+
+
+class CommandRunData(BaseModel):
+    """
+    斜杠命令进入事件队列后的稳定回执。
+    """
+
+    message: str = Field(description="命令触发结果")
+    command: str = Field(description="规范化后的完整命令")
+    command_desc: str = Field(default="", description="命令说明")
+    plugin_id: Optional[str] = Field(default=None, description="命令所属插件 ID")

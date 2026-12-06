@@ -127,7 +127,6 @@ def valid_preflight(variant: str) -> dict:
         "pillow-avif-plugin",
         "pydantic-core",
         "site-resource",
-        "zstandard",
     }
     expected_imports.update(
         {"psycopg2-binary"} if variant == "v3" else {"psycopg"}

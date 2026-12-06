@@ -199,16 +199,13 @@ def test_browser_scenario_uses_isolated_resource_and_result_names(
 
 def test_agent_scenarios_are_explicit_and_keep_idle_prefix_contract() -> None:
     """
-    PERF-003 暴露完整哨兵，并把 Schema 基线排除在归零门禁外。
+    PERF-003 暴露完整哨兵；工具层不依赖 LLM 框架，全部哨兵都受归零门禁约束。
     """
     harness = load_module(
         "moviepilot_perf_agent_cli",
         PERF_DIR / "moviepilot_docker_ab.py",
     )
     expected_prefixes = {
-        "app.agent.orchestrator",
-        "app.agent.callback",
-        "app.agent.llm.helper",
         "app.agent.tools.base",
         "app.agent.tools.catalog",
         "app.agent.tools.factory",
@@ -229,10 +226,7 @@ def test_agent_scenarios_are_explicit_and_keep_idle_prefix_contract() -> None:
     }
     assert set(harness.AGENT_HEAVY_MODULE_PREFIXES) == expected_prefixes
     assert expected_prefixes.issubset(harness.MODULE_PREFIXES)
-    assert set(harness.AGENT_SCHEMA_BASELINE_PREFIXES) == {
-        "langchain",
-        "langchain_core",
-    }
+    assert harness.AGENT_SCHEMA_BASELINE_PREFIXES == ()
     assert not set(harness.AGENT_SCHEMA_BASELINE_PREFIXES).intersection(
         harness.AGENT_NONMATERIALIZATION_PREFIXES
     )
@@ -341,7 +335,6 @@ def test_agent_activation_validation_enforces_lazy_boundaries() -> None:
     catalog_loaded["app.agent.tools.factory"] = 1
     catalog_loaded["app.agent.tools.impl"] = 82
     schema_baseline = dict(zero)
-    schema_baseline["langchain_core"] = 5
     router_marker = {
         "scenario": "agent-disabled-router",
         "pid": 42,
@@ -360,7 +353,6 @@ def test_agent_activation_validation_enforces_lazy_boundaries() -> None:
             },
             "router_openapi": {
                 "success": True,
-                "ai_agent_enable": False,
                 "missing_routes": [],
                 "missing_openapi_paths": [],
                 "route_count": 200,
@@ -416,7 +408,7 @@ def test_agent_activation_validation_enforces_lazy_boundaries() -> None:
         expected_pid=42,
     )
     invalid_loaded = dict(catalog_loaded)
-    invalid_loaded["app.agent.orchestrator"] = 1
+    invalid_loaded["langchain_core"] = 1
     invalid = harness.evaluate_agent_activation(
         "agent-tool-catalog",
         agent_snapshot(zero),
@@ -425,7 +417,7 @@ def test_agent_activation_validation_enforces_lazy_boundaries() -> None:
         expected_pid=42,
     )
     callback_loaded = dict(catalog_loaded)
-    callback_loaded["app.agent.callback"] = 1
+    callback_loaded["openai"] = 1
     invalid_callback = harness.evaluate_agent_activation(
         "agent-tool-catalog",
         agent_snapshot(zero),
@@ -536,12 +528,6 @@ def test_sitecustomize_router_probe_generates_complete_openapi_without_http() ->
         PERF_DIR / "instrument" / "sitecustomize.py",
     )
     required_paths = [
-        "/api/v1/message/agent/stream",
-        "/api/v1/message/agent/sessions",
-        "/api/v1/openai/v1/chat/completions",
-        "/api/v1/openai/v1/responses",
-        "/api/v1/anthropic/v1/messages",
-        "/api/v1/llm/manage",
         "/api/v1/mcp",
         "/api/v1/mcp/tools",
     ]
@@ -565,7 +551,6 @@ def test_sitecustomize_router_probe_generates_complete_openapi_without_http() ->
 
     result = probe._probe_router_openapi(
         app_instance=FakeApp(),
-        settings_object=SimpleNamespace(AI_AGENT_ENABLE=False),
     )
 
     assert result["success"] is True

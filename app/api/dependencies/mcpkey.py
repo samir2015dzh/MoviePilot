@@ -121,6 +121,7 @@ class McpAccessPrincipal:
     :param key_id: 本次认证使用的个人密钥 UUID；全局管理员集成模式下为 None
     :param read_only: 个人密钥是否限制为只读模式
     :param scopes: 个人密钥声明的可选权限分类子集；为空表示按账号实时权限生效
+    :param operations: 个人密钥声明的业务 API 操作白名单；为空表示不按操作裁剪
     """
 
     mode: Literal["admin_integration", "user_key"]
@@ -128,6 +129,7 @@ class McpAccessPrincipal:
     key_id: str | None = None
     read_only: bool = False
     scopes: tuple[McpKeyScope, ...] | None = None
+    operations: tuple[str, ...] | None = None
 
     @property
     def is_admin(self) -> bool:
@@ -218,6 +220,7 @@ def _authenticate_personal_key(request: Request, token: str) -> McpAccessPrincip
         key_id=grant.record.key_id,
         read_only=grant.record.read_only,
         scopes=grant.record.scopes,
+        operations=grant.record.operations,
     )
 
 

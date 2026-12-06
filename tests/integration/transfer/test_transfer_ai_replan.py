@@ -442,11 +442,11 @@ def test_replan_endpoint_returns_admission_instead_of_file_success(replan_store,
     assert not repeated.success
 
 
-@pytest.mark.parametrize('blocker', [None, 'ai_disabled', 'retry_disabled', 'source_access', 'destination_access',
+@pytest.mark.parametrize('blocker', [None, 'queue_disabled', 'source_access', 'destination_access',
                                      'execution', 'budget', 'task_budget', 'manual_review', 'running', 'file_step'])
 def test_automatic_takeover_only_submits_safe_new_failures(replan_store, tmp_path, blocker):
     """
-    自动接管只消费开关开启、预算未耗尽且无文件副作用的识别拒绝。
+    自动入 AI 队列只接收开关开启、预算未耗尽且无文件副作用的识别拒绝。
     """
     _admissions, executions, _factory, _writer = replan_store
     claimed, _planning, receipt = _failed_recognition(replan_store, tmp_path)
@@ -458,22 +458,21 @@ def test_automatic_takeover_only_submits_safe_new_failures(replan_store, tmp_pat
     elif blocker == 'file_step':
         snapshot = replace(snapshot, steps=(replace(snapshot.steps[0], phase='transfer', kind='materialize_target'),))
     chain = object.__new__(TransferChain)
-    chain.runtime_config = SimpleNamespace(ai_agent_enable=blocker != 'ai_disabled',
-                                           ai_agent_retry_transfer=blocker != 'retry_disabled')
+    chain.runtime_config = SimpleNamespace(transfer_ai_queue_enable=blocker != 'queue_disabled')
     chain.transfer_execution_repository = Mock()
     chain.transfer_execution_repository.get_snapshot.return_value = snapshot
-    chain._take_over_transfer_history_by_ai = Mock()
+    queue = Mock()
+    queue.enqueue.return_value = SimpleNamespace(message='queued')
+    chain._transfer_ai_queue_service = Mock(return_value=queue)
     chain._maybe_take_over_failed_transfer(
         history_id=receipt.history_id, task_id=claimed.task_id, error='未识别到媒体信息',
         failure_stage=blocker if blocker in {'source_access', 'destination_access', 'execution'} else None,
         retry_count=10 if blocker == 'budget' else 1, username='tester',
     )
     if blocker is None:
-        chain._take_over_transfer_history_by_ai.assert_called_once_with(
-            history_id=receipt.history_id, channel=None, source=None, userid=None, username='tester',
-        )
+        queue.enqueue.assert_called_once_with(receipt.history_id, origin='auto')
     else:
-        chain._take_over_transfer_history_by_ai.assert_not_called()
+        queue.enqueue.assert_not_called()
     chain.transfer_execution_repository.request_retry.assert_not_called()
 
 

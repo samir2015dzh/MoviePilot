@@ -4,19 +4,14 @@
 
 import asyncio
 import json
-import uuid
 from types import SimpleNamespace
 from typing import Optional
 from unittest.mock import AsyncMock, MagicMock, patch
-from urllib.parse import unquote
 
-import httpx
 import pytest
 
 from app.agent.api.executor import ApiExecutionContext, MoviePilotApiExecutor
 from app.agent.tools.base import format_tool_result_for_agent
-from app.agent.tools.manager import MoviePilotToolsManager
-from app.schemas.types import NotificationChannel
 
 
 @pytest.mark.parametrize("app_domain", ["", "https://custom.domain.example:5443/moviepilot/"])
@@ -211,29 +206,6 @@ def test_executor_extends_request_timeout_only_for_search_torrents() -> None:
     assert _execute_and_get_request_timeout("subscription.list") == 30
 
 
-def test_manager_default_session_id_is_http_header_compatible() -> None:
-    """
-    HTTP API 工具管理器生成的默认会话标识必须是可发送的字符串。
-    """
-    manager = MoviePilotToolsManager(user_id="1")
-    executor = MoviePilotApiExecutor(
-        context=ApiExecutionContext(
-            user_id="1",
-            username="admin",
-            is_admin=True,
-            session_id=manager.session_id,
-        )
-    )
-
-    with patch("app.agent.api.executor.create_access_token", return_value="token"):
-        headers = executor._build_headers()
-
-    session_header = headers["X-MoviePilot-Agent-Session"]
-    assert isinstance(manager.session_id, str)
-    assert isinstance(session_header, str)
-    assert session_header == manager.session_id
-
-
 def test_executor_keeps_collection_total_visible_in_truncated_tool_preview() -> None:
     """
     列表内容过大时，精确总数必须位于截断预览开头供 Agent 直接使用。
@@ -276,31 +248,6 @@ def test_executor_keeps_collection_total_visible_in_truncated_tool_preview() -> 
     response.aclose.assert_awaited_once()
 
 
-def test_executor_serializes_channel_and_source_headers_as_ascii() -> None:
-    """
-    中文通知渠道和来源必须以 ASCII 形式发送到 Agent API。
-    """
-    request_factory = MagicMock(return_value=SimpleNamespace(request=AsyncMock()))
-    executor = MoviePilotApiExecutor(
-        context=ApiExecutionContext(
-            user_id="1",
-            username="admin",
-            is_admin=True,
-            channel=NotificationChannel.Wechat.value,
-            source="企业微信",
-        ),
-        request_factory=request_factory,
-    )
-
-    with patch("app.agent.api.executor.create_access_token", return_value="token"):
-        headers = executor._build_headers()
-
-    assert headers["X-MoviePilot-Agent-Channel"] == "%E5%BE%AE%E4%BF%A1"
-    assert headers["X-MoviePilot-Agent-Channel"].isascii()
-    assert headers["X-MoviePilot-Agent-Source"] == "%E4%BC%81%E4%B8%9A%E5%BE%AE%E4%BF%A1"
-    assert headers["X-MoviePilot-Agent-Source"].isascii()
-
-
 def _build_context_headers(session_id: str) -> dict[str, str]:
     """
     用指定会话标识构造一次 Agent API 请求头。
@@ -319,73 +266,3 @@ def _build_context_headers(session_id: str) -> dict[str, str]:
 
     with patch("app.agent.api.executor.create_access_token", return_value="token"):
         return executor._build_headers()
-
-
-def test_executor_serializes_non_ascii_session_header_as_ascii() -> None:
-    """
-    微信等渠道的中文会话标识必须编码为 ASCII 头值，并可还原回原标识。
-    """
-    session_id = 'user_message:["wechat","wc1","张三的微信"]_1793057820'
-
-    headers = _build_context_headers(session_id)
-
-    session_header = headers["X-MoviePilot-Agent-Session"]
-    assert session_header.isascii()
-    assert unquote(session_header) == session_id
-    # httpx 在发送前按 ASCII 编码头值，非 ASCII 会话标识会直接抛 UnicodeEncodeError。
-    httpx.Headers(headers)
-
-
-def test_executor_keeps_ascii_session_header_verbatim() -> None:
-    """
-    默认随机生成的会话标识不含需转义字符，编码后必须保持原值以兼容既有读取方。
-    """
-    session_id = uuid.uuid4().hex
-
-    headers = _build_context_headers(session_id)
-
-    assert headers["X-MoviePilot-Agent-Session"] == session_id
-
-
-@pytest.mark.parametrize("channel,channel_user_id", [
-    (NotificationChannel.Telegram.value, "123456789"),
-    (NotificationChannel.Wechat.value, "张三"),
-    (NotificationChannel.Telegram.value, None),
-    (None, "123456789"),
-])
-def test_executor_signs_channel_user_into_host_token(channel, channel_user_id) -> None:
-    """
-    渠道发起人只写入宿主令牌的签名声明，不再以可伪造的请求头透传。
-    """
-    executor = MoviePilotApiExecutor(
-        context=ApiExecutionContext(
-            user_id="1",
-            username="admin",
-            is_admin=True,
-            channel=channel,
-            channel_user_id=channel_user_id,
-        ),
-        request_factory=MagicMock(return_value=SimpleNamespace(request=AsyncMock())),
-    )
-
-    with patch("app.agent.api.executor.create_access_token", return_value="token") as create_token:
-        headers = executor._build_headers()
-
-    signed = bool(channel and channel_user_id)
-    assert create_token.call_args.kwargs.get("agent_channel") == (channel if signed else None)
-    assert create_token.call_args.kwargs.get("agent_channel_user") == (channel_user_id if signed else None)
-    assert not any(name.lower() == "x-moviepilot-agent-user" for name in headers)
-
-
-def test_public_executor_never_signs_channel_user() -> None:
-    """
-    公共只读执行器即使收到渠道上下文，也不能把个人发起人绑定到宿主身份。
-    """
-    executor = MoviePilotApiExecutor(context=ApiExecutionContext(
-        user_id="1", username="admin", is_admin=True, public_read_only=True,
-        channel=NotificationChannel.Telegram.value, channel_user_id="123456789",
-    ))
-    with patch("app.agent.api.executor.create_access_token", return_value="token") as create_token:
-        executor._build_headers()
-
-    create_token.assert_called_once_with(userid=1, username="admin", super_user=True)

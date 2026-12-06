@@ -739,8 +739,6 @@ def test_outbox_cleanup_removes_only_expired_terminal_history_in_batches() -> No
             transfer_history_days=0,
             download_failure_days=0,
             subscribe_history_days=0,
-            agent_chat_days=0,
-            agent_task_run_days=0,
             outbox_completed_days=30,
             outbox_dead_days=90,
         ),

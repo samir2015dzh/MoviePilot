@@ -1,6 +1,6 @@
 ---
 name: create-moviepilot-plugin
-version: 10
+version: 11
 description: >-
   Use this skill when the user asks to create, modify, debug, validate, or
   scaffold a MoviePilot local plugin. Covers version-aware V3/V2 plugin development,
@@ -11,7 +11,7 @@ description: >-
   sidebar pages, commands, services, agent tools, and local
   install/reload flows. Also use for Chinese requests mentioning 编写插件、本地插件源,
   插件开发, V3插件, V2插件, 插件市场, 本地安装插件, 插件热加载, 前端联邦, 侧栏入口, Vue插件页面.
-allowed-tools: read_file write_file edit_file apply_patch execute_command search_web browse_webpage moviepilot_api
+allowed-tools: read_file write_file edit_file apply_patch execute_command search_web browse_webpage moviepilot_api_read moviepilot_api_write moviepilot_api_dangerous
 allowed-api-operations: config.system.get config.system.update plugin.market plugin.installed plugin.install plugin.reload
 ---
 
@@ -117,7 +117,7 @@ immediately and require that runtime effect to be within the authorized scope.
    - Do not silently default to either mode just because one seems easier.
 3. Inspect existing plugins before creating a new one:
    - Local runtime examples: `app/plugins/<plugin>/__init__.py`
-   - Market/local source candidates: call `moviepilot_api` with
+   - Market/local source candidates: call `moviepilot_api_read` with
      `operation_id=plugin.market` when the running instance is available.
    - Installed plugin candidates: use `operation_id=plugin.installed`; its summaries
      include `repo_url` when the source can be matched from a local plugin
@@ -523,7 +523,7 @@ Vue API calls:
 Run this phase only within the authorized installation/runtime scope.
 
 1. After writing files in a configured local plugin repository, call
-   `moviepilot_api` with `operation_id=plugin.market` and query fields
+   `moviepilot_api_read` with `operation_id=plugin.market` and query fields
    `query="<PluginID>"`, `force_refresh=true` to confirm the
    local source is visible.
 2. Install or reinstall with `operation_id=plugin.install`, path parameter

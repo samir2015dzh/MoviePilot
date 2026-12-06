@@ -5,7 +5,7 @@ Storage provider settings, browsing, directory management, rename, and delete op
 ## Operations
 
 ### `storage.delete`
-`POST /api/v1/storage/delete`; policy effect: `destructive_write`.
+`POST /api/v1/storage/delete`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 从已配置存储提供方删除一个精确文件或目录。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -13,7 +13,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `basename` (string|null): 不含扩展名的文件基本名称; `change_time_ns` (integer|null): 本地状态变化时间的 Unix 纳秒值，JSON 使用十进制字符串；用于同路径清理核验，未提供时为 None; `children` (array<FileItem-Input>|null): 子节点; `drive_id` (string|null): 云盘驱动器标识; `extension` (string|null): 文件后缀; `fileid` (string|null): 存储服务分配的文件标识; `modify_time` (number|null): 文件修改时间的 Unix 时间戳，单位为秒，未提供时为 None; `modify_time_ns` (integer|null): 本地修改时间的 Unix 纳秒值，JSON 使用十进制字符串避免精度丢失；旧快照或远端未提供时为 None; `name` (string|null): 文件名; `parent_fileid` (string|null): 父ID; `path` (string|null; default `/`): 文件路径; `pickcode` (string|null): 115 文件下载提取码; `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None; `storage` (string|null; default `local`): 存储实例 ID 或旧类型别名，默认 local 表示本地存储; `thumbnail` (string|null): 缩略图; `type` (string|null): 条目类型，dir 表示目录，file 表示文件; `url` (string|null): 访问地址
 
 ### `storage.list`
-`POST /api/v1/storage/agent/list`; policy effect: `safe_read`.
+`POST /api/v1/storage/agent/list`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出一个已配置存储位置的文件或目录。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -22,7 +22,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: `basename` (string|null): 不含扩展名的文件基本名称; `change_time_ns` (integer|null): 本地状态变化时间的 Unix 纳秒值，JSON 使用十进制字符串；用于同路径清理核验，未提供时为 None; `children` (array<FileItem-Input>|null): 子节点; `drive_id` (string|null): 云盘驱动器标识; `extension` (string|null): 文件后缀; `fileid` (string|null): 存储服务分配的文件标识; `modify_time` (number|null): 文件修改时间的 Unix 时间戳，单位为秒，未提供时为 None; `modify_time_ns` (integer|null): 本地修改时间的 Unix 纳秒值，JSON 使用十进制字符串避免精度丢失；旧快照或远端未提供时为 None; `name` (string|null): 文件名; `parent_fileid` (string|null): 父ID; `path` (string|null; default `/`): 文件路径; `pickcode` (string|null): 115 文件下载提取码; `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None; `storage` (string|null; default `local`): 存储实例 ID 或旧类型别名，默认 local 表示本地存储; `thumbnail` (string|null): 缩略图; `type` (string|null): 条目类型，dir 表示目录，file 表示文件; `url` (string|null): 访问地址
 
 ### `storage.manage`
-`POST /api/v1/storage/manage`; policy effect: `external_side_effect`.
+`POST /api/v1/storage/manage`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 对精确存储目标执行提供方定义的管理操作。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -30,7 +30,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `action*` (string): 管理动作标识; `params` (object): 表单与动作参数，透传给目标模块; `target*` (string): 管理目标标识，如渠道名、存储实例 ID 或兼容旧类型别名
 
 ### `storage.mkdir`
-`POST /api/v1/storage/mkdir`; policy effect: `reversible_write`.
+`POST /api/v1/storage/mkdir`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 在精确存储目录项目下创建一个命名子目录。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -38,7 +38,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `basename` (string|null): 不含扩展名的文件基本名称; `change_time_ns` (integer|null): 本地状态变化时间的 Unix 纳秒值，JSON 使用十进制字符串；用于同路径清理核验，未提供时为 None; `children` (array<FileItem-Input>|null): 子节点; `drive_id` (string|null): 云盘驱动器标识; `extension` (string|null): 文件后缀; `fileid` (string|null): 存储服务分配的文件标识; `modify_time` (number|null): 文件修改时间的 Unix 时间戳，单位为秒，未提供时为 None; `modify_time_ns` (integer|null): 本地修改时间的 Unix 纳秒值，JSON 使用十进制字符串避免精度丢失；旧快照或远端未提供时为 None; `name` (string|null): 文件名; `parent_fileid` (string|null): 父ID; `path` (string|null; default `/`): 文件路径; `pickcode` (string|null): 115 文件下载提取码; `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None; `storage` (string|null; default `local`): 存储实例 ID 或旧类型别名，默认 local 表示本地存储; `thumbnail` (string|null): 缩略图; `type` (string|null): 条目类型，dir 表示目录，file 表示文件; `url` (string|null): 访问地址
 
 ### `storage.rename`
-`POST /api/v1/storage/rename`; policy effect: `reversible_write`.
+`POST /api/v1/storage/rename`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 重命名精确存储项目，可选择按媒体规则递归重命名。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -46,7 +46,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `basename` (string|null): 不含扩展名的文件基本名称; `change_time_ns` (integer|null): 本地状态变化时间的 Unix 纳秒值，JSON 使用十进制字符串；用于同路径清理核验，未提供时为 None; `children` (array<FileItem-Input>|null): 子节点; `drive_id` (string|null): 云盘驱动器标识; `extension` (string|null): 文件后缀; `fileid` (string|null): 存储服务分配的文件标识; `modify_time` (number|null): 文件修改时间的 Unix 时间戳，单位为秒，未提供时为 None; `modify_time_ns` (integer|null): 本地修改时间的 Unix 纳秒值，JSON 使用十进制字符串避免精度丢失；旧快照或远端未提供时为 None; `name` (string|null): 文件名; `parent_fileid` (string|null): 父ID; `path` (string|null; default `/`): 文件路径; `pickcode` (string|null): 115 文件下载提取码; `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None; `storage` (string|null; default `local`): 存储实例 ID 或旧类型别名，默认 local 表示本地存储; `thumbnail` (string|null): 缩略图; `type` (string|null): 条目类型，dir 表示目录，file 表示文件; `url` (string|null): 访问地址
 
 ### `storage.settings`
-`GET /api/v1/storage/directories`; policy effect: `safe_read`.
+`GET /api/v1/storage/directories`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取已配置目录或存储设置。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.

@@ -64,8 +64,6 @@ def _build_service() -> tuple[SystemService, SimpleNamespace]:
     updates.check.return_value = _resource_status(state="available", version="10")
     updates.download.return_value = _resource_status(state="downloading")
     updates.prepare_install.return_value = (True, "prepared")
-    llm = Mock()
-    llm.validate.return_value = None
     mutation = AsyncMock()
 
     @asynccontextmanager
@@ -86,7 +84,6 @@ def _build_service() -> tuple[SystemService, SimpleNamespace]:
         features=features,
         control=control,
         updates=updates,
-        llm=llm,
         mutation=mutation,
     )
     service = SystemService(
@@ -100,7 +97,6 @@ def _build_service() -> tuple[SystemService, SimpleNamespace]:
         features=features,
         control=control,
         resource_updates=updates,
-        llm=llm,
         plugin_mutation=lambda _key: nullcontext(),
         rule_group_mutation=rule_group_mutation,
     )
@@ -133,14 +129,14 @@ async def test_update_environment_rejects_validation_and_partial_failure() -> No
     批量设置必须在校验失败或部分写入失败时返回结构化失败。
     """
     service, dependencies = _build_service()
-    dependencies.llm.validate.return_value = "LLM 工具不可用"
 
-    rejected = await service.update_environment({"LLM_SERVER_TOOLS": True})
+    dependencies.settings.get.side_effect = lambda key: "Asia/Shanghai" if key == "TZ" else None
+    rejected = await service.update_environment({"DB_BACKUP_CRON": "not a cron"})
     assert rejected.success is False
-    assert rejected.message == "LLM 工具不可用"
+    assert rejected.message == "数据库备份周期格式不正确"
     dependencies.settings.update_many.assert_not_called()
 
-    dependencies.llm.validate.return_value = None
+    dependencies.settings.get.side_effect = None
     dependencies.settings.update_many.return_value = {
         "PORT": (True, "ok"),
         "HOST": (False, "invalid host"),

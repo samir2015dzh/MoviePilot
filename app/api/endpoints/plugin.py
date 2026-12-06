@@ -914,7 +914,7 @@ async def plugin_data(
     """
     try:
         data = await PluginDataQueryService(
-            runtime.agent.plugin_data,
+            runtime.plugin_data,
             get_plugin_snapshot,
         ).query(plugin_id, key=key, max_chars=max_chars)
     except ValueError as error:
@@ -937,7 +937,7 @@ async def plugin_data_summary(
     """
     try:
         data = await PluginDataSummaryService(
-            runtime.agent.plugin_data,
+            runtime.plugin_data,
             get_plugin_snapshot,
         ).summarize(plugin_id)
     except ValueError as error:

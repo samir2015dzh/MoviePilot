@@ -80,6 +80,69 @@ def serialize_mcp_key_scopes(scopes: Sequence[str] | None) -> str | None:
     return ",".join(normalized) if normalized else None
 
 
+# 操作白名单最多允许的条目数，以及单个条目的格式（精确 ID 或 ``前缀.*`` 通配）。
+MCP_API_KEY_OPERATIONS_LIMIT = 200
+_OPERATION_PATTERN = re.compile(r"[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)*(?:\.\*)?\Z")
+
+
+def normalize_mcp_key_operations(raw_operations: Sequence[str] | str | None) -> tuple[str, ...] | None:
+    """
+    规范化个人 MCP 密钥的业务 API 操作白名单。
+
+    条目为精确 operation ID（如 ``media.search``）或 ``前缀.*`` 通配（如 ``subscription.*``），
+    去重后按字典序排列；为空表示不按操作裁剪。
+
+    :param raw_operations: 逗号分隔字符串或条目序列
+    :return: 规范化后的白名单元组；未限定时返回 None
+    :raises ValueError: 条目格式非法或数量超过上限
+    """
+    if raw_operations is None:
+        return None
+    items = raw_operations.split(",") if isinstance(raw_operations, str) else list(raw_operations)
+    selected: set[str] = set()
+    for item in items:
+        candidate = str(item).strip().lower()
+        if not candidate:
+            continue
+        if not _OPERATION_PATTERN.fullmatch(candidate):
+            raise ValueError(f"操作白名单条目格式无效：{candidate[:64]}")
+        selected.add(candidate)
+    if not selected:
+        return None
+    if len(selected) > MCP_API_KEY_OPERATIONS_LIMIT:
+        raise ValueError(f"操作白名单最多 {MCP_API_KEY_OPERATIONS_LIMIT} 项")
+    return tuple(sorted(selected))
+
+
+def serialize_mcp_key_operations(operations: Sequence[str] | None) -> str | None:
+    """
+    将规范化的操作白名单序列化为数据库存储文本。
+
+    :param operations: 操作白名单条目
+    :return: 逗号分隔字符串；未限定时返回 None
+    """
+    normalized = normalize_mcp_key_operations(operations)
+    return ",".join(normalized) if normalized else None
+
+
+def mcp_key_allows_operation(operations: Sequence[str] | None, operation_id: str) -> bool:
+    """
+    判断个人 MCP 密钥的操作白名单是否放行指定业务 API 操作。
+
+    :param operations: 规范化后的白名单；为空表示不按操作裁剪
+    :param operation_id: 待调用的 operation ID
+    :return: 未限定或命中精确条目、``前缀.*`` 通配时返回 True
+    """
+    if not operations:
+        return True
+    for entry in operations:
+        if entry == operation_id:
+            return True
+        if entry.endswith(".*") and operation_id.startswith(entry[:-1]):
+            return True
+    return False
+
+
 def effective_mcp_permissions(
     user_is_superuser: bool,
     user_permissions: Mapping[str, Any] | None,
@@ -193,6 +256,7 @@ class McpApiKeyRecord:
     :param scopes: 可选权限分类子集元组；为空表示继承账号实时权限
     :param expires_at: 可选到期时间的 UTC Unix 秒；为空表示不过期
     :param last_used_at: 最近使用时间的 UTC Unix 秒；尚未使用时为空
+    :param operations: 可选业务 API 操作白名单；为空表示不按操作裁剪
     """
 
     key_id: str
@@ -206,6 +270,7 @@ class McpApiKeyRecord:
     scopes: tuple[McpKeyScope, ...] | None = None
     expires_at: float | None = None
     last_used_at: float | None = None
+    operations: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -347,6 +412,7 @@ class McpKeyAuthService:
             key_prefix=record.key_prefix,
             read_only=record.read_only,
             scopes=list(record.scopes) if record.scopes else None,
+            operations=list(record.operations) if record.operations else None,
             created_at=record.created_at,
             expires_at=record.expires_at,
             last_used_at=record.last_used_at,
@@ -392,6 +458,7 @@ class McpKeyAuthService:
         expires_in_days: int | None = None,
         read_only: bool = False,
         scopes: Sequence[str] | None = None,
+        operations: Sequence[str] | None = None,
     ) -> McpApiKeyCreated:
         """
         为当前激活用户签发一把新的个人 MCP API 密钥，仅在事务提交后返回一次明文。
@@ -402,8 +469,9 @@ class McpKeyAuthService:
         :param expires_in_days: 可选有效天数；为空表示不设到期时间
         :param read_only: 是否限制为只读模式
         :param scopes: 可选权限分类子集；为空表示按账号实时权限生效
+        :param operations: 可选业务 API 操作白名单（精确 ID 或 ``前缀.*``）；为空表示不按操作裁剪
         :return: 包含一次性完整密钥及元数据的创建结果
-        :raises McpKeyAccessError: 名称非法、账号失效或达到数量上限时抛出对应状态码
+        :raises McpKeyAccessError: 名称或白名单非法、账号失效或达到数量上限时抛出对应状态码
         """
         normalized_name = name.strip()
         if not normalized_name or len(normalized_name) > 64:
@@ -412,6 +480,10 @@ class McpKeyAuthService:
             raise McpKeyAccessError(400, f"有效天数须在 1 至 {MCP_API_KEY_MAX_LIFETIME_DAYS} 天之间")
 
         normalized_scopes = normalize_mcp_key_scopes(scopes)
+        try:
+            normalized_operations = normalize_mcp_key_operations(operations)
+        except ValueError as error:
+            raise McpKeyAccessError(400, str(error)) from error
         now = self._clock()
         expires_at = now + expires_in_days * 86400 if expires_in_days is not None else None
         key_id = uuid4()
@@ -429,6 +501,7 @@ class McpKeyAuthService:
             scopes=normalized_scopes,
             expires_at=expires_at,
             last_used_at=None,
+            operations=normalized_operations,
         )
         with self._scope() as transaction:
             self._require_active_user(transaction.get_user(user_id, lock=True), owner)
@@ -445,6 +518,7 @@ class McpKeyAuthService:
             key_prefix=record.key_prefix,
             read_only=record.read_only,
             scopes=list(record.scopes) if record.scopes else None,
+            operations=list(record.operations) if record.operations else None,
             created_at=record.created_at,
             expires_at=record.expires_at,
             last_used_at=None,
@@ -526,5 +600,6 @@ class McpKeyAuthService:
                     scopes=record.scopes,
                     expires_at=record.expires_at,
                     last_used_at=now,
+                    operations=record.operations,
                 )
             return McpKeyGrant(record=record, user=user)

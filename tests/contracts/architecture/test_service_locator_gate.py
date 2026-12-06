@@ -64,39 +64,24 @@ from app.testing.bootstrap import ensure_sites_stub
 
 ensure_sites_stub()
 
-import app.application.agent as agent
 import app.application.commands as commands
-import app.application.messaging.skill as skill
 import app.application.scheduling as scheduling
-import app.agent.llm.gateway as gateway
 
-from app.startup.initializers import agent as agent_init
 from app.startup.initializers import command as command_init
 from app.startup.initializers import scheduler as scheduler_init
 
 assert commands._command_class is None
 assert scheduling._scheduler_class is None
-assert agent._agent_manager_provider is None
-assert skill._skill_catalog_provider is None
-assert gateway._provider_runtime_factory is None
 
 command_init.configure_command_runtime()
 scheduler_init.configure_scheduler_runtime()
-agent_init.configure_agent_ports()
 assert commands._command_class is not None
 assert scheduling._scheduler_class is not None
-assert agent._agent_manager_provider is not None
-assert skill._skill_catalog_provider is not None
-assert gateway._provider_runtime_factory is not None
 
 command_init.reset_command_runtime()
 scheduler_init.reset_scheduler_runtime()
-agent_init.reset_agent_ports()
 assert commands._command_class is None
 assert scheduling._scheduler_class is None
-assert agent._agent_manager_provider is None
-assert skill._skill_catalog_provider is None
-assert gateway._provider_runtime_factory is None
 '''
 
     result = subprocess.run(

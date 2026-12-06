@@ -135,33 +135,24 @@ def test_direct_manager_preserves_service_operation_mcp_schema() -> None:
     ] == ["task_id"]
 
 
-def test_factory_only_adds_service_operation_tools_for_external_manager() -> None:
+def test_factory_hides_database_tool_unless_explicitly_enabled() -> None:
     """
-    内置 Agent 保持 Skill 按需加载，外部管理入口才增加两个常驻工具。
+    下载器与媒体服务器常驻工具始终暴露；数据库工具仅在显式开关开启后暴露。
     """
     with (
-        patch.object(MoviePilotToolFactory, "BUILTIN_TOOL_CLASSES", ()),
+        patch.object(MoviePilotToolFactory, "BUILTIN_TOOL_CLASSES", (DownloaderOperationTool, MediaServerOperationTool)),
         patch("app.agent.tools.factory._get_plugin_agent_tools", return_value=[]),
     ):
-        internal = MoviePilotToolFactory.create_tools(
-            session_id="session",
-            user_id="user",
-        )
-        external = MoviePilotToolFactory.create_tools(
-            session_id="session",
-            user_id="api_user",
-            include_external_service_tools=True,
-        )
+        with patch("app.agent.tools.factory.database_tool_exposed", return_value=False):
+            hidden = MoviePilotToolFactory.create_tools(session_id="session", user_id="api_user")
+        with patch("app.agent.tools.factory.database_tool_exposed", return_value=True):
+            exposed = MoviePilotToolFactory.create_tools(session_id="session", user_id="api_user")
 
-    internal_names = {tool.name for tool in internal}
-    external_names = {tool.name for tool in external}
-    assert "downloader_operation" not in internal_names
-    assert "mediaserver_operation" not in internal_names
-    assert {
-        "downloader_operation",
-        "mediaserver_operation",
-        "database_operation",
-    }.issubset(external_names)
+    hidden_names = {tool.name for tool in hidden}
+    exposed_names = {tool.name for tool in exposed}
+    assert {"downloader_operation", "mediaserver_operation"} <= hidden_names
+    assert "database_operation" not in hidden_names
+    assert {"downloader_operation", "mediaserver_operation", "database_operation"} <= exposed_names
 
 
 def test_database_operation_tool_calls_fixed_script_once() -> None:

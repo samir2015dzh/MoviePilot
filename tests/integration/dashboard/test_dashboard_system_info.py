@@ -158,3 +158,17 @@ def test_monthly_media_statistics_uses_indexable_month_bounds_and_excludes_adjac
             db.commit()
         db.close()
 
+
+def test_schedule_lists_scheduler_jobs_in_threadpool(monkeypatch):
+    """
+    后台服务列表直接返回调度器快照，同步读取在线程池中执行。
+    """
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.api.endpoints import dashboard as dashboard_endpoint
+
+    jobs = [{"id": "job-1", "name": "示例任务"}]
+    monkeypatch.setattr(dashboard_endpoint, "get_scheduler", lambda: SimpleNamespace(list=lambda: jobs))
+
+    assert asyncio.run(dashboard_endpoint.schedule(_=None)) == jobs

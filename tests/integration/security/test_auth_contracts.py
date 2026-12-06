@@ -9,7 +9,6 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from fastapi import FastAPI, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from starlette.requests import Request
@@ -17,11 +16,9 @@ from starlette.responses import Response
 
 from app.adapters.web.security import access
 from app.api.dependencies import auth as auth_dependencies
-from app.api.endpoints import anthropic as anthropic_endpoint
 from app.api.endpoints import auth as auth_endpoint
 from app.api.endpoints import history as history_endpoint
 from app.api.endpoints import mfa as mfa_endpoint
-from app.api.endpoints import openai as openai_endpoint
 from app.api.endpoints import subscribe as subscribe_endpoint
 from app.api.endpoints import user as user_endpoint
 from app.application.security import auth as auth_service_module
@@ -436,43 +433,6 @@ def test_api_token_reader_prefers_header_and_preserves_query_compatibility():
     """
     assert access._get_api_token("query-token", "header-token") == "header-token"
     assert access._get_api_token("query-token", None) == "query-token"
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("endpoint", "credential"),
-    [
-        (
-            openai_endpoint,
-            HTTPAuthorizationCredentials(scheme="Bearer", credentials="api-secret"),
-        ),
-        (anthropic_endpoint, "api-secret"),
-    ],
-)
-async def test_agent_protocol_api_credentials_revalidate_current_identity(
-    monkeypatch,
-    endpoint,
-    credential,
-):
-    """
-    Agent 兼容协议必须保留各自错误结构并拒绝停用账号的 API 凭据。
-    """
-    monkeypatch.setattr(
-        endpoint,
-        "get_api_runtime_config_snapshot",
-        lambda: SimpleNamespace(api_token="api-secret"),
-    )
-    monkeypatch.setattr(
-        endpoint,
-        "validate_api_credential_identity",
-        Mock(side_effect=HTTPException(status_code=401, detail="用户不存在或已禁用")),
-    )
-
-    response = await endpoint._check_auth(credential)
-
-    assert response is not None
-    assert response.status_code == 401
-    assert b'"type":"authentication_error"' in response.body
 
 
 @pytest.mark.asyncio

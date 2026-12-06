@@ -62,7 +62,6 @@ COMMON_PREFLIGHT_IMPORTS = frozenset({
     "pillow-avif-plugin",
     "pydantic-core",
     "site-resource",
-    "zstandard",
 })
 # 两种解释器使用不同 PostgreSQL 驱动，按各自运行配置核验。
 PROFILE_PREFLIGHT_IMPORTS = {
@@ -86,7 +85,6 @@ LAB_ENVIRONMENT = {
     "API_WORKERS": "1",
     "DB_TYPE": "sqlite",
     "CACHE_BACKEND_TYPE": "cachetools",
-    "AI_AGENT_ENABLE": "false",
     "DEV": "false",
     "DEBUG": "false",
     "MOVIEPILOT_SAFE_MODE": "false",
@@ -101,7 +99,6 @@ LAB_ENVIRONMENT = {
     "GITHUB_TOKEN": "",
     "REPO_GITHUB_TOKEN": "",
     "AUTH_SITE": "",
-    "SKILL_MARKET": "",
     "FANART_ENABLE": "false",
     "API_TOKEN": "moviepilot-ft-perf-token-00000001",
     "SUPERUSER": "admin",
@@ -389,7 +386,6 @@ moviepilot_rust = probe("moviepilot-rust", "moviepilot_rust")
 probe("site-resource", "app.application.site.sites")
 probe("lxml", "lxml.etree")
 probe("orjson", "orjson")
-probe("zstandard", "zstandard")
 probe("bcrypt", "bcrypt._bcrypt")
 probe("pydantic-core", "pydantic_core._pydantic_core")
 probe("pillow", "PIL._imaging")
@@ -456,7 +452,6 @@ print(json.dumps({
         "brotli": version("brotli"),
         "lxml": version("lxml"),
         "orjson": version("orjson"),
-        "zstandard": version("zstandard"),
         "crcmod": version("crcmod"),
         "crcmod-plus": version("crcmod-plus"),
         "psycopg": version("psycopg"),

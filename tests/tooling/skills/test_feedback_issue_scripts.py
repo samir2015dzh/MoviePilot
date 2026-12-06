@@ -15,9 +15,7 @@ from urllib.parse import quote
 import pytest
 
 from app.agent.tools.factory import MoviePilotToolFactory
-from app.agent.tools.impl.ask_user_choice import AskUserChoiceInput
 from app.runtime.config import settings
-
 
 SCRIPT_DIR = Path(__file__).resolve().parents[3] / "skills" / "feedback-issue" / "scripts"
 # 只在导入脚本时添加搜索路径，避免改变后续测试的模块解析顺序。
@@ -335,33 +333,6 @@ def test_collect_without_keywords_records_selection_but_no_logs() -> None:
     diagnostics = common.read_json_file(result["diagnostics_file"])
     assert diagnostics["logs"] == ""
     assert diagnostics["log_selection"]["matched_files"] == []
-
-
-def test_prepare_generates_payload_and_preview_files() -> None:
-    """
-    预览保留脱敏证据，并提供可直接传给按钮工具的确认、修改、取消选项。
-    """
-    diagnostics_file = _create_diagnostics_file("ERROR demo Cookie: secret")
-    draft_file = common.runtime_file("draft", ".json")
-    common.write_json_file(draft_file, _valid_draft(str(diagnostics_file)))
-
-    result = prepare_script.prepare_issue(draft_file)
-
-    assert result["success"]
-    assert Path(result["payload_file"]).exists()
-    preview = Path(result["preview_file"]).read_text(encoding="utf-8")
-    assert "请确认是否提交以下问题反馈" in preview
-    assert "Doctor 摘要" in preview
-    assert "日志筛选依据" in preview
-    assert "后端端口被占用" in preview
-    assert "Cookie: <REDACTED>" in preview
-    assert "secret" not in preview
-    assert "回复「确认」" not in preview
-    choice = AskUserChoiceInput(message=preview, options=result["confirmation_options"])
-    assert [option.label for option in choice.options] == ["确认提交", "修改内容", "取消"]
-    assert len({option.value for option in choice.options}) == 3
-    assert "ask_user_choice" in result["message"]
-    assert "否则使用文字确认" in result["message"]
 
 
 def test_prepare_rejects_invalid_draft() -> None:

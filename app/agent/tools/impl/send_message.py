@@ -118,7 +118,7 @@ class SendMessageTool(MoviePilotTool):
             return f"发送图片消息: {message}"
         return f"发送消息: {message}"
 
-    async def run(  # type: ignore[override]
+    async def run(
         self,
         message: Optional[str] = None,
         title: Optional[str] = None,

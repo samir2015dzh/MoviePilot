@@ -10,7 +10,6 @@ import inspect
 import pytest
 
 from app.chain.download.facade import DownloadChain
-from app.chain.message import MessageChain
 from app.chain.search.facade import SearchChain
 from app.chain.subscribe.facade import SubscribeChain
 from app.chain.transfer.facade import TransferChain
@@ -48,14 +47,6 @@ from app.chain.transfer.facade import TransferChain
                 "downloading": "_download_task_service",
                 "set_downloading": "_download_task_service",
                 "remove_downloading": "_download_task_service",
-            },
-        ),
-        (
-            MessageChain,
-            {
-                "remote_clear_session": "_message_session_service",
-                "remote_stop_agent": "_message_session_service",
-                "remote_session_status": "_message_session_service",
             },
         ),
     ],

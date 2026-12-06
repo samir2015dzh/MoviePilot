@@ -28,7 +28,9 @@ from app.application.mediaserver import (
     AsyncMediaServerQueryRepository,
     MediaServerQueryService,
 )
+from app.application.transfer.aiqueue import TransferAiQueueService
 from app.application.transfer.execution import TransferExecutionRepository
+from app.application.webhook import webhook_configured
 from app.chain.storage import StorageChain
 from app.runtime.events import eventmanager
 from app.schemas.file import FileItem as _SchemaFileItem
@@ -129,6 +131,23 @@ def get_transfer_execution_repository(
     返回 durable 整理任务的显式执行仓储。
     """
     return runtime.history.transfer_execution_repository
+
+
+def get_transfer_ai_queue_service(
+    runtime: HostRuntime = Depends(get_host_runtime),
+) -> TransferAiQueueService:
+    """
+    组装整理失败 AI 队列用例；仓储未装配时拒绝请求。
+    """
+    repository = runtime.history.transfer_ai_queue_repository
+    if repository is None:
+        raise RuntimeError("整理失败 AI 队列仓储尚未装配")
+    return TransferAiQueueService(
+        repository=repository,
+        history_repository=runtime.history.transfer_repository,
+        execution_repository=runtime.history.transfer_execution_repository,
+        webhook_enabled=webhook_configured,
+    )
 
 
 def get_transfer_history_mutation_command(

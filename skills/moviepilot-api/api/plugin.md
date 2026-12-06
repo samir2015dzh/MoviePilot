@@ -5,7 +5,7 @@ Installed and marketplace plugins, configuration, lifecycle, sources, folders, r
 ## Operations
 
 ### `plugin.capabilities`
-`GET /api/v1/plugin/runtime/capabilities`; policy effect: `safe_read`.
+`GET /api/v1/plugin/runtime/capabilities`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 查看已安装插件公开的运行时能力。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -13,7 +13,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.clone`
-`POST /api/v1/plugin/clone/{plugin_id}`; policy effect: `external_side_effect`.
+`POST /api/v1/plugin/clone/{plugin_id}`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 为已安装插件创建可配置分身；suffix 留空时自动分配下一个空闲实例标识，复用已停用分身的后缀会连同保留配置重新启用该分身。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -21,7 +21,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `description` (string; default ``): 分身展示描述; `icon` (string|null): 分身展示图标; `name` (string; default ``): 分身展示名称; `restore_previous` (boolean; default `True`): 该后缀名下留有一个已停用的分身时是否沿用它的业务参数，为假时按源插件模板重建; `suffix` (string|null): 追加到当前插件 ID 后的 ASCII 字母或数字后缀；留空时由服务端自动分配; `version` (string|null): 兼容旧客户端保留，虚拟分身始终跟随源插件版本
 
 ### `plugin.clone.restorable`
-`GET /api/v1/plugin/clone/{plugin_id}/restorable`; policy effect: `safe_read`.
+`GET /api/v1/plugin/clone/{plugin_id}/restorable`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出指定插件已停用且仍保留配置的分身，可通过同后缀创建操作恢复。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -30,7 +30,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.config.get`
-`GET /api/v1/plugin/form/{plugin_id}`; policy effect: `safe_read`.
+`GET /api/v1/plugin/form/{plugin_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取已加载插件的配置表单，以及合并已保存值后的默认配置。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -38,7 +38,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.config.update`
-`PUT /api/v1/plugin/{plugin_id}`; policy effect: `reversible_write`.
+`PUT /api/v1/plugin/{plugin_id}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 替换已安装插件的完整配置并立即应用。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -46,7 +46,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body*` (object): 完整的插件配置对象。先调用 plugin.config.get，复制返回的配置模型，仅修改目标键后提交完整对象；只有需要删除某个键时才省略该键。更新成功后会重新初始化插件，并刷新命令、任务和路由。
 
 ### `plugin.data`
-`GET /api/v1/plugin/runtime/{plugin_id}/data`; policy effect: `safe_read`.
+`GET /api/v1/plugin/runtime/{plugin_id}/data`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取插件持久化数据的有界预览。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -54,7 +54,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.default_target.clear`
-`DELETE /api/v1/plugin/instances/{plugin_id}/{instance_id}/default_target`; policy effect: `reversible_write`.
+`DELETE /api/v1/plugin/instances/{plugin_id}/{instance_id}/default_target`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 仅当指定实例为当前默认目标时，清除其默认调用目标标记。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `instance_id*` (string): plugin.loglevel.get 返回的精确插件实例标识。; `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -62,7 +62,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.default_target.set`
-`PUT /api/v1/plugin/instances/{plugin_id}/{instance_id}/default_target`; policy effect: `reversible_write`.
+`PUT /api/v1/plugin/instances/{plugin_id}/{instance_id}/default_target`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 将一个插件实例设为默认调用目标，自动清除此前默认目标。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `instance_id*` (string): plugin.loglevel.get 返回的精确插件实例标识。; `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -70,7 +70,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.folder.create`
-`POST /api/v1/plugin/folders/{folder_name}`; policy effect: `reversible_write`.
+`POST /api/v1/plugin/folders/{folder_name}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 创建一个命名插件文件夹。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `folder_name*` (string): plugin.folders.get 返回的精确插件文件夹名称。
@@ -78,7 +78,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.folder.delete`
-`DELETE /api/v1/plugin/folders/{folder_name}`; policy effect: `destructive_write`.
+`DELETE /api/v1/plugin/folders/{folder_name}`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 删除一个命名插件文件夹，保留其中已安装插件。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `folder_name*` (string): plugin.folders.get 返回的精确插件文件夹名称。
@@ -86,7 +86,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.folder.plugin.assign`
-`PUT /api/v1/plugin/folders/{folder_name}/plugins/{plugin_id}`; policy effect: `reversible_write`.
+`PUT /api/v1/plugin/folders/{folder_name}/plugins/{plugin_id}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 把已安装插件移入指定文件夹，并移除其其他文件夹归属。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `folder_name*` (string): plugin.folders.get 返回的精确插件文件夹名称。; `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -94,7 +94,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.folder.plugin.remove`
-`DELETE /api/v1/plugin/folders/{folder_name}/plugins/{plugin_id}`; policy effect: `reversible_write`.
+`DELETE /api/v1/plugin/folders/{folder_name}/plugins/{plugin_id}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 从指定文件夹移除一个已安装插件，不卸载插件。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `folder_name*` (string): plugin.folders.get 返回的精确插件文件夹名称。; `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -102,7 +102,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.folder.plugins.update`
-`PUT /api/v1/plugin/folders/{folder_name}/plugins`; policy effect: `reversible_write`.
+`PUT /api/v1/plugin/folders/{folder_name}/plugins`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 替换指定插件文件夹中的有序插件标识列表。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `folder_name*` (string): plugin.folders.get 返回的精确插件文件夹名称。
@@ -110,7 +110,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body*` (array<string>|PluginFolderPluginsUpdateRequest): plugin.folder.plugins.update 的请求内容。替换指定插件文件夹中的有序插件标识列表。严格使用下列类型和字段。
 
 ### `plugin.folder.update`
-`PATCH /api/v1/plugin/folders/{folder_name}`; policy effect: `reversible_write`.
+`PATCH /api/v1/plugin/folders/{folder_name}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 增量重命名插件文件夹或更新其展示设置。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `folder_name*` (string): plugin.folders.get 返回的精确插件文件夹名称。
@@ -118,7 +118,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `background` (string|null): 文件夹的背景样式; `color` (string|null): 文件夹的显示颜色; `gradient` (string|null): 文件夹的渐变背景配置; `icon` (string|null): 文件夹图标名称; `new_name` (string|null): 修改后的名称; `showIcon` (boolean|null): 是否显示文件夹图标
 
 ### `plugin.folders.get`
-`GET /api/v1/plugin/folders`; policy effect: `safe_read`.
+`GET /api/v1/plugin/folders`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取管理员完整插件文件夹分组配置。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -126,7 +126,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.folders.update`
-`POST /api/v1/plugin/folders`; policy effect: `reversible_write`.
+`POST /api/v1/plugin/folders`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 替换管理员完整插件文件夹分组配置。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -134,7 +134,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `PluginFoldersData` with no direct fields
 
 ### `plugin.history`
-`GET /api/v1/plugin/history/{plugin_id}`; policy effect: `safe_read`.
+`GET /api/v1/plugin/history/{plugin_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取指定插件的市场更新说明与历史。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -142,7 +142,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.install`
-`GET /api/v1/plugin/install/{plugin_id}`; policy effect: `external_side_effect`.
+`GET /api/v1/plugin/install/{plugin_id}`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 从获准来源安装或更新一个插件。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -150,7 +150,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.installed`
-`GET /api/v1/plugin/`; policy effect: `safe_read`.
+`GET /api/v1/plugin/`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出已安装插件及其运行状态。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -159,7 +159,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.instance.purge`
-`POST /api/v1/plugin/instance/{instance_id}/purge`; policy effect: `destructive_write`.
+`POST /api/v1/plugin/instance/{instance_id}/purge`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 永久删除明确选中的实例数据：保存配置、插件数据行、独立数据库和数据目录；分身还会删除实例记录。未明确选择的项目不删除。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `instance_id*` (string): plugin.loglevel.get 返回的精确插件实例标识。
@@ -168,7 +168,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - **Historical invalid-ID recovery:** If the exact instance ID from a warning is rejected by normal validation, send only `config: true` (all other scope flags false). The host removes only an empty disabled host row with no display fields, default target, log override, or configuration; an empty configuration object still protects the row. It never stops a plugin or deletes plugin data, databases, or files. Rows with settings, clones, missing rows, or mixed scopes are rejected.
 
 ### `plugin.instance.set_enabled`
-`POST /api/v1/plugin/instance/{instance_id}/enabled`; policy effect: `reversible_write`.
+`POST /api/v1/plugin/instance/{instance_id}/enabled`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 启用或停用插件本体或分身；停用只停止运行，保留配置以便以后重新启用。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `instance_id*` (string): plugin.loglevel.get 返回的精确插件实例标识。
@@ -176,7 +176,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `enabled*` (boolean): 目标启用状态；置假即停用，业务参数与展示信息原样留存等待再次启用
 
 ### `plugin.loglevel.clear`
-`DELETE /api/v1/plugin/loglevel/{plugin_id}/{instance_id}`; policy effect: `reversible_write`.
+`DELETE /api/v1/plugin/loglevel/{plugin_id}/{instance_id}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 清除插件实例日志等级覆盖，立即恢复跟随全局等级。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `instance_id*` (string): plugin.loglevel.get 返回的精确插件实例标识。; `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -184,7 +184,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.loglevel.get`
-`GET /api/v1/plugin/loglevel/{plugin_id}`; policy effect: `safe_read`.
+`GET /api/v1/plugin/loglevel/{plugin_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出指定插件的本体与分身，以及各实例配置和实际生效的日志等级。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -192,7 +192,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.loglevel.set`
-`PUT /api/v1/plugin/loglevel/{plugin_id}/{instance_id}`; policy effect: `reversible_write`.
+`PUT /api/v1/plugin/loglevel/{plugin_id}/{instance_id}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 设置插件实例日志等级覆盖，立即生效且不再跟随全局等级。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `instance_id*` (string): plugin.loglevel.get 返回的精确插件实例标识。; `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -200,7 +200,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `expires_at` (string|null): 覆盖失效时间，None 表示不过期；不带时区时按 UTC 解读; `level*` (string): 目标日志等级，如 DEBUG、INFO、WARNING、ERROR、CRITICAL
 
 ### `plugin.market`
-`GET /api/v1/plugin/`; policy effect: `safe_read`.
+`GET /api/v1/plugin/`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出已配置市场中可用的插件。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -210,7 +210,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - If the market view has no online candidates and one or more configured index reads fail, the endpoint returns HTTP `424` with a retryable index-read error instead of an empty list. A confirmed empty index or an absent package generation remains a successful read.
 
 ### `plugin.market.sync_wiki`
-`POST /api/v1/system/setting/PLUGIN_MARKET/sync-wiki`; policy effect: `external_side_effect`.
+`POST /api/v1/system/setting/PLUGIN_MARKET/sync-wiki`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 从 MoviePilot Wiki 刷新已配置插件市场仓库。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -218,7 +218,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body` (PluginMarketSyncRequest|null): plugin.market.sync_wiki 的请求内容。从 MoviePilot Wiki 刷新已配置插件市场仓库。严格使用下列类型和字段。
 
 ### `plugin.rating`
-`GET /api/v1/plugin/rating/{plugin_id}`; policy effect: `safe_read`.
+`GET /api/v1/plugin/rating/{plugin_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取指定插件的当前评分汇总。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -226,7 +226,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.rating.submit`
-`POST /api/v1/plugin/rating/{plugin_id}`; policy effect: `external_side_effect`.
+`POST /api/v1/plugin/rating/{plugin_id}`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 提交或替换当前用户对指定插件的评分。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -234,7 +234,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `rating*` (number; minimum `0.1`; maximum `5.0`): 评分，范围 0.1 至 5.0，精确到 0.1
 
 ### `plugin.ratings`
-`GET /api/v1/plugin/rating`; policy effect: `safe_read`.
+`GET /api/v1/plugin/rating`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取指定插件集合的评分汇总。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -242,7 +242,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.releases`
-`GET /api/v1/plugin/releases/{plugin_id}`; policy effect: `safe_read`.
+`GET /api/v1/plugin/releases/{plugin_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出指定插件来源的可用发布版本。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -250,7 +250,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.reload`
-`POST /api/v1/plugin/reload/{plugin_id}`; policy effect: `external_side_effect`.
+`POST /api/v1/plugin/reload/{plugin_id}`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 将一个已安装插件重新加载到当前进程。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -258,7 +258,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.reset`
-`GET /api/v1/plugin/reset/{plugin_id}`; policy effect: `destructive_write`.
+`GET /api/v1/plugin/reset/{plugin_id}`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 删除插件已保存的配置与数据，并恢复默认运行状态。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -266,7 +266,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.runtime.status`
-`GET /api/v1/plugin/runtime`; policy effect: `safe_read`.
+`GET /api/v1/plugin/runtime`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取插件运行时的收敛、加载和失败状态。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -274,7 +274,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.source.change`
-`POST /api/v1/plugin/source/{plugin_id}`; policy effect: `external_side_effect`.
+`POST /api/v1/plugin/source/{plugin_id}`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 把已安装插件切换到明确选定的在线来源修订。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -282,7 +282,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `expected_revision*` (integer; minimum `1.0`): 提交换源时必须匹配的当前身份 revision; `release_version` (string|null): 指定安装的 Release 资产版本；为空时使用当前索引版本; `repo_url*` (string; minimum length `1`): 明确选择的目标插件仓库地址
 
 ### `plugin.source.install`
-`POST /api/v1/plugin/source/{plugin_id}/install`; policy effect: `external_side_effect`.
+`POST /api/v1/plugin/source/{plugin_id}/install`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 从明确选定的在线来源安装一个尚未绑定来源的插件。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -290,7 +290,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `force` (boolean; default `False`): 是否强制重新下载并安装所选来源载荷; `release_version` (string|null): 指定安装的 Release 资产版本；为空时使用当前索引版本; `repo_url*` (string; minimum length `1`): 明确选择的目标插件仓库地址
 
 ### `plugin.source.options`
-`GET /api/v1/plugin/source/{plugin_id}`; policy effect: `safe_read`.
+`GET /api/v1/plugin/source/{plugin_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 安装或切换来源前，查看候选来源与当前不可变来源身份。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。
@@ -298,7 +298,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `plugin.statistics`
-`GET /api/v1/plugin/statistic`; policy effect: `safe_read`.
+`GET /api/v1/plugin/statistic`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取公开插件安装统计。
 Identity scope: `public`; required role: `user`.
 - `path_params`: none
@@ -306,7 +306,7 @@ Identity scope: `public`; required role: `user`.
 - `body`: none
 
 ### `plugin.uninstall`
-`DELETE /api/v1/plugin/{plugin_id}`; policy effect: `destructive_write`.
+`DELETE /api/v1/plugin/{plugin_id}`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 卸载一个插件并从已安装集合中移除。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `plugin_id*` (string): 精确的已安装插件或市场插件标识。

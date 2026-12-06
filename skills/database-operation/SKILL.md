@@ -1,6 +1,6 @@
 ---
 name: database-operation
-version: 25
+version: 26
 description: >-
   Use this skill when you need to inspect, query, maintain, or carefully modify
   the MoviePilot database. This skill uses the bundled scripts/mp-db.py helper,
@@ -162,30 +162,6 @@ and pass the flag only for an explicitly authorized repair.
 
 `tables` returns the tables that exist in the current instance. The catalog below covers every MoviePilot ORM table plus Alembic metadata. Always treat the live `schema <table>` result as authoritative.
 
-### `agentchat`
-- Purpose: Stores Web Agent and messaging-channel session indexes, titles, previews, and message snapshots.
-- Useful queries: Tracing Agent history or context restoration by user, session, or update time.
-- Write boundary: Owned by the Agent conversation service; do not rewrite message JSON, counters, or ownership.
-- Columns: `id`, `session_id`, `client_session_id`, `user_id`, `username`, `channel`, `source`, `original_chat_id`, `title`, `preview`, `agent_messages`, `display_messages`, `message_count`, `created_at`, `updated_at`
-
-### `agentinvocation`
-- Purpose: Durable Agent write invocation identity and last observed outcome, including confirmed asynchronous submission.
-- Useful queries: Inspect an exact principal and session's running, unknown, pending, succeeded, or failed receipts; compare timestamps when diagnosing an interrupted write.
-- Write boundary: Owned by the host's atomic claim and reconciliation path. Never change IDs, fingerprints, claim tokens, or statuses to bypass duplicate protection. Running and unknown records are recovery state; ordinary retention does not delete them. Pending means submission was confirmed, not that the external task finished. Raw arguments and tool output are not stored here.
-- Columns: `id`, `principal_id`, `session_id`, `invocation_id`, `tool_name`, `arguments_digest`, `claim_token`, `status`, `summary`, `created_at`, `updated_at`
-
-### `agenttask`
-- Purpose: Stores one-shot or recurring Agent task definitions, triggers, and the latest execution summary.
-- Useful queries: Inspecting task ownership, enablement, cron/run_at settings, and the latest result.
-- Write boundary: Create, update, enable, disable, or delete tasks through the Agent task API.
-- Columns: `id`, `name`, `content`, `trigger_type`, `cron_expression`, `run_at`, `enabled`, `user_id`, `username`, `execution_user_id`, `execution_user_identity`, `execution_authorization_id`, `session_id`, `channel`, `source`, `original_chat_id`, `last_status`, `last_run_at`, `last_result`, `last_run_id`, `run_count`, `created_at`, `updated_at`
-
-### `agenttaskrun`
-- Purpose: Stores the input snapshot, status, timestamps, and result of each Agent task execution.
-- Useful queries: Auditing one run or correlating a failure with task_id, run_id, and trigger source.
-- Write boundary: Execution evidence owned by the task runner; never fabricate rows or edit run status.
-- Columns: `id`, `run_id`, `task_id`, `trigger_source`, `name`, `content`, `trigger_type`, `cron_expression`, `run_at`, `user_id`, `username`, `execution_user_id`, `execution_user_identity`, `execution_authorization_id`, `session_id`, `channel`, `message_source`, `original_chat_id`, `status`, `started_at`, `finished_at`, `result`
-
 ### `alembic_version`
 - Purpose: Records the Alembic migration revision currently applied to the database.
 - Useful queries: Diagnosing startup migration failures or a database/code revision mismatch.
@@ -232,7 +208,7 @@ and pass the flag only for an explicitly authorized repair.
 - Purpose: Stores per-user personal MCP API key metadata, expiry, last-used timestamp, and SHA-256 digests; raw secrets are never stored and credentials are restricted to MCP endpoints.
 - Useful queries: Authorized diagnostics of a user's MCP key ownership, expiry, or revocation status without disclosing digests.
 - Write boundary: Security-sensitive; create or revoke only through the authenticated /api/v1/mcp/keys API. Never insert keys, extend expiry, change ownership, or copy digests into login credentials.
-- Columns: `id`, `key_id`, `user_id`, `owner`, `name`, `key_prefix`, `secret_digest`, `read_only`, `scopes`, `created_at`, `expires_at`, `last_used_at`
+- Columns: `id`, `key_id`, `user_id`, `owner`, `name`, `key_prefix`, `secret_digest`, `read_only`, `scopes`, `operations`, `created_at`, `expires_at`, `last_used_at`
 
 ### `mediaserveritem`
 - Purpose: Stores the local index and canonical media identity projected from media-server libraries.
@@ -354,6 +330,12 @@ and pass the flag only for an explicitly authorized repair.
 - Useful queries: Verifying the physical value only when the managed settings API behaves unexpectedly.
 - Write boundary: Use config.system.get/update first; direct writes bypass validation, events, and plugin admission.
 - Columns: `id`, `key`, `value`
+
+### `transferaiqueue`
+- Purpose: Stores one AI-queue entry per failed transfer history: status, lease owner and expiry, attempts, last action, and the idempotent resolution snapshot.
+- Useful queries: Inspecting which failed transfers wait for an external agent, who holds a lease, and why an entry went to manual review.
+- Write boundary: Owned by transfer.ai_queue.list/claim/resolve; never edit claim tokens, statuses, or attempts directly. Resolve entries only through the API with the claim token and an idempotency key.
+- Columns: `id`, `history_id`, `task_id`, `settlement_revision`, `status`, `origin`, `attempts`, `claim_owner`, `claim_token`, `claim_expires_at`, `last_action`, `last_message`, `idempotency_key`, `resolution`, `created_at`, `updated_at`
 
 ### `transferexecutionstep`
 - Purpose: Stores intent, attempt identity, state, and result evidence for each durable transfer operation.

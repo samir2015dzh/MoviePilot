@@ -5,7 +5,7 @@ Scheduler listing, progress inspection, and confirmed task execution.
 ## Operations
 
 ### `scheduler.list`
-`GET /api/v1/dashboard/schedule`; policy effect: `safe_read`.
+`GET /api/v1/dashboard/schedule`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出已登记调度任务及当前状态。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -14,7 +14,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `scheduler.progress`
-`GET /api/v1/dashboard/schedule/{job_id}/progress`; policy effect: `safe_read`.
+`GET /api/v1/dashboard/schedule/{job_id}/progress`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取精确指定的调度任务的当前进度。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `job_id*` (string): scheduler.list 返回的精确调度任务标识。
@@ -22,7 +22,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `scheduler.run`
-`GET /api/v1/system/runscheduler`; policy effect: `external_side_effect`.
+`GET /api/v1/system/runscheduler`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 立即执行一个已登记调度任务。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none

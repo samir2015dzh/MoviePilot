@@ -5,7 +5,7 @@ Site discovery, authentication, cookies, user data, resources, RSS, priorities, 
 ## Operations
 
 ### `site.add`
-`POST /api/v1/site/`; policy effect: `reversible_write`.
+`POST /api/v1/site/`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 使用完整认证与搜索设置创建一个站点。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -13,7 +13,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `apikey` (string|null): 站点接口访问密钥; `cookie` (string|null): 站点登录凭据; `domain` (string|null): 用于匹配站点的主域名键; `downloader` (string|null): 下载器; `filter` (string|null): 过滤规则; `id` (integer|null): 记录标识; `is_active` (boolean|null; default `True`): 是否启用; `limit_count` (integer|null): 流控统计窗口内允许的最大请求数；None 表示未配置; `limit_interval` (integer|null): 请求流控统计窗口长度，单位为秒；None 表示未配置; `limit_seconds` (integer|null): 相邻请求之间的最小间隔，单位为秒；None 表示未配置; `name` (string|null): 站点名称; `note` (JsonData-Input|null): 备注; `pri` (integer|null; default `0`): 站点搜索优先级，数值越小越靠前，默认 0; `proxy` (integer|null; default `0`): 是否使用代理; `public` (integer|null; default `0`): 是否公开站点; `render` (integer|null; default `0`): 是否使用浏览器渲染站点页面，0 表示关闭; `rss` (string|null): RSS地址; `timeout` (integer|null; default `15`): 单次站点请求的超时秒数，默认 15 秒; `token` (string|null): 认证令牌; `ua` (string|null): 站点请求使用的浏览器标识; `url` (string|null): 站点地址
 
 ### `site.auth.options`
-`GET /api/v1/site/auth`; policy effect: `safe_read`.
+`GET /api/v1/site/auth`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出站点账号认证提供方及所需输入定义。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
@@ -21,7 +21,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `site.authenticate`
-`POST /api/v1/site/auth`; policy effect: `external_side_effect`.
+`POST /api/v1/site/auth`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 认证受支持站点的账号，并保存取得的站点授权状态。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -29,7 +29,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `params` (object|null): 请求参数; `site` (string|null): 站点ID
 
 ### `site.category`
-`GET /api/v1/site/category/{site_id}`; policy effect: `safe_read`.
+`GET /api/v1/site/category/{site_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出指定站点支持的种子分类。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -38,7 +38,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `site.cookie.set`
-`POST /api/v1/site/cookie/{site_id}/set`; policy effect: `reversible_write`.
+`POST /api/v1/site/cookie/{site_id}/set`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 为一个站点保存浏览器取得的认证 Cookie 和可选 User-Agent，保留其他设置。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `site_id*` (integer): site.list 返回的持久化站点标识。
@@ -46,7 +46,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `cookie*` (string): 可信浏览器登录会话提供的站点 Cookie 请求头; `ua` (string|null): 与已认证浏览器会话对应的浏览器标识
 
 ### `site.cookie.update`
-`POST /api/v1/site/cookie/{site_id}`; policy effect: `reversible_write`.
+`POST /api/v1/site/cookie/{site_id}`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 登录一个站点并刷新保存的认证 Cookie。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `site_id*` (integer): site.list 返回的持久化站点标识。
@@ -54,7 +54,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `code` (string|null): 二步验证码或密钥; `password*` (string): 站点登录密码; `username*` (string): 站点登录用户名
 
 ### `site.cookiecloud.sync`
-`POST /api/v1/site/cookiecloud`; policy effect: `external_side_effect`.
+`POST /api/v1/site/cookiecloud`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 启动已配置站点的 CookieCloud 同步。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -62,7 +62,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `site.delete`
-`DELETE /api/v1/site/{site_id}`; policy effect: `destructive_write`.
+`DELETE /api/v1/site/{site_id}`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 按持久化站点标识删除一个站点。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `site_id*` (integer): site.list 返回的持久化站点标识。
@@ -70,7 +70,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `site.list`
-`GET /api/v1/site/agent`; policy effect: `safe_read`.
+`GET /api/v1/site/agent`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 按状态和名称筛选已配置站点；认证字段仅向超级管理员返回。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -79,7 +79,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `site.mapping`
-`GET /api/v1/site/mapping`; policy effect: `safe_read`.
+`GET /api/v1/site/mapping`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取已配置站点域名到名称的映射。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -87,7 +87,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `site.priorities.update`
-`POST /api/v1/site/priorities`; policy effect: `reversible_write`.
+`POST /api/v1/site/priorities`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 替换指定站点标识对应的优先级。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -95,7 +95,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body*` (array<SitePriorityUpdate>): site.priorities.update 的请求内容。替换指定站点标识对应的优先级。严格使用下列类型和字段。
 
 ### `site.reset`
-`POST /api/v1/site/reset`; policy effect: `destructive_write`.
+`POST /api/v1/site/reset`; policy effect: `destructive_write`; MCP tool: `moviepilot_api_dangerous`.
 Purpose: 删除全部已配置站点，并重新启动 CookieCloud 同步。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -103,7 +103,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `site.resource`
-`GET /api/v1/site/resource/{site_id}`; policy effect: `external_side_effect`.
+`GET /api/v1/site/resource/{site_id}`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 按分类和关键词浏览指定站点的种子资源。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
@@ -112,7 +112,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `site.rss`
-`GET /api/v1/site/rss`; policy effect: `safe_read`.
+`GET /api/v1/site/rss`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出已选入 RSS 订阅处理的站点。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -121,7 +121,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `site.searchable`
-`GET /api/v1/site/media/{media_type}`; policy effect: `safe_read`.
+`GET /api/v1/site/media/{media_type}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出已启用且支持精确媒体类型的站点。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -131,7 +131,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - **Agent note:** `media_type` is a **path** parameter and MUST be nested under `path_params`. Never flatten it to the top level or place it inside `query`, otherwise the gateway rejects with `invalid_input`.
 
 ### `site.statistic`
-`GET /api/v1/site/statistic/{site_url}`; policy effect: `safe_read`.
+`GET /api/v1/site/statistic/{site_url}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取精确站点域名对应的账号和流量统计。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `site_url*` (string): 选取站点统计使用的已配置站点地址或主机名。
@@ -139,7 +139,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `site.statistics`
-`GET /api/v1/site/statistic`; policy effect: `safe_read`.
+`GET /api/v1/site/statistic`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取所有已配置站点的最新账号和流量统计。
 Identity scope: `bound_user`; required role: `user`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -148,7 +148,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `site.supporting`
-`GET /api/v1/site/supporting`; policy effect: `safe_read`.
+`GET /api/v1/site/supporting`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出已安装资源支持的站点索引器定义。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -156,7 +156,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `site.test`
-`GET /api/v1/site/test/{site_id}`; policy effect: `safe_read`.
+`GET /api/v1/site/test/{site_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 测试站点连通性和适配器支持的登录状态；通用网页检测仅检查页面和 Cookie，不校验独立的用户认证接口，不能据此判断 UID、Passkey 等用户认证参数有效。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: `site_id*` (integer): site.list 返回的持久化站点标识。
@@ -164,7 +164,7 @@ Identity scope: `bound_user`; required role: `user`.
 - `body`: none
 
 ### `site.update`
-`PUT /api/v1/site/`; policy effect: `reversible_write`.
+`PUT /api/v1/site/`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
 Purpose: 更新一个已配置站点的完整设置。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
@@ -172,7 +172,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: `apikey` (string|null): 站点接口访问密钥; `cookie` (string|null): 站点登录凭据; `domain` (string|null): 用于匹配站点的主域名键; `downloader` (string|null): 下载器; `filter` (string|null): 过滤规则; `id` (integer|null): 记录标识; `is_active` (boolean|null; default `True`): 是否启用; `limit_count` (integer|null): 流控统计窗口内允许的最大请求数；None 表示未配置; `limit_interval` (integer|null): 请求流控统计窗口长度，单位为秒；None 表示未配置; `limit_seconds` (integer|null): 相邻请求之间的最小间隔，单位为秒；None 表示未配置; `name` (string|null): 站点名称; `note` (JsonData-Input|null): 备注; `pri` (integer|null; default `0`): 站点搜索优先级，数值越小越靠前，默认 0; `proxy` (integer|null; default `0`): 是否使用代理; `public` (integer|null; default `0`): 是否公开站点; `render` (integer|null; default `0`): 是否使用浏览器渲染站点页面，0 表示关闭; `rss` (string|null): RSS地址; `timeout` (integer|null; default `15`): 单次站点请求的超时秒数，默认 15 秒; `token` (string|null): 认证令牌; `ua` (string|null): 站点请求使用的浏览器标识; `url` (string|null): 站点地址
 
 ### `site.userdata`
-`GET /api/v1/site/userdata/{site_id}`; policy effect: `safe_read`.
+`GET /api/v1/site/userdata/{site_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取最近采集的指定站点账号统计。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -181,7 +181,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `site.userdata.latest`
-`GET /api/v1/site/userdata/latest`; policy effect: `safe_read`.
+`GET /api/v1/site/userdata/latest`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 读取每个已配置站点最近采集的账号统计。
 Identity scope: `admin`; required role: `system_admin`.
 - `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
@@ -190,7 +190,7 @@ Identity scope: `admin`; required role: `system_admin`.
 - `body`: none
 
 ### `site.userdata.refresh`
-`POST /api/v1/site/userdata/{site_id}`; policy effect: `external_side_effect`.
+`POST /api/v1/site/userdata/{site_id}`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 刷新并返回指定站点的账号统计。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: `site_id*` (integer): site.list 返回的持久化站点标识。

@@ -29,7 +29,6 @@ EXPECTED_SEARCH_MODULES = {
     "pagination.py",
     "plan.py",
     "provider.py",
-    "recommend.py",
     "result.py",
     "site.py",
     "subtitle.py",

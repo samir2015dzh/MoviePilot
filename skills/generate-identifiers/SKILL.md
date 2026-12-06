@@ -1,6 +1,6 @@
 ---
 name: generate-identifiers
-version: 4
+version: 5
 description: >-
   Use this skill when a user provides a torrent name or file name and wants to fix recognition issues,
   or asks to add/manage custom identifiers (自定义识别词).
@@ -15,7 +15,7 @@ description: >-
   3) The user needs episode offset rules for series with non-standard numbering;
   4) The user wants to force recognition of a specific media by source-native ID;
   5) The user wants TV recognition to use a specific TMDB episode group.
-allowed-tools: moviepilot_api
+allowed-tools: moviepilot_api_read moviepilot_api_write
 allowed-api-operations: config.identifiers.get config.identifiers.update media.recognize
 ---
 
@@ -25,7 +25,7 @@ This skill helps generate custom identifier rules for MoviePilot's media recogni
 
 ## Prerequisites
 
-Use these `moviepilot_api` operations:
+Use these operations through their tier tool (`moviepilot_api_read` for reads, `moviepilot_api_write` for updates):
 - `config.identifiers.get` - Query all existing custom identifier rules
 - `config.identifiers.update` - Save the updated identifier list (replaces the full list)
 - `media.recognize` - Test recognition of a torrent title or file path (optional)
@@ -152,7 +152,7 @@ Write the rule using the appropriate format. Ensure:
 
 ### Step 3: Query Existing Identifiers
 
-Use `moviepilot_api` with `operation_id=config.identifiers.get` to get all current rules:
+Use `moviepilot_api_read` with `operation_id=config.identifiers.get` to get all current rules:
 
 ```
 {"operation_id": "config.identifiers.get"}

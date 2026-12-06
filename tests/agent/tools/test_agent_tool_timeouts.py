@@ -79,15 +79,15 @@ def _reset_blocking_executor_runtime():
     assert reopen_blocking_executors() is True
 
 
-def test_arun_raises_timeout_when_tool_exceeds_limit():
+def test_run_with_timeout_raises_when_tool_exceeds_limit():
     """
-    底层工具入口应把超时交给宿主策略记录失败终态。
+    工具超时入口应抛出超时错误，交给 manager 记录失败终态。
     """
     tool = SlowAgentTool(session_id="session-1", user_id="10001")
 
     async def _run_tool():
-        with patch("app.agent.tools.base.settings.LLM_TOOL_TIMEOUT", 0.05):
-            return await tool._arun()
+        with patch("app.agent.tools.base.DEFAULT_TOOL_TIMEOUT_SECONDS", 0.05):
+            return await tool.run_with_timeout()
 
     with pytest.raises(ToolExecutionTimeoutError, match="超过 0.05 秒"):
         asyncio.run(_run_tool())
@@ -95,13 +95,13 @@ def test_arun_raises_timeout_when_tool_exceeds_limit():
 
 def test_http_tool_manager_uses_same_timeout_guard():
     """
-    HTTP/MCP 工具入口绕过 _arun 时也应复用工具超时保护。
+    HTTP/MCP 工具入口经 manager 调用时也应复用工具超时保护。
     """
     manager = MoviePilotToolsManager(is_admin=True)
     manager.tools = [SlowAgentTool(session_id="session-1", user_id="10001")]
 
     async def _call_tool():
-        with patch("app.agent.tools.base.settings.LLM_TOOL_TIMEOUT", 0.05):
+        with patch("app.agent.tools.base.DEFAULT_TOOL_TIMEOUT_SECONDS", 0.05):
             return await manager.call_tool("slow_agent_tool", {})
 
     result = asyncio.run(_call_tool())
@@ -114,7 +114,7 @@ def test_moviepilot_api_extends_timeout_only_for_search_torrents(monkeypatch):
     search.torrents 可超过全局工具上限，其它 API operation 仍受原配置限制。
     """
     tool = SlowMoviePilotApiTool(session_id="session-1", user_id="10001")
-    monkeypatch.setattr("app.agent.tools.base._get_tool_timeout_seconds", lambda: 0.01)
+    monkeypatch.setattr("app.agent.tools.base.DEFAULT_TOOL_TIMEOUT_SECONDS", 0.01)
     assert tool._get_run_timeout_seconds(operation_id="search.torrents") == 300
     assert tool._get_run_timeout_seconds(operation_id="search.title") == 0.01
 
@@ -283,60 +283,3 @@ async def test_close_blocking_executors_retains_owner_until_retry() -> None:
         release.set()
         if not task.done():
             await asyncio.wait_for(task, timeout=1)
-
-
-def test_create_agent_config_uses_llm_max_iterations():
-    """
-    Agent 执行配置应把 LLM_MAX_ITERATIONS 传给 LangGraph recursion_limit。
-    """
-    from langchain_core.messages import AIMessage
-
-    from app.agent.orchestrator import MoviePilotAgent
-
-    class _FakeGraphState:
-        """
-        提供最小 LangGraph 状态替身。
-        """
-
-        values = {"messages": [AIMessage(content="ok")]}
-
-    class _FakeAgent:
-        """
-        记录 ainvoke 收到的 config。
-        """
-
-        def __init__(self) -> None:
-            self.config = None
-
-        async def ainvoke(self, _payload, config=None):
-            """
-            保存运行配置供断言。
-            """
-            self.config = config
-
-        def get_state(self, _config):
-            """
-            返回最小消息状态。
-            """
-            return _FakeGraphState()
-
-    async def _execute() -> dict:
-        agent = MoviePilotAgent(session_id="session-1", user_id="10001")
-        fake_agent = _FakeAgent()
-        agent._should_stream = lambda: False
-
-        async def _create_agent(streaming=False):
-            """
-            返回测试替身 Agent。
-            """
-            return fake_agent
-
-        agent._create_agent = _create_agent
-        agent.stream_handler.stop_streaming = lambda: asyncio.sleep(0, result=(False, ""))
-        with patch("app.agent.orchestrator.get_runtime_setting", return_value=7):
-            await agent._execute_agent([])
-        return fake_agent.config
-
-    config = asyncio.run(_execute())
-
-    assert config["recursion_limit"] == 7

@@ -1,7 +1,7 @@
 """
 交互路由层：统一选择活动文本会话，并按固定顺序派发按钮回调。
 
-文本会话候选覆盖 Site、Subscribe、Skill、Media、Update 五类，
+文本会话候选覆盖 Site、Subscribe、Media 等传统交互，
 按会话创建时间选择最近激活的一条，避免旧会话抢占新会话的输入。
 """
 
@@ -12,10 +12,6 @@ from app.application.messaging.interaction import (
     InteractionContext,
     InteractionDispatch,
 )
-from app.application.messaging.media import media_interaction_manager
-from app.application.messaging.site import site_interaction_manager
-from app.application.messaging.skill import skill_interaction_manager
-from app.application.messaging.subscribe import subscribe_interaction_manager
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,18 +174,3 @@ class InteractionRouter:
                 if result.handled:
                     return result
         return InteractionDispatch(handled=False)
-
-
-def has_pending_interaction(user_id: Union[str, int]) -> bool:
-    """
-    供 WebAgent 判断用户是否处于传统交互会话。
-    """
-    return any(
-        manager.get_by_user(user_id) is not None
-        for manager in (
-            site_interaction_manager,
-            subscribe_interaction_manager,
-            skill_interaction_manager,
-            media_interaction_manager,
-        )
-    )

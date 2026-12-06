@@ -221,7 +221,6 @@ class ApiRuntimeConfig:
 
     :param access_token_expire_minutes: 访问令牌有效期，单位为分钟
     :param btrfs_fsid_dedup: 是否启用 Btrfs FSID 子卷容量去重（仅 Linux amd64/arm64）
-    :param ai_agent_enable: 是否启用 AI 智能体
     :param api_token: 宿主 API 认证密钥，None 表示快照未提供
     :param temp_path: 本次请求使用的临时文件目录
     :param media_recognize_share: 共享使用媒体识别数据
@@ -244,7 +243,6 @@ class ApiRuntimeConfig:
 
     access_token_expire_minutes: int
     btrfs_fsid_dedup: bool
-    ai_agent_enable: bool
     api_token: str | None = None
     temp_path: Path = Path(".")
     media_recognize_share: bool = False
@@ -292,8 +290,6 @@ class SchedulerRuntimeConfig:
     :param data_cleanup_enable: 是否启用数据表定时清理
     :param sitedata_refresh_interval: 站点数据刷新间隔（小时）
     :param memory_gc_interval: 主动内存回收时间间隔（分钟），0为不启用
-    :param ai_agent_enable: 是否启用 AI 智能体
-    :param ai_agent_job_interval: AI 智能体定时任务检查间隔，单位为小时；0 表示停用
     :param usage_statistic_share: 安装版本统计上报
     :param site_link: 通知中跳转站点管理页面的地址，未配置域名时可为 None
     :param auto_update_resource: 后台检查站点资源包，确认后由启动器在进程拉起前应用
@@ -314,8 +310,6 @@ class SchedulerRuntimeConfig:
     data_cleanup_enable: bool
     sitedata_refresh_interval: Any
     memory_gc_interval: Any
-    ai_agent_enable: bool
-    ai_agent_job_interval: Any
     usage_statistic_share: bool
     site_link: str | None
     auto_update_resource: bool = True
@@ -350,8 +344,6 @@ class ChainRuntimeConfig:
     :param data_cleanup_transfer_history_days: 整理历史表保留天数，0为不清理
     :param data_cleanup_download_failure_days: 下载失败冷却记录保留天数，0为不清理
     :param data_cleanup_subscribe_history_days: 订阅完成历史保留天数，0为不清理
-    :param data_cleanup_agent_chat_days: Agent 会话历史保留天数，0为不清理
-    :param data_cleanup_agent_task_run_days: Agent 定时任务运行历史保留天数，0为不清理
     :param data_cleanup_outbox_completed_days: Outbox 已完成记录保留天数，0为不清理
     :param data_cleanup_outbox_dead_days: Outbox 死信记录保留天数，0为不清理
     :param download_subtitle: 下载站点字幕
@@ -359,15 +351,8 @@ class ChainRuntimeConfig:
     :param scrap_image_alias: 是否为背景图和缩略图写入兼容别名文件
     :param scrap_4k_background: 是否获取 Fanart 提供的 4K 背景图
     :param recognize_plugin_first: 优先使用辅助识别
-    :param ai_agent_enable: 是否启用 AI 智能体
-    :param ai_agent_global: 是否由 AI 智能体统一接管消息处理
-    :param ai_agent_retry_transfer: AI智能体自动重试整理失败记录开关
-    :param llm_provider: LLM提供商（支持内置主流厂商及通用 OpenAI / Anthropic 兼容入口）
-    :param llm_model: LLM模型名称
+    :param transfer_ai_queue_enable: 整理失败记录是否进入 AI 队列
     :param search_resource_pages: 搜索资源获取页数
-    :param ai_recommend_enabled: 是否启用AI推荐
-    :param ai_recommend_max_items: AI推荐条目数量限制
-    :param ai_recommend_user_preference: AI推荐用户偏好
     :param max_search_name_limit: 最大搜索名称数量
     :param search_multiple_name: 搜索多个名称
     :param search_source: 媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb，多个用,分隔
@@ -430,8 +415,6 @@ class ChainRuntimeConfig:
     data_cleanup_transfer_history_days: Any = 0
     data_cleanup_download_failure_days: Any = 0
     data_cleanup_subscribe_history_days: Any = 0
-    data_cleanup_agent_chat_days: Any = 0
-    data_cleanup_agent_task_run_days: Any = 0
     data_cleanup_outbox_completed_days: Any = 0
     data_cleanup_outbox_dead_days: Any = 0
     download_subtitle: bool = True
@@ -439,15 +422,8 @@ class ChainRuntimeConfig:
     scrap_image_alias: bool = True
     scrap_4k_background: bool = True
     recognize_plugin_first: bool = False
-    ai_agent_enable: bool = False
-    ai_agent_global: bool = False
-    ai_agent_retry_transfer: bool = False
-    llm_provider: str = ""
-    llm_model: str = ""
+    transfer_ai_queue_enable: bool = False
     search_resource_pages: int = 1
-    ai_recommend_enabled: bool = False
-    ai_recommend_max_items: int = 50
-    ai_recommend_user_preference: str = ""
     max_search_name_limit: int = 3
     search_multiple_name: bool = False
     search_source: str = "themoviedb"

@@ -1,17 +1,17 @@
 ---
 name: organize-files
-version: 7
+version: 8
 description: >-
   Use this skill when the user asks MoviePilot to identify and organize a local
   or downloaded video file, season folder, or mixed folder that automatic
   transfer did not handle. If failed transfer history IDs are supplied, use transfer-failed-retry instead.
-allowed-tools: moviepilot_api execute_command ask_user_choice send_message
+allowed-tools: moviepilot_api_read moviepilot_api_write moviepilot_api_dangerous execute_command ask_user_choice send_message
 allowed-api-operations: storage.settings storage.list transfer.history transfer.history.delete media.recognize media.search media.detail library.exists transfer.file media.scrape
 ---
 
 # Organize Files
 
-Use `moviepilot_api` for every MoviePilot business operation. Retired file,
+Use the tiered `moviepilot_api_*` gateways for every MoviePilot business operation. Retired file,
 recognition, transfer, and history tools are not available.
 
 ## Workflow

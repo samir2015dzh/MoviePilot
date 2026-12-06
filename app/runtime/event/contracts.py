@@ -124,7 +124,6 @@ _PAYLOAD_MODELS: dict[EventType | ChainEventType, type[BaseModel]] = {
     EventType.SiteDeleted: event_schemas.SiteEventData,
     EventType.SiteUpdated: event_schemas.SiteEventData,
     EventType.SiteRefreshed: event_schemas.SiteEventData,
-    EventType.AgentTokensUsage: event_schemas.AgentTokensUsageEventData,
     EventType.SubscribeAdded: event_schemas.SubscribeAddedEventData,
     EventType.SubscribeDeleted: event_schemas.SubscribeDeletedEventData,
     EventType.SubscribeModified: event_schemas.SubscribeModifiedEventData,
@@ -159,7 +158,6 @@ _PAYLOAD_MODELS: dict[EventType | ChainEventType, type[BaseModel]] = {
     ChainEventType.ResourceSubmit: event_schemas.ResourceSubmitContractData,
     ChainEventType.MediaRecognizeConvert: event_schemas.MediaRecognizeConvertEventData,
     ChainEventType.StorageOperSelection: event_schemas.StorageOperSelectionEventData,
-    ChainEventType.AgentLLMProvider: event_schemas.AgentLLMProviderEventData,
     ChainEventType.SubscribeEpisodesRefresh: event_schemas.SubscribeEpisodesRefreshEventData,
     ChainEventType.SubscribeCompletionCheck: event_schemas.SubscribeCompletionCheckContractData,
     ChainEventType.NameRecognize: event_schemas.NameRecognizeEventData,
@@ -213,7 +211,6 @@ _HOST_ONLY = {EventType.SystemError, EventType.ConfigChanged, EventType.ModuleRe
 _SENSITIVE_FIELDS: dict[EventType | ChainEventType, tuple[str, ...]] = {
     ChainEventType.AuthVerification: ("password", "token", "mfa_code"),
     ChainEventType.AuthIntercept: ("token",),
-    ChainEventType.AgentLLMProvider: ("api_key",),
 }
 
 

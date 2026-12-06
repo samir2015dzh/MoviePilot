@@ -4,7 +4,7 @@
 
 from typing import Any, Mapping
 
-from app.agent.policy.api import resolve_api_operation
+from app.agent.policy.api import API_TOOL_NAMES, resolve_api_operation
 from app.agent.policy.contracts import (
     ActionEffect,
     ActionPolicy,
@@ -51,25 +51,8 @@ def requests_database_secret_rows(arguments: Mapping[str, Any]) -> bool:
 # 该清单只校验固定工具 inventory；未命中的固定或动态工具同样默认 LEGACY_SHADOW。
 BUILTIN_LEGACY_SHADOW_INVENTORY = frozenset(
     {
-        "apply_patch",
-        "ask_user_choice",
-        "browse_webpage",
-        "agent_task",
-        "edit_file",
-        "execute_command",
-        "execute_code",
-        "query_doctor_report",
-        "read_file",
-        "read_log",
-        "recognize_captcha",
-        "search_web",
-        "send_local_file",
         "send_message",
-        "send_voice_message",
-        "view_image",
-        "persona",
-        "write_file",
-        "moviepilot_api",
+        *API_TOOL_NAMES,
         "downloader_operation",
         "mediaserver_operation",
         "database_operation",
@@ -115,54 +98,7 @@ class ToolPolicyRegistry:
         根据工具名和宿主权限声明解析当前参数级策略。
         """
         required_role = PrincipalRole.SYSTEM_ADMIN if requires_admin else PrincipalRole.USER
-        if tool_name == 'execute_code':
-            return ActionPolicy(
-                effect=ActionEffect.ARBITRARY_EXECUTION,
-                required_role=PrincipalRole.SYSTEM_ADMIN,
-                confirmation=ConfirmationMode.NONE,
-                recovery=RecoveryMode.MANUAL_ONLY,
-                result_sensitivity=ResultSensitivity.NORMAL,
-                migration_state=MigrationState.ENFORCED,
-                machine_allowed=False,
-                subagent_allowed=False,
-            )
-        if tool_name == "agent_task":
-            action = str(arguments.get("action") or "")
-            effect = {
-                "create": ActionEffect.REVERSIBLE_WRITE,
-                "list": ActionEffect.SAFE_READ,
-                "update": ActionEffect.REVERSIBLE_WRITE,
-                "run": ActionEffect.EXTERNAL_SIDE_EFFECT,
-                "delete": ActionEffect.DESTRUCTIVE_WRITE,
-            }.get(action, ActionEffect.UNKNOWN)
-            return ActionPolicy(
-                effect=effect,
-                required_role=required_role,
-                confirmation=(ConfirmationMode.NONE if effect is ActionEffect.SAFE_READ else ConfirmationMode.REQUIRED),
-                recovery=(RecoveryMode.NONE if effect is ActionEffect.SAFE_READ else RecoveryMode.RECONCILE),
-                result_sensitivity=ResultSensitivity.NORMAL,
-                migration_state=MigrationState.ENFORCED,
-            )
-        if tool_name == "persona":
-            action = str(arguments.get("action") or "")
-            if action == "list":
-                return ActionPolicy(
-                    effect=ActionEffect.SAFE_READ,
-                    required_role=PrincipalRole.USER,
-                    confirmation=ConfirmationMode.NONE,
-                    recovery=RecoveryMode.NONE,
-                    result_sensitivity=ResultSensitivity.NORMAL,
-                    migration_state=MigrationState.ENFORCED,
-                )
-            return ActionPolicy(
-                effect=(ActionEffect.REVERSIBLE_WRITE if action in {"switch", "update"} else ActionEffect.UNKNOWN),
-                required_role=PrincipalRole.SYSTEM_ADMIN,
-                confirmation=ConfirmationMode.REQUIRED,
-                recovery=RecoveryMode.BEFORE_STATE,
-                result_sensitivity=ResultSensitivity.NORMAL,
-                migration_state=MigrationState.ENFORCED,
-            )
-        if tool_name == "moviepilot_api":
+        if tool_name in API_TOOL_NAMES:
             operation_id = str(arguments.get("operation_id") or "")
             operation = resolve_api_operation(operation_id)
             if operation is None:
@@ -239,5 +175,6 @@ __all__ = [
     "DEFAULT_TOOL_POLICY_REGISTRY",
     "SAFE_READ_TOOL_NAMES",
     "ToolPolicyRegistry",
+    "requests_database_secret_rows",
     "requests_system_setting_secrets",
 ]

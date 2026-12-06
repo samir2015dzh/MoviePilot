@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from app.agent.policy.api import API_OPERATION_ROUTES
-from app.agent.tools.impl.api import MoviePilotApiTool
+from app.agent.tools.impl.api import MoviePilotApiDangerousTool, MoviePilotApiReadTool, MoviePilotApiWriteTool
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 API_SKILL = PROJECT_ROOT / "skills/moviepilot-api/SKILL.md"
@@ -19,6 +19,20 @@ def _read_api_skill_contract() -> str:
     skill_root = API_SKILL.parent
     paths = [API_SKILL, *sorted((skill_root / "api").glob("*.md"))]
     return "\n".join(path.read_text(encoding="utf-8") for path in paths)
+
+
+def _gateway_branches() -> dict[str, dict]:
+    """
+    合并三个分级网关的 MCP 分支，按 operation ID 索引。
+    """
+    branches: dict[str, dict] = {}
+    for tool_class in (MoviePilotApiReadTool, MoviePilotApiWriteTool, MoviePilotApiDangerousTool):
+        schema = tool_class(session_id="audit", user_id="1").get_mcp_input_schema()
+        for branch in schema["oneOf"]:
+            operation_id = branch["properties"]["operation_id"]["const"]
+            assert operation_id not in branches, operation_id
+            branches[operation_id] = branch
+    return branches
 
 
 def test_moviepilot_api_skill_routes_contracts_to_category_files() -> None:
@@ -46,11 +60,7 @@ def test_every_gateway_operation_has_exact_skill_and_chinese_mcp_contract() -> N
     每个获准操作都必须有唯一的 Skill 契约及对应的中文 MCP 契约。
     """
     skill = _read_api_skill_contract()
-    schema = MoviePilotApiTool(session_id="audit", user_id="1").get_mcp_input_schema()
-    branches = {
-        branch["properties"]["operation_id"]["const"]: branch
-        for branch in schema["oneOf"]
-    }
+    branches = _gateway_branches()
 
     assert set(branches) == set(API_OPERATION_ROUTES)
     for operation_id, route in API_OPERATION_ROUTES.items():
@@ -66,11 +76,7 @@ def test_every_gateway_path_placeholder_is_required_by_its_mcp_branch() -> None:
     """
     固定路由的每个路径占位符都必须在工具 schema 中以同名必填字段暴露。
     """
-    schema = MoviePilotApiTool(session_id="audit", user_id="1").get_mcp_input_schema()
-    branches = {
-        branch["properties"]["operation_id"]["const"]: branch
-        for branch in schema["oneOf"]
-    }
+    branches = _gateway_branches()
 
     for operation_id, route in API_OPERATION_ROUTES.items():
         expected = set(re.findall(r"{([^}]+)}", route.path))

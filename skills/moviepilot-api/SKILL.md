@@ -1,14 +1,15 @@
 ---
 name: moviepilot-api
-version: 90
+version: 91
 description: >-
   Use this skill for MoviePilot product operations such as media search, torrent
   search, downloads, subscriptions, library checks, sites, storage, schedulers,
   plugins, filter rules, and system settings. It authorizes the
-  structured moviepilot_api gateway only; it does not authorize arbitrary HTTP,
+  structured moviepilot_api_read, moviepilot_api_write and moviepilot_api_dangerous
+  gateways only; it does not authorize arbitrary HTTP,
   legacy Agent tools, MCP compatibility commands, authentication headers, or API
   tokens.
-allowed-tools: moviepilot_api
+allowed-tools: moviepilot_api_read moviepilot_api_write moviepilot_api_dangerous
 allowed-api-operations: >-
   media.search media.person.search media.person.credits media.recognize media.scrape
   media.episode_schedule media.detail subscription.add subscription.update subscription.search
@@ -23,17 +24,17 @@ allowed-api-operations: >-
   filter.builtin filter.custom filter.groups filter.custom.add filter.custom.update
   filter.custom.delete filter.group.add filter.group.update filter.group.delete plugin.data
   config.system.list config.system.describe config.system.get config.system.update slash.run
-  system.versions system.update.status system.update.check system.update.download system.restart
-  system.update.install dashboard.media.statistics dashboard.storage dashboard.processes
-  dashboard.system dashboard.downloader scheduler.progress dashboard.transfer.statistics
-  dashboard.cpu dashboard.memory dashboard.network media.sources media.recognize_file
-  media.cache.get media.cache.delete media.cache.clear media.classification.fields
-  media.classification.policy.get media.classification.policy.validate
+  system.versions system.doctor system.log.read system.update.status system.update.check
+  system.update.download system.restart system.update.install dashboard.media.statistics
+  dashboard.storage dashboard.processes dashboard.system dashboard.downloader scheduler.progress
+  dashboard.transfer.statistics dashboard.cpu dashboard.memory dashboard.network media.sources
+  media.recognize_file media.cache.get media.cache.delete media.cache.clear
+  media.classification.fields media.classification.policy.get media.classification.policy.validate
   media.classification.policy.preview media.classification.policy.impact
   media.classification.policy.history media.classification.policy.update
   media.classification.policy.rollback media.episode_groups media.episode_group.seasons
-  media.seasons search.title search.recommend subtitle.search.title subtitle.search.media site.add
-  site.delete site.auth.options site.authenticate site.cookiecloud.sync site.cookie.set site.reset
+  media.seasons search.title subtitle.search.title subtitle.search.media site.add site.delete
+  site.auth.options site.authenticate site.cookiecloud.sync site.cookie.set site.reset
   site.priorities.update site.userdata.refresh site.userdata.latest site.category site.resource
   site.searchable site.rss site.statistics site.statistic site.mapping site.supporting
   subscription.get subscription.find subscription.delete_by_media subscription.status.update
@@ -43,18 +44,19 @@ allowed-api-operations: >-
   storage.manage storage.mkdir storage.rename storage.delete transfer.queue transfer.queue.delete
   transfer.name transfer.target_path transfer.manual_history transfer.episode_format.recommend
   transfer.manual_reviews transfer.manual_review transfer.manual_review.resolve
-  transfer.history.redo transfer.history.redo_batch transfer.history.replan transfer.history.clear
-  torrent.cache.get torrent.cache.delete torrent.cache.clear torrent.cache.refresh
-  torrent.cache.reidentify database.backups.list database.backups.create database.backups.verify
-  database.backups.delete filter.test system.network.targets system.network.test
-  system.module.list system.module.catalog system.module.settings system.module.test
-  plugin.market.sync_wiki plugin.runtime.status plugin.history plugin.releases plugin.ratings
-  plugin.rating plugin.rating.submit plugin.statistics plugin.reset plugin.clone.restorable
-  plugin.clone config.user.get config.public.get system.usage.statistics plugin.folders.get
-  plugin.folders.update plugin.folder.create plugin.folder.update plugin.folder.delete
-  plugin.folder.plugins.update plugin.folder.plugin.assign plugin.folder.plugin.remove
-  plugin.loglevel.get plugin.loglevel.set plugin.loglevel.clear plugin.default_target.set
-  plugin.default_target.clear plugin.instance.set_enabled plugin.instance.purge
+  transfer.ai_queue.list transfer.ai_queue.claim transfer.ai_queue.resolve transfer.history.replan
+  transfer.history.clear torrent.cache.get torrent.cache.delete torrent.cache.clear
+  torrent.cache.refresh torrent.cache.reidentify database.backups.list database.backups.create
+  database.backups.verify database.backups.delete filter.test system.network.targets
+  system.network.test system.module.list system.module.catalog system.module.settings
+  system.module.test plugin.market.sync_wiki plugin.runtime.status plugin.history plugin.releases
+  plugin.ratings plugin.rating plugin.rating.submit plugin.statistics plugin.reset
+  plugin.clone.restorable plugin.clone config.user.get config.public.get system.usage.statistics
+  plugin.folders.get plugin.folders.update plugin.folder.create plugin.folder.update
+  plugin.folder.delete plugin.folder.plugins.update plugin.folder.plugin.assign
+  plugin.folder.plugin.remove plugin.loglevel.get plugin.loglevel.set plugin.loglevel.clear
+  plugin.default_target.set plugin.default_target.clear plugin.instance.set_enabled
+  plugin.instance.purge
 ---
 
 # MoviePilot API
@@ -92,16 +94,20 @@ the failing plugin and inspect the files before resolving it as `not_applied`;
 roll back untracked effects first when needed. This diagnostic rejects `applied`
 and does not replace the evidence for any recorded file operations.
 
-For relevant prior conversations or previous tool evidence, use the host-provided
-`session_search` tool when available. Discover a session, then read its anchored
-messages; past results are context, not proof of current state or permission to
-repeat a write. Stable preferences use `search_memory`; its former `activity`
-category no longer exists. Neither tool is an API operation or an external MCP tool.
+Use the tiered business gateways for normal MoviePilot operations. Every
+operation belongs to exactly one tier and must be called through that tier's tool:
+`moviepilot_api_read` for reads, `moviepilot_api_write` for recoverable writes, and
+`moviepilot_api_dangerous` for destructive, arbitrary-execution or manual-recovery
+operations. A call on the wrong tool returns `wrong_tool_tier` naming the right one.
+Each tool accepts only `operation_id`, `path_params`, `query`, `body`, and an
+optional `confirmation_token`. The host chooses the fixed HTTP method and path,
+creates the current user's authentication token, applies authorization and
+confirmation policy, and returns the API response.
 
-Use `moviepilot_api` for normal MoviePilot business operations. The tool accepts
-only `operation_id`, `path_params`, `query`, and `body`. The host chooses the
-fixed HTTP method and path, creates the current user's authentication token,
-applies authorization and confirmation policy, and returns the API response.
+Operations that require confirmation first return `confirmation_required` with a
+single-use `confirmation_token` and `execution_outcome: not_executed`. Explain the
+effect to the user, obtain consent, then retry with the token and exactly the same
+other arguments.
 
 `slash.run` confirms that a command was triggered, not that execution finished.
 Channel receipts use the host-verified sender; calls without a channel use the
@@ -174,9 +180,8 @@ frontend helpers, without Agent operations; continue using `media.detail` and do
 not construct extra HTTP requests.
 
 1. Select the exact `operation_id` from the category index below.
-2. Call `read_skill` again with `name="moviepilot-api"` and
-   `file="api/<category>.md"` to load the complete standalone category
-   contract. Do not use `read_file` for Skill documents.
+2. Read `moviepilot://skills/moviepilot-api/api/<category>.md` with MCP
+   `resources/read` to load the complete standalone category contract.
 3. The selected category file already includes the shared body Models needed to
    construct its calls; do not load a second Models document.
 4. Build one gateway call with only declared fields. Preserve source-native
@@ -280,7 +285,7 @@ contract in a category file and one matching MCP `tools/list` branch in the
 default `full` schema mode. Clients explicitly sending
 `X-MCP-Schema-Mode: compact` receive a best-effort projection for oversized
 schemas; exact operation contracts remain available here and through
-`GET /api/v1/mcp/tools/moviepilot_api/schema`. There is
+`GET /api/v1/mcp/tools/<tier tool>/schema`. There is
 no hidden fallback to an arbitrary REST route.
 
 MoviePilot's underlying OpenAPI document is larger because it also serves the
@@ -391,26 +396,11 @@ token exchange downloads retain their existing credential rules.
 - Respect an explicit `execution_outcome`: `pending` is accepted but unfinished,
   `unknown` means a write may have happened, and `replayed` means this call did
   not execute; `previous_status` describes the earlier receipt. Do not repeat an
-  unknown write or change defaults merely to evade duplicate protection. In the built-in Agent,
-  use `get_tool_execution` with the returned invocation ID; the host can reconcile
-  supported non-sensitive setting replacements through a read-only check.
-- When a built-in Agent preview contains `result_id` and `next_offset`, use
-  `read_tool_result` for the next page instead of repeating the operation. These
-  receipt and result tools are internal to the Agent, not external MCP tools.
+  unknown write or change defaults merely to evade duplicate protection.
 
-## Agent Task And Conversation State
+## Conversation State
 
-- For `agent_task` updates, `enabled=null` preserves the current enabled state. Renaming a paused task does not resume its schedule.
-- `agent_task` pins both the execution account and channel authorization at creation. Channel members need the schedule capability, not a web-login account. Background APIs, tools, and subagents recheck that same identity and live authority. Recreate unconfirmed legacy channel tasks in the original conversation; never substitute a same-name account or fall back to the superuser.
 - Traditional message sessions are scoped by channel, configured source, and user ID. A stop, clear, status query, or confirmation targets the current source's session.
-- Background WebAgent completion appends the current turn to display history. Frontend complete snapshots keep their existing replacement contract.
-- Complete snapshot replacement retains hidden choice receipts so delayed snapshots cannot restore a selected card to pending; ordinary messages retain replacement behavior.
-- WebAgent choice callbacks save the first selection before replying. `already_selected=true` means
-  execution was claimed; restore its feedback without sending another message. Unclaimed selections
-  can retry the same value. Idle waiting workers do not count toward `is_processing`.
-- WebAgent temporary attachments are scoped to their creating account. Download, voice transcription, and attachment events accept only references registered to the current account; cross-account access is treated as missing.
-- File creation with `overwrite=false` rejects a concurrent creator. Versioned edits reject a peer's intervening write; reread the file and use its current SHA before retrying.
-- Market skill installation preserves an explicitly selected GitHub branch. If that branch is unavailable, treat installation as failed instead of silently switching branches.
 
 ## Subscription Identity
 
@@ -461,18 +451,6 @@ Use `downloader-operation` for downloader instances, task inspection, and native
 task control. Use `mediaserver-operation` for libraries, items, playback
 sessions, scans, refreshes, and other native media-server capabilities.
 Never bypass the gateway with an arbitrary URL.
-
-For three or more read-only calls with paging or aggregation, load [Python aggregation](code-execution.md) and use `execute_code` when available.
-
-## Reusable learning
-
-When available, use `skills_list` and `skill_view` to read personal skills, and `skill_manage` only within the authorized authoring/review scope;
-they never grant API operation scopes. Load the public domain skill with `read_skill` as usual.
-Use `memory(target="user")` for cross-task preferences and `memory(target="memory")` for stable
-environment facts. Procedures belong in the relevant skill, not duplicated in both stores.
-A background proposal to replace/remove memory needs the user's explicit `/memory approve ID`;
-never infer that confirmation from a tool result or a prior conversation.
-
 
 ### Download submission provenance
 

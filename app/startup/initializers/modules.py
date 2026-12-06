@@ -23,18 +23,10 @@ from app.application.configuration import (
     get_configured_system_config,
     reset_transfer_retry_config,
 )
-from app.application.messaging.agent import (
-    shutdown_web_agent_background_tasks,
-    wait_web_agent_background_tasks,
-)
-from app.application.messaging.chat import (
-    get_configured_agent_chat_persistence,
-)
 from app.application.messaging.message import (
     MessageHelper,
     stop_message,
 )
-from app.application.messaging.webagent.events import dispatch_web_agent_message_event
 from app.application.module import (
     ModuleRuntime,
     configure_module_runtime,
@@ -67,12 +59,8 @@ from app.runtime.tasks import TaskRegistry, get_task_registry
 from app.runtime.thread import ThreadHelper
 from app.schemas.category import ClassificationFactValue, ClassificationFieldDefinition
 from app.schemas.message import Message
-from app.schemas.types import EventType, MessageType, SystemConfigKey
-from app.startup.composition.agent import (
-    compose_agent,
-    publish_agent_services,
-    reset_agent_services,
-)
+from app.schemas.types import MessageType, SystemConfigKey
+from app.startup.composition.agent import compose_agent
 from app.startup.composition.cache import get_cache_composition
 from app.startup.composition.chain import (
     configure_chain_runtime_context,
@@ -124,20 +112,13 @@ from app.startup.composition.security import (
     reset_security_services,
 )
 from app.startup.composition.server import configure_server_services, reset_server_services
-from app.startup.initializers.agent import (
-    configure_agent_data_context,
-    init_agent,
-    reset_agent_data_context,
-)
+from app.startup.initializers.agent import reset_mcp_tools, start_mcp_tools
 from app.startup.initializers.resources import (
     init_managed_resources,
     reset_managed_resources,
     stop_managed_resources,
 )
-from app.startup.initializers.scheduler import (
-    configure_scheduler_agent_tasks,
-    reset_scheduler_bindings,
-)
+from app.startup.initializers.scheduler import reset_scheduler_bindings
 
 SitesHelper: Any = _SitesHelper
 
@@ -221,22 +202,9 @@ def reset_event_services() -> None:
     event_manager = EventManager.get_existing_instance()
     if event_manager is None:
         return
-    event_manager.remove_event_listener(
-        EventType.NoticeMessage,
-        dispatch_web_agent_message_event,
-    )
     event_manager.unregister_handler_instance_resolver("host")
     event_manager.unregister_handler_instance_resolver("config_reload")
     event_manager.reset_error_notifier()
-
-
-def reset_tool_services() -> None:
-    """
-    撤销工具管理器持有的 Agent 数据上下文与目录快照。
-    """
-    from app.agent.tools.manager import moviepilot_tool_manager
-
-    moviepilot_tool_manager.reset_data_context()
 
 
 def _module_provider_reset_steps() -> tuple[tuple[str, Callable[[], object]], ...]:
@@ -250,13 +218,7 @@ def _module_provider_reset_steps() -> tuple[tuple[str, Callable[[], object]], ..
         ("Chain 服务", reset_chain_services),
         ("托管资源引用", reset_managed_resources),
         ("调度器绑定", reset_scheduler_bindings),
-        ("Agent 工具服务", reset_tool_services),
-        (
-            "Agent 服务",
-            lambda: reset_agent_services(
-                data_context_resetter=reset_agent_data_context,
-            ),
-        ),
+        ("MCP 工具服务", reset_mcp_tools),
         ("传输重试配置", reset_transfer_retry_config),
         ("Outbox 服务", reset_outbox_services),
         ("中心服务", reset_server_services),
@@ -658,48 +620,18 @@ async def stop_modules() -> bool:
         lambda: _call_existing_singleton(ThreadHelper, "shutdown"),
         offload=True,
     )
-    # Web Agent 的取消 finally 可能还要写入最终展示快照，必须先完成任务收尾，再关闭写入准入。
-    web_agent_drained = await run_step(
-        "Web Agent后台任务",
-        shutdown_web_agent_background_tasks,
-        record_failure=False,
-    )
-    if not web_agent_drained:
-        web_agent_drained = await run_step("Web Agent后台任务收尾", wait_web_agent_background_tasks)
-    if web_agent_drained:
-        try:
-            persistence = get_configured_agent_chat_persistence()
-        except RuntimeError:
-            persistence = None
-        if persistence is None:
-            persistence_drained = True
-        else:
-            await run_step(
-                "Agent会话持久化准入",
-                persistence.begin_shutdown,
-            )
-            persistence_drained = await run_step(
-                "Agent会话持久化",
-                persistence.shutdown,
-            )
-    else:
-        persistence_drained = False
-        all_converged = False
-        logger.error("Web Agent任务未完成收尾，跳过持久化和数据库关闭以保护活动事务")
-    if persistence_drained:
-        await run_step("数据库任务", stop_database_runtime)
+    await run_step("数据库任务", stop_database_runtime)
     await run_step("前端服务", stop_frontend, offload=True)
     await run_step("临时文件", clear_temp, offload=True)
-    if persistence_drained:
-        if not database_runtime_active():
-            await run_step("模块 Provider", reset_module_providers)
-            await run_step("数据库连接", close_database)
-        else:
-            all_converged = False
-            logger.error(
-                "数据库任务未收敛，保留全部 Provider 和数据库连接以供诊断与重试"
-            )
-    # Redis 连接池由全部缓存共享，前面的 Agent 收尾、数据库任务和 Provider 撤销都可能读写缓存；
+    if not database_runtime_active():
+        await run_step("模块 Provider", reset_module_providers)
+        await run_step("数据库连接", close_database)
+    else:
+        all_converged = False
+        logger.error(
+            "数据库任务未收敛，保留全部 Provider 和数据库连接以供诊断与重试"
+        )
+    # Redis 连接池由全部缓存共享，前面的数据库任务和 Provider 撤销都可能读写缓存；
     # 放在最后关闭，避免关闭后又被自动重连且再无步骤收口。
     await run_step(
         "Redis缓存连接",
@@ -751,19 +683,11 @@ async def _initialize_modules() -> HostRuntime:
     )
     system_config = configuration.system_config
     runtime_dependencies = compose_runtime_dependencies()
-    agent_composition = compose_agent(
-        runtime=database_runtime,
-        system_config=system_config,
-        dependencies=runtime_dependencies,
-        tasks=get_task_registry(),
-    )
-    if agent_composition.data.invocations is not None:
-        await database_runtime.worker.run(agent_composition.data.invocations.recover_running)
+    agent_composition = compose_agent()
     security_composition = configure_security_services()
     runtime_composition = compose_runtime(
         RuntimeInputs(
             configuration=configuration,
-            agent=agent_composition,
             authentication=security_composition,
             classification=classification.runtime,
             classification_execution=classification.execution,
@@ -783,14 +707,7 @@ async def _initialize_modules() -> HostRuntime:
         )
     )
     configure_database()
-    publish_agent_services(
-        agent_composition,
-        data_context_registrar=configure_agent_data_context,
-    )
-    from app.agent.tools.manager import moviepilot_tool_manager
-
-    moviepilot_tool_manager.set_data_context(agent_composition.data)
-    configure_scheduler_agent_tasks(agent_composition.tasks)
+    start_mcp_tools(agent_composition.data)
     # 托管资源只在这里装配声明与 adapter，具体资源仍由首个消费者显式激活。
     init_managed_resources()
     # 目录选择和多级路径生成复用同一活动分类策略快照。
@@ -817,11 +734,6 @@ async def _initialize_modules() -> HostRuntime:
     user_auth()
     # 事件错误通知由启动组合层接入消息服务。
     EventManager().set_error_notifier(notify_event_error)
-    # WebAgent 事件监听由组合根统一装配，HTTP 请求只管理自己的队列。
-    EventManager().add_event_listener(
-        EventType.NoticeMessage,
-        dispatch_web_agent_message_event,
-    )
     # 宿主类处理器在启动层显式登记，事件总线不再兜底 owner_class()。
     configure_host_event_handler_resolver()
     # 配置 owner 按各自生命周期读取当前实例，惰性资源不会因事件而物化。
@@ -833,8 +745,6 @@ async def _initialize_modules() -> HostRuntime:
     # 初始化共享服务端状态
     await MoviePilotServerHelper.async_init_plugin_report()
     MoviePilotServerHelper.get_user_uuid()
-    # 初始化AI智能体
-    await init_agent()
     # 启动前端服务
     start_frontend()
     # 检查认证状态

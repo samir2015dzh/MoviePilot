@@ -7,10 +7,6 @@ from typing import Any, Callable, ContextManager
 from sqlalchemy import delete, exists, select
 
 from app.db.base import execute_dml
-from app.db.models.agentchat import AgentChat
-from app.db.models.agentinvocation import AgentInvocation
-from app.db.models.agenttask import AgentTask
-from app.db.models.agenttaskrun import AgentTaskRun
 from app.db.models.downloadfailure import DownloadFailure
 from app.db.models.downloadhistory import DownloadFiles, DownloadHistory
 from app.db.models.message import Message
@@ -18,6 +14,7 @@ from app.db.models.outbox import OutboxMessage
 from app.db.models.siteuserdata import SiteUserData
 from app.db.models.subscribehistory import SubscribeHistory
 from app.db.models.subscriptionsearch import SubscriptionSearchBatch, SubscriptionSearchTask
+from app.db.models.transferaiqueue import TransferAiQueue
 from app.db.models.transferhistory import TransferHistory
 from app.db.oper.subscribeactivity import SubscribeActivityOper
 from app.db.uow import SqlAlchemyUnitOfWork
@@ -91,6 +88,18 @@ class DatabaseCleanupRepository:
         )
 
     @staticmethod
+    def delete_transfer_ai_queue_orphans(db: Any, limit: int) -> int:
+        """
+        删除父整理历史已被删除的 AI 队列条目，避免队列长期显示无上下文的记录。
+        """
+        return DatabaseCleanupRepository._delete_selected_ids(
+            db=db,
+            model=TransferAiQueue,
+            condition=~exists().where(TransferHistory.id == TransferAiQueue.history_id),
+            limit=limit,
+        )
+
+    @staticmethod
     def delete_download_failures(db: Any, cutoff: str, limit: int) -> int:
         """
         删除已经过期的下载失败冷却记录。
@@ -129,80 +138,6 @@ class DatabaseCleanupRepository:
         有界回收已无订阅和完成历史归属的活动。
         """
         return SubscribeActivityOper.reclaim_orphans(db, limit)
-
-    @staticmethod
-    def delete_agent_chats(db: Any, cutoff: str, limit: int) -> int:
-        """
-        回收旧会话和已确认回执，保留任务引用和投递结果不确定的上下文。
-        """
-        task_reference = exists(
-            select(AgentTask.id).where(AgentTask.session_id == AgentChat.session_id)
-        )
-        invocation_reference = exists(
-            select(AgentInvocation.id).where(
-                AgentInvocation.principal_id == AgentChat.user_id,
-                AgentInvocation.session_id == AgentChat.session_id,
-                AgentInvocation.status.in_(("running", "unknown")),
-            )
-        )
-        ids = list(db.execute(
-            select(AgentChat.id).where(
-                AgentChat.updated_at < cutoff, ~task_reference, ~invocation_reference,
-            ).order_by(AgentChat.updated_at.asc(), AgentChat.id.asc()).limit(limit)
-        ).scalars())
-        if not ids:
-            return 0
-        execute_dml(
-            db,
-            delete(AgentInvocation).where(
-                AgentInvocation.status.in_(("succeeded", "failed", "pending")),
-                exists(select(AgentChat.id).where(
-                    AgentChat.id.in_(ids),
-                    AgentChat.user_id == AgentInvocation.principal_id,
-                    AgentChat.session_id == AgentInvocation.session_id,
-                )),
-            ),
-        )
-        return execute_dml(db, delete(AgentChat).where(AgentChat.id.in_(ids)))
-
-    @staticmethod
-    def delete_agent_invocations(db: Any, cutoff: str, limit: int) -> int:
-        """
-        清理无聊天行的旧提交回执和终态历史，不回收投递结果不确定的恢复状态。
-        """
-        chat_reference = exists(select(AgentChat.id).where(
-            AgentChat.user_id == AgentInvocation.principal_id,
-            AgentChat.session_id == AgentInvocation.session_id,
-        ))
-        return DatabaseCleanupRepository._delete_selected_ids(
-            db=db,
-            model=AgentInvocation,
-            condition=(
-                AgentInvocation.status.in_(("succeeded", "failed", "pending"))
-                & (AgentInvocation.updated_at < cutoff)
-                & ~chat_reference
-            ),
-            limit=limit,
-        )
-
-    @staticmethod
-    def delete_agent_task_runs(db: Any, cutoff: str, limit: int) -> int:
-        """
-        清理旧终态运行，但保留运行中和父任务最后一次运行。
-        """
-        latest_run_reference = exists(
-            select(AgentTask.id).where(AgentTask.last_run_id == AgentTaskRun.run_id)
-        )
-        return DatabaseCleanupRepository._delete_selected_ids(
-            db=db,
-            model=AgentTaskRun,
-            condition=(
-                (AgentTaskRun.started_at < cutoff)
-                & (AgentTaskRun.status != "running")
-                & ~latest_run_reference
-            ),
-            limit=limit,
-        )
 
     @staticmethod
     def delete_subscription_search_tasks(db: Any, cutoff: str, limit: int) -> int:
