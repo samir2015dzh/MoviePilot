@@ -19,18 +19,6 @@
     },
     "target": "asyncio.create_task"
   },
-  "app/adapters/network/browser.py:asyncio.to_thread": {
-    "owners": {
-      "BrowserSessionHelper.run_action_async": 1
-    },
-    "target": "asyncio.to_thread"
-  },
-  "app/adapters/network/browser.py:concurrent.futures.ThreadPoolExecutor": {
-    "owners": {
-      "BrowserSessionHelper._get_session_executor": 1
-    },
-    "target": "concurrent.futures.ThreadPoolExecutor"
-  },
   "app/adapters/network/browser.py:threading.Thread": {
     "owners": {
       "_BrowserLaunchOwner.__init__": 1
@@ -404,8 +392,7 @@
   },
   "app/runtime/resources.py:asyncio.to_thread": {
     "owners": {
-      "acquire_managed_resource_async": 1,
-      "stop_managed_resource_async": 1
+      "acquire_managed_resource_async": 1
     },
     "target": "asyncio.to_thread"
   },
