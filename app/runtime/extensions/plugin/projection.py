@@ -15,6 +15,7 @@ from app.runtime.log import logger as default_logger
 from app.runtime.log import wrap_for_plugin_instance
 from app.schemas.plugin import PluginDashboard
 
+
 class PluginProjection:
     """
     把运行态插件投影为宿主命令、API、服务、模块和动作清单。

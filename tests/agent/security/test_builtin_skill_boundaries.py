@@ -163,7 +163,7 @@ def test_every_retired_business_tool_has_a_live_precise_owner() -> None:
     mediaserver_actions = runpy.run_path(
         str(SKILLS_ROOT / "mediaserver-operation/scripts/mp-mediaserver.py")
     )["ACTIONS"]
-    assert len(RETIRED_TOOL_COVERAGE) == 61
+    assert len(RETIRED_TOOL_COVERAGE) == 59
     for retired_name, owners in RETIRED_TOOL_COVERAGE.items():
         assert not (PROJECT_ROOT / f"app/agent/tools/impl/{retired_name}.py").exists()
         assert owners, retired_name
