@@ -120,7 +120,7 @@ class PluginLifecycle:
             lambda _plugin_id: None
         )
         self._gil_fallback_recorder = gil_fallback_recorder
-        # 启用状态变化会改变侧栏、仪表盘和助手形象等前端投影，需要推进前端刷新代次
+        # 启用状态变化会改变侧栏和仪表盘等前端投影，需要推进前端刷新代次
         self._enabled_state_recorder = enabled_state_recorder or (
             lambda _plugin_id: None
         )

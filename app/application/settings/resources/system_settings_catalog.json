@@ -51,11 +51,6 @@
       "group": "ai_agent",
       "source_file": "app/runtime/config.py"
     },
-    "AI_AGENT_PET": {
-      "description": "默认助手形象，格式为 插件ID:形象key，留空使用内置机器人；用户个人选择优先",
-      "group": "ai_agent",
-      "source_file": "app/runtime/config.py"
-    },
     "AI_AGENT_RETRY_TRANSFER": {
       "description": "AI智能体自动重试整理失败记录开关",
       "group": "ai_agent",

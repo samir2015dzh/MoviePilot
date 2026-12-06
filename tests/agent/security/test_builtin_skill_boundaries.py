@@ -130,7 +130,7 @@ def test_modified_builtin_skills_have_incremented_versions() -> None:
         "organize-files": "7",
         "transfer-failed-retry": "8",
         "generate-identifiers": "4",
-        "create-moviepilot-plugin": "9",
+        "create-moviepilot-plugin": "10",
         "create-moviepilot-skill": "3",
         "publish-moviepilot-plugin": "6",
         "downloader-operation": "3",
