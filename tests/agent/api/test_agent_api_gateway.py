@@ -88,7 +88,7 @@ def test_api_operation_registry_matches_migration_batches() -> None:
     """
     API 操作注册表必须覆盖各迁移批次且每项具有固定路由。
     """
-    assert len(API_FIRST_BATCH_OPERATION_SPECS) == 50
+    assert len(API_FIRST_BATCH_OPERATION_SPECS) == 48
     assert len(API_PARITY_OPERATION_SPECS) == 17
     assert len(API_SYSTEM_OPERATION_SPECS) == 8
     assert len(API_EXTENDED_OPERATION_SPECS) == 131

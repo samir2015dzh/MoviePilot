@@ -1,12 +1,11 @@
 """
-提供消息历史、通知回调和浏览器 Web Push 订阅管理接口。
+提供消息历史与通知回调接口。
 """
 
 from __future__ import annotations
 
-import json
 import time
-from typing import Annotated, Any, List, Optional, Protocol, Union
+from typing import Annotated, Any, List, Optional, Union
 
 from fastapi import Depends, Request
 from starlette.responses import PlainTextResponse
@@ -26,7 +25,6 @@ from app.api.response import (
 )
 from app.application import commands as command_application
 from app.application.configuration import (
-    get_api_runtime_config_snapshot,
     get_configured_system_config,
 )
 from app.application.messaging.message import MessageQueryService, MessageViewer
@@ -35,7 +33,6 @@ from app.chain.message import MessageChain
 from app.runtime.events import eventmanager
 from app.runtime.log import logger
 from app.runtime.tasks import TaskRegistry
-from app.runtime.webpush import webpush_registry
 from app.schemas.message import CommandInfo as _SchemaCommandInfo
 from app.schemas.message import CommandRunData as _SchemaCommandRunData
 from app.schemas.message import CommandRunRequest as _SchemaCommandRunRequest
@@ -43,18 +40,11 @@ from app.schemas.message import MessageClearBefore as _SchemaMessageClearBefore
 from app.schemas.message import MessageClearData as _SchemaMessageClearData
 from app.schemas.message import MessageClearScope as _SchemaMessageClearScope
 from app.schemas.message import MessageHistoryItem as _SchemaMessageHistoryItem
-from app.schemas.message import Subscription as _SchemaSubscription
-from app.schemas.message import SubscriptionMessage as _SchemaSubscriptionMessage
-from app.schemas.message import WebPushPublicKeyData as _SchemaWebPushPublicKeyData
 from app.schemas.response import Response as _SchemaResponse
 from app.schemas.token import TokenPayload as _SchemaTokenPayload
 from app.schemas.types import NotificationChannel, SystemConfigKey
 
 router = ResponseAPIRouter()
-
-# WNS 未指定有效期时按一天发送，单位为秒。
-_WNS_DEFAULT_TTL = 86400
-
 
 def _message_viewer(token_data: _SchemaTokenPayload) -> MessageViewer:
     """
@@ -69,48 +59,6 @@ def _message_viewer(token_data: _SchemaTokenPayload) -> MessageViewer:
         userid=str(token_data.sub or ""),
         visible_mtypes=None if super_user else get_user_notification_types(),
     )
-
-
-class WebPushError(Protocol):
-    """
-    Web Push 订阅状态判断所需的最小异常协议。
-
-    :ivar response: 推送服务的 HTTP 响应；失败前未收到响应时为 None
-    """
-
-    response: Any
-
-
-def is_webpush_subscription_gone(error: WebPushError) -> bool:
-    """
-    判断 Web Push 订阅是否已在浏览器或推送服务侧失效。
-    """
-    response: Any = getattr(error, "response", None)
-    status_code = getattr(response, "status_code", None) or getattr(
-        response,
-        "status",
-        None,
-    )
-    return status_code in {404, 410}
-
-
-def is_wns_endpoint(endpoint: str | None) -> bool:
-    """
-    判断是否为 Microsoft WNS 推送端点。
-    """
-    return bool(endpoint and "notify.windows.com" in endpoint)
-
-
-def webpush_options_for_endpoint(endpoint: str | None) -> dict[str, Any]:
-    """
-    返回指定推送端点需要的 Web Push 附加参数（ttl 与请求头）。
-    """
-    if not is_wns_endpoint(endpoint):
-        return {}
-    return {
-        "ttl": _WNS_DEFAULT_TTL,
-        "headers": {"X-WNS-Cache-Policy": "cache"},
-    }
 
 
 def _normalize_notification_clear_timestamp(value: Any) -> int:
@@ -375,13 +323,6 @@ def wechat_verify(
         return "消息验证失败，请稍后重试"
 
 
-def vocechat_verify() -> Any:
-    """
-    VoceChat验证响应
-    """
-    return {"status": "OK"}
-
-
 @router.get(
     "/",
     summary="回调请求验证",
@@ -391,12 +332,6 @@ def vocechat_verify() -> Any:
             "description": "消息平台原生验证响应",
             "content": {
                 "text/plain": {"schema": {"type": "string"}},
-                "application/json": {
-                    "schema": {
-                        "type": "object",
-                        "properties": {"status": {"type": "string"}},
-                    }
-                },
             },
         }
     },
@@ -411,7 +346,7 @@ def incoming_verify(
     _: _SchemaTokenPayload = Depends(verify_apitoken),
 ) -> Any:
     """
-    微信/VoceChat等验证响应
+    企业微信回调地址验证响应
     """
     logger.info(
         f"收到验证请求: echostr={echostr}, "
@@ -419,104 +354,7 @@ def incoming_verify(
     )
     if echostr and msg_signature and timestamp and nonce:
         return wechat_verify(echostr, msg_signature, timestamp, nonce, source)
-    return vocechat_verify()
-
-
-@router.get(
-    "/webpush/public-key",
-    summary="获取客户端webpush公钥",
-    response_model=_SchemaResponse[_SchemaWebPushPublicKeyData],
-)
-def get_webpush_public_key(
-    _: _SchemaTokenPayload = Depends(verify_token),
-) -> _SchemaResponse[_SchemaWebPushPublicKeyData]:
-    """
-    返回当前实例用于浏览器 Web Push 订阅的 VAPID 公钥
-    """
-    public_key = get_api_runtime_config_snapshot().vapid_public_key
-    if not public_key:
-        return _SchemaResponse(
-            success=False,
-            message="未配置有效的 WebPush VAPID 公钥",
-        )
-    return _SchemaResponse(
-        success=True,
-        data=_SchemaWebPushPublicKeyData(public_key=public_key),
-    )
-
-
-@router.post(
-    "/webpush/subscribe",
-    summary="客户端webpush通知订阅",
-    response_model=_SchemaResponse[None],
-)
-async def subscribe(
-    subscription: _SchemaSubscription, _: _SchemaTokenPayload = Depends(verify_token)
-) -> _SchemaResponse[None]:
-    """
-    客户端webpush通知订阅
-    """
-    subinfo = subscription.model_dump()
-    webpush_registry.upsert(subinfo)
-    logger.debug(f"通知订阅成功: {subinfo}")
-    return _SchemaResponse(success=True)
-
-
-@router.post(
-    "/webpush/send", summary="发送webpush通知", response_model=_SchemaResponse[None]
-)
-def send_notification(
-    payload: _SchemaSubscriptionMessage,
-    _: ApiPrincipal = Depends(get_current_active_superuser),
-) -> _SchemaResponse[None]:
-    """
-    发送webpush通知；会推送到全部已订阅浏览器，因此仅限超级管理员调用
-    """
-    from app.adapters.network.webpush import WebPushDeliveryError, send_webpush
-
-    subscriptions = webpush_registry.list()
-    if not subscriptions:
-        return _SchemaResponse(success=True, message="没有可发送的浏览器通知")
-
-    api_config = get_api_runtime_config_snapshot()
-    success_count = 0
-    failure_count = 0
-    for sub in subscriptions:
-        try:
-            send_webpush(
-                subscription=sub,
-                data=json.dumps(payload.model_dump()),
-                vapid_private_key=api_config.vapid_private_key,
-                vapid_subject=api_config.vapid_subject,
-                **webpush_options_for_endpoint(sub.get("endpoint")),
-            )
-            success_count += 1
-        except WebPushDeliveryError as err:
-            logger.error(f"WebPush发送失败: {str(err)}")
-            if is_webpush_subscription_gone(err) and webpush_registry.remove(sub):
-                logger.info(f"已移除失效WebPush订阅: {sub.get('endpoint')}")
-            failure_count += 1
-        except Exception as err:
-            logger.error(f"WebPush发送失败: {str(err)}", exc_info=True)
-            failure_count += 1
-
-    if not failure_count:
-        return _SchemaResponse(
-            success=True,
-            message=f"消息已发送到 {success_count} 个设备",
-        )
-    if success_count:
-        return _SchemaResponse(
-            success=True,
-            message=(
-                f"消息已发送到 {success_count} 个设备，"
-                f"{failure_count} 个设备发送失败"
-            ),
-        )
-    return _SchemaResponse(
-        success=False,
-        message="消息发送失败，请检查浏览器通知权限后重试",
-    )
+    return "缺少微信回调验证参数"
 
 
 @router.get(

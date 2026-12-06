@@ -260,13 +260,12 @@ def test_async_batch_command_commits_once_and_stages_each_added_intent(db) -> No
             unit_of_work.rollback = AsyncMock(wraps=actual_uow.rollback)
             effects: list[int] = []
 
-            async def after_commit(subscribe_id: int) -> bool:
+            async def after_commit(subscribe_id: int) -> None:
                 """
                 证明冻结在每季请求内的副作用只在唯一提交后执行。
                 """
                 assert unit_of_work.commit.await_count == 1
                 effects.append(subscribe_id)
-                return True
 
             requests = [
                 replace(
@@ -308,10 +307,8 @@ def test_async_batch_command_commits_once_and_stages_each_added_intent(db) -> No
     assert [intent.topic for intent in intents] == [
         "subscribe.added",
         "subscribe.added.notification",
-        "subscribe.added.report",
         "subscribe.added",
         "subscribe.added.notification",
-        "subscribe.added.report",
     ]
     assert all(intent.status == "completed" for intent in intents)
 
@@ -424,7 +421,7 @@ def test_default_sync_writer_allows_reused_subscribe_id_with_retained_outbox(db)
     first = add_subscribe(
         mediainfo=media,
         subscribe_oper=writer,
-        after_commit=lambda _subscribe_id: True,
+        after_commit=lambda _subscribe_id: None,
     )
     with SessionFactory() as session:
         session.execute(delete(Subscribe).where(Subscribe.id == first[0]))
@@ -433,7 +430,7 @@ def test_default_sync_writer_allows_reused_subscribe_id_with_retained_outbox(db)
     second = add_subscribe(
         mediainfo=media,
         subscribe_oper=writer,
-        after_commit=lambda _subscribe_id: True,
+        after_commit=lambda _subscribe_id: None,
     )
 
     assert second[0] == first[0]
@@ -444,72 +441,10 @@ def test_default_sync_writer_allows_reused_subscribe_id_with_retained_outbox(db)
     ).scalars().all()
     assert [intent.topic for intent in intents] == [
         "subscribe.added",
-        "subscribe.added.report",
         "subscribe.added",
-        "subscribe.added.report",
     ]
-    assert len({intent.event_key for intent in intents}) == 4
+    assert len({intent.event_key for intent in intents}) == 2
     assert all(intent.status == "completed" for intent in intents)
-
-
-def test_default_sync_writer_keeps_failed_report_pending_without_raising(db) -> None:
-    """
-    新增统计未确认时接口仍成功，事件 intent 收口而统计 intent 等待重试。
-    """
-    db.watermark(Subscribe, OutboxMessage)
-    media = _media("arch-221-report-pending")
-
-    subscribe_id, message = add_subscribe(
-        mediainfo=media,
-        subscribe_oper=_writer(),
-        after_commit=lambda _subscribe_id: False,
-    )
-
-    assert subscribe_id > 0
-    assert message == "新增订阅成功"
-    intents = db.session.execute(
-        select(OutboxMessage)
-        .where(OutboxMessage.event_key.contains(media.media_id))
-        .order_by(OutboxMessage.id)
-    ).scalars().all()
-    assert [(intent.topic, intent.status) for intent in intents] == [
-        ("subscribe.added", "completed"),
-        ("subscribe.added.report", "pending"),
-    ]
-
-
-def test_default_async_writer_keeps_failed_report_pending_without_raising(db) -> None:
-    """
-    异步新增入口同样返回成功，并只留下统计 intent 等待重试。
-    """
-    db.watermark(Subscribe, OutboxMessage)
-    media = _media("arch-221-async-report-pending")
-
-    async def report_failed(_subscribe_id: int) -> bool:
-        """
-        模拟异步统计接口未确认。
-        """
-        return False
-
-    subscribe_id, message = asyncio.run(
-        async_add_subscribe(
-            mediainfo=media,
-            subscribe_oper=_writer(),
-            after_commit=report_failed,
-        )
-    )
-
-    assert subscribe_id > 0
-    assert message == "新增订阅成功"
-    intents = db.session.execute(
-        select(OutboxMessage)
-        .where(OutboxMessage.event_key.contains(media.media_id))
-        .order_by(OutboxMessage.id)
-    ).scalars().all()
-    assert [(intent.topic, intent.status) for intent in intents] == [
-        ("subscribe.added", "completed"),
-        ("subscribe.added.report", "pending"),
-    ]
 
 
 def test_stage_add_reuses_explicit_session_without_commit(db, monkeypatch) -> None:

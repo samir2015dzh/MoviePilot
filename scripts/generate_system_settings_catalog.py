@@ -59,7 +59,6 @@ SECTION_GROUPS = {
     "插件配置": "plugins",
     "Github & PIP": "dependencies",
     "GitHub 与 Python 包索引配置": "dependencies",
-    "飞书通知配置": "feishu",
     "性能配置": "performance",
     "安全配置": "security",
     "存储配置": "storage",

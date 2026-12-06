@@ -12,7 +12,6 @@ from fastapi import HTTPException, UploadFile
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.adapters.web.security.access import verify_token
 from app.api.deps import (
     get_current_active_manage_user,
     get_current_active_manage_user_async,
@@ -184,13 +183,13 @@ def test_transfer_history_clear_requires_superuser():
     assert _dependency_of(history_endpoint.empty_transfer_history, "_") is get_current_active_superuser
 
 
-def test_webpush_send_requires_superuser_and_subscribe_accepts_login_user():
+def test_global_mutations_keep_privilege_boundaries():
     """
-    主动推送到全部浏览器订阅只允许管理员，订阅与读取公钥保持登录用户可用。
+    全局状态修改不能退化为普通登录或匿名访问。
     """
-    assert _dependency_of(message_endpoint.send_notification, "_") is get_current_active_superuser
-    assert _dependency_of(message_endpoint.subscribe, "_") is verify_token
-    assert _dependency_of(message_endpoint.get_webpush_public_key, "_") is verify_token
+    assert _dependency_of(transfer_endpoint.remove_queue, "_") is get_current_active_manage_user
+    assert _dependency_of(history_endpoint.delete_download_history, "_") is get_current_active_manage_user
+    assert _dependency_of(message_endpoint.clear_notification_message, "_") is get_current_active_superuser
 
 
 def test_manage_page_endpoints_accept_manage_permission():
@@ -348,7 +347,6 @@ def test_system_public_setting_storages_returns_safe_instance_metadata(monkeypat
         SystemConfigKey.EpisodeFormatRuleTable,
         SystemConfigKey.DefaultMovieSubscribeConfig,
         SystemConfigKey.DefaultTvSubscribeConfig,
-        SystemConfigKey.FollowSubscribers,
     ],
 )
 def test_system_public_setting_returns_other_keys_as_stored(monkeypatch, config_key):

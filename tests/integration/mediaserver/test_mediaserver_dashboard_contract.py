@@ -12,8 +12,6 @@ from app.api.endpoints.mediaserver import bind_account, latest, library, playing
 from app.chain.mediaserver import MediaServerChain
 from app.modules._base.mediaserver import emby_bound_user_id
 from app.modules.emby.emby import Emby
-from app.modules.jellyfin.jellyfin import Jellyfin
-from app.modules.plex.plex import Plex
 from app.runtime.extensions.module.contracts import compatible_module_kwargs
 from app.schemas.event import AuthCredentials
 from app.schemas.mediaserver import (
@@ -276,15 +274,13 @@ def _fake_http_response(payload, status_code: int = 200):
     )()
 
 
-@pytest.mark.parametrize("client_type", ["emby", "jellyfin"])
 @pytest.mark.parametrize("identity_status", [200, 401])
-def test_emby_family_resume_and_librarys_strictly_use_bound_token(monkeypatch, client_type, identity_status):
+def test_emby_resume_and_librarys_strictly_use_bound_token(monkeypatch, identity_status):
     """
-    Emby 与 Jellyfin 在提供绑定令牌时严格使用绑定用户与个人令牌；鉴权失败禁止回退管理员。
+    Emby 在提供绑定令牌时严格使用绑定用户与个人令牌；鉴权失败禁止回退管理员。
     """
-    module_path = f"app.modules.{client_type}.{client_type}"
-    client_cls = Emby if client_type == "emby" else Jellyfin
-    client = client_cls.__new__(client_cls)
+    module_path = "app.modules.emby.emby"
+    client = Emby.__new__(Emby)
     client._host = "http://media.test/"
     client._apikey = "admin-key"
     client._playhost = None
@@ -351,14 +347,12 @@ def test_emby_family_resume_and_librarys_strictly_use_bound_token(monkeypatch, c
         assert all(url.endswith("Users/Me") for url, _ in calls)
 
 
-@pytest.mark.parametrize("client_type", ["emby", "jellyfin"])
-def test_emby_family_unbound_resume_and_librarys_match_username_then_admin(monkeypatch, client_type):
+def test_emby_unbound_resume_and_librarys_match_username_then_admin(monkeypatch):
     """
-    未绑定个人令牌时，Emby 与 Jellyfin 保持原有用户名匹配逻辑（匹配不上由 get_user 回退管理员）。
+    未绑定个人令牌时，Emby 保持原有用户名匹配逻辑（匹配不上由 get_user 回退管理员）。
     """
-    module_path = f"app.modules.{client_type}.{client_type}"
-    client_cls = Emby if client_type == "emby" else Jellyfin
-    client = client_cls.__new__(client_cls)
+    module_path = "app.modules.emby.emby"
+    client = Emby.__new__(Emby)
     client._host = "http://media.test/"
     client._apikey = "admin-key"
     client._playhost = None
@@ -393,102 +387,11 @@ def test_emby_family_unbound_resume_and_librarys_match_username_then_admin(monke
     assert any("Users/matched-or-admin-id/Items/Resume" in url for url, _ in calls)
 
 
-def test_plex_bound_librarys_and_resume_use_isolated_client_without_leaking_admin_token():
+def test_bind_account_allows_empty_password_and_persists_remote_user_id():
     """
-    Plex 绑定个人令牌查询媒体库和继续观看时，使用独立客户端且不覆盖共享库缓存或泄露管理员令牌。
+    Emby 允许无密码账号绑定，并将认证返回的 remote_user_id 持久化保存。
     """
-    client = Plex.__new__(Plex)
-    admin_plex = Mock()
-    admin_plex.machineIdentifier = "admin-machine"
-    client._plex = admin_plex
-    client._libraries = ["admin-cached-section"]
-    client._host = "https://plex.invalid/"
-    client._playhost = None
-    client._token = "admin-token"
-    client._timeout = 10
-    client._sync_libraries = []
-
-    section = SimpleNamespace(key="10", title="私人影库", type="movie", locations=["/movies"], totalSize=3)
-    resume_item = SimpleNamespace(
-        TYPE="movie",
-        key="/library/metadata/99",
-        title="星际穿越",
-        year=2014,
-        viewOffset=60000,
-        duration=120000,
-        artUrl="https://plex.invalid/art/99?X-Plex-Token=bound-token",
-    )
-    bound_plex = Mock()
-    bound_plex.machineIdentifier = "bound-machine"
-    bound_plex.library.sections.return_value = [section]
-    bound_plex.library.sectionByID.return_value = section
-    bound_plex.fetchItems.side_effect = [
-        [SimpleNamespace(type="movie", thumb="/thumb/1")],
-        [resume_item],
-    ]
-
-    with patch("app.modules.plex.plex.PlexServer", return_value=bound_plex) as server_cls:
-        libraries = client.get_librarys(user_token="bound-token")
-        resumes = client.get_resume(num=5, user_token="bound-token")
-
-    assert server_cls.call_count == 2
-    assert all(call.args == ("https://plex.invalid/", "bound-token") for call in server_cls.call_args_list)
-    assert client._plex is admin_plex
-    assert client._libraries == ["admin-cached-section"]
-    admin_plex.library.sections.assert_not_called()
-    admin_plex.fetchItems.assert_not_called()
-
-    assert libraries is not None and len(libraries) == 1
-    assert libraries[0].name == "私人影库"
-    assert libraries[0].item_count == 3
-    assert libraries[0].link is not None and "bound-token" in libraries[0].link
-    assert "admin-token" not in libraries[0].link
-    assert libraries[0].image_list == ["https://plex.invalid/thumb/1?X-Plex-Token=bound-token"]
-
-    assert resumes is not None and len(resumes) == 1
-    assert resumes[0].title == "星际穿越"
-    assert resumes[0].link is not None and "bound-token" in resumes[0].link
-    assert "admin-token" not in resumes[0].link
-
-
-def test_plex_bound_failure_never_falls_back_to_admin_and_unbound_falls_back():
-    """
-    Plex 绑定令牌连接失败时不得回退管理员客户端；未绑定且无同名托管用户时回退默认管理员客户端。
-    """
-    client = Plex.__new__(Plex)
-    admin_plex = Mock()
-    admin_plex.machineIdentifier = "admin-machine"
-    admin_section = SimpleNamespace(key="1", title="公共电影", type="movie", locations=["/movies"], totalSize=5)
-    admin_plex.library.sections.return_value = [admin_section]
-    admin_plex.fetchItems.return_value = []
-    client._plex = admin_plex
-    client._host = "https://plex.invalid/"
-    client._playhost = None
-    client._token = "admin-token"
-    client._timeout = 10
-    client._sync_libraries = []
-    client._fetch_managed_user_token = Mock(return_value=None)
-
-    with patch("app.modules.plex.plex.PlexServer", side_effect=RuntimeError("401 unauthorized")):
-        assert client.get_librarys(user_token="bad-token") is None
-        assert client.get_resume(num=5, user_token="bad-token") is None
-    admin_plex.library.sections.assert_not_called()
-    admin_plex.fetchItems.assert_not_called()
-
-    unbound_libs = client.get_librarys(username="alice", query=MediaServerQueryOptions(fields=frozenset()))
-    unbound_resume = client.get_resume(num=5, username="alice", query=MediaServerQueryOptions(fields=frozenset()))
-    assert unbound_libs is not None and len(unbound_libs) == 1
-    assert unbound_libs[0].name == "公共电影"
-    assert unbound_resume == []
-    client._fetch_managed_user_token.assert_called()
-
-
-@pytest.mark.parametrize("server_type", ["emby", "jellyfin"])
-def test_bind_account_allows_empty_password_and_persists_remote_user_id(server_type):
-    """
-    Emby 与 Jellyfin 允许无密码账号绑定，并将认证返回的 remote_user_id 持久化保存。
-    """
-    conf = MediaServerConf(name="Home", type=server_type, enabled=True, config={})
+    conf = MediaServerConf(name="Home", type="emby", enabled=True, config={})
     auth_result = AuthCredentials(
         grant_type="password",
         username="guest",
@@ -525,38 +428,36 @@ def test_bind_account_allows_empty_password_and_persists_remote_user_id(server_t
     )
 
 
-def test_bind_account_still_requires_username_and_plex_password():
+def test_bind_account_requires_username_and_bindable_server():
     """
-    未提供用户名一律返回 422；Plex 账号密码模式仍要求填写密码。
+    未提供用户名一律返回 422；只有 Emby 支持账号绑定，其他类型的已启用服务器返回 400。
     """
     emby_conf = MediaServerConf(name="Emby", type="emby", enabled=True, config={})
-    plex_conf = MediaServerConf(name="Plex", type="plex", enabled=True, config={})
-    with patch("app.api.endpoints.mediaserver.get_mediaserver_configs", return_value=[emby_conf, plex_conf]):
+    other_conf = MediaServerConf(name="Other", type="jellyfin", enabled=True, config={})
+    with patch("app.api.endpoints.mediaserver.get_mediaserver_configs", return_value=[emby_conf, other_conf]):
         with pytest.raises(HTTPException) as missing_user:
             bind_account(
                 MediaServerAccountBindRequest(server="Emby", username="  ", password=""),
                 userinfo=SimpleNamespace(username="alice"),
             )
-        with pytest.raises(HTTPException) as missing_plex_pwd:
+        with pytest.raises(HTTPException) as unsupported:
             bind_account(
-                MediaServerAccountBindRequest(server="Plex", username="alice", password=""),
+                MediaServerAccountBindRequest(server="Other", username="alice", password="secret"),
                 userinfo=SimpleNamespace(username="alice"),
             )
 
     assert missing_user.value.status_code == 422
     assert missing_user.value.detail == "请填写媒体服务器用户名"
-    assert missing_plex_pwd.value.status_code == 422
-    assert missing_plex_pwd.value.detail == "请填写媒体服务器用户名和密码"
+    assert unsupported.value.status_code == 400
+    assert unsupported.value.detail == "当前媒体服务器无需单独绑定账号"
 
 
-@pytest.mark.parametrize("client_type", ["emby", "jellyfin"])
-def test_emby_family_authenticate_with_identity_supports_empty_password(monkeypatch, client_type):
+def test_emby_authenticate_with_identity_supports_empty_password(monkeypatch):
     """
-    Emby 与 Jellyfin 支持空密码登录认证，并直接从响应 User.Id 提取远端用户标识。
+    Emby 支持空密码登录认证，并直接从响应 User.Id 提取远端用户标识。
     """
-    module_path = f"app.modules.{client_type}.{client_type}"
-    client_cls = Emby if client_type == "emby" else Jellyfin
-    client = client_cls.__new__(client_cls)
+    module_path = "app.modules.emby.emby"
+    client = Emby.__new__(Emby)
     client._host = "http://media.test/"
     client._apikey = "admin-key"
 
@@ -573,14 +474,12 @@ def test_emby_family_authenticate_with_identity_supports_empty_password(monkeypa
     assert '"Pw": ""' in sent_body
 
 
-@pytest.mark.parametrize("client_type", ["emby", "jellyfin"])
-def test_emby_family_reuses_persisted_remote_user_id_without_users_me_call(monkeypatch, client_type):
+def test_emby_reuses_persisted_remote_user_id_without_users_me_call(monkeypatch):
     """
     绑定记录已保存 remote_user_id 时，媒体库和继续观看直接复用该 ID，不再调用 Users/Me。
     """
-    module_path = f"app.modules.{client_type}.{client_type}"
-    client_cls = Emby if client_type == "emby" else Jellyfin
-    client = client_cls.__new__(client_cls)
+    module_path = "app.modules.emby.emby"
+    client = Emby.__new__(Emby)
     client._host = "http://media.test/"
     client._apikey = "admin-key"
     client._playhost = None

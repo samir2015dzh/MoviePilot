@@ -60,7 +60,6 @@ from app.application.site.query import get_configured_site_query_service
 from app.application.site.sites import SitesHelper  # pylint: disable=import-error,no-name-in-module
 from app.application.system import LogFileData, LogNotFoundError
 from app.chain.media import MediaChain
-from app.chain.mediaserver import MediaServerChain
 from app.chain.search.facade import SearchChain
 from app.domain.context import TorrentInfo as _DomainTorrentInfo
 from app.domain.metainfo import MetaInfo
@@ -114,7 +113,6 @@ _PUBLIC_SYSTEM_CONFIG_KEYS = {
         SystemConfigKey.EpisodeFormatRuleTable,
         SystemConfigKey.DefaultMovieSubscribeConfig,
         SystemConfigKey.DefaultTvSubscribeConfig,
-        SystemConfigKey.FollowSubscribers,
     )
 }
 _PUBLIC_SETTINGS_KEYS = {"PLUGIN_MARKET"}
@@ -247,7 +245,6 @@ async def fetch_image(
     proxy: Optional[bool] = None,
     use_cache: bool = False,
     if_none_match: Optional[str] = None,
-    cookies: Optional[str | dict[str, str]] = None,
     allowed_domains: Optional[set[str]] = None,
     max_width: Optional[int] = None,
     quality: Optional[int] = None,
@@ -292,7 +289,6 @@ async def fetch_image(
              if max_width is not None or quality is not None else fetch_url),
         proxy=proxy,
         use_cache=use_cache,
-        cookies=cookies,
         redirect_validator=validate_redirect,
     )
 
@@ -340,7 +336,6 @@ async def proxy_img(
     imgurl: str,
     proxy: bool = False,
     cache: bool = False,
-    use_cookies: bool = False,
     if_none_match: Annotated[str | None, Header()] = None,
     _: _SchemaTokenPayload = Depends(verify_resource_token),
     max_width: Annotated[
@@ -354,12 +349,10 @@ async def proxy_img(
     代理图片并保留资源鉴权，可显式请求媒体服务器的缩略版本。
     """
     allowed_domains = await _get_image_proxy_allowed_domains()
-    cookies = MediaServerChain().get_image_cookies(server=None, image_url=imgurl) if use_cookies else None
     return await fetch_image(
         url=imgurl,
         proxy=proxy,
         use_cache=cache,
-        cookies=cookies,
         if_none_match=if_none_match,
         allowed_domains=allowed_domains,
         max_width=max_width,
@@ -503,7 +496,7 @@ async def get_user_global_setting(
         }
     )
 
-    # 追加用户唯一ID和订阅分享管理权限
+    # 追加运行时信息与用户唯一ID
     info.update(
         {
             "PYTHON_FREE_THREADED": is_free_threaded_runtime(),
@@ -622,7 +615,7 @@ async def get_env_setting(
     查询系统环境变量，包括当前版本号（仅管理员）
     """
     info = get_runtime_settings().snapshot(
-        exclude={"SECRET_KEY", "RESOURCE_SECRET_KEY", "VAPID_PRIVATE_KEY"}
+        exclude={"SECRET_KEY", "RESOURCE_SECRET_KEY"}
     )
     # GitHub Token 只通过专用授权状态接口返回脱敏摘要，不能随系统设置快照进入浏览器。
     if "GITHUB_TOKEN" in info:

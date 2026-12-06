@@ -39,13 +39,11 @@ RETIRED_TOOL_COVERAGE: dict[str, tuple[str, ...]] = {
     "query_plugin_capabilities": ("api:plugin.capabilities",),
     "query_plugin_config": ("api:plugin.config.get",),
     "query_plugin_data": ("api:plugin.data",),
-    "query_popular_subscribes": ("api:subscription.popular",),
     "query_rule_groups": ("api:filter.groups",),
     "query_schedulers": ("api:scheduler.list",),
     "query_site_userdata": ("api:site.userdata",),
     "query_sites": ("api:site.list",),
     "query_subscribe_history": ("api:subscription.history",),
-    "query_subscribe_shares": ("api:subscription.shares",),
     "query_subscribes": ("api:subscription.list",),
     "query_system_settings": ("api:config.system.get",),
     "query_transfer_history": ("api:transfer.history",),
@@ -114,17 +112,17 @@ def test_modified_builtin_skills_have_incremented_versions() -> None:
     """
     expected_versions = {
         "command-dispatch": "3",
-        "database-operation": "23",
-        "feedback-issue": "12",
-        "moviepilot-api": "87",
+        "database-operation": "26",
+        "feedback-issue": "13",
+        "moviepilot-api": "91",
         "moviepilot-update": "9",
         "organize-files": "8",
         "transfer-failed-retry": "9",
         "generate-identifiers": "5",
-        "create-moviepilot-plugin": "10",
+        "create-moviepilot-plugin": "11",
         "publish-moviepilot-plugin": "7",
         "downloader-operation": "3",
-        "mediaserver-operation": "5",
+        "mediaserver-operation": "7",
     }
 
     for skill_name, expected_version in expected_versions.items():

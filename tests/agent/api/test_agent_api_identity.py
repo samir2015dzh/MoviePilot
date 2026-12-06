@@ -32,9 +32,6 @@ PUBLIC_CASES = {
     "media.episode_groups": {"path_params": {"tmdbid": 1}},
     "media.episode_group.seasons": {"path_params": {"episode_group": "group"}},
     "media.seasons": {},
-    "subscription.shares": {},
-    "subscription.popular": {"query": {"stype": "movie"}},
-    "subscription.share.statistics": {},
     "plugin.statistics": {},
 }
 
@@ -70,10 +67,6 @@ def test_public_allowlist_only_contains_audited_metadata_queries():
 @pytest.mark.parametrize(
     "operation_id",
     [
-        "subscription.share.delete",
-        "subscription.follow.list",
-        "subscription.follow.add",
-        "subscription.follow.delete",
         "transfer.queue.delete",
     ],
 )

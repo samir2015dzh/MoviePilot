@@ -122,28 +122,6 @@ class TestSubscribeEndpoint:
     订阅接口回归测试。
     """
 
-    def test_subscribe_fork_response_preserves_created_subscription_id(self):
-        """
-        复用订阅的响应模型必须允许返回新建订阅 ID。
-        """
-        from app.api.endpoints import subscribe as subscribe_endpoint
-        from app.schemas.common import IdData
-        from app.schemas.response import Response
-
-        route = next(
-            route
-            for route in subscribe_endpoint.router.routes
-            if route.path == "/fork" and "POST" in route.methods
-        )
-        payload = Response[IdData](
-            success=True,
-            data=IdData(id=2),
-        ).model_dump()
-
-        response = route.response_model.model_validate(payload)
-
-        assert response.data.id == 2
-
     def test_read_subscribes_scopes_regular_user_and_keeps_superuser_global(self):
         """
         普通用户只能看到自己创建的订阅，超级用户保留全局视图。
@@ -563,37 +541,6 @@ class TestSubscribeEndpoint:
             updated = repository.get(subscribe.id)
             assert updated is not None
             assert updated.state == "S"
-
-    def test_share_subscribe_requires_local_owner(self):
-        """
-        分享本地订阅前必须确认当前用户有权读取该订阅行。
-        """
-        from app.api.endpoints.subscribe import subscribe_share
-        from app.schemas.subscribe import SubscribeShare
-
-        other = _EndpointSubscribe(id=7, username="bob", name="他人的订阅")
-        repository = _SubscriptionRepositoryFake(other)
-
-        with patch(
-            "app.api.endpoints.subscribe.MoviePilotServerHelper.async_sub_share",
-            new=AsyncMock(return_value=(True, "")),
-        ) as sub_share:
-            response = asyncio.run(
-                subscribe_share(
-                    sub=SubscribeShare(
-                        subscribe_id=7,
-                        share_title="分享",
-                        share_comment="",
-                        share_user="alice",
-                    ),
-                    mutation=_subscription_mutation(repository),
-                    current_user=_EndpointUser(name="alice", is_superuser=False),
-                )
-            )
-
-        assert not response.success
-        assert response.message == "订阅不存在"
-        sub_share.assert_not_awaited()
 
     def test_subscribe_media_identity_returns_owner_when_other_candidate_matches_first(self):
         """

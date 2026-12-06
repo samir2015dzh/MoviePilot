@@ -201,7 +201,6 @@ class TestNettestSecurity:
                 user_global=AsyncMock(
                     return_value={
                         "USER_UNIQUE_ID": "user-id",
-                        "SUBSCRIBE_SHARE_MANAGE": False,
                     }
                 )
             )
@@ -252,7 +251,6 @@ class TestNettestSecurity:
             url=image_url,
             proxy=None,
             use_cache=False,
-            cookies=None,
             redirect_validator=redirect_validator,
         )
         assert callable(redirect_validator)
@@ -709,7 +707,6 @@ class TestNettestSecurity:
             url="https://img1.doubanio.com/poster.webp",
             proxy=None,
             use_cache=False,
-            cookies=None,
             redirect_validator=redirect_validator,
         )
 

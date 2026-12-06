@@ -74,11 +74,11 @@
         "httplib2", "pycurl"
       ],
       "network_sdks": [
-        "boto3", "botocore", "cloakbrowser", "ddgs", "discord", "docker",
+        "boto3", "botocore", "cloakbrowser", "ddgs", "docker",
         "google.genai", "langchain_anthropic", "langchain_aws", "langchain_deepseek",
-        "langchain_google_genai", "langchain_openai", "lark_oapi", "openai", "oss2",
-        "plexapi", "pywebpush", "qbittorrentapi", "redis", "slack_bolt", "slack_sdk",
-        "smbclient", "smbprotocol", "telebot", "transmission_rpc"
+        "langchain_google_genai", "langchain_openai", "openai", "oss2",
+        "qbittorrentapi", "redis",
+        "smbclient", "smbprotocol", "transmission_rpc"
       ],
       "protocol_operations": [
         "asyncio.open_connection", "socket.create_connection", "socket.getaddrinfo",
@@ -124,13 +124,9 @@
         "owner": "$source",
         "reason": "命名 SDK 或显式注入的 SDK transport 由该精确 source 持有，不授权新增调用方。",
         "facts": [
-          {"source": "app.modules.discord.discord", "target": "discord", "kind": "network_sdk", "fingerprint": "2761ef9a9e5a805bfb20ea832c5d34edea12db21ca3eb27c3db7ce512a5ee7f5"},
           {"source": "app.modules.filemanager.storages.smb", "target": "smbclient", "kind": "network_sdk", "fingerprint": "f23c19df77c5107e5cff06837e7fb0f5995eb6d6f80ceb6fd37f64b18efbbf53"},
           {"source": "app.modules.filemanager.storages.u115", "target": "oss2", "kind": "network_sdk", "fingerprint": "f7b89c8ae6dad2603f0a9e0caaa159769aef5b3581d7e728f62445b979366eae"},
-          {"source": "app.modules.plex.plex", "target": "plexapi", "kind": "network_sdk", "fingerprint": "f6849ff7aa40b3f9efd6e3d91f7d476ebf44d7320761c81f9261518f235959e1"},
           {"source": "app.modules.qbittorrent.qbittorrent", "target": "qbittorrentapi", "kind": "network_sdk", "fingerprint": "b2f5a27f0c54cf95ed42fe99848fd6c9c0641caca8bc4ff8006a411cb427066d"},
-          {"source": "app.modules.slack.slack", "target": "slack_bolt", "kind": "network_sdk", "fingerprint": "d970999c7c77ca5e93ec8a2773fa0b3db10df63ecce780b5fd52ca038734666a"},
-          {"source": "app.modules.slack.slack", "target": "slack_sdk", "kind": "network_sdk", "fingerprint": "7559f31e4172ad3bbbaf161e1164ea48b997c56d05c77b49b82626298c39aa14"},
           {"source": "app.modules.transmission.transmission", "target": "transmission_rpc", "kind": "network_sdk", "fingerprint": "43c697821ba063624f01a2c75f77f0ec9fe08a8e72a7ec991845c83c805bbc2b"}
         ]
       },
@@ -138,12 +134,9 @@
         "classification": "approved_exception",
         "reason_code": "streaming_protocol",
         "owner": "$source",
-        "reason": "媒体流和 STRM 地址安全解析、产品长连接与 WSS 探测由协议适配器精确持有，SCGI/XML-RPC transport 由对应模块持有。",
+        "reason": "产品长连接与 WSS 探测由协议适配器精确持有，SCGI/XML-RPC transport 由对应模块持有。",
         "facts": [
           {"source": "app.startup.composition.network", "target": "websocket", "kind": "raw_transport", "fingerprint": "09e1909ac750fe40b145dde8fee52eedf84aaf2123f6a1bc38109252c89d6000"},
-          {"source": "app.adapters.mediastream", "target": "socket.getaddrinfo", "kind": "protocol_operation", "fingerprint": "7d2dacd96e8845f7d346d6afe0af16e80db9020f60c65643632011a928627537"},
-          {"source": "app.adapters.network.feishu", "target": "websocket", "kind": "raw_transport", "fingerprint": "95aca65eed288e0c7654ab49aad6c535d9313d5e38c44b1cb1768dcdfc772453"},
-          {"source": "app.modules.qqbot.gateway", "target": "websocket", "kind": "raw_transport", "fingerprint": "6f6b7d61f3a95e620e67c450d544f0aa077f087a188d98f32e4501d94c6b37ae"},
           {"source": "app.modules.rtorrent.rtorrent", "target": "socket.create_connection", "kind": "protocol_operation", "fingerprint": "878114d6b1bda091bd3b3d8aa819831d84381682feba78267592d2593295af90"},
           {"source": "app.modules.rtorrent.rtorrent", "target": "xmlrpc.client.ServerProxy", "kind": "protocol_operation", "fingerprint": "2ac64b5670c930bc28bb2135cc4b73891c1cae01a74a9586f74e302878c45c85"},
           {"source": "app.modules.wechat.wechatbot", "target": "websocket", "kind": "raw_transport", "fingerprint": "1bae78270eadce0571e2caaa111a5c0a9065ba2da97ebb26b8a5b76d3ed5eef6"}
@@ -189,10 +182,7 @@
           {"source": "app.adapters.external.plugin.client", "target": "requests", "kind": "raw_transport", "fingerprint": "b5239e7eee9c23569b7fec66791e56bcc226db86a8d09ee7fc58d3ba8bc14f09"},
           {"source": "app.modules.emby.emby", "target": "requests", "kind": "raw_transport", "fingerprint": "6c4c17fe170226ea1272f5859bc119c2775442cabe8ce2a9edcabaf9c37bec31"},
           {"source": "app.modules.filemanager.storages.smb", "target": "smbprotocol", "kind": "network_sdk", "fingerprint": "f1c9ba18714734a3287d273ecacc9777fdd1d8f5918e95b5003e3a84a518ed6f"},
-          {"source": "app.modules.jellyfin.jellyfin", "target": "requests", "kind": "raw_transport", "fingerprint": "5c46d09ca9a4bcc0bae21ca5d554ef09baa3f901c562b27c5f5ee1439c7746b5"},
-          {"source": "app.modules.plex.plex", "target": "requests", "kind": "raw_transport", "fingerprint": "e49c0856fd6c99a3409850898aac7e6e3fa611d4e91546634c178fbfd244e8da"},
-          {"source": "app.modules.rtorrent.rtorrent", "target": "http.client", "kind": "raw_transport", "fingerprint": "6adc93b3bc479dfe81197554c7977930a60abc51714f14ef29298eb40730aaf7"},
-          {"source": "app.modules.zspace.zspace", "target": "requests", "kind": "raw_transport", "fingerprint": "9df3fd27b9696d45a72e7c8f67b5a9ad79a7371d1fe690bbaa17485bd1960d51"}
+          {"source": "app.modules.rtorrent.rtorrent", "target": "http.client", "kind": "raw_transport", "fingerprint": "6adc93b3bc479dfe81197554c7977930a60abc51714f14ef29298eb40730aaf7"}
         ]
       },
       {

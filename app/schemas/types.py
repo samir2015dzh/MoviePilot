@@ -346,16 +346,8 @@ class SystemConfigKey(Enum):
     MediaServers = "MediaServers"
     # 用户级媒体服务器播放与会话同步的内部加密凭据；按用户名与服务器名隔离，不向客户端下发
     MediaServerUserCredentials = "MediaServerUserCredentials"
-    # 自定义弹弹play 兼容弹幕服务配置与缓存策略；包含加密上游凭据，不向普通用户下发
-    DanmakuConfig = "DanmakuConfig"
-    # 媒体条目与弹幕剧集的手动纠偏绑定与时间偏移映射
-    DanmakuBindings = "DanmakuBindings"
     # 消息通知配置
     Notifications = "Notifications"
-    # App 中心推送自动接入的内部凭据状态；按服务地址隔离，不通过通知渠道配置下发
-    AppPushCredentials = "AppPushCredentials"
-    # 管理员在官方 App 中明确确认的原生通行密钥实例入口
-    NativePasskeyInstanceUrls = "NativePasskeyInstanceUrls"
     # 通知场景开关设置
     NotificationSwitchs = "NotificationSwitchs"
     # 目录配置
@@ -396,8 +388,6 @@ class SystemConfigKey(Enum):
     SubscribeDefaultParams = "SubscribeDefaultParams"
     # 洗版默认过滤规则组
     BestVersionFilterRuleGroups = "BestVersionFilterRuleGroups"
-    # 订阅统计
-    SubscribeReport = "SubscribeReport"
     # 用户已安装的插件
     UserInstalledPlugins = "UserInstalledPlugins"
     # 共享源码插件的虚拟运行实例（已迁移到独立表，本键保留作回滚依据）
@@ -413,8 +403,6 @@ class SystemConfigKey(Enum):
     DefaultTvSubscribeConfig = "DefaultTvSubscribeConfig"
     # 用户站点认证参数
     UserSiteAuthParams = "UserSiteAuthParams"
-    # Follow订阅分享者
-    FollowSubscribers = "FollowSubscribers"
     # 通知发送时间
     NotificationSendTime = "NotificationSendTime"
     # GitHub OAuth 设备授权元数据
@@ -427,8 +415,6 @@ class SystemConfigKey(Enum):
     ScrapingSwitchs = "ScrapingSwitchs"
     # 插件安装统计
     PluginInstallReport = "PluginInstallReport"
-    # 绿联影视登录会话缓存
-    UgreenSessionCache = "UgreenSessionCache"
     # 共享媒体识别成功次数
     MediaRecognizeShareCount = "MediaRecognizeShareCount"
     # 多媒体自动分类策略及其有界历史
@@ -509,32 +495,14 @@ class NotificationChannel(Enum):
     """
     # 微信消息渠道
     Wechat = "微信"
-    # 飞书消息渠道
-    Feishu = "飞书"
     # 微信 ClawBot 消息渠道
     WechatClawBot = "微信ClawBot"
     # Telegram 消息渠道
     Telegram = "Telegram"
-    # Slack 消息渠道
-    Slack = "Slack"
-    # Discord 消息渠道
-    Discord = "Discord"
-    # 钉钉消息渠道
-    DingTalk = "钉钉"
-    # 群晖聊天消息渠道
-    SynologyChat = "SynologyChat"
-    # VoceChat 消息渠道
-    VoceChat = "VoceChat"
     # 网页通知渠道
     Web = "Web"
     # 已移除的网页智能体会话渠道，仅为读取历史消息保留
     WebAgent = "WebAgent"
-    # 浏览器推送渠道
-    WebPush = "WebPush"
-    # MoviePilot-Server 中转的 App 和主屏幕网页通知渠道
-    AppPush = "AppPush"
-    # QQ 消息渠道
-    QQ = "QQ"
 
     @classmethod
     def _missing_(cls, value: object) -> Optional["NotificationChannel"]:
@@ -642,18 +610,6 @@ class MediaServerType(Enum):
 
     # Emby 媒体服务器
     Emby = "Emby"
-    # 极影视
-    ZSpace = "ZSpace"
-    # Jellyfin 媒体服务器
-    Jellyfin = "Jellyfin"
-    # Plex 媒体服务器
-    Plex = "Plex"
-    # 飞牛影视
-    TrimeMedia = "TrimeMedia"
-    # 绿联影视
-    Ugreen = "Ugreen"
-    # Vyo 媒体服务
-    Vyo = "Vyo"
 
 
 # 识别器类型

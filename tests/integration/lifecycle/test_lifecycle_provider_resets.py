@@ -268,35 +268,28 @@ def test_security_access_reset_replaces_identity_provider() -> None:
 
 def test_server_service_reset_contract() -> None:
     """
-    中心服务上报与分享用例整体撤销后均稳定失败。
+    中心服务插件上报用例撤销后稳定失败，重新装配后使用新实例。
     """
-    previous = (server_module._server_report_service, server_module._server_sharing_service)
-    first = (object(), object())
-    second = (object(), object())
+    previous = server_module._server_report_service
+    first = object()
+    second = object()
     try:
-        configure_server_application_services(report_service=first[0], sharing_service=first[1])
-        assert MoviePilotServerHelper._report_service() is first[0]
-        assert MoviePilotServerHelper._sharing_service() is first[1]
+        configure_server_application_services(report_service=first)
+        assert MoviePilotServerHelper._report_service() is first
 
         reset_server_application_services()
         reset_server_application_services()
         with pytest.raises(RuntimeError):
             MoviePilotServerHelper._report_service()
-        with pytest.raises(RuntimeError):
-            MoviePilotServerHelper._sharing_service()
 
-        configure_server_application_services(report_service=second[0], sharing_service=second[1])
-        assert MoviePilotServerHelper._report_service() is second[0]
-        assert MoviePilotServerHelper._report_service() is not first[0]
-        assert MoviePilotServerHelper._sharing_service() is second[1]
+        configure_server_application_services(report_service=second)
+        assert MoviePilotServerHelper._report_service() is second
+        assert MoviePilotServerHelper._report_service() is not first
     finally:
-        if previous[0] is None or previous[1] is None:
+        if previous is None:
             reset_server_application_services()
         else:
-            configure_server_application_services(
-                report_service=previous[0],
-                sharing_service=previous[1],
-            )
+            configure_server_application_services(report_service=previous)
 
 
 def test_existing_network_port_resets_are_reused() -> None:

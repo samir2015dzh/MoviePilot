@@ -1,6 +1,6 @@
 ---
 name: create-moviepilot-plugin
-version: 10
+version: 11
 description: >-
   Use this skill when the user asks to create, modify, debug, validate, or
   scaffold a MoviePilot local plugin. Covers version-aware V3/V2 plugin development,

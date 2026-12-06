@@ -21,7 +21,6 @@ class SchedulerServices:
     :param search_subscribe: 按条件搜索订阅候选的任务入口
     :param resume_subscribe_search: 恢复持久化订阅搜索队列的任务入口
     :param refresh_subscribe: 刷新订阅信息的任务入口
-    :param follow_subscribe: 跟进订阅更新的任务入口
     :param process_transfer: 处理待整理文件的任务入口
     :param clear_cache: 清理过期缓存的任务入口
     :param cleanup_data: 清理保留期外数据的任务入口
@@ -38,7 +37,6 @@ class SchedulerServices:
     search_subscribe: JobCallable
     resume_subscribe_search: JobCallable
     refresh_subscribe: JobCallable
-    follow_subscribe: JobCallable
     process_transfer: JobCallable
     clear_cache: JobCallable
     cleanup_data: JobCallable

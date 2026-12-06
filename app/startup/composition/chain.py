@@ -2,7 +2,6 @@
 Chain 无参兼容入口与跨层依赖的宿主组合根。
 """
 
-from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Optional, cast
@@ -33,11 +32,6 @@ from app.chain._recognition import (
     reset_recognition_share_port,
 )
 from app.chain.media import MediaChain
-from app.chain.subscribe.notify import (
-    SubscriptionSharePort,
-    configure_subscription_share_port,
-    reset_subscription_share_port,
-)
 from app.chain.transfer.filter import (
     NetworkFilesystemPort,
     configure_network_filesystem_port,
@@ -62,7 +56,6 @@ from app.runtime.extensions.module.dispatcher import ModuleInvocationDispatcher
 from app.runtime.extensions.module.manager import ModuleManager
 from app.runtime.extensions.plugin.manager import PluginManager
 from app.runtime.stop import runtime_stop_state
-from app.schemas.common import JsonData
 from app.schemas.mapping import MediaMapping, MediaMappingMatchQuery
 from app.schemas.types import MediaType
 from app.startup.composition.database import build_transactional_user_repository
@@ -271,36 +264,6 @@ class _RecognitionShareAdapter:
         return MoviePilotServerHelper.to_recognize_params(item)
 
 
-class _SubscriptionShareAdapter:
-    """
-    把 MoviePilot Server 订阅共享能力适配为 Chain 窄端口。
-    """
-
-    def report_added(self, payload: dict[str, Any]) -> bool:
-        """
-        同步上报新增订阅统计。
-        """
-        return bool(MoviePilotServerHelper.sub_reg_durable(payload))
-
-    async def async_report_added(self, payload: dict[str, Any]) -> bool:
-        """
-        异步上报新增订阅统计。
-        """
-        return bool(await MoviePilotServerHelper.async_sub_reg_durable(payload))
-
-    def list_shares(self) -> list[dict[str, Any]]:
-        """
-        读取当前用户可见的订阅分享。
-        """
-        return MoviePilotServerHelper.get_subscribe_shares()
-
-    def report_completed(self, payload: Mapping[str, JsonData]) -> bool:
-        """
-        同步上报订阅完成统计。
-        """
-        return bool(MoviePilotServerHelper.sub_done_durable(dict(payload)))
-
-
 class _NetworkFilesystemAdapter:
     """
     把宿主文件系统探测能力适配为整理 Chain 窄端口。
@@ -341,9 +304,6 @@ def configure_chain_port_composition() -> None:
         configure_recognition_share_port(
             cast(RecognitionSharePort, _RecognitionShareAdapter())
         )
-        configure_subscription_share_port(
-            cast(SubscriptionSharePort, _SubscriptionShareAdapter())
-        )
         configure_network_filesystem_port(
             cast(NetworkFilesystemPort, _NetworkFilesystemAdapter())
         )
@@ -359,5 +319,4 @@ def reset_chain_port_composition() -> None:
     configure_media_mapping_lookup(None)
     configure_media_mapping_port(None)
     reset_network_filesystem_port()
-    reset_subscription_share_port()
     reset_recognition_share_port()

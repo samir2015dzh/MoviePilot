@@ -18,8 +18,8 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 # 与对应 SKILL.md 同步维护，重新生成不能回退用户同步所需的版本。
-MOVIEPILOT_API_SKILL_VERSION = "87"
-DATABASE_OPERATION_SKILL_VERSION = "23"
+MOVIEPILOT_API_SKILL_VERSION = "91"
+DATABASE_OPERATION_SKILL_VERSION = "26"
 
 
 DATABASE_TABLE_GUIDES: dict[str, tuple[str, str, str]] = {
@@ -214,14 +214,6 @@ DATABASE_TABLE_GUIDES: dict[str, tuple[str, str, str]] = {
         "Inspecting UI preferences, message clear cursors, or other personalized state.",
         "Modify through the owning user or messaging API to preserve key semantics.",
     ),
-    "widgetregistration": (
-        "Stores expiring, read-only widget grants per user and installation; only a digest of the dedicated "
-        "Bearer is stored, never the raw secret or the main login token.",
-        "Authorized diagnostics of one user's installation ownership, expiry, or revoked widget access; "
-        "never disclose credential digests or inventory other users' installations.",
-        "Security-sensitive; register, rotate, or revoke only through the authenticated widget API. "
-        "Never insert grants, change ownership or expiry, or copy a digest into a login credential.",
-    ),
 }
 
 
@@ -410,7 +402,7 @@ _OPERATION_PURPOSE_NOTES: dict[str, str] = {
 _OPERATION_FIELD_NOTES: dict[str, list[str]] = {
     "library.latest": [
         "- Items expose nullable `item_type`, `played`, and `unplayed_count` for the querying "
-        "account. Emby/Jellyfin/Plex Series/Season counts mean existing unwatched episodes, "
+        "account. Emby Series/Season counts mean existing unwatched episodes, "
         "never missing episodes. Movies have no episode count. Unsupported or absent state "
         "stays unknown; do not infer watched state from library membership or default null "
         "counts to zero. Bound-credential failures do not fall back to an administrator. "

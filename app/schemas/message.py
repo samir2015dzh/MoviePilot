@@ -51,7 +51,7 @@ class MessageResponse(BaseModel):
     source: Optional[str] = Field(default=None, description="消息来源")
     metadata: Optional[Dict[str, JsonData]] = Field(
         default=None,
-        description="渠道自定义上下文（如飞书流式卡片 card_id/element_id/sequence）",
+        description="渠道自定义上下文（如流式编辑所需的消息标识与序号）",
     )
     success: bool = Field(default=False, description="是否发送成功")
 
@@ -271,7 +271,6 @@ class Message(BaseModel):
     image: Optional[str] = Field(default=None, description="图片")
     native_image: bool = Field(default=False, description="将 image 作为完整原图发送；由宿主适配渠道，不支持上传时明确降级，默认保留封面语义")
     poster: Optional[str] = Field(default=None, description="独立媒体海报，不使用背景图回退")
-    icon: Optional[str] = Field(default=None, description="通知来源图标引用：HTTP(S) 地址、site:<站点ID> 或 plugin:<图标文件名>；仅由支持来源图标的渠道使用，不替代 image 和 poster")
     voice_path: Optional[str] = Field(default=None, description="语音文件路径")
     file_path: Optional[str] = Field(default=None, description="本地附件路径；宿主按渠道上传，不支持时明确提示，发送后保留源文件")
     file_name: Optional[str] = Field(default=None, description="发送时展示的文件名")
@@ -291,7 +290,7 @@ class Message(BaseModel):
     original_chat_id: Optional[str] = Field(default=None, description="原消息的聊天ID，用于编辑消息")
     private_delivery: bool = Field(default=False, description="是否必须按用户身份投递到私聊，禁止回退原会话或最近会话映射")
     disable_web_page_preview: Optional[bool] = Field(default=None, description="是否禁用链接预览（仅Telegram支持）")
-    parse_mode: Optional[str] = Field(default=None, description="消息文本格式；Telegram 支持 MarkdownV2、HTML、plain，飞书直发支持 plain")
+    parse_mode: Optional[str] = Field(default=None, description="消息文本格式；Telegram 支持 MarkdownV2、HTML、plain")
     rich_message: Optional[str] = Field(
         default=None,
         description="Telegram Rich Message 完整 Markdown 正文；其他渠道可使用 text 作为回退",
@@ -310,32 +309,6 @@ class Message(BaseModel):
         if text_format is None or self.rich_content is None:
             return None
         return self.rich_content.render(text_format)
-
-    def channel_text_chunks(self, channel: NotificationChannel, max_bytes: Optional[int] = None) -> List[str]:
-        """
-        按段落读取有界渠道正文；缺失或单段超限时由渠道继续使用原 text。
-        """
-        text = self.channel_text(channel)
-        if not text:
-            return []
-        if max_bytes is None:
-            capability = _ChannelCapabilityManager.get_capabilities(channel)
-            max_bytes = capability.notification_text_bytes if capability else 0
-        if max_bytes <= 0:
-            return [text]
-        paragraphs = text.split("\n\n")
-        if any(len(part.encode("utf-8")) > max_bytes for part in paragraphs):
-            return []
-        chunks = []
-        current: List[str] = []
-        for part in paragraphs:
-            candidate = "\n\n".join(current + [part])
-            if current and len(candidate.encode("utf-8")) > max_bytes:
-                chunks.append("\n\n".join(current))
-                current = []
-            current.append(part)
-        chunks.append("\n\n".join(current))
-        return chunks
 
     def set_notification_route_scope(self, scope: Optional[str]) -> None:
         """
@@ -368,42 +341,7 @@ class NotificationSwitch(BaseModel):
 
     mtype: Optional[str] = Field(default=None, description="消息类型")
     wechat: Optional[bool] = Field(default=False, description="微信开关")
-    feishu: Optional[bool] = Field(default=False, description="飞书开关")
     telegram: Optional[bool] = Field(default=False, description="TG开关")
-    slack: Optional[bool] = Field(default=False, description="Slack开关")
-    synologychat: Optional[bool] = Field(default=False, description="SynologyChat开关")
-    vocechat: Optional[bool] = Field(default=False, description="VoceChat开关")
-    webpush: Optional[bool] = Field(default=False, description="WebPush开关")
-    qq: Optional[bool] = Field(default=False, description="QQ开关")
-
-
-class Subscription(BaseModel):
-    """
-    客户端消息订阅。
-    """
-
-    endpoint: Optional[str] = Field(default=None, description="请求端点地址")
-    keys: Optional[dict[str, str]] = Field(default_factory=dict, description="推送订阅的加密公钥与认证密钥")
-
-
-class WebPushPublicKeyData(BaseModel):
-    """
-    浏览器 Web Push 订阅使用的 VAPID 公钥响应数据。
-    """
-
-    public_key: str = Field(description="base64url 编码的未压缩 P-256 VAPID 公钥")
-
-
-class SubscriptionMessage(BaseModel):
-    """
-    客户端订阅消息体。
-    """
-
-    title: Optional[str] = Field(default=None, description="标题")
-    body: Optional[str] = Field(default=None, description="正文内容")
-    icon: Optional[str] = Field(default=None, description="Vuetify 存储图标")
-    url: Optional[str] = Field(default=None, description="访问地址")
-    data: Optional[dict[str, JsonData]] = Field(default_factory=dict, description="返回的结构化数据")
 
 
 class CommandInfo(BaseModel):

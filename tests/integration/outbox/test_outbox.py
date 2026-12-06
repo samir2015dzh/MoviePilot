@@ -10,6 +10,7 @@ from uuid import UUID
 
 import pytest
 from sqlalchemy import create_engine, select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.application.maintenance import CleanupPolicy, DataCleanupService
@@ -22,6 +23,8 @@ from app.application.outbox import (
     OutboxDispatcher,
     OutboxIntent,
     OutboxLeaseLostError,
+    deliver_async_outbox_effect,
+    deliver_outbox_effect,
 )
 from app.application.subscription.contract import (
     SubscriptionIdentity,
@@ -29,6 +32,7 @@ from app.application.subscription.contract import (
 )
 from app.application.subscription.write import CreateSubscriptionCommand
 from app.db.adapters.outbox import (
+    SqlAlchemyAsyncOutboxDispatchStore,
     SqlAlchemyOutboxDispatchStore,
     SqlAlchemyOutboxStager,
 )
@@ -68,21 +72,18 @@ def test_subscription_and_outbox_intent_commit_together() -> None:
     )
 
     assert result == (42, "ok")
-    assert calls == ["subscription", "outbox", "outbox", "commit"]
+    assert calls == ["subscription", "outbox", "commit"]
     intent = outbox.stage.call_args_list[0].args[0]
     key_parts = intent.event_key.split(":")
     assert key_parts[:4] == ["subscribe.added", "42", "unknown", "unknown"]
     assert UUID(key_parts[4]).hex == key_parts[4]
     assert key_parts[5] == "v1"
     assert intent.payload["subscribe_id"] == 42
-    report_intent = outbox.stage.call_args_list[1].args[0]
-    assert report_intent.topic == "subscribe.added.report"
-    assert report_intent.event_key.endswith(":report")
 
 
 def test_subscription_notification_snapshot_is_part_of_same_transaction() -> None:
     """
-    订阅新增通知快照与事件、统计意图一起暂存，便于崩溃恢复。
+    订阅新增通知快照与事件意图一起暂存，便于崩溃恢复。
     """
     calls = []
     repository = MagicMock()
@@ -104,7 +105,6 @@ def test_subscription_notification_snapshot_is_part_of_same_transaction() -> Non
     assert [intent.topic for intent in intents] == [
         "subscribe.added",
         "subscribe.added.notification",
-        "subscribe.added.report",
     ]
     assert intents[1].payload["message"]["text"] == "demo"
     assert calls[-1] == "commit"
@@ -318,6 +318,87 @@ def test_expired_owner_cannot_settle_new_attempt() -> None:
         dead=False,
     ) is False
     assert store.complete(second.message_id, second.attempt, second_now) is True
+
+
+def _stage_pending(factory, event_key: str, now: datetime) -> None:
+    """
+    在独立事务中暂存一条待投递 intent。
+    """
+    with factory() as session:
+        SqlAlchemyOutboxStager(session).stage(
+            OutboxIntent(event_key=event_key, topic="test", payload={}),
+            now,
+        )
+        session.commit()
+
+
+def test_unconfirmed_sync_effect_releases_lease_for_retry() -> None:
+    """
+    同步副作用返回 False 时释放 lease 并记录未确认，下次确认后才完成。
+    """
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine)
+    now = datetime(2026, 9, 1, tzinfo=timezone.utc)
+    _stage_pending(factory, "unconfirmed:v1", now)
+    store = SqlAlchemyOutboxDispatchStore(factory)
+
+    assert deliver_outbox_effect(store, "unconfirmed:v1", lambda: False, clock=lambda: now) is False
+    with factory() as session:
+        message = session.execute(select(OutboxMessage)).scalar_one()
+    assert (message.status, message.attempt, message.lease_until) == ("pending", 1, None)
+    assert message.last_error == "副作用未确认"
+    assert message.next_retry_at == now.isoformat()
+
+    assert deliver_outbox_effect(store, "unconfirmed:v1", lambda: None, clock=lambda: now) is True
+    with factory() as session:
+        message = session.execute(select(OutboxMessage)).scalar_one()
+    assert (message.status, message.attempt) == ("completed", 2)
+    engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_unconfirmed_async_effect_releases_lease_for_retry(tmp_path) -> None:
+    """
+    异步副作用返回 False 时经异步存储释放 lease，旧 attempt 不能再结算，新认领确认后完成。
+    """
+    path = tmp_path / "outbox.db"
+    engine = create_engine(f"sqlite+pysqlite:///{path}")
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine)
+    now = datetime(2026, 9, 1, tzinfo=timezone.utc)
+    _stage_pending(factory, "unconfirmed-async:v1", now)
+    async_engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+    store = SqlAlchemyAsyncOutboxDispatchStore(async_sessionmaker(async_engine, expire_on_commit=False))
+
+    async def unconfirmed() -> bool:
+        """
+        模拟外部服务未确认本次投递。
+        """
+        return False
+
+    async def confirmed() -> None:
+        """
+        模拟外部服务确认本次投递。
+        """
+
+    try:
+        assert await deliver_async_outbox_effect(store, "unconfirmed-async:v1", unconfirmed, clock=lambda: now) is False
+        with factory() as session:
+            message = session.execute(select(OutboxMessage)).scalar_one()
+        assert (message.status, message.attempt, message.lease_until) == ("pending", 1, None)
+        assert message.last_error == "副作用未确认"
+        assert await store.retry(
+            message.id, 1, next_retry_at=now, last_error="stale owner", dead=True,
+        ) is False
+
+        assert await deliver_async_outbox_effect(store, "unconfirmed-async:v1", confirmed, clock=lambda: now) is True
+        with factory() as session:
+            message = session.execute(select(OutboxMessage)).scalar_one()
+        assert (message.status, message.attempt, message.last_error) == ("completed", 2, "副作用未确认")
+    finally:
+        await async_engine.dispose()
+        engine.dispose()
 
 
 def test_handler_replays_with_stable_key_after_success_before_complete_crash() -> None:

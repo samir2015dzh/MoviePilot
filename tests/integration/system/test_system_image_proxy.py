@@ -498,18 +498,13 @@ async def test_real_image_transport_checks_redirect_before_request(
     monkeypatch.setattr(system_endpoint, "get_runtime_settings", lambda: {})
     configure_image_ports(transport=_ImageTransportAdapter(), internal_address=_FakeInternalAddress())
 
-    response = await system_endpoint.fetch_image(
-        source, proxy=False, allowed_domains={"image.tmdb.org"}, cookies="session=private-cookie",
-    )
+    response = await system_endpoint.fetch_image(source, proxy=False, allowed_domains={"image.tmdb.org"})
 
     assert (response is not None) is expected
     assert len(requests) == (2 if expected else 1)
     if expected:
         assert response.body == content
-        if target.startswith("https://cdn"):
-            assert "cookie" not in requests[1].headers
-        else:
-            assert requests[1].headers["cookie"] == "session=private-cookie"
+        assert "cookie" not in requests[1].headers
 
 
 @pytest.mark.asyncio

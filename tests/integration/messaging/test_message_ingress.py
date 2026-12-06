@@ -4,16 +4,12 @@
 
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 
 from app.application.messaging import ingress
-from app.modules.discord import discord as discord_module
-from app.modules.feishu import feishu as feishu_module
-from app.modules.qqbot import qqbot as qqbot_module
-from app.modules.slack import slack as slack_module
 from app.modules.telegram import telegram as telegram_module
 from app.modules.wechat import wechatbot as wechat_module
 from app.modules.wechatclawbot import wechatclawbot as clawbot_module
@@ -23,7 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 class _FakeMessageIngressPort:
     """
-    返回固定状态码并记录同步、异步回环投递。
+    返回固定状态码并记录同步回环投递。
     """
 
     def __init__(self, status_code=200) -> None:
@@ -32,7 +28,6 @@ class _FakeMessageIngressPort:
         """
         self.status_code = status_code
         self.sync_calls = []
-        self.async_calls = []
 
     def post(self, url, payload, *, headers, timeout):
         """
@@ -40,14 +35,6 @@ class _FakeMessageIngressPort:
         """
         self.sync_calls.append((url, payload, headers, timeout))
         return self.status_code
-
-    async def async_post(self, url, payload, *, headers, timeout):
-        """
-        记录异步投递并返回固定状态码。
-        """
-        self.async_calls.append((url, payload, headers, timeout))
-        return self.status_code
-
 
 @pytest.fixture(autouse=True)
 def restore_message_ingress_port():
@@ -121,30 +108,6 @@ def test_forward_message_to_host_fails_closed_when_port_is_unconfigured(monkeypa
     assert ingress.forward_message_to_host({}, "channel") is False
 
 
-@pytest.mark.asyncio
-async def test_async_forward_message_to_host_uses_same_contract(monkeypatch):
-    """
-    自有事件循环的渠道必须复用同一 URL、payload 和确认规则。
-    """
-    port = _FakeMessageIngressPort()
-    ingress.configure_message_ingress_port(port)
-    _patch_ingress_settings(monkeypatch, PORT=3000, API_TOKEN="token value")
-
-    assert await ingress.async_forward_message_to_host(
-        {"text": "hello"},
-        "discord & one",
-        timeout=10,
-    ) is True
-
-    url, payload, headers, timeout = port.async_calls[0]
-    assert parse_qs(urlparse(url).query) == {
-        "source": ["discord & one"],
-    }
-    assert headers == {"X-API-KEY": "token value"}
-    assert payload == {"text": "hello"}
-    assert timeout == 10
-
-
 def test_startup_message_ingress_adapter_closes_sync_response(monkeypatch):
     """
     生产同步注入适配层必须负责关闭 HTTP 响应。
@@ -173,37 +136,6 @@ def test_startup_message_ingress_adapter_closes_sync_response(monkeypatch):
         headers={"X-API-KEY": "secret"},
     )
     response.close.assert_called_once_with()
-
-
-@pytest.mark.asyncio
-async def test_startup_message_ingress_adapter_closes_async_response(monkeypatch):
-    """
-    生产异步注入适配层必须负责关闭 HTTP 响应。
-    """
-    from app.startup.composition import network as network_composition
-
-    response = SimpleNamespace(status_code=202, aclose=AsyncMock())
-    request = MagicMock()
-    request.post_res = AsyncMock(return_value=response)
-    monkeypatch.setattr(
-        network_composition,
-        "AsyncRequestUtils",
-        MagicMock(return_value=request),
-    )
-
-    status_code = await network_composition._MessageIngressAdapter().async_post(
-        "http://127.0.0.1/message",
-        {"text": "hello"},
-        headers={"X-API-KEY": "secret"},
-        timeout=10,
-    )
-
-    assert status_code == 202
-    network_composition.AsyncRequestUtils.assert_called_once_with(
-        timeout=10,
-        headers={"X-API-KEY": "secret"},
-    )
-    response.aclose.assert_awaited_once_with()
 
 
 def test_submit_message_to_host_copies_payload_and_reports_admission_failure():
@@ -242,8 +174,6 @@ def test_submit_message_to_host_copies_payload_and_reports_admission_failure():
 @pytest.mark.parametrize(
     ("module", "client_type", "source_attr"),
     [
-        (feishu_module, feishu_module.Feishu, "_name"),
-        (qqbot_module, qqbot_module.QQBot, "_config_name"),
         (wechat_module, wechat_module.WeChatBot, "_config_name"),
     ],
 )
@@ -298,42 +228,6 @@ def test_sync_channels_forward_through_shared_ingress(
 
     assert client._forward_to_message_chain({"text": "hello"}) is True
     forward.assert_called_once_with({"text": "hello"}, "channel-main")
-
-
-def test_slack_preserves_callback_timeout_through_shared_ingress(monkeypatch):
-    """
-    Slack action 的历史长超时必须继续传给统一入口。
-    """
-    forward = MagicMock(return_value=True)
-    monkeypatch.setattr(slack_module, "forward_message_to_host", forward)
-    client = object.__new__(slack_module.Slack)
-    client._config_name = "slack-main"
-
-    assert client._forward_to_message_chain({"action": "run"}, timeout=60) is True
-    forward.assert_called_once_with(
-        {"action": "run"},
-        "slack-main",
-        timeout=60,
-    )
-
-
-@pytest.mark.asyncio
-async def test_discord_uses_shared_async_ingress(monkeypatch):
-    """
-    Discord 自有事件循环不得继续维护独立 httpx 回环实现。
-    """
-    forward = AsyncMock(return_value=True)
-    monkeypatch.setattr(discord_module, "async_forward_message_to_host", forward)
-    client = object.__new__(discord_module.Discord)
-    client._config_name = "discord-main"
-
-    await client._post_to_ds({"text": "hello"})
-
-    forward.assert_awaited_once_with(
-        {"text": "hello"},
-        "discord-main",
-        timeout=10,
-    )
 
 
 def test_message_modules_cannot_reimplement_loopback_endpoint():

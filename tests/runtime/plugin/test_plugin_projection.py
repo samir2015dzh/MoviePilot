@@ -2,15 +2,11 @@
 插件能力投影的隔离契约测试。
 """
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from app.runtime.extensions.plugin.contracts import (
-    PluginDashboardError,
-    PluginNotFoundError,
-)
+from app.runtime.extensions.plugin.contracts import PluginDashboardError, PluginNotFoundError
 from app.runtime.extensions.plugin.projection import PluginProjection
 from app.schemas.category import ClassificationFieldDefinition
 from app.schemas.event import MediaSourceInfo
@@ -269,7 +265,7 @@ def test_projection_builds_federation_and_auth_provider_entries():
 
 def test_projection_versions_federation_remote_entry_after_plugin_update():
     """
-    插件版本变化时，联邦入口 URL 应生成新的缓存键，并附带 version 字段。
+    插件版本变化时，联邦入口 URL 应生成新的缓存键；版本只体现在 URL 中，不再单独下发。
     """
     plugin = _Plugin(
         plugin_version="1.2.3+build 4",
@@ -282,108 +278,7 @@ def test_projection_versions_federation_remote_entry_after_plugin_update():
 
     remote = projection.remotes()[0]
     assert remote["url"] == "/Demo/dist/assets?v=1.2.3%2Bbuild+4"
-    assert remote["version"] == "1.2.3+build 4"
-
-
-def test_projection_exposes_remote_bundle_hash_for_source_and_virtual_instances(tmp_path):
-    """
-    存在联邦产物目录时，remotes 应输出 remoteEntry.js 的稳定内容哈希并在产物更新后变化。
-    """
-    assets_dir = tmp_path / "demo" / "dist" / "assets"
-    assets_dir.mkdir(parents=True)
-    entry_file = assets_dir / "remoteEntry.js"
-    entry_file.write_text("export const version = 1;\n", encoding="utf-8")
-
-    host_plugin = _Plugin(
-        plugin_version="2.0.0",
-        get_render_mode=lambda: ("vue", "dist/assets"),
-    )
-    clone_plugin = _Plugin(
-        plugin_version="2.0.0",
-        plugin_source_id="Demo",
-        get_render_mode=lambda: ("vue", "dist/assets"),
-    )
-    projection = PluginProjection(
-        {"Demo": host_plugin, "DemoClone": clone_plugin},
-        remote_entry_factory=lambda plugin_id, path: f"/api/v1/plugin/file/{plugin_id.lower()}/{path}/remoteEntry.js",
-        plugins_root=tmp_path,
-    )
-
-    remotes = {item["id"]: item for item in projection.remotes()}
-    first_hash = remotes["Demo"]["bundle_hash"]
-    assert len(first_hash) == 12
-    assert remotes["DemoClone"]["bundle_hash"] == first_hash
-
-    entry_file.write_text("export const version = 2;\n", encoding="utf-8")
-    updated_hash = projection.remotes("Demo")[0]["bundle_hash"]
-    assert len(updated_hash) == 12
-    assert updated_hash != first_hash
-
-
-@pytest.mark.parametrize(
-    ("source_plugin_id", "dist_path"),
-    [
-        pytest.param(None, "dist/../../outside", id="parent-segment"),
-        pytest.param(None, "dist\\assets", id="backslash"),
-        pytest.param("../outside", "dist/assets", id="plugin-dir-escape"),
-        pytest.param(None, "dist/missing", id="missing-entry"),
-        pytest.param(None, "dist/linked", id="entry-symlink-escape"),
-    ],
-)
-def test_projection_omits_bundle_hash_for_unsafe_or_missing_remote_entry(tmp_path, source_plugin_id, dist_path):
-    """
-    联邦产物路径越界、指向插件目录之外或入口文件不存在时，remotes 仍正常输出但不附带 bundle_hash。
-    """
-    plugins_root = tmp_path / "plugins"
-    (plugins_root / "demo" / "dist" / "assets").mkdir(parents=True)
-    (plugins_root / "demo" / "dist" / "assets" / "remoteEntry.js").write_text("export {};\n", encoding="utf-8")
-    outside_dir = tmp_path / "outside"
-    outside_dir.mkdir()
-    (outside_dir / "remoteEntry.js").write_text("export const leaked = true;\n", encoding="utf-8")
-    linked_dir = plugins_root / "demo" / "dist" / "linked"
-    linked_dir.mkdir(parents=True)
-    (linked_dir / "remoteEntry.js").symlink_to(outside_dir / "remoteEntry.js")
-
-    plugin = _Plugin(
-        plugin_version="2.0.0",
-        plugin_source_id=source_plugin_id,
-        get_render_mode=lambda: ("vue", dist_path),
-    )
-    projection = PluginProjection(
-        {"Demo": plugin},
-        remote_entry_factory=lambda plugin_id, path: f"/{plugin_id}/{path}",
-        plugins_root=plugins_root,
-    )
-
-    remote = projection.remotes()[0]
-    assert remote["version"] == "2.0.0"
-    assert "bundle_hash" not in remote
-
-
-def test_projection_omits_bundle_hash_when_remote_entry_is_unreadable(tmp_path, monkeypatch):
-    """
-    读取 remoteEntry.js 失败时不中断 remotes 输出，只省略 bundle_hash。
-    """
-    assets_dir = tmp_path / "demo" / "dist" / "assets"
-    assets_dir.mkdir(parents=True)
-    (assets_dir / "remoteEntry.js").write_text("export {};\n", encoding="utf-8")
-
-    def _raise_os_error(_path):
-        """
-        模拟文件在检查后被移除或无权读取。
-        """
-        raise PermissionError("denied")
-
-    monkeypatch.setattr(Path, "read_bytes", _raise_os_error)
-    projection = PluginProjection(
-        {"Demo": _Plugin(plugin_version="2.0.0", get_render_mode=lambda: ("vue", "dist/assets"))},
-        remote_entry_factory=lambda plugin_id, path: f"/{plugin_id}/{path}",
-        plugins_root=tmp_path,
-    )
-
-    remote = projection.remotes()[0]
-    assert remote["url"].startswith("/Demo/dist/assets")
-    assert "bundle_hash" not in remote
+    assert set(remote) == {"id", "url", "name"}
 
 
 def test_projection_exposes_source_identity_for_virtual_frontend_instance():
@@ -468,209 +363,88 @@ def test_projection_preserves_plugin_sidebar_permissions():
     assert sidebar["legacy"]["section"] == "start"
 
 
-def test_projection_widget_metadata_merges_declared_and_dashboard_fallbacks():
+def test_projection_dashboard_metadata_falls_back_and_isolates_failures():
     """
-    widget_metadata 汇总显式小组件声明，对未覆盖键名的仪表板自动兜底，并隔离异常与非法键。
+    仪表板元数据跳过未实现仪表板或已禁用的插件，未声明多面板时以插件名作为单面板，
+    单个插件元数据钩子失败只记日志。
     """
-    errors: list[str] = []
-    warnings: list[str] = []
-    log = SimpleNamespace(
-        error=lambda msg: errors.append(msg),
-        warning=lambda msg: warnings.append(msg),
-    )
+    errors = []
 
-    rich = _Plugin(
-        plugin_name="演示盒",
-        get_page=lambda: [],
-        get_widgets=lambda: [
-            "not-a-dict",
-            {"key": "bad key!", "name": "非法键"},
-            {
-                "key": "main",
-                "name": "主卡片",
-                "description": " 实时内容 ",
-                "kind": "custom",
-            },
-            {"key": "main", "name": "重复键被忽略"},
-            {"key": "unknown_kind", "kind": "unsupported"},
-        ],
-        get_dashboard=lambda: ({}, {}, []),
-        get_dashboard_meta=lambda: [
-            "invalid-meta",
-            {"key": "main", "name": "已被显式声明覆盖"},
-            {"key": "bad/key", "name": "非法仪表盘键"},
-            {"key": "extra", "name": "附加仪表盘"},
-        ],
-    )
-    broken_widgets = _Plugin(
-        get_widgets=lambda: (_ for _ in ()).throw(RuntimeError("boom")),
-        get_dashboard=lambda: ({}, {}, []),
-        get_dashboard_meta=lambda: (_ for _ in ()).throw(RuntimeError("meta-boom")),
-    )
-    non_list_widgets = _Plugin(
-        get_widgets=lambda: "invalid-return",
-        get_dashboard=lambda: ({}, {}, []),
-    )
-    disabled = _Plugin(
-        enabled=False,
-        get_widgets=lambda: [{"key": "hidden", "name": "隐藏"}],
-    )
+    def broken_meta():
+        """
+        模拟插件元数据钩子抛出异常。
+        """
+        raise RuntimeError("meta broken")
 
     projection = PluginProjection(
         {
-            "Rich": rich,
-            "Broken": broken_widgets,
-            "NonList": non_list_widgets,
-            "Disabled": disabled,
+            "NoDashboard": _Plugin(get_command=lambda: []),
+            "Disabled": _Plugin(enabled=False, get_dashboard=lambda: ({}, {}, [])),
+            "Single": _Plugin(plugin_name="单面板", get_dashboard=lambda: ({}, {}, [])),
+            "Broken": _Plugin(get_dashboard=lambda: ({}, {}, []), get_dashboard_meta=broken_meta),
         },
-        log=log,
+        log=SimpleNamespace(error=errors.append),
     )
 
-    items = projection.widget_metadata()
-    by_pair = {(item["plugin_id"], item["key"]): item for item in items}
-
-    assert ("Disabled", "hidden") not in by_pair
-    assert by_pair[("Rich", "main")] == {
-        "plugin_id": "Rich",
-        "plugin_name": "演示盒",
-        "key": "main",
-        "name": "主卡片",
-        "description": "实时内容",
-        "kind": "custom",
-        "source": "widget",
-        "has_page": True,
-    }
-    assert by_pair[("Rich", "unknown_kind")]["kind"] == "metrics"
-    assert by_pair[("Rich", "extra")] == {
-        "plugin_id": "Rich",
-        "plugin_name": "演示盒",
-        "key": "extra",
-        "name": "附加仪表盘",
-        "description": None,
-        "kind": "metrics",
-        "source": "dashboard",
-        "has_page": True,
-    }
-    assert by_pair[("NonList", "")]["source"] == "dashboard"
-    assert warnings and "bad key!" in warnings[0]
-    assert len(errors) == 2
+    assert projection.dashboard_metadata() == [{"id": "Single", "name": "单面板", "key": ""}]
+    assert len(errors) == 1 and "Broken" in errors[0] and "meta broken" in errors[0]
 
 
-def test_projection_widget_data_supports_explicit_hooks_and_vuetify_or_vue_fallbacks():
+def test_projection_dashboard_dispatches_by_hook_signature():
     """
-    widget_data 支持有参/无参 get_widget_data，并在缺省时把 Vue 或 Vuetify 仪表板投影为小组件载荷。
+    仪表板钩子按声明的参数个数接收 key 与 user_agent；零参数旧钩子不传参。
     """
-    keyed = _Plugin(
-        plugin_name="显式插件",
-        get_widget_data=lambda key="": (
-            None if key == "empty" else {"kind": "list", "items": [{"id": "1", "title": key or "默认"}]}
-        ),
-    )
-    zero_arg = _Plugin(
-        plugin_name="无参插件",
-        get_widget_data=lambda: {"metrics": [{"id": "m", "label": "总数", "value": "5"}]},
-    )
-    bad_format = _Plugin(get_widget_data=lambda _key="": ["not-a-dict"])
-    raising = _Plugin(get_widget_data=lambda _key="": (_ for _ in ()).throw(ValueError("bad")))
-    vue_dash = _Plugin(
-        plugin_name="联邦面板",
-        get_render_mode=lambda: ("vue", "dist/assets"),
-        get_dashboard=lambda **_kw: ({}, {"title": "联邦标题"}, []),
-    )
-    vuetify_metrics = _Plugin(
-        plugin_name="站点统计",
-        get_render_mode=lambda: ("vuetify", ""),
-        get_dashboard=lambda **_kw: (
-            {"cols": 12},
-            {"title": "站点总览", "subtitle": "今日"},
-            [
-                {"component": "VIcon", "props": {"icon": "mdi-chart"}},
-                {"component": "VCardItem", "props": {"title": "总上传", "value": "12.4 TB"}},
-                {
-                    "component": "div",
-                    "content": [
-                        {"component": "span", "text": "做种体积"},
-                        {"component": "span", "text": "8.5 TB"},
-                    ],
-                },
-                {
-                    "component": "div",
-                    "props": {"text": "最近刷新成功"},
-                    "content": ["mdi-skip", "#123456", "保种正常", "无异常告警", "连接稳定"],
-                },
-            ],
-        ),
-    )
-    vuetify_list = _Plugin(
-        plugin_name="日志摘要",
-        get_render_mode=lambda: ("vuetify", ""),
-        get_dashboard=lambda **_kw: (
-            {},
-            {},
-            [{"component": "div", "content": ["条目一", "条目二", "条目三"]}],
-        ),
-    )
-    empty_dash = _Plugin(
-        get_render_mode=lambda: ("vuetify", ""),
-        get_dashboard=lambda **_kw: None,
-    )
-    plain_plugin = _Plugin()
-    disabled_plugin = _Plugin(enabled=False, get_widget_data=lambda: {})
+    calls = []
+
+    def keyed(key, user_agent):
+        """
+        记录多面板钩子收到的面板键与浏览器标识。
+        """
+        calls.append((key, user_agent))
+        return {"cols": 12}, {"refresh": 10}, [{"component": "VCard"}]
+
+    def legacy():
+        """
+        模拟不接收参数的旧仪表板钩子。
+        """
+        calls.append("legacy")
+        return None, None, []
+
+    projection = PluginProjection({
+        "Keyed": _Plugin(get_render_mode=lambda: ("vue", "dist"), get_dashboard=keyed),
+        "Legacy": _Plugin(get_render_mode=lambda: ("vuetify", None), get_dashboard=legacy),
+    })
+
+    keyed_dashboard = projection.dashboard("Keyed", "status", user_agent="Mozilla")
+    legacy_dashboard = projection.dashboard("Legacy", "")
+
+    assert calls == [("status", "Mozilla"), "legacy"]
+    assert (keyed_dashboard.key, keyed_dashboard.render_mode) == ("status", "vue")
+    assert (keyed_dashboard.cols, keyed_dashboard.attrs) == ({"cols": 12}, {"refresh": 10})
+    assert keyed_dashboard.elements == [{"component": "VCard"}]
+    assert (legacy_dashboard.cols, legacy_dashboard.attrs, legacy_dashboard.elements) == ({}, {}, [])
+    assert legacy_dashboard.is_instance is False and legacy_dashboard.instance_mode is None
+
+
+def test_projection_dashboard_reports_missing_plugin_and_hook_failure():
+    """
+    未加载的插件抛出未找到错误；钩子异常记录日志并转换为仪表板错误。
+    """
+    errors = []
+
+    def broken(user_agent):
+        """
+        模拟只接收浏览器标识且执行失败的仪表板钩子。
+        """
+        raise RuntimeError(f"dashboard broken for {user_agent}")
 
     projection = PluginProjection(
-        {
-            "Keyed": keyed,
-            "ZeroArg": zero_arg,
-            "BadFormat": bad_format,
-            "Raising": raising,
-            "VueDash": vue_dash,
-            "VuetifyMetrics": vuetify_metrics,
-            "VuetifyList": vuetify_list,
-            "EmptyDash": empty_dash,
-            "Plain": plain_plugin,
-            "Disabled": disabled_plugin,
-        }
+        {"Broken": _Plugin(get_render_mode=lambda: ("vue", "dist"), get_dashboard=broken)},
+        log=SimpleNamespace(error=errors.append),
     )
 
     with pytest.raises(PluginNotFoundError):
-        projection.widget_data("Missing")
-    with pytest.raises(PluginNotFoundError):
-        projection.widget_data("Disabled")
-    with pytest.raises(PluginDashboardError):
-        projection.widget_data("BadFormat")
-    with pytest.raises(PluginDashboardError):
-        projection.widget_data("Raising")
-
-    assert projection.widget_data("Keyed", "empty") is None
-    keyed_payload = projection.widget_data("Keyed", "recent")
-    assert keyed_payload is not None
-    assert keyed_payload["plugin_id"] == "Keyed"
-    assert keyed_payload["items"][0]["title"] == "recent"
-
-    zero_payload = projection.widget_data("ZeroArg")
-    assert zero_payload is not None and zero_payload["title"] == "无参插件"
-
-    vue_payload = projection.widget_data("VueDash")
-    assert vue_payload is not None and vue_payload["kind"] == "poster"
-
-    metrics_payload = projection.widget_data("VuetifyMetrics")
-    assert metrics_payload is not None
-    assert metrics_payload["kind"] == "metrics"
-    assert [(m["label"], m["value"]) for m in metrics_payload["metrics"]] == [
-        ("总上传", "12.4 TB"),
-        ("做种体积", "8.5 TB"),
-    ]
-    assert [i["title"] for i in metrics_payload["items"]] == [
-        "最近刷新成功",
-        "保种正常",
-        "无异常告警",
-        "连接稳定",
-    ]
-
-    list_payload = projection.widget_data("VuetifyList")
-    assert list_payload is not None
-    assert list_payload["kind"] == "list"
-    assert [i["title"] for i in list_payload["items"]] == ["条目一", "条目二", "条目三"]
-
-    assert projection.widget_data("EmptyDash") is None
-    assert projection.widget_data("Plain") is None
+        projection.dashboard("Missing", "")
+    with pytest.raises(PluginDashboardError, match="dashboard broken for Safari"):
+        projection.dashboard("Broken", "", user_agent="Safari")
+    assert len(errors) == 1 and "Broken" in errors[0]

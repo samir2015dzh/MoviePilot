@@ -1,6 +1,6 @@
 ---
 name: database-operation
-version: 23
+version: 25
 description: >-
   Use this skill when you need to inspect, query, maintain, or carefully modify
   the MoviePilot database. This skill uses the bundled scripts/mp-db.py helper,
@@ -172,7 +172,7 @@ and pass the flag only for an explicitly authorized repair.
 - Purpose: Stores per-instance channel authorization, approval state, scopes, and immutable business ownership.
 - Useful queries: Inspecting requests, member capabilities, suspension, and legacy whitelist migration.
 - Write boundary: Owned by channel authorization; never bypass approval, account linking, or live revocation with direct writes.
-- Columns: `id`, `notification_id`, `channel`, `sender_id`, `display_name`, `status`, `role`, `scopes`, `user_id`, `user_identity`, `linked_user_id`, `aliases`, `created_at`, `updated_at`, `origin`, `reviewed_by`
+- Columns: `id`, `notification_id`, `channel`, `sender_id`, `display_name`, `status`, `role`, `scopes`, `user_id`, `user_identity`, `linked_user_id`, `created_at`, `updated_at`, `origin`, `reviewed_by`
 
 ### `channelbinding`
 - Purpose: Stores web-initiated one-time channel binding digests and their five-minute expiry.
@@ -232,7 +232,7 @@ and pass the flag only for an explicitly authorized repair.
 - Purpose: Stores WebAuthn/PassKey credentials, public keys, signature counters, and activation state.
 - Useful queries: Authorized authentication diagnostics such as ownership, activation, and last use.
 - Write boundary: Security-sensitive; manage it only through the PassKey API and never disclose credential material.
-- Columns: `id`, `user_id`, `credential_id`, `public_key`, `sign_count`, `name`, `aaguid`, `created_at`, `last_used_at`, `is_active`, `transports`, `rp_id`, `platform`, `user_handle`
+- Columns: `id`, `user_id`, `credential_id`, `public_key`, `sign_count`, `name`, `aaguid`, `created_at`, `last_used_at`, `is_active`, `transports`
 
 ### `plugindata`
 - Purpose: Stores plugin-owned JSON values isolated by plugin_id and key.
@@ -372,12 +372,6 @@ and pass the flag only for an explicitly authorized repair.
 - Useful queries: Inspecting UI preferences, message clear cursors, or other personalized state.
 - Write boundary: Modify through the owning user or messaging API to preserve key semantics.
 - Columns: `id`, `username`, `key`, `value`
-
-### `widgetregistration`
-- Purpose: Stores expiring, read-only widget grants per user and installation; only a digest of the dedicated Bearer is stored, never the raw secret or the main login token.
-- Useful queries: Authorized diagnostics of one user's installation ownership, expiry, or revoked widget access; never disclose credential digests or inventory other users' installations.
-- Write boundary: Security-sensitive; register, rotate, or revoke only through the authenticated widget API. Never insert grants, change ownership or expiry, or copy a digest into a login credential.
-- Columns: `id`, `registration_id`, `installation_id`, `user_id`, `owner`, `secret_digest`, `expires_at`
 
 ## Database Action Contract
 

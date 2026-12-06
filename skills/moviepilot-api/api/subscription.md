@@ -79,39 +79,6 @@ Identity scope: `bound_user`; required role: `user`.
 - `query`: `episode_group` (string|null): 用于其他剧集排序方式的 TMDB 剧集组标识。; `media_source*` (MediaSource): 元数据来源标识，保留与 media_id 一同返回的精确值。; `mtype` (MediaType|null): 操作要求的媒体类型或订阅历史分类。; `season` (integer|null): 媒体、搜索、订阅或整理操作使用的季号。; `title` (string|null): 操作使用的媒体、种子、订阅或历史标题。; `year` (string|null): 用于区分同名媒体的发行或首映年份。
 - `body`: none
 
-### `subscription.follow.add`
-`POST /api/v1/subscribe/follow`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
-Purpose: 修改实例级关注的订阅分享用户列表。
-Identity scope: `admin`; required role: `system_admin`.
-- `path_params`: none
-- `query`: `share_uid` (string|null): 需要关注或取消关注的精确 MoviePilot Server 分享用户标识。
-- `body`: none
-
-### `subscription.follow.delete`
-`DELETE /api/v1/subscribe/follow`; policy effect: `reversible_write`; MCP tool: `moviepilot_api_write`.
-Purpose: 从实例级关注列表移除一个订阅分享用户。
-Identity scope: `admin`; required role: `system_admin`.
-- `path_params`: none
-- `query`: `share_uid` (string|null): 需要关注或取消关注的精确 MoviePilot Server 分享用户标识。
-- `body`: none
-
-### `subscription.follow.list`
-`GET /api/v1/subscribe/follow`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
-Purpose: 读取实例级关注的订阅分享用户列表。
-Identity scope: `admin`; required role: `system_admin`.
-- `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
-- `path_params`: none
-- `query`: `count` (integer|null): 旧版完整列表接口的可选每页条数；提供 page 或 count 即启用分页，此时省略 count 使用 50 条。; `page` (integer|null): 旧版完整列表接口的可选页码，从 1 开始；同时省略 page 和 count 时保留原有完整结果。
-- `body`: none
-
-### `subscription.fork`
-`POST /api/v1/subscribe/fork`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
-Purpose: 根据共享订阅定义创建一个本地订阅。
-Identity scope: `bound_user`; required role: `user`.
-- `path_params`: none
-- `query`: none
-- `body`: `backdrop` (string|null): 背景图; `count` (integer|null; default `0`): 复用人次; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `effect` (string|null): 特效; `episode_group` (string|null): 自定义剧集组; `exclude` (string|null): 排除; `id` (integer|null): 分享ID; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `name` (string|null): 订阅名称; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `season` (integer|null): 季号; `share_comment` (string|null): 分享说明; `share_title` (string|null): 分享标题; `share_uid` (string|null): 分享人唯一ID; `share_user` (string|null): 分享人; `subscribe_id` (integer|null): 订阅ID; `total_episode` (integer|null; default `0`): 总集数; `type` (string|null): 订阅类型 电影/电视剧; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
-
 ### `subscription.get`
 `GET /api/v1/subscribe/{subscribe_id}`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 按持久化订阅标识读取一个可访问订阅。
@@ -154,15 +121,6 @@ Identity scope: `admin`; required role: `system_admin`.
 - `query`: `type` (MediaType|null): 仅处理指定媒体类型的订阅；省略时处理全部类型
 - `body`: none
 
-### `subscription.popular`
-`GET /api/v1/subscribe/popular`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
-Purpose: 按条件和分页读取全站热门订阅。
-Identity scope: `public`; required role: `user`.
-- `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
-- `path_params`: none
-- `query`: `count` (integer|null; default `30`): 当前页最多返回的记录数。; `genre_id` (integer|null): 筛选共享或热门订阅的题材标识。; `max_rating` (number|null): 筛选共享或热门订阅的最高评分。; `min_rating` (number|null): 筛选共享或热门订阅的最低评分。; `min_sub` (integer|null): 筛选热门订阅的最低订阅人数。; `page` (integer|null; default `1`): 从 1 开始的结果页码。; `sort_type` (string|null): 共享或热门订阅使用的升序或降序方式。; `stype*` (string): 接口请求的热门订阅分类。
-- `body`: none
-
 ### `subscription.refresh`
 `POST /api/v1/subscribe/refresh`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
 Purpose: 启动已配置的全系统订阅刷新任务。
@@ -196,40 +154,6 @@ Purpose: 立即搜索当前用户可访问的全部订阅。
 Identity scope: `bound_user`; required role: `user`.
 - `path_params`: none
 - `query`: `type` (MediaType|null): 仅处理指定媒体类型的订阅；省略时处理全部类型
-- `body`: none
-
-### `subscription.share`
-`POST /api/v1/subscribe/share`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
-Purpose: 把一个可访问订阅发布到 MoviePilot 分享服务。
-Identity scope: `bound_user`; required role: `user`.
-- `path_params`: none
-- `query`: none
-- `body`: `backdrop` (string|null): 背景图; `count` (integer|null; default `0`): 复用人次; `custom_words` (string|null): 自定义识别词; `date` (string|null): 时间; `description` (string|null): 描述; `effect` (string|null): 特效; `episode_group` (string|null): 自定义剧集组; `exclude` (string|null): 排除; `id` (integer|null): 分享ID; `include` (string|null): 包含; `keyword` (string|null): 搜索关键字; `media_category` (string|null): 自定义媒体类别兼容路径快照; `media_category_id` (string|null): 自定义媒体类别稳定标识; `media_id` (string|null): 数据源原生 ID; `media_source` (MediaSource|null): 媒体数据源; `name` (string|null): 订阅名称; `poster` (string|null): 海报; `quality` (string|null): 质量; `resolution` (string|null): 分辨率; `season` (integer|null): 季号; `share_comment` (string|null): 分享说明; `share_title` (string|null): 分享标题; `share_uid` (string|null): 分享人唯一ID; `share_user` (string|null): 分享人; `subscribe_id` (integer|null): 订阅ID; `total_episode` (integer|null; default `0`): 总集数; `type` (string|null): 订阅类型 电影/电视剧; `vote` (number|null; default `0.0`): 评分; `year` (string|null): 媒体发行年份
-
-### `subscription.share.delete`
-`DELETE /api/v1/subscribe/share/{share_id}`; policy effect: `external_side_effect`; MCP tool: `moviepilot_api_write`.
-Purpose: 按分享标识删除一条实例级共享订阅发布记录。
-Identity scope: `admin`; required role: `system_admin`.
-- `path_params`: `share_id*` (integer): 分享列表操作返回的持久化 MoviePilot Server 分享标识。
-- `query`: none
-- `body`: none
-
-### `subscription.share.statistics`
-`GET /api/v1/subscribe/share/statistics`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
-Purpose: 读取订阅分享者的贡献与复用次数汇总。
-Identity scope: `public`; required role: `user`.
-- `response`: `data` remains a list; omitting both `page` and `count` keeps the complete legacy result. `collection.result_count` reports the returned items and `collection.total_count` reports the exact pre-pagination total. For counts or summaries, send `page=1,count=1`, read `collection.total_count`, and do not fall back to a database query because the item preview was truncated.
-- `path_params`: none
-- `query`: `count` (integer|null): 旧版完整列表接口的可选每页条数；提供 page 或 count 即启用分页，此时省略 count 使用 50 条。; `page` (integer|null): 旧版完整列表接口的可选页码，从 1 开始；同时省略 page 和 count 时保留原有完整结果。
-- `body`: none
-
-### `subscription.shares`
-`GET /api/v1/subscribe/shares`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
-Purpose: 按条件和分页读取共享订阅。
-Identity scope: `public`; required role: `user`.
-- `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
-- `path_params`: none
-- `query`: `count` (integer|null; default `30`): 当前页最多返回的记录数。; `genre_id` (integer|null): 筛选共享或热门订阅的题材标识。; `max_rating` (number|null): 筛选共享或热门订阅的最高评分。; `min_rating` (number|null): 筛选共享或热门订阅的最低评分。; `name` (string|null): 站点、存储项目、订阅或规则组的可读名称。; `page` (integer|null; default `1`): 从 1 开始的结果页码。; `sort_type` (string|null): 共享或热门订阅使用的升序或降序方式。
 - `body`: none
 
 ### `subscription.status.update`

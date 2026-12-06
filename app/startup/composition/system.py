@@ -274,18 +274,14 @@ class _ConfigurationEventAdapter(ConfigurationEventPort):
 
 class _ServerInfoAdapter(ServerInfoPort):
     """
-    适配 MoviePilot Server 的用户权限与统计接口。
+    适配 MoviePilot Server 的实例身份与统计接口。
     """
 
     async def user_global(self) -> dict[str, Any]:
         """
-        合并用户 UUID 与订阅共享管理权限。
+        返回当前安装实例的用户 UUID。
         """
-        is_admin = await MoviePilotServerHelper.async_is_admin_user()
-        return {
-            "USER_UNIQUE_ID": MoviePilotServerHelper.get_user_uuid(),
-            "SUBSCRIBE_SHARE_MANAGE": is_admin,
-        }
+        return {"USER_UNIQUE_ID": MoviePilotServerHelper.get_user_uuid()}
 
     async def usage(self) -> dict[str, Any]:
         """

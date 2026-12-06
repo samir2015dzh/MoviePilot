@@ -336,7 +336,6 @@ def test_recursive_sanitizer_preserves_values_for_nonsecret_setting_key() -> Non
         "SUPERUSER_PASSWORD",
         "DB_POSTGRESQL_PASSWORD",
         "GITHUB_TOKEN",
-        "FEISHU_VERIFICATION_TOKEN",
         "SECRET_KEY",
         "RESOURCE_SECRET_KEY",
     ],

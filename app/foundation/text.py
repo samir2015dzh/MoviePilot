@@ -20,8 +20,6 @@ def _escape_notification_text(value: str, text_format: str) -> str:
         value = value.replace("<", "＜").replace(">", "＞")
         return re.sub(r"[\\`*_{}\[\]()#+.!|~-]", lambda match: "\\" + match[0], value)
     value = html.escape(value, quote=False)
-    if text_format == "mrkdwn":
-        return value.translate({ord("*"): "＊", ord("_"): "＿", ord("~"): "～", ord("`"): "ˋ"})
     return re.sub(r"[\\`*_{}\[\]()#+.!|~-]", lambda match: f"&#{ord(match[0])};", value)
 
 
@@ -31,10 +29,9 @@ def render_notification(title: Optional[str], blocks: List[Dict[str, Optional[st
 
     :param title: 通知总标题，仅在 rich_markdown 格式中输出
     :param blocks: 含 title 和 text 的文本段落，原文会进行格式转义
-    :param text_format: 目标文本格式：markdown、mrkdwn 或 rich_markdown
+    :param text_format: 目标文本格式：markdown 或 rich_markdown
     :return: 可交给对应渠道渲染的文本
     """
-    bold = "*" if text_format == "mrkdwn" else "**"
     paragraphs = []
     if title and text_format == "rich_markdown":
         paragraphs.append(f"## {_escape_notification_text(title, text_format)}")
@@ -54,7 +51,7 @@ def render_notification(title: Optional[str], blocks: List[Dict[str, Optional[st
                 paragraphs.append(f"- **{heading}**  \n  {body}")
                 continue
         if block_title:
-            lines.append(f"{bold}{_escape_notification_text(block_title, text_format)}{bold}")
+            lines.append(f"**{_escape_notification_text(block_title, text_format)}**")
         if block_text:
             lines.append(_escape_notification_text(block_text, text_format))
         if lines:

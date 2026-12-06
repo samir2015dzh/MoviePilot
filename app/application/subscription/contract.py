@@ -509,8 +509,8 @@ class SubscribeDeletionCandidate:
         )
 
 
-AfterCommitEffect = Callable[[int], bool | None]
-AsyncAfterCommitEffect = Callable[[int], Awaitable[bool | None]]
+AfterCommitEffect = Callable[[int], None]
+AsyncAfterCommitEffect = Callable[[int], Awaitable[None]]
 
 
 def subscription_added_event_key(
@@ -528,23 +528,6 @@ def subscription_added_event_key(
         f"{payload.get('media_source') or 'unknown'}:"
         f"{payload.get('media_id') or 'unknown'}:{resolved_occurrence_id}:v1"
     )
-
-
-def subscription_added_report_key(
-    subscribe_id: int,
-    payload: Mapping[str, JsonData],
-    *,
-    occurrence_id: Optional[str] = None,
-) -> str:
-    """
-    返回与新增事件身份一致但可独立重试的统计幂等键。
-    """
-    event_key = subscription_added_event_key(
-        subscribe_id,
-        payload,
-        occurrence_id=occurrence_id,
-    )
-    return f"{event_key}:report"
 
 
 def subscription_added_notification_key(

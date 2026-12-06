@@ -20,12 +20,6 @@ LEGACY_CHANNELS = {
         "WECHATCLAWBOT_ADMINS",
         "WECHATCLAWBOT_DEFAULT_TARGET",
     ),
-    "feishu": (NotificationChannel.Feishu.value, "", "FEISHU_ADMINS", "FEISHU_OPEN_ID"),
-    "qqbot": (NotificationChannel.QQ.value, "", "QQBOT_ADMINS", "QQ_OPENID"),
-    "discord": (NotificationChannel.Discord.value, "", "DISCORD_ADMINS", ""),
-    "slack": (NotificationChannel.Slack.value, "", "SLACK_ADMINS", ""),
-    "vocechat": (NotificationChannel.VoceChat.value, "", "VOCECHAT_ADMINS", ""),
-    "synologychat": (NotificationChannel.SynologyChat.value, "", "SYNOLOGYCHAT_ADMINS", ""),
 }
 
 # 新成员默认拥有的业务能力；定时任务和管理员能力必须单独授予。
@@ -37,12 +31,6 @@ CHANNEL_BINDINGS = {
     NotificationChannel.Telegram.value: ("telegram_userid",),
     NotificationChannel.Wechat.value: ("wechat_userid",),
     NotificationChannel.WechatClawBot.value: ("wechatclawbot_userid",),
-    NotificationChannel.Feishu.value: ("feishu_userid", "feishu_openid"),
-    NotificationChannel.QQ.value: ("qq_userid", "qq_openid"),
-    NotificationChannel.Discord.value: ("discord_userid",),
-    NotificationChannel.Slack.value: ("slack_userid",),
-    NotificationChannel.VoceChat.value: ("vocechat_userid",),
-    NotificationChannel.SynologyChat.value: ("synologychat_userid",),
 }
 
 # 普通渠道成员仅开放明确审计过的数据归属操作，其余能力由管理员执行。
@@ -82,9 +70,6 @@ CHANNEL_PUBLIC_OPERATIONS = frozenset(
         "media.episode_groups",
         "media.episode_group.seasons",
         "media.seasons",
-        "subscription.shares",
-        "subscription.popular",
-        "subscription.share.statistics",
         "plugin.statistics",
     }
 )
@@ -105,7 +90,6 @@ WEB_PERMISSION_FEATURE_LABELS = {
     "subscribe.movie": "电影订阅",
     "subscribe.tv": "电视剧订阅",
     "subscribe.calendar": "订阅日历",
-    "subscribe.share": "订阅分享",
     "manage.downloading": "正在下载",
     "manage.history": "历史记录",
     "manage.filemanager": "文件管理",
@@ -200,15 +184,6 @@ WEB_OPERATION_REQUIREMENTS: dict[str, tuple[WebPermissionRequirement, ...]] = {
     "subscription.execution.list": (("subscribe", None),),
     "subscription.execution.get": (("subscribe", None),),
     "subscription.execution.cancel": (("subscribe", None),),
-    "subscription.shares": (("subscribe", "subscribe.share"),),
-    "subscription.popular": (("subscribe", "subscribe.share"),),
-    "subscription.share.statistics": (("subscribe", "subscribe.share"),),
-    "subscription.share": (("subscribe", "subscribe.share"),),
-    "subscription.fork": (("subscribe", "subscribe.share"),),
-    "subscription.share.delete": (("manage", None),),
-    "subscription.follow.list": (("manage", None),),
-    "subscription.follow.add": (("manage", None),),
-    "subscription.follow.delete": (("manage", None),),
     # 受托管理：站点
     "site.add": (("manage", "manage.site"),),
     "site.update": (("manage", "manage.site"),),

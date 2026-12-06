@@ -9,16 +9,12 @@ from app.adapters.external.server import (
 )
 from app.application.configuration import get_configured_system_config
 from app.application.server.report import ServerReportService
-from app.application.server.share import ServerSharingService
-from app.application.subscription.contract import SubscriptionRepository
 from app.schemas.types import SystemConfigKey
 
 
-def configure_server_services(
-    subscription_repository: SubscriptionRepository,
-) -> None:
+def configure_server_services() -> None:
     """
-    构造并登记中心服务上报与分享用例，构造阶段不执行外部请求。
+    构造并登记中心服务插件上报用例，构造阶段不执行外部请求。
     """
     configure_server_application_services(
         report_service=ServerReportService(
@@ -28,28 +24,15 @@ def configure_server_services(
             installed_plugins_provider=lambda: (
                 get_configured_system_config().get(SystemConfigKey.UserInstalledPlugins) or []
             ),
-            subscribes_provider=subscription_repository.list,
-            async_subscribes_provider=subscription_repository.async_list,
             plugin_report_sender=MoviePilotServerHelper.plugin_install_report,
             async_plugin_report_sender=MoviePilotServerHelper.async_plugin_install_report,
-            subscribe_report_sender=MoviePilotServerHelper.subscribe_report,
-            async_subscribe_report_sender=MoviePilotServerHelper.async_subscribe_report,
             repo_url_sanitizer=MoviePilotServerHelper.sanitize_plugin_repo_url,
-        ),
-        sharing_service=ServerSharingService(
-            subscribe_provider=subscription_repository.get,
-            async_subscribe_provider=subscription_repository.async_get,
-            user_uuid_provider=MoviePilotServerHelper.get_user_uuid,
-            subscribe_sender=MoviePilotServerHelper.subscribe_share,
-            async_subscribe_sender=MoviePilotServerHelper.async_subscribe_share,
-            response_handler=MoviePilotServerHelper._handle_response,
-            subscribe_cache_clearer=MoviePilotServerHelper._clear_subscribe_share_cache,
         ),
     )
 
 
 def reset_server_services() -> None:
     """
-    撤销当前 lifespan 发布的中心服务上报与分享用例。
+    撤销当前 lifespan 发布的中心服务插件上报用例。
     """
     reset_server_application_services()

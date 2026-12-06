@@ -126,13 +126,11 @@ def test_outbox_owner_reset_is_symmetric_and_idempotent(monkeypatch) -> None:
 
 def test_server_owner_reset_is_symmetric_and_idempotent(monkeypatch) -> None:
     """
-    Server owner 同时撤销上报与分享服务。
+    Server owner 撤销插件上报服务，重复撤销不报错。
     """
     monkeypatch.setattr(server_provider, "_server_report_service", None)
-    monkeypatch.setattr(server_provider, "_server_sharing_service", None)
     server_provider.configure_server_application_services(
         report_service=object(),
-        sharing_service=object(),
     )
 
     server_composition.reset_server_services()
@@ -140,8 +138,6 @@ def test_server_owner_reset_is_symmetric_and_idempotent(monkeypatch) -> None:
 
     with pytest.raises(RuntimeError):
         server_provider.MoviePilotServerHelper._report_service()
-    with pytest.raises(RuntimeError):
-        server_provider.MoviePilotServerHelper._sharing_service()
 
 
 def test_chain_owner_reset_is_symmetric_and_idempotent(monkeypatch) -> None:

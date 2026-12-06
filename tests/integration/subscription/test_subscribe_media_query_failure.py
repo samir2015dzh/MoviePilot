@@ -27,7 +27,6 @@ from app.chain.subscribe.metadata import prepare_search_target
 from app.domain.context import MediaInfo
 from app.domain.metainfo import MetaInfo
 from app.modules._base.mediaserver import _MediaServerModuleBase
-from app.modules.plex import PlexModule
 from app.runtime.extensions.module.dispatcher import (
     ModuleInvocationDispatcher as ModuleDispatcher,
 )
@@ -57,7 +56,7 @@ def _raise_query_error(*_args: Any, **_kwargs: Any) -> Any:
 
     :return: 永不返回
     """
-    raise _query_error_type()("Jellyfin 查询失败")
+    raise _query_error_type()("Emby-B 查询失败")
 
 
 def _media_info() -> MediaInfo:
@@ -168,7 +167,6 @@ def _media_server_module(services: dict[str, Any]) -> _MediaServerModuleBase:
     :return: 媒体服务器模块对象
     """
     module = _ConcreteMediaServerModule.__new__(_ConcreteMediaServerModule)
-    module._query_options_supported = True
     module.get_instances = lambda: services  # type: ignore[method-assign]
     module.get_instance = lambda name: services.get(name)  # type: ignore[method-assign]
     return module
@@ -243,7 +241,7 @@ def test_server_cache_raises_when_all_servers_fail(monkeypatch: pytest.MonkeyPat
     owner = _existence_owner()
     monkeypatch.setattr(
         "app.chain.download.existence.get_mediaserver_configs",
-        lambda: [SimpleNamespace(name="Jellyfin")],
+        lambda: [SimpleNamespace(name="Emby-B")],
     )
     owner.media_exists = Mock(side_effect=_raise_query_error)  # type: ignore[method-assign]
 
@@ -262,7 +260,7 @@ def test_lenient_server_cache_returns_confirmed_episodes_when_one_server_fails(
     owner = _existence_owner()
     monkeypatch.setattr(
         "app.chain.download.existence.get_mediaserver_configs",
-        lambda: [SimpleNamespace(name="Jellyfin"), SimpleNamespace(name="Emby")],
+        lambda: [SimpleNamespace(name="Emby-B"), SimpleNamespace(name="Emby")],
     )
 
     def _media_exists(mediainfo: MediaInfo, **kwargs: Any) -> Optional[ExistMediaInfo]:
@@ -273,7 +271,7 @@ def test_lenient_server_cache_returns_confirmed_episodes_when_one_server_fails(
         :param kwargs: 透传的查询选项，含服务器名
         :return: 已确认存在的剧集信息或抛查询失败异常
         """
-        if kwargs.get("server") == "Jellyfin":
+        if kwargs.get("server") == "Emby-B":
             return _raise_query_error()
         return ExistMediaInfo(type=MediaType.TV, seasons={1: list(range(1, 168))})
 
@@ -292,7 +290,7 @@ def test_server_cache_not_found_returns_none(monkeypatch: pytest.MonkeyPatch) ->
     owner = _existence_owner()
     monkeypatch.setattr(
         "app.chain.download.existence.get_mediaserver_configs",
-        lambda: [SimpleNamespace(name="Jellyfin")],
+        lambda: [SimpleNamespace(name="Emby-B")],
     )
     owner.media_exists = Mock(return_value=None)  # type: ignore[method-assign]
 
@@ -303,7 +301,7 @@ def test_media_exists_strict_raises_on_query_failure() -> None:
     """
     严格口径下剧集查询返回两项 None 应抛异常，而不是记为“没有在媒体库”。
     """
-    module = _media_server_module({"Jellyfin": _fake_service((None, None))})
+    module = _media_server_module({"Emby-B": _fake_service((None, None))})
 
     with pytest.raises(Exception) as excinfo:
         module.media_exists(mediainfo=_media_info(), raise_on_query_failure=True)
@@ -315,7 +313,7 @@ def test_media_exists_strict_returns_none_when_not_found() -> None:
     """
     严格口径下剧集查询返回空映射仍应记为未找到。
     """
-    module = _media_server_module({"Jellyfin": _fake_service((None, {}))})
+    module = _media_server_module({"Emby-B": _fake_service((None, {}))})
 
     assert module.media_exists(mediainfo=_media_info(), raise_on_query_failure=True) is None
 
@@ -324,7 +322,7 @@ def test_media_exists_without_strict_returns_none_on_failure() -> None:
     """
     默认口径保持既有行为：查询失败仍返回 None。
     """
-    module = _media_server_module({"Jellyfin": _fake_service((None, None))})
+    module = _media_server_module({"Emby-B": _fake_service((None, None))})
 
     assert module.media_exists(mediainfo=_media_info()) is None
 
@@ -333,7 +331,7 @@ def test_media_exists_strict_returns_found_episodes() -> None:
     """
     严格口径下查询正常时应返回已确认存在的季集。
     """
-    module = _media_server_module({"Jellyfin": _fake_service(("item1", {1: list(range(1, 168))}))})
+    module = _media_server_module({"Emby-B": _fake_service(("item1", {1: list(range(1, 168))}))})
 
     result = module.media_exists(mediainfo=_media_info(), raise_on_query_failure=True)
 
@@ -347,7 +345,7 @@ def test_media_exists_strict_tries_other_server_after_failure() -> None:
     严格口径下一台服务器失败时仍应尝试其余服务器，不直接抛异常。
     """
     module = _media_server_module({
-        "Jellyfin": _fake_service((None, None)),
+        "Emby-B": _fake_service((None, None)),
         "Emby": _fake_service(("item2", {1: list(range(1, 168))})),
     })
 
@@ -512,7 +510,7 @@ def test_media_exists_strict_raises_when_one_server_fails_and_other_not_found() 
     严格口径下一台服务器查询失败、另一台确认未找到时，失败不得被未找到抵消。
     """
     module = _media_server_module({
-        "Jellyfin": _fake_service((None, None)),
+        "Emby-B": _fake_service((None, None)),
         "Emby": _fake_service((None, {})),
     })
 
@@ -520,7 +518,7 @@ def test_media_exists_strict_raises_when_one_server_fails_and_other_not_found() 
         module.media_exists(mediainfo=_media_info(), raise_on_query_failure=True)
 
     assert isinstance(excinfo.value, _query_error_type())
-    assert "Jellyfin" in str(excinfo.value)
+    assert "Emby-B" in str(excinfo.value)
 
 
 def test_media_exists_strict_returns_none_without_configured_server() -> None:
@@ -560,7 +558,7 @@ def test_server_cache_propagates_raw_service_error(monkeypatch: pytest.MonkeyPat
     owner = _existence_owner()
     monkeypatch.setattr(
         "app.chain.download.existence.get_mediaserver_configs",
-        lambda: [SimpleNamespace(name="Jellyfin")],
+        lambda: [SimpleNamespace(name="Emby-B")],
     )
     owner.media_exists = Mock(side_effect=RuntimeError("raw boom"))  # type: ignore[method-assign]
 
@@ -628,44 +626,6 @@ def test_chain_media_exists_routes_strict_flag_to_strict_dispatch() -> None:
     chain.run_module.assert_called_once()
     assert chain.run_module.call_args.kwargs.get("raise_on_query_failure") is False
     chain.run_module_strict.assert_not_called()
-
-
-def test_plex_media_exists_accepts_strict_flag() -> None:
-    """
-    Plex 复写的方法必须接受严格口径参数；Plex 无法区分失败与未找到，参数不改变行为。
-    """
-    module = PlexModule.__new__(PlexModule)
-    module._query_options_supported = True
-    module.get_instances = lambda: {}  # type: ignore[method-assign]
-    module.get_instance = lambda _name: None  # type: ignore[method-assign]
-
-    assert module.media_exists(mediainfo=_media_info(), raise_on_query_failure=True) is None
-
-
-def test_plex_tv_query_failure_is_treated_as_not_found() -> None:
-    """
-    Plex 剧集查询失败与未找到均返回空结果，严格口径下也应返回 None 而不是抛异常。
-    """
-    module = PlexModule.__new__(PlexModule)
-    module._query_options_supported = True
-    service = SimpleNamespace(get_tv_episodes=lambda **_kwargs: (None, None))
-    module.get_instances = lambda: {"Plex": service}  # type: ignore[method-assign]
-    module.get_instance = lambda _name: service  # type: ignore[method-assign]
-
-    assert module.media_exists(mediainfo=_media_info(), raise_on_query_failure=True) is None
-
-
-def test_plex_tv_not_found_returns_none_on_strict_flag() -> None:
-    """
-    Plex 剧集查询确认未找到时严格口径应返回 None。
-    """
-    module = PlexModule.__new__(PlexModule)
-    module._query_options_supported = True
-    service = SimpleNamespace(get_tv_episodes=lambda **_kwargs: (None, {}))
-    module.get_instances = lambda: {"Plex": service}  # type: ignore[method-assign]
-    module.get_instance = lambda _name: service  # type: ignore[method-assign]
-
-    assert module.media_exists(mediainfo=_media_info(), raise_on_query_failure=True) is None
 
 
 class _FakeDispatchModule:
@@ -774,7 +734,7 @@ def _strict_dispatch_kwargs() -> dict[str, Any]:
     return {
         "mediainfo": _media_info(),
         "itemid": None,
-        "server": "Jellyfin",
+        "server": "Emby-B",
         "raise_on_query_failure": True,
     }
 
@@ -789,7 +749,7 @@ def test_strict_dispatch_propagates_host_module_query_failure() -> None:
 
         :return: 永不返回
         """
-        raise _query_error_type()("Jellyfin 查询失败")
+        raise _query_error_type()("Emby-B 查询失败")
 
     strict_dispatcher = _make_dispatcher([_FakeDispatchModule(100, _raising)])
     with pytest.raises(Exception) as excinfo:
@@ -818,7 +778,7 @@ def test_strict_dispatch_raises_after_earlier_none_module() -> None:
 
         :return: 永不返回
         """
-        raise _query_error_type()("Jellyfin 查询失败")
+        raise _query_error_type()("Emby-B 查询失败")
 
     dispatcher = _make_dispatcher([
         _FakeDispatchModule(50, _returning_none),

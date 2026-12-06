@@ -39,14 +39,14 @@ def test_add_allows_same_item_id_across_servers(database):
         oper = MediaServerOper(db)
 
         assert oper.add(
-            server="plex",
+            server="emby2",
             library="movies",
             item_id="same-item-id",
             item_type="电影",
             title="Movie A",
         )
         assert oper.add(
-            server="jellyfin",
+            server="emby1",
             library="movies",
             item_id="same-item-id",
             item_type="电影",
@@ -60,7 +60,7 @@ def test_add_allows_same_item_id_across_servers(database):
         )
 
     assert len(items) == 2
-    assert [item.server for item in items] == ["jellyfin", "plex"]
+    assert [item.server for item in items] == ["emby1", "emby2"]
 
 
 def test_media_count_reuses_existing_server_statistics():
@@ -72,7 +72,7 @@ def test_media_count_reuses_existing_server_statistics():
         schemas.Statistic(movie_count=12, tv_count=8, episode_count=200)
     ]
 
-    assert chain.media_count("plex") == 20
+    assert chain.media_count("emby2") == 20
 
 
 @pytest.mark.parametrize(
@@ -101,7 +101,7 @@ def test_sync_normalizes_incomplete_tv_episode_rows(database):
     chain.items = lambda **_kwargs: iter(
         [
             schemas.MediaServerItem(
-                server="plex",
+                server="emby2",
                 library="shows",
                 item_id="show-1",
                 item_type="Series",
@@ -118,7 +118,7 @@ def test_sync_normalizes_incomplete_tv_episode_rows(database):
     with patch.object(
         MEDIA_SERVER_CHAIN_MODULE,
         "get_mediaserver_configs",
-        return_value=[SimpleNamespace(name="plex", enabled=True, sync_libraries=["all"])],
+        return_value=[SimpleNamespace(name="emby2", enabled=True, sync_libraries=["all"])],
     ):
         chain.sync()
 
@@ -138,7 +138,7 @@ def test_sync_updates_rows_and_removes_stale_entries(database):
         db.add_all(
             [
                 MediaServerItem(
-                    server="plex",
+                    server="emby2",
                     library="movies",
                     item_id="/library/metadata/1",
                     item_type="电影",
@@ -148,7 +148,7 @@ def test_sync_updates_rows_and_removes_stale_entries(database):
                     lst_mod_date=old_sync_time,
                 ),
                 MediaServerItem(
-                    server="plex",
+                    server="emby2",
                     library="movies",
                     item_id="/library/metadata/2",
                     item_type="电影",
@@ -158,7 +158,7 @@ def test_sync_updates_rows_and_removes_stale_entries(database):
                     lst_mod_date=old_sync_time,
                 ),
                 MediaServerItem(
-                    server="jellyfin",
+                    server="emby1",
                     library="movies",
                     item_id="/library/metadata/1",
                     item_type="电影",
@@ -173,7 +173,7 @@ def test_sync_updates_rows_and_removes_stale_entries(database):
         existing_id = (
             db.query(MediaServerItem.id)
             .filter(
-                MediaServerItem.server == "plex",
+                MediaServerItem.server == "emby2",
                 MediaServerItem.item_id == "/library/metadata/1",
             )
             .scalar()
@@ -189,7 +189,7 @@ def test_sync_updates_rows_and_removes_stale_entries(database):
     chain.items = lambda **_kwargs: iter(
         [
             schemas.MediaServerItem(
-                server="plex",
+                server="emby2",
                 library="movies",
                 item_id="/library/metadata/1",
                 item_type="Movie",
@@ -206,7 +206,7 @@ def test_sync_updates_rows_and_removes_stale_entries(database):
     with patch.object(
         MEDIA_SERVER_CHAIN_MODULE,
         "get_mediaserver_configs",
-        return_value=[SimpleNamespace(name="plex", enabled=True, sync_libraries=["movies"])],
+        return_value=[SimpleNamespace(name="emby2", enabled=True, sync_libraries=["movies"])],
     ):
         chain.sync()
 
@@ -215,7 +215,7 @@ def test_sync_updates_rows_and_removes_stale_entries(database):
 
     assert len(items) == 1
     assert items[0].id == existing_id
-    assert items[0].server == "plex"
+    assert items[0].server == "emby2"
     assert items[0].item_id == "/library/metadata/1"
     assert items[0].item_type == "电影"
     assert items[0].title == "New Title"
@@ -231,13 +231,13 @@ def test_sync_reuses_library_counts_before_items_and_reports_media_progress(data
     events = []
     progress_snapshots = []
     server_libraries = {
-        "plex-a": [SimpleNamespace(id="movies", name="电影库", item_count=1)],
-        "plex-b": [SimpleNamespace(id="shows", name="剧集库")],
+        "emby2-a": [SimpleNamespace(id="movies", name="电影库", item_count=1)],
+        "emby2-b": [SimpleNamespace(id="shows", name="剧集库")],
     }
     library_items = {
-        ("plex-a", "movies"): [
+        ("emby2-a", "movies"): [
             schemas.MediaServerItem(
-                server="plex-a",
+                server="emby2-a",
                 library="movies",
                 item_id=f"movie-{index}",
                 item_type="Movie",
@@ -245,9 +245,9 @@ def test_sync_reuses_library_counts_before_items_and_reports_media_progress(data
             )
             for index in range(2)
         ],
-        ("plex-b", "shows"): [
+        ("emby2-b", "shows"): [
             schemas.MediaServerItem(
-                server="plex-b",
+                server="emby2-b",
                 library="shows",
                 item_id="show-1",
                 item_type="Movie",
@@ -290,22 +290,22 @@ def test_sync_reuses_library_counts_before_items_and_reports_media_progress(data
         MEDIA_SERVER_CHAIN_MODULE,
         "get_mediaserver_configs",
         return_value=[
-            SimpleNamespace(name="plex-a", enabled=True, sync_libraries=["all"]),
-            SimpleNamespace(name="plex-b", enabled=True, sync_libraries=["all"]),
+            SimpleNamespace(name="emby2-a", enabled=True, sync_libraries=["all"]),
+            SimpleNamespace(name="emby2-b", enabled=True, sync_libraries=["all"]),
         ],
     ):
         chain.sync(progress_callback=lambda **kwargs: progress_snapshots.append(kwargs))
 
     assert events == [
-        "count:plex-a",
-        "count:plex-b",
-        "items:plex-a:movies",
-        "items:plex-b:shows",
+        "count:emby2-a",
+        "count:emby2-b",
+        "items:emby2-a:movies",
+        "items:emby2-b:shows",
     ]
     media_progress = [
         snapshot
         for snapshot in progress_snapshots
-        if snapshot["text"].startswith(("正在同步 plex-a 媒体库", "正在同步 plex-b 媒体库"))
+        if snapshot["text"].startswith(("正在同步 emby2-a 媒体库", "正在同步 emby2-b 媒体库"))
     ]
     assert [round(snapshot["value"], 2) for snapshot in media_progress] == [
         33.33,
@@ -346,26 +346,26 @@ def test_sync_targets_one_server_without_excluding_other_enabled_servers(monkeyp
         MEDIA_SERVER_CHAIN_MODULE,
         "get_mediaserver_configs",
         lambda **_kwargs: [
-            SimpleNamespace(name="plex-a", enabled=True, sync_libraries=["all"]),
-            SimpleNamespace(name="plex-b", enabled=True, sync_libraries=["all"]),
+            SimpleNamespace(name="emby2-a", enabled=True, sync_libraries=["all"]),
+            SimpleNamespace(name="emby2-b", enabled=True, sync_libraries=["all"]),
         ],
     )
 
-    chain.sync(server="plex-a")
+    chain.sync(server="emby2-a")
 
-    assert library_calls == ["plex-a"]
-    assert excluded_server_calls == [["plex-a", "plex-b"]]
+    assert library_calls == ["emby2-a"]
+    assert excluded_server_calls == [["emby2-a", "emby2-b"]]
 
 
 @pytest.mark.parametrize("failure", [TimeoutError("read timeout"), ConnectionError("connection refused")])
-def test_sync_preserves_cached_rows_when_plex_read_fails(database, failure):
+def test_sync_preserves_cached_rows_when_server_read_fails(database, failure):
     """
-    Plex 读取中断时，应保留上一轮缓存且不报告同步完成。
+    Emby 读取中断时，应保留上一轮缓存且不报告同步完成。
     """
     with database() as session:
         session.add(
             MediaServerItem(
-                server="plex",
+                server="emby2",
                 library="movies",
                 item_id="not-reached-before-timeout",
                 item_type="电影",
@@ -382,10 +382,10 @@ def test_sync_preserves_cached_rows_when_plex_read_fails(database, failure):
 
     def items_with_failure(**_kwargs):
         """
-        模拟 Plex 已返回部分条目后，下一次分页读取失败。
+        模拟 Emby 已返回部分条目后，下一次分页读取失败。
         """
         yield schemas.MediaServerItem(
-            server="plex",
+            server="emby2",
             library="movies",
             item_id="received-before-timeout",
             item_type="Movie",
@@ -402,7 +402,7 @@ def test_sync_preserves_cached_rows_when_plex_read_fails(database, failure):
         patch.object(
             MEDIA_SERVER_CHAIN_MODULE,
             "get_mediaserver_configs",
-            return_value=[SimpleNamespace(name="plex", enabled=True, sync_libraries=["all"])],
+            return_value=[SimpleNamespace(name="emby2", enabled=True, sync_libraries=["all"])],
         ),
         pytest.raises(type(failure), match=str(failure)),
     ):
@@ -410,7 +410,7 @@ def test_sync_preserves_cached_rows_when_plex_read_fails(database, failure):
 
     with database() as session:
         item_ids = {
-            item.item_id for item in session.query(MediaServerItem).filter(MediaServerItem.server == "plex").all()
+            item.item_id for item in session.query(MediaServerItem).filter(MediaServerItem.server == "emby2").all()
         }
 
     assert item_ids == {"not-reached-before-timeout", "received-before-timeout"}
@@ -418,12 +418,12 @@ def test_sync_preserves_cached_rows_when_plex_read_fails(database, failure):
 
 
 # 前端新增媒体服务器的默认名称为「服务器N」，与模块条目携带的类型名不同
-_CUSTOM_NAMED_JELLYFIN = [SimpleNamespace(name="服务器1", enabled=True, sync_libraries=["all"])]
+_CUSTOM_NAMED_SERVERS = [SimpleNamespace(name="服务器1", enabled=True, sync_libraries=["all"])]
 
 
-def _custom_named_jellyfin_chain(database, items):
+def _custom_named_chain(database, items):
     """
-    构造配置名称与模块类型名不同的 Jellyfin 同步链。
+    构造配置名称与模块类型名不同的 Emby 同步链。
     """
     chain = object.__new__(MediaServerChain)
     chain.librarys = lambda _server, **_kwargs: [SimpleNamespace(id="movies", name="电影库", item_count=1)]
@@ -435,12 +435,12 @@ def _custom_named_jellyfin_chain(database, items):
     return chain
 
 
-def _jellyfin_movie_items(**_kwargs):
+def _typed_movie_items(**_kwargs):
     """
-    模拟 Jellyfin 模块返回的条目，server 字段为类型名而非配置名称。
+    模拟 Emby 模块返回的条目，server 字段为类型名而非配置名称。
     """
     yield schemas.MediaServerItem(
-        server="jellyfin",
+        server="emby1",
         library="movies",
         item_id="movie-1",
         item_type="Movie",
@@ -453,9 +453,9 @@ def test_sync_stores_rows_under_config_name_for_existence_lookup(database):
     """
     缓存必须按配置名称写入，存在性检查按配置名称查询才能命中。
     """
-    chain = _custom_named_jellyfin_chain(database, _jellyfin_movie_items)
+    chain = _custom_named_chain(database, _typed_movie_items)
 
-    with patch.object(MEDIA_SERVER_CHAIN_MODULE, "get_mediaserver_configs", return_value=_CUSTOM_NAMED_JELLYFIN):
+    with patch.object(MEDIA_SERVER_CHAIN_MODULE, "get_mediaserver_configs", return_value=_CUSTOM_NAMED_SERVERS):
         chain.sync()
 
     with database() as session:
@@ -470,7 +470,7 @@ def test_sync_keeps_custom_named_server_cache_when_read_fails(database):
     """
     配置名称与类型名不同时，后续读取失败也不得清空上一轮缓存。
     """
-    chain = _custom_named_jellyfin_chain(database, _jellyfin_movie_items)
+    chain = _custom_named_chain(database, _typed_movie_items)
 
     def items_with_timeout(**_kwargs):
         """
@@ -479,7 +479,7 @@ def test_sync_keeps_custom_named_server_cache_when_read_fails(database):
         yield from ()
         raise TimeoutError("read timeout")
 
-    with patch.object(MEDIA_SERVER_CHAIN_MODULE, "get_mediaserver_configs", return_value=_CUSTOM_NAMED_JELLYFIN):
+    with patch.object(MEDIA_SERVER_CHAIN_MODULE, "get_mediaserver_configs", return_value=_CUSTOM_NAMED_SERVERS):
         chain.sync()
         chain.items = items_with_timeout
         with pytest.raises(TimeoutError, match="read timeout"):
@@ -501,7 +501,7 @@ def test_sync_partial_commit_preserves_stale_rows_until_next_run(
     with database() as session:
         session.add(
             MediaServerItem(
-                server="plex",
+                server="emby2",
                 library="movies",
                 item_id="stale",
                 item_type="电影",
@@ -515,7 +515,7 @@ def test_sync_partial_commit_preserves_stale_rows_until_next_run(
     stale_calls = []
     items = [
         schemas.MediaServerItem(
-            server="plex",
+            server="emby2",
             library="movies",
             item_id=f"movie-{index}",
             item_type="Movie",
@@ -568,7 +568,7 @@ def test_sync_partial_commit_preserves_stale_rows_until_next_run(
     monkeypatch.setattr(
         MEDIA_SERVER_CHAIN_MODULE,
         "get_mediaserver_configs",
-        lambda **_kwargs: [SimpleNamespace(name="plex", enabled=True, sync_libraries=["all"])],
+        lambda **_kwargs: [SimpleNamespace(name="emby2", enabled=True, sync_libraries=["all"])],
     )
 
     with pytest.raises(RuntimeError, match="database unavailable"):
@@ -590,7 +590,7 @@ def test_sync_stops_without_emitting_completion_after_stop_signal(monkeypatch):
     系统停止发生在逐库同步期间时，不应再发送服务器或全局完成进度。
     """
     chain = object.__new__(MediaServerChain)
-    server = SimpleNamespace(name="plex", enabled=True)
+    server = SimpleNamespace(name="emby2", enabled=True)
     progress = []
 
     class FakeMediaServerOper:
@@ -617,7 +617,7 @@ def test_sync_stops_without_emitting_completion_after_stop_signal(monkeypatch):
         lambda _servers, _server, _repository: (
             [server],
             1,
-            {"plex": ([], {})},
+            {"emby2": ([], {})},
             0,
         ),
     )

@@ -76,12 +76,10 @@ def test_contract_v2_freezes_every_observed_host_method() -> None:
     """
     contracts = list_explicit_module_contracts()
 
-    assert len(contracts) >= 204
+    assert len(contracts) >= 182
     host_internal_methods = {"plan_transfer", "execute_transfer_plan", "restore_search_torrent", "link_file",
                              "test_site", "parse_torrent_download_response", "get_site_domain", "torrent_resource_identity",
                              "is_expiring_download_url", "is_torrent_download_confirmation", "parse_torrent_download_confirmation",
-                             "mediaserver_stream_url", "mediaserver_playback_session", "mediaserver_subtitle_url", "mediaserver_report_progress",
-                             "mediaserver_set_played", "mediaserver_chapter_image_url",
                              "get_site_rss_recipe", "is_site_rss_expired", "has_site_subtitle_api", "encrypt_site_payload"}
     for method_name, contract in contracts.items():
         assert contract.version == 1
@@ -167,8 +165,8 @@ def test_message_attachment_contracts_use_messaging_family() -> None:
     expected_parameters = {
         "download_telegram_file_bytes": ("file_id", "source"),
         "download_wechat_media_bytes": ("media_ref", "source"),
-        "download_slack_file_to_data_url": ("file_url", "source"),
-        "download_feishu_image_to_data_url": ("image_ref", "source"),
+        "download_telegram_file_to_base64": ("file_id", "source"),
+        "download_wechat_image_to_data_url": ("image_ref", "source"),
     }
 
     for method, parameters in expected_parameters.items():
@@ -242,7 +240,6 @@ def test_media_server_contracts_distinguish_streams_lists_and_scalar_routes() ->
     }
     scalar_methods = {
         "media_exists",
-        "mediaserver_image_cookies",
         "mediaserver_items_count",
         "mediaserver_season_episode_ids",
     }
@@ -599,8 +596,8 @@ def test_attachment_result_diagnostics_distinguish_bytes_and_strings() -> None:
     """
     附件契约应区分二进制内容和可展示字符串，偏差仍仅供诊断。
     """
-    assert diagnose_module_result("download_qq_file_bytes", b"content") == ()
-    assert diagnose_module_result("download_qq_file_bytes", "content") == ("unexpected-result:bytes:str",)
+    assert diagnose_module_result("download_wechat_media_bytes", b"content") == ()
+    assert diagnose_module_result("download_wechat_media_bytes", "content") == ("unexpected-result:bytes:str",)
     assert (
         diagnose_module_result(
             "download_wechat_image_to_data_url",

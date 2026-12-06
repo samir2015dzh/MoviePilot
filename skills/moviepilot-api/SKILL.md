@@ -42,10 +42,8 @@ allowed-api-operations: >-
   subscription.reset subscription.search_all subscription.refresh subscription.metadata.refresh
   subscription.history.delete subscription.user.list subscription.files
   subscription.execution.list subscription.execution.get subscription.execution.cancel
-  subscription.share subscription.share.delete subscription.fork subscription.follow.list
-  subscription.follow.add subscription.follow.delete subscription.share.statistics storage.manage
-  storage.mkdir storage.rename storage.delete transfer.queue transfer.queue.delete transfer.name
-  transfer.target_path transfer.manual_history transfer.episode_format.recommend
+  storage.manage storage.mkdir storage.rename storage.delete transfer.queue transfer.queue.delete
+  transfer.name transfer.target_path transfer.manual_history transfer.episode_format.recommend
   transfer.manual_reviews transfer.manual_review transfer.manual_review.resolve
   transfer.ai_queue.list transfer.ai_queue.claim transfer.ai_queue.resolve transfer.history.replan
   transfer.history.clear torrent.cache.get torrent.cache.delete torrent.cache.clear
@@ -133,11 +131,10 @@ The separate global subscription integration endpoint requires a valid API_TOKEN
 and administrator identity. It is outside this skill's allowed operations and must
 never be used to bypass user scope.
 
-For QQ, either `qq_userid` or `qq_openid` may match the current channel ID; for
-Feishu, either `feishu_userid` or `feishu_openid` may match. A single matching
-field is sufficient, but the match must identify exactly one active MoviePilot
-user across all candidate fields. Do not copy an openid into the userid field
-as a workaround or bypass an ambiguous binding.
+Telegram, WeChat and WeChat ClawBot each match the current channel ID against
+one binding field (`telegram_userid`, `wechat_userid`, `wechatclawbot_userid`).
+The match must identify exactly one active MoviePilot user. Do not copy another
+user's ID into a binding field as a workaround or bypass an ambiguous binding.
 
 For `subscription.update`, omit settings that should stay unchanged. Send JSON
 `null` to clear a supported optional setting; see [Subscription APIs](api/subscription.md)
@@ -260,13 +257,6 @@ operation is added or moved, update its category file, this index, the
 frontmatter allowlist, and the matching gateway contract together.
 
 ## API Surface Scope
-
-System widget endpoints under `/api/v1/widget/*` are outside this skill and the Agent tool catalog.
-Context, registration, and owner revocation use the existing main login. Snapshot reads and self
-revocation use a separate, expiring, read-only Bearer; never use it as an ordinary API/MCP login
-credential, or enable, rotate, or export widget grants on a user's behalf. Reading context must not
-issue or rotate credentials. See `docs/widgets.md` for the protocol and user scope. System extensions
-must not hold the main login token.
 
 `GET /api/v1/plugin/history/{plugin_id}?force=false` reads one installed plugin (or instance)
 from its bound repository without aggregating the market; unknown plugins return 404
@@ -470,9 +460,3 @@ New records returned by `download.history.list` may include `note.subscription_d
 Filling missing episodes remains an initial download even when quality upgrades are enabled.
 A pack containing both missing and previously downloaded episodes counts as an upgrade and retains both lists.
 Do not infer provenance from current subscription settings when an older history record has no marker.
-
-Manual watched-state changes in the native App use REST `POST /api/v1/mediaserver/played`
-with `server`, `item_id`, and boolean `played`. This requires the current user's valid
-Emby/Jellyfin/Plex binding and never falls back to an administrator. A successful
-unmark returns `success=true,data=false`; refresh authoritative item and parent
-counts afterward. This REST route does not add a gateway or provider action.

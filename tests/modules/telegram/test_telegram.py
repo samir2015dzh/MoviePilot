@@ -28,7 +28,7 @@ def telegram():
     （否则对 raw.githubusercontent.com 等外链发起真实 HTTP，外部 IO 不可接受且拖慢用例）。
     with 上下文在 fixture 结束时自动停桩，即使实例化失败也不泄漏 patch。
     """
-    with patch("app.modules.telegram.telegram.TelegramBotApi") as mock_telebot_cls, \
+    with patch("app.modules.telegram.telegram.TelegramBotApi") as mock_bot_api_cls, \
             patch("app.modules.telegram.telegram.ImageHelper") as mock_image_cls:
         bot_instance = MagicMock()
         # get_me 用于初始化 bot 用户名，需返回带 username 的对象
@@ -36,7 +36,7 @@ def telegram():
         # polling/stop 使用普通函数，避免后台线程执行 MagicMock 时在退出阶段产生锁竞争。
         bot_instance.polling = lambda *args, **kwargs: None
         bot_instance.stop_polling = lambda *args, **kwargs: True
-        mock_telebot_cls.return_value = bot_instance
+        mock_bot_api_cls.return_value = bot_instance
         mock_image_cls.return_value.fetch_image.return_value = b"fake-image-bytes"
         telegram = Telegram(TELEGRAM_TOKEN="fake_token", TELEGRAM_CHAT_ID="fake_chat_id")
         yield telegram

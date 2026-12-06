@@ -79,12 +79,6 @@ AGENT_TOOL_CATALOG_PREFIXES = (
     "app.agent.tools.impl",
 )
 MODULE_PREFIXES = (
-    "lark_oapi",
-    "slack_bolt",
-    "slack_sdk",
-    "discord",
-    "plexapi",
-    "telebot",
     "app.agent",
     "app.agent.tools",
     "app.modules",
@@ -652,7 +646,6 @@ def fixed_environment(args: argparse.Namespace, instrument: bool) -> dict[str, s
         "PLUGIN_AUTO_RELOAD": "false",
         "PLUGIN_LOCAL_REPO_PATHS": "",
         "PLUGIN_STATISTIC_SHARE": "false",
-        "SUBSCRIBE_STATISTIC_SHARE": "false",
         "USAGE_STATISTIC_SHARE": "false",
         "MEDIA_RECOGNIZE_SHARE": "false",
         "MP_SERVER_HOST": "",

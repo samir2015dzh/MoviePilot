@@ -13,7 +13,6 @@ from app.db.oper.plugininstance import PluginInstanceOper
 from app.db.oper.systemconfig import SystemConfigOper
 from app.db.plugin.container import PluginDatabaseHandle
 from app.db.plugin.registry import get_database as get_plugin_database
-from app.domain.plugin import plugin_notification_icon_reference
 from app.runtime.events import EventManager
 from app.schemas.message import Message
 from app.schemas.types import MessageType, NotificationChannel
@@ -196,29 +195,6 @@ class _PluginBase(metaclass=ABCMeta):
                 "key": "dashboard2",
                 "name": "仪表盘2"
             }]
-        """
-        pass
-
-    def get_widgets(self) -> Optional[List[Dict[str, Any]]]:
-        """
-        声明插件提供的移动端桌面小组件元信息。
-
-        每项至少包含插件内唯一的 ``key`` 与展示名称 ``name``，可选提供 ``description``、
-        ``kind``（``metrics``、``list``、``poster``、``nowPlaying`` 或 ``custom``）和建议刷新秒数 ``refresh``。
-
-        :return: 小组件声明字典列表；未提供专属声明时返回 None
-        """
-        pass
-
-    def get_widget_data(self, key: str = "") -> Optional[Dict[str, Any]]:
-        """
-        返回指定桌面小组件的只读展示数据或声明式布局节点树。
-
-        返回字典可包含 ``title``、``subtitle``、``kind``、``metrics``、``items``、
-        ``layout`` 或按尺寸区分的 ``layouts``；宿主会对体积、层级深度和链接执行有界清洗。
-
-        :param key: 插件内声明的小组件标识，缺省为空字符串以兼容单卡片实现
-        :return: 小组件快照字典；当前无可展示数据时返回 None
         """
         pass
 
@@ -420,13 +396,10 @@ class _PluginBase(metaclass=ABCMeta):
         :param native_image: 将 image 作为完整 JPG/PNG 原图发送；支持 HTTP(S)、Base64 或本地路径，无需判断渠道
         :param file_path: 本地附件路径；宿主负责渠道上传，发送后保留源文件
         :param file_name: 可选的附件展示名；为空时使用源文件名
-        :param kwargs: 可传 rich_content 通用结构化通知；宿主按渠道能力排版，不支持附件的渠道明确提示。
-            可传 icon 覆盖来源图标引用，缺省使用插件自身图标
+        :param kwargs: 可传 rich_content 通用结构化通知；宿主按渠道能力排版，不支持附件的渠道明确提示
         """
         if not link:
             link = settings.MP_DOMAIN(f"#/plugins?tab=installed&id={self.__class__.__name__}")
-        if not kwargs.get("icon"):
-            kwargs["icon"] = plugin_notification_icon_reference(getattr(self, "plugin_icon", None))
         self.chain.post_message(Message(
             channel=channel, mtype=mtype, title=title, text=text,
             image=str(image) if image is not None else None, native_image=native_image,

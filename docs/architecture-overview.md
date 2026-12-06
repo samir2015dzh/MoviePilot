@@ -22,7 +22,7 @@ MoviePilot 覆盖影视媒体的自动化管理，实现**订阅、搜索、下�
 flowchart LR
     subgraph 外部["外部入口"]
         Web["Vue 3 前端"]
-        Msg["消息渠道<br/>Telegram / WeChat / Slack ..."]
+        Msg["消息渠道<br/>Telegram / WeChat / ClawBot"]
         ExtAgent["外部智能体<br/>MCP / Skills"]
     end
 
@@ -35,7 +35,7 @@ flowchart LR
     subgraph 外部服务["外部生态"]
         Site["PT 站点 / 索引器"]
         DL["下载器<br/>qBittorrent / Transmission ..."]
-        MS["媒体服务器<br/>Emby / Plex / Jellyfin ..."]
+        MS["媒体服务器<br/>Emby"]
         Meta["元数据源<br/>TMDB / Douban / Bangumi ..."]
     end
 
@@ -344,8 +344,8 @@ flowchart LR
     MM["ModuleManager<br/>（发现 + 注册 + 生命周期）"]
     MM -->|扫描 app/modules/* 一级子包| M1["qbittorrent"]
     MM --> M2["transmission"]
-    MM --> M3["emby / plex / jellyfin"]
-    MM --> M4["telegram / wechat / slack ..."]
+    MM --> M3["emby"]
+    MM --> M4["telegram / wechat / wechatclawbot"]
     MM --> M5["themoviedb / douban / bangumi ..."]
     MM --> M6["indexer / subtitle / filter ..."]
 ```
@@ -587,7 +587,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    CH["消息渠道模块<br/>telegram / wechat / slack ..."] --> MP["MessageProcessingMixin<br/>（ChainBase）"]
+    CH["消息渠道模块<br/>telegram / wechat / wechatclawbot"] --> MP["MessageProcessingMixin<br/>（ChainBase）"]
     MP --> RT["application/messaging/router.py<br/>统一优先级与回调分发"]
     RT --> CMD["Command 命令注册表<br/>（application/commands.py 门面）"]
     RT --> IT["InteractionChainMixin<br/>斜杠命令 / 按钮回调"]
@@ -761,8 +761,8 @@ flowchart LR
   由 startup 在被装饰的业务模块导入前完成工厂注册；Redis 实现仅在选用该后端时加载。
 - **消息协议与结构化通知**：Schema 的 `NotificationContent` / 段落结构表达通用语义，
   `foundation/text.py` 提供无状态格式转换；渠道依据 `ChannelCapabilities` 选择格式与分段预算，
-  插件同时保留纯文本回退。Telegram Bot API、飞书 OpenAPI 和 Web Push 的宿主实现复用
-  统一 HTTP 传输，飞书长连接等协议入口按精确出口 policy 管理。
+  插件同时保留纯文本回退。Telegram Bot API 与企业微信、微信 ClawBot 的宿主实现复用
+  统一 HTTP 传输，企业微信智能机器人长连接等协议入口按精确出口 policy 管理。
 - **安全策略与技术 I/O**：URL/路径/SSRF 与图片域名白名单策略归 `application/security/`，
   DNS、HTTP 和文件操作归 Adapter。白名单快照不替代每次实际访问的安全判定。
 

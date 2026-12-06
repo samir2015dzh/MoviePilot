@@ -107,12 +107,6 @@ class SqlAlchemyAuthorizationUnitOfWork:
         except IntegrityError as error:
             raise ValueError("账号关联存在业务归属冲突，原数据未修改，请联系管理员核对后重试") from error
 
-    def observe_aliases(self, notification_id: str, sender_id: str, aliases: tuple[str, ...]) -> None:
-        """
-        将平台证明的同人标识交给表级 Oper 暂存，不对业务账号执行合并。
-        """
-        self._members.observe_aliases(notification_id, sender_id, aliases)
-
     def commit(self) -> None:
         """
         提交完整授权事务；失败时由作用域退出回滚。

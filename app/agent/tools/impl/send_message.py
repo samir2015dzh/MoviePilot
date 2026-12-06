@@ -29,7 +29,7 @@ class SendMessageInput(BaseModel):
     )
     image_url: Optional[str] = Field(
         None,
-        description="支持图片的渠道中随消息发送的可选图片 URL，例如 Telegram 或 Slack",
+        description="支持图片的渠道中随消息发送的可选图片 URL，例如 Telegram 或企业微信",
     )
     rich_message: Optional[str] = Field(
         None,
@@ -78,7 +78,7 @@ class SendMessageTool(MoviePilotTool):
     )
     description: str = Field(
         default=(
-            "通过已配置的通知渠道（Telegram、Slack、微信等）向用户发送消息。"
+            "通过已配置的通知渠道（Telegram、企业微信、微信 ClawBot）向用户发送消息。"
             "支持图片的渠道可传 image_url。"
             "Telegram 的结构化最终回复优先使用 rich_message，并以 GitHub 风格 Markdown 提供完整内容。"
             "本工具直接完成用户回复；"

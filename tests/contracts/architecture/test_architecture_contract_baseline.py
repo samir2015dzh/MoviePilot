@@ -388,10 +388,7 @@ from importlib import import_module
 import sys
 
 contracts = (
-    ('app.modules.qqbot', 'QQBotModule'),
     ('app.modules.telegram', 'TelegramModule'),
-    ('app.modules.trimemedia', 'TrimeMediaModule'),
-    ('app.modules.ugreen', 'UgreenModule'),
 )
 for package_name, symbol_name in contracts:
     package = import_module(package_name)

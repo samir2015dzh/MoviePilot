@@ -1,5 +1,5 @@
 """
-订阅、搜索执行进度与订阅分享接口的数据结构。
+订阅与搜索执行进度接口的数据结构。
 """
 
 import json
@@ -285,52 +285,6 @@ class Subscribe(OptionalMediaIdentityMixin, BaseModel):
         return payload
 
 
-class SubscribeShare(OptionalMediaIdentityMixin, BaseModel):
-    """
-    可供其他用户复用的订阅分享信息。
-    """
-
-    id: Optional[int] = Field(default=None, description="分享ID")
-    subscribe_id: Optional[int] = Field(default=None, description="订阅ID")
-    share_title: Optional[str] = Field(default=None, description="分享标题")
-    share_comment: Optional[str] = Field(default=None, description="分享说明")
-    share_user: Optional[str] = Field(default=None, description="分享人")
-    share_uid: Optional[str] = Field(default=None, description="分享人唯一ID")
-    name: Optional[str] = Field(default=None, description="订阅名称")
-    year: Optional[str] = Field(default=None, description="媒体发行年份")
-    type: Optional[str] = Field(default=None, description="订阅类型 电影/电视剧")
-    keyword: Optional[str] = Field(default=None, description="搜索关键字")
-    media_source: Optional[MediaSource] = Field(default=None, description="媒体数据源")
-    media_id: Optional[str] = Field(default=None, description="数据源原生 ID")
-    season: Optional[int] = Field(default=None, description="季号")
-    poster: Optional[str] = Field(default=None, description="海报")
-    backdrop: Optional[str] = Field(default=None, description="背景图")
-    vote: Optional[float] = Field(default=0.0, description="评分")
-    description: Optional[str] = Field(default=None, description="描述")
-    include: Optional[str] = Field(default=None, description="包含")
-    exclude: Optional[str] = Field(default=None, description="排除")
-    quality: Optional[str] = Field(default=None, description="质量")
-    resolution: Optional[str] = Field(default=None, description="分辨率")
-    effect: Optional[str] = Field(default=None, description="特效")
-    total_episode: Optional[int] = Field(default=0, description="总集数")
-    date: Optional[str] = Field(default=None, description="时间")
-    custom_words: Optional[str] = Field(default=None, description="自定义识别词")
-    media_category_id: Optional[str] = Field(default=None, description="自定义媒体类别稳定标识")
-    media_category: Optional[str] = Field(default=None, description="自定义媒体类别兼容路径快照")
-    episode_group: Optional[str] = Field(default=None, description="自定义剧集组")
-    count: Optional[int] = Field(default=0, description="复用人次")
-
-
-class SubscribeShareStatistics(BaseModel):
-    """
-    单个用户的订阅分享数量与复用统计。
-    """
-
-    share_user: Optional[str] = Field(default=None, description="分享人")
-    share_count: Optional[int] = Field(default=0, description="分享数量")
-    total_reuse_count: Optional[int] = Field(default=0, description="总复用人次")
-
-
 class SubscribeDownloadFileInfo(BaseModel):
     """
     订阅剧集关联的下载文件信息。
@@ -351,7 +305,7 @@ class SubscribeLibraryFileInfo(BaseModel):
     storage: Optional[str] = Field(default="local", description="存储")
     file_path: Optional[str] = Field(default=None, description="文件路径")
     server: Optional[str] = Field(default=None, description="媒体服务器名称")
-    server_type: Optional[str] = Field(default=None, description="媒体服务器类型：emby、jellyfin、plex 等")
+    server_type: Optional[str] = Field(default=None, description="媒体服务器类型，例如 emby")
     itemid: Optional[str] = Field(default=None, description="媒体服务器条目 ID")
 
 

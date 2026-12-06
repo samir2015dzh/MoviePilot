@@ -2,7 +2,7 @@
 订阅新增、批量新增及媒体字段到持久化字段的转换。
 
 同步与异步入口共享媒体身份和字段映射，数据端口只接收明确的持久化值。
-新增命令负责事务提交与回滚，并在同一事务内暂存事件、通知和统计投递意图；
+新增命令负责事务提交与回滚，并在同一事务内暂存事件和通知投递意图；
 外部副作用在业务提交后执行，失败不会撤销已经提交的订阅。
 """
 
@@ -26,7 +26,6 @@ from app.application.subscription.contract import (
     SubscriptionWriteResult,
     subscription_added_event_key,
     subscription_added_notification_key,
-    subscription_added_report_key,
 )
 from app.domain.context import MediaInfo
 from app.domain.torrent import normalize_filter_payload
@@ -339,7 +338,7 @@ def _subscribe_added_intents(
     occurrence_id: Optional[str] = None,
 ) -> tuple[OutboxIntent, ...]:
     """
-    构造订阅新增事件、通知与外部统计的同事务持久投递意图。
+    构造订阅新增事件与通知的同事务持久投递意图。
     """
     resolved_occurrence_id = occurrence_id or uuid4().hex
     event_key = subscription_added_event_key(
@@ -379,26 +378,6 @@ def _subscribe_added_intents(
                 },
             )
         )
-    intents.append(
-        OutboxIntent(
-            event_key=subscription_added_report_key(
-                subscribe_id,
-                payload,
-                occurrence_id=resolved_occurrence_id,
-            ),
-            topic="subscribe.added.report",
-            payload={
-                "subscribe_info": {
-                    **dict(payload),
-                    "idempotency_key": subscription_added_report_key(
-                        subscribe_id,
-                        payload,
-                        occurrence_id=resolved_occurrence_id,
-                    ),
-                }
-            },
-        )
-    )
     return tuple(intents)
 
 
@@ -499,7 +478,7 @@ def add_subscribe(
 
     :param mediainfo: 识别结果
     :param subscribe_oper: 调用方显式注入的订阅写入端口
-    :param after_commit: 提交后副作用编排；返回 False 表示统计 intent 等待重试
+    :param after_commit: 提交后副作用编排
     :param occurrence_id: 本次订阅创建事实的唯一标识，用于避免数据库主键复用造成键冲突
     :param kwargs: 订阅设置；owner_scope 为真时按用户名限定查重范围
     :return: (订阅 ID, 结果说明)；ID 为 0 表示未新增
@@ -539,7 +518,7 @@ async def async_add_subscribe(
 
     :param mediainfo: 识别结果
     :param subscribe_oper: 调用方显式注入的订阅写入端口
-    :param after_commit: 异步提交后副作用编排；返回 False 表示统计 intent 等待重试
+    :param after_commit: 异步提交后副作用编排
     :param occurrence_id: 本次订阅创建事实的唯一标识，用于避免数据库主键复用造成键冲突
     :param kwargs: 订阅设置；owner_scope 为真时按用户名限定查重范围
     :return: (订阅 ID, 结果说明)；ID 为 0 表示未新增

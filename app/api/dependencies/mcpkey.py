@@ -39,7 +39,7 @@ _LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 _mcp_bearer = HTTPBearer(
     scheme_name="McpPersonalBearer",
-    description="个人 MCP API 密钥 Bearer 凭据（mpm_ 前缀），不接受网页登录 JWT 或小组件凭据",
+    description="个人 MCP API 密钥 Bearer 凭据（mpm_ 前缀），不接受网页登录 JWT",
     auto_error=False,
 )
 

@@ -7,7 +7,6 @@ from datetime import datetime, timezone
 from functools import partial
 from hashlib import sha256
 
-from app.adapters.external.server import MoviePilotServerHelper
 from app.adapters.network.webhook import post_webhook
 from app.application.chain.events import (
     restore_download_added,
@@ -84,29 +83,8 @@ def build_outbox_handlers() -> dict[
     Callable[[ClaimedOutboxMessage], None],
 ]:
     """
-    构造持久事件展开、通知和统计 handler，事件处理器由独立消息等待真实结算。
+    构造持久事件展开与通知 handler，事件处理器由独立消息等待真实结算。
     """
-    def dispatch_subscribe_deleted_report(message: ClaimedOutboxMessage) -> None:
-        """
-        重放订阅删除统计；未确认时抛错以进入有限重试。
-        """
-        if not MoviePilotServerHelper.sub_done_durable(message.payload.get("subscribe_info") or {}):
-            raise RuntimeError("订阅删除统计上报未确认")
-
-    def dispatch_subscribe_added_report(message: ClaimedOutboxMessage) -> None:
-        """
-        重放订阅新增统计；未确认时抛错以进入有限重试。
-        """
-        if not MoviePilotServerHelper.sub_reg_durable(message.payload.get("subscribe_info") or {}):
-            raise RuntimeError("订阅新增统计上报未确认")
-
-    def dispatch_subscribe_complete_report(message: ClaimedOutboxMessage) -> None:
-        """
-        重放订阅完成统计；未确认时抛错以进入有限重试。
-        """
-        if not MoviePilotServerHelper.sub_done_durable(message.payload.get("subscribe_info") or {}):
-            raise RuntimeError("订阅完成统计上报未确认")
-
     def dispatch_subscribe_notification(message: ClaimedOutboxMessage) -> None:
         """
         恢复订阅完成通知；消息快照无需重建领域对象。
@@ -178,10 +156,7 @@ def build_outbox_handlers() -> dict[
         for event_type in DURABLE_EVENT_TOPICS
     }
     handlers.update({
-        "subscribe.added.report": dispatch_subscribe_added_report,
         "subscribe.added.notification": dispatch_subscribe_added_notification,
-        "subscribe.deleted.report": dispatch_subscribe_deleted_report,
-        "subscribe.complete.report": dispatch_subscribe_complete_report,
         "subscribe.complete.notification": dispatch_subscribe_notification,
         DOWNLOAD_NOTIFICATION_TOPIC: dispatch_download_notification,
         DOWNLOAD_MODULE_TOPIC: dispatch_download_module,
