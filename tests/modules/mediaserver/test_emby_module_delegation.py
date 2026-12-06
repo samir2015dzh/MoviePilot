@@ -51,11 +51,11 @@ def test_tv_episodes_groups_seasons_and_distinguishes_missing_instance(monkeypat
     ("mediaserver_latest", "get_latest"),
     ("mediaserver_playing", "get_resume"),
 ])
-def test_user_lists_forward_user_binding_only_when_given(
+def test_user_lists_forward_count_and_username(
     monkeypatch, method: str, client_method: str,
 ) -> None:
     """
-    最近入库与继续观看只在提供用户令牌或远端用户标识时才透传它们。
+    最近入库与继续观看只透传数量和用户名，查询投影仅在显式指定时透传。
     """
     service = Mock()
     getattr(service, client_method).return_value = ["item"]
@@ -63,14 +63,6 @@ def test_user_lists_forward_user_binding_only_when_given(
 
     assert getattr(module, method)(server="video", count=5, username="alice") == ["item"]
     getattr(service, client_method).assert_called_once_with(num=5, username="alice")
-
-    getattr(service, client_method).reset_mock()
-    getattr(module, method)(
-        server="video", count=3, username=None, user_token="token-1", remote_user_id="remote-1",
-    )
-    getattr(service, client_method).assert_called_once_with(
-        num=3, username=None, user_token="token-1", remote_user_id="remote-1",
-    )
 
     missing = _module_with_service(monkeypatch, None)
     assert getattr(missing, method)(server="video") is None

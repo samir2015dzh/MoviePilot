@@ -440,12 +440,6 @@ class SubscribeQueryOwner(_SubscribeOwnerBase):
             resolved_server = exists_media.server or server_name
             server_storage = exists_media.server_type or resolved_server
             server_itemid = str(exists_media.itemid) if exists_media.itemid is not None else None
-            series_detail_url = None
-            if resolved_server and exists_media.itemid is not None:
-                series_detail_url = mediaserver_chain.get_play_url(
-                    server=resolved_server,
-                    item_id=exists_media.itemid,
-                )
 
             if not resolved_is_tv:
                 episode_info = episodes.get(0)
@@ -457,7 +451,6 @@ class SubscribeQueryOwner(_SubscribeOwnerBase):
                     library.append(
                         _SchemaSubscribeLibraryFileInfo(
                             storage=server_storage,
-                            file_path=series_detail_url,
                             server=resolved_server,
                             server_type=exists_media.server_type,
                             itemid=server_itemid,
@@ -482,21 +475,11 @@ class SubscribeQueryOwner(_SubscribeOwnerBase):
                 ):
                     continue
                 episode_itemid = episode_item_ids.get(episode_number) or server_itemid
-                detail_url = series_detail_url
-                if resolved_server and episode_item_ids.get(episode_number):
-                    detail_url = (
-                        mediaserver_chain.get_play_url(
-                            server=resolved_server,
-                            item_id=cast(str, episode_itemid),
-                        )
-                        or series_detail_url
-                    )
                 library = episode_info.library or []
                 episode_info.library = library
                 library.append(
                     _SchemaSubscribeLibraryFileInfo(
                         storage=server_storage,
-                        file_path=detail_url,
                         server=resolved_server,
                         server_type=exists_media.server_type,
                         itemid=(str(episode_itemid) if episode_itemid is not None else None),

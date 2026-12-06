@@ -61,7 +61,7 @@ def test_filemanager_media_exists_skips_local_when_server_specified():
 
 def test_subscribe_files_info_merges_multiple_mediaservers():
     """
-    订阅文件信息合并多个媒体服务器的库记录，并保留服务器来源。
+    订阅文件信息合并多个媒体服务器的库记录，保留服务器来源与分集条目标识，不生成跳转链接。
     """
     subscribe = _build_subscribe(season=1, total_episode=2)
     mediainfo = _build_mediainfo()
@@ -89,7 +89,6 @@ def test_subscribe_files_info_merges_multiple_mediaservers():
     helper.get_services.return_value = {"Emby1": object(), "Jellyfin1": object()}
 
     mediaserver_chain = MagicMock()
-    mediaserver_chain.get_play_url.side_effect = lambda server, item_id: f"https://{server}/item/{item_id}"
     mediaserver_chain.get_season_episode_ids.side_effect = lambda server, item_id, season, *, query: {
         1: f"{item_id}-ep1"
     }
@@ -111,7 +110,8 @@ def test_subscribe_files_info_merges_multiple_mediaservers():
     library = result.episodes[1].library
     servers = {item.server for item in library}
     assert servers == {"Emby1", "Jellyfin1"}
-    assert all(str(item.file_path).startswith("https://") for item in library)
+    assert {item.itemid for item in library} == {"emby-series-ep1", "jf-series-ep1"}
+    assert all(item.file_path is None for item in library)
     assert all(call.kwargs["query"].fields == set() for call in mediaserver_chain.get_season_episode_ids.call_args_list)
 
 
@@ -136,7 +136,7 @@ def test_subscribe_files_info_uses_season_zero_for_tv():
 
     def _get_season_episode_ids(server, item_id, season, *, query):
         """
-        保留特别篇季号，并确认跳转查询只请求集标识。
+        保留特别篇季号，并确认分集查询只请求集标识。
         """
         assert query.fields == set()
         captured_seasons.append(season)
@@ -146,7 +146,6 @@ def test_subscribe_files_info_uses_season_zero_for_tv():
     helper.get_services.return_value = {"Emby1": object()}
 
     mediaserver_chain = MagicMock()
-    mediaserver_chain.get_play_url.return_value = "https://emby/item/1"
     mediaserver_chain.get_season_episode_ids.side_effect = _get_season_episode_ids
     media_chain = MagicMock()
     media_chain.recognize_media.return_value = mediainfo
@@ -204,7 +203,6 @@ def test_subscribe_files_info_uses_recognition_cache_and_falls_back_when_tmdb_un
     helper = MagicMock()
     helper.get_services.return_value = {"Emby1": object()}
     mediaserver_chain = MagicMock()
-    mediaserver_chain.get_play_url.side_effect = lambda server, item_id: f"https://{server}/item/{item_id}"
     mediaserver_chain.get_season_episode_ids.return_value = {2: "emby-ep2"}
     media_chain = MagicMock()
     media_chain.recognize_media.return_value = None

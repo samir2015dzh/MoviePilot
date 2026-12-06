@@ -4,7 +4,7 @@
 
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 from typing import TypedDict as _TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel, model_validator
@@ -26,7 +26,6 @@ class MediaServerField(str, Enum):
     :cvar USER_STATE: 播放状态、进度、次数及时间
     :cvar IMAGES: 图片元数据、链接及附加图片查询
     :cvar COUNTS: 媒体库数量及非业务必需的总量查询
-    :cvar LINK: 播放页或媒体库跳转链接
     """
 
     LIBRARY = "library"
@@ -37,7 +36,6 @@ class MediaServerField(str, Enum):
     USER_STATE = "user_state"
     IMAGES = "images"
     COUNTS = "counts"
-    LINK = "link"
 
 
 class MediaServerQueryOptions(BaseModel):
@@ -110,16 +108,6 @@ class ExistMediaInfo(BaseModel):
     itemid: Optional[Union[str, int]] = Field(default=None, description="媒体ID")
 
 
-class MediaServerPlayData(BaseModel):
-    """
-    媒体服务器在线播放地址。
-    """
-
-    url: str = Field(description="播放地址")
-    item_id: Optional[str] = Field(default=None, description="媒体项目 ID")
-    server_id: Optional[str] = Field(default=None, description="媒体服务器 ID")
-
-
 class MediaServerExistsData(BaseModel):
     """
     本地媒体存在性查询结果。
@@ -174,7 +162,6 @@ class MediaServerLibrary(BaseModel):
     item_count: Optional[int] = Field(default=None, description="媒体库内媒体数量")
     image: Optional[str] = Field(default=None, description="封面图")
     image_list: Optional[List[str]] = Field(default=None, description="封面图列表")
-    link: Optional[str] = Field(default=None, description="跳转链接")
 
 
 class MediaServerItemUserState(BaseModel):
@@ -220,43 +207,6 @@ class MediaServerSeasonInfo(BaseModel):
     """
     season: Optional[int] = Field(default=None, description="季号")
     episodes: Optional[List[int]] = Field(default_factory=list, description="剧集信息")
-
-
-MediaServerSyncMode = Literal["session", "userdata", "none"]
-MediaServerBindingStatus = Literal["bound", "invalid", "unbound", "unsupported"]
-
-
-class MediaServerAccountBinding(BaseModel):
-    """
-    当前用户与单个媒体服务器实例的账号绑定及同步能力状态，不含任何令牌或密码。
-    """
-
-    server: str = Field(description="媒体服务器配置名称")
-    server_type: str = Field(description="媒体服务器类型标识，例如 emby")
-    sync_mode: MediaServerSyncMode = Field(
-        description="当前生效的同步模式：session 实时会话、userdata 仅进度同步或 none",
-    )
-    supports_binding: bool = Field(description="是否支持为当前用户单独绑定媒体服务器账号令牌")
-    bound: bool = Field(description="当前用户是否已存在有效的绑定凭据")
-    status: MediaServerBindingStatus = Field(
-        description="绑定状态：bound 已绑定、invalid 凭据失效、unbound 未绑定、unsupported 暂不支持",
-    )
-    remote_username: Optional[str] = Field(default=None, description="已绑定的媒体服务器侧用户名")
-    source: Optional[Literal["manual", "auxiliary_auth"]] = Field(
-        default=None,
-        description="凭据来源：manual 手动绑定，auxiliary_auth 登录辅助认证自动捕获",
-    )
-    updated_at: Optional[int] = Field(default=None, description="凭据最近更新的 Unix 秒级时间戳")
-
-
-class MediaServerAccountBindRequest(BaseModel):
-    """
-    当前用户绑定媒体服务器账号令牌的请求体，密码仅用于一次性换取令牌且不落库。
-    """
-
-    server: str = Field(min_length=1, max_length=120, description="目标媒体服务器配置名称")
-    username: Optional[str] = Field(default=None, max_length=200, description="媒体服务器登录用户名或邮箱")
-    password: Optional[str] = Field(default=None, max_length=200, description="媒体服务器登录密码，仅用于一次性验证换取令牌")
 
 
 class WebhookEventInfo(BaseModel):
@@ -362,7 +312,6 @@ class MediaServerPlayItem(BaseModel):
         default=None, ge=0, description="当前用户在该剧集或季内已有且未看的集数；未知时为 None，不表示缺集数"
     )
     image: Optional[str] = Field(default=None, description="图片")
-    link: Optional[str] = Field(default=None, description="链接")
     percent: Optional[float] = Field(default=None, description="播放进度百分比")
     BackdropImageTags: Optional[List[str]] = Field(default_factory=list, description="背景图的服务端图片标签")
     server_type: Optional[str] = Field(default=None, description="媒体服务器类型，例如 emby")

@@ -15,7 +15,6 @@ from app.application.security.url import SecurityUtils
 from app.chain.base import ChainBase
 from app.runtime.log import logger
 from app.runtime.stop import runtime_stop_state
-from app.schemas.event import AuthCredentials
 from app.schemas.mediaserver import (
     MediaServerField,
     MediaServerItem,
@@ -110,15 +109,11 @@ class MediaServerChain(ChainBase):
         hidden: bool = False,
         *,
         query: Optional[MediaServerQueryOptions] = None,
-        user_token: Optional[str] = None,
-        remote_user_id: Optional[str] = None,
     ) -> Optional[List[MediaServerLibrary]]:
         """
         获取媒体服务器所有媒体库
 
         :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        :param user_token: 可选当前用户绑定的媒体服务器访问令牌，显式指定时禁止回退配置账号
-        :param remote_user_id: 可选已持久化的远端用户标识
         """
         return self._sign_library_images(cast(
             Optional[List[MediaServerLibrary]],
@@ -128,8 +123,6 @@ class MediaServerChain(ChainBase):
                 username=username,
                 hidden=hidden,
                 **({"query": query} if query is not None else {}),
-                **({"user_token": user_token} if user_token else {}),
-                **({"remote_user_id": remote_user_id} if remote_user_id else {}),
             ),
         ))
 
@@ -229,33 +222,6 @@ class MediaServerChain(ChainBase):
                 return server_name, item
         return None
 
-    def authenticate_user(
-        self,
-        server: str,
-        *,
-        username: Optional[str] = None,
-        password: Optional[str] = None,
-    ) -> Optional[AuthCredentials]:
-        """
-        对指定媒体服务器实例执行一次用户账号密码认证，仅用于换取个人访问令牌。
-
-        :param server: 目标媒体服务器配置名称
-        :param username: 媒体服务器登录用户名或邮箱
-        :param password: 媒体服务器登录密码
-        :return: 认证成功时的凭据对象；认证失败或服务不可用时返回 None
-        """
-        creds = AuthCredentials(
-            grant_type="password",
-            username=username,
-            password=password,
-            mfa_code=None,
-            code=None,
-        )
-        result = self.run_module("user_authenticate", credentials=creds, service_name=server)
-        if isinstance(result, AuthCredentials) and result.token:
-            return result
-        return None
-
     def episodes(
         self, server: str, item_id: Union[str, int], *, query: Optional[MediaServerQueryOptions] = None
     ) -> List[MediaServerSeasonInfo]:
@@ -275,15 +241,11 @@ class MediaServerChain(ChainBase):
         username: Optional[str] = None,
         *,
         query: Optional[MediaServerQueryOptions] = None,
-        user_token: Optional[str] = None,
-        remote_user_id: Optional[str] = None,
     ) -> Optional[List[MediaServerPlayItem]]:
         """
         获取媒体服务器正在播放信息
 
         :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        :param user_token: 可选当前用户绑定的媒体服务器访问令牌，显式指定时禁止回退配置账号
-        :param remote_user_id: 可选已持久化的远端用户标识
         """
         return self._sign_play_item_images(
             self.run_module(
@@ -292,8 +254,6 @@ class MediaServerChain(ChainBase):
                 server=server,
                 username=username,
                 **({"query": query} if query is not None else {}),
-                **({"user_token": user_token} if user_token else {}),
-                **({"remote_user_id": remote_user_id} if remote_user_id else {}),
             ),
             server=server,
         )
@@ -305,15 +265,11 @@ class MediaServerChain(ChainBase):
         username: Optional[str] = None,
         *,
         query: Optional[MediaServerQueryOptions] = None,
-        user_token: Optional[str] = None,
-        remote_user_id: Optional[str] = None,
     ) -> Optional[List[MediaServerPlayItem]]:
         """
         获取媒体服务器最新入库条目
 
         :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        :param user_token: 当前用户绑定的媒体服务器访问令牌，供观看状态查询使用
-        :param remote_user_id: 可选已持久化的远端用户标识
         """
         return self._sign_play_item_images(
             self.run_module(
@@ -322,17 +278,9 @@ class MediaServerChain(ChainBase):
                 server=server,
                 username=username,
                 **({"query": query} if query is not None else {}),
-                **({"user_token": user_token} if user_token else {}),
-                **({"remote_user_id": remote_user_id} if remote_user_id else {}),
             ),
             server=server,
         )
-
-    def get_play_url(self, server: str, item_id: Union[str, int]) -> Optional[str]:
-        """
-        获取播放地址
-        """
-        return cast(Optional[str], self.run_module("mediaserver_play_url", server=server, item_id=item_id))
 
     def get_season_episode_ids(
         self, server: str, item_id: Union[str, int], season: int, *, query: Optional[MediaServerQueryOptions] = None

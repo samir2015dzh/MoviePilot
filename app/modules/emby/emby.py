@@ -13,10 +13,8 @@ from requests import Response
 
 from app.adapters.network.http import RequestUtils
 from app.application.mediaserver import MediaServerIdentityHelper, format_emby_item
-from app.application.playback import sanitize_client_header_value
 from app.foundation.url import UrlUtils
 from app.modules._base.mediaserver import (
-    emby_bound_user_id,
     emby_episode_numbers,
     emby_latest_watch_state,
     emby_query_params,
@@ -53,21 +51,6 @@ def _user_id(value: object) -> Optional[Union[str, int]]:
     raise TypeError("Emby 用户标识格式错误")
 
 
-def emby_build_auth_headers(token: str) -> dict[str, str]:
-    """
-    构造 Emby 标准客户端认证头，以 MoviePilot 设备身份绑定用户会话。
-
-    :param token: 用户级访问令牌
-    :return: 包含标准 `Authorization` 与 `X-Emby-Authorization` 的请求头字典
-    """
-    safe_token = sanitize_client_header_value(token, "", max_len=512)
-    header_value = (
-        'MediaBrowser Client="MoviePilot", Device="MoviePilot", DeviceId="moviepilot-client", '
-        f'Version="2.0.3", Token="{safe_token}"'
-    )
-    return {"Authorization": header_value, "X-Emby-Authorization": header_value}
-
-
 class Emby:
     """
     Emby媒体服务器客户端。
@@ -87,7 +70,7 @@ class Emby:
 
         :param host: 服务根地址，缺少时不初始化连接
         :param apikey: 服务 API 密钥，缺少时不初始化连接
-        :param play_host: 外网访问地址，用于播放跳转和远程图片链接
+        :param play_host: 外网访问地址，用于远程图片链接
         :param username: 优先使用的查询用户名；省略时先匹配 MoviePilot 管理员用户名
         :param sync_libraries: 允许同步的媒体库标识列表；空列表不限制，具体筛选由各查询接口处理
         :param kwargs: 兼容通用服务配置的额外参数，当前不读取
@@ -196,33 +179,15 @@ class Emby:
     def _resolve_user_request(
         self,
         username: Optional[str] = None,
-        *,
-        user_token: Optional[str] = None,
-        remote_user_id: Optional[str] = None,
     ) -> tuple[Optional[Union[str, int]], Optional[RequestUtils], Optional[str]]:
         """
-        解析用户范围查询所需的用户标识、请求工具和访问令牌。
+        使用管理员 API 密钥解析用户范围查询所需的用户标识、请求工具和访问密钥。
 
-        显式传入绑定令牌时严格通过该令牌识别用户，失败禁止回退配置账号或管理员；
-        未绑定时沿用用户名匹配并回退实例默认用户。
+        按用户名精确匹配同名媒体服务器用户，匹配不到时回退配置账号或管理员。
 
-        :param username: 可选用户名；绑定模式下用于旧服务端兼容匹配
-        :param user_token: 可选当前用户绑定的访问令牌
-        :param remote_user_id: 可选已持久化的远端用户标识，优先免除 Users/Me 探测
-        :return: ``(用户标识, 请求工具, 生效令牌)``；无法确认有效身份时为全 None
+        :param username: 可选用户名，通常为当前 MoviePilot 用户名
+        :return: ``(用户标识, 请求工具, API 密钥)``；配置不完整或找不到用户时为全 None
         """
-        user: Optional[Union[str, int]]
-        if user_token:
-            if not self._host:
-                return None, None, None
-            headers = emby_build_auth_headers(user_token)
-            request = RequestUtils(headers=headers, timeout=15)
-            user = emby_bound_user_id(
-                request, self._host, user_token, username=username, user_id=remote_user_id,
-            )
-            if not user:
-                return None, None, None
-            return user, request, user_token
         if not self._host or not self._apikey:
             return None, None, None
         user = self.get_user(username) if username else self.user
@@ -265,8 +230,6 @@ class Emby:
         hidden: Optional[bool] = False,
         *,
         query: Optional[MediaServerQueryOptions] = None,
-        user_token: Optional[str] = None,
-        remote_user_id: Optional[str] = None,
     ) -> Optional[List[_SchemaMediaServerLibrary]]:
         """
         读取用户可见媒体库，并转换为统一媒体库模型。
@@ -274,13 +237,9 @@ class Emby:
         :param username: 用于限定可见内容的用户名，省略时使用当前实例的查询用户
         :param hidden: 是否隐藏未选入同步范围的媒体库；默认返回全部可见库
         :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        :param user_token: 可选当前用户绑定的访问令牌，显式指定时禁止回退配置账号
-        :param remote_user_id: 可选已持久化的远端用户标识
         :return: 媒体库列表；配置不完整、用户不可用或查询失败时返回 None
         """
-        user, request, api_key = self._resolve_user_request(
-            username, user_token=user_token, remote_user_id=remote_user_id,
-        )
+        user, request, api_key = self._resolve_user_request(username)
         if not user or not request or not api_key:
             return None
         source_libraries = self.__get_emby_librarys(user=user, request=request, api_key=api_key)
@@ -313,7 +272,6 @@ class Emby:
                 else None
             )
             server_id = library.get("ServerId") or self.serverid
-            server_query = f"serverId={server_id}&" if server_id else ""
             libraries.append(
                 _SchemaMediaServerLibrary(
                     server="emby",
@@ -326,18 +284,10 @@ class Emby:
                     item_count=self.get_items_count(
                         library.get("Id"),
                         "BoxSet" if library_type == "合集" else "Movie,Series",
-                        user_id=user if user_token else None,
-                        user_token=user_token,
                     )
                     if options.includes(MediaServerField.COUNTS)
                     else None,
                     image=image,
-                    link=(
-                        f"{self._playhost or self._host}web/index.html"
-                        f"#!/videos?{server_query}parentId={library.get('Id')}"
-                    )
-                    if options.includes(MediaServerField.LINK)
-                    else None,
                     server_type="emby",
                 )
             )
@@ -379,15 +329,13 @@ class Emby:
             logger.error("连接Users出错：" + str(e))
         return None
 
-    def authenticate_with_identity(
-        self, username: str, password: str
-    ) -> Optional[tuple[str, Optional[str]]]:
+    def authenticate(self, username: str, password: str) -> Optional[str]:
         """
-        向媒体服务器验证指定用户凭据（允许无密码账号），并返回访问令牌与远端用户标识。
+        向媒体服务器验证指定用户的密码（允许无密码账号）。
 
         :param username: 待认证的用户名
         :param password: 待认证的密码，无密码用户可为空字符串
-        :return: 成功时返回 ``(访问令牌, 远端用户ID)``；配置不完整或认证失败时返回 None
+        :return: 成功时返回访问令牌；配置不完整或认证失败时返回 None
         """
         if not self._host or not self._apikey:
             return None
@@ -413,31 +361,13 @@ class Emby:
                 payload = res.json()
                 auth_token = _optional_text(payload.get("AccessToken")) if isinstance(payload, dict) else None
                 if auth_token:
-                    user_info = payload.get("User") if isinstance(payload, dict) else None
-                    raw_uid = user_info.get("Id") if isinstance(user_info, dict) else None
-                    remote_uid = (
-                        str(raw_uid).strip()
-                        if isinstance(raw_uid, (str, int)) and not isinstance(raw_uid, bool) and str(raw_uid).strip()
-                        else None
-                    )
                     logger.info(f"用户 {username} Emby认证成功")
-                    return auth_token, remote_uid
+                    return auth_token
             else:
                 logger.error("Users/AuthenticateByName 未获取到返回数据")
         except Exception as e:
             logger.error("连接Users/AuthenticateByName出错：" + str(e))
         return None
-
-    def authenticate(self, username: str, password: str) -> Optional[str]:
-        """
-        向媒体服务器验证指定用户的密码。
-
-        :param username: 待认证的用户名
-        :param password: 待认证的密码，无密码用户可为空字符串
-        :return: 成功时返回访问令牌；配置不完整或认证失败时返回 None
-        """
-        result = self.authenticate_with_identity(username, password)
-        return result[0] if result else None
 
     def get_server_id(self) -> Optional[str]:
         """
@@ -972,38 +902,26 @@ class Emby:
         self,
         parent: Optional[Union[str, int]],
         include_item_types: str = "Movie,Series",
-        *,
-        user_id: Optional[Union[str, int]] = None,
-        user_token: Optional[str] = None,
     ) -> Optional[int]:
         """
         递归统计指定媒体库内的可同步条目。
 
         :param parent: 媒体库标识
         :param include_item_types: 逗号分隔的服务端条目类型，默认 Movie,Series
-        :param user_id: 可选目标用户标识，绑定模式下与 user_token 成对使用
-        :param user_token: 可选当前用户绑定的访问令牌
         :return: 条目总数；输入或配置不完整、响应缺少计数或查询失败时返回 None
         """
-        effective_user = user_id if user_token else self.user
-        effective_key = user_token or self._apikey
-        if not parent or not self._host or not effective_key or (user_token and not effective_user):
+        if not parent or not self._host or not self._apikey:
             return None
-        url = f"{self._host}emby/Users/{effective_user}/Items"
+        url = f"{self._host}emby/Users/{self.user}/Items"
         params = {
             "ParentId": parent,
             "Recursive": "true",
             "IncludeItemTypes": include_item_types,
             "Limit": 0,
-            "api_key": effective_key,
+            "api_key": self._apikey,
         }
-        request = (
-            RequestUtils(headers=emby_build_auth_headers(user_token), timeout=15)
-            if user_token
-            else RequestUtils()
-        )
         try:
-            res = request.get_res(url, params)
+            res = RequestUtils().get_res(url, params)
             if not res or res.status_code != 200:
                 return None
             total_count = res.json().get("TotalRecordCount")
@@ -1201,19 +1119,6 @@ class Emby:
             logger.error("连接Emby出错：" + str(e))
             return None
 
-    def get_play_url(self, item_id: str, server_id: Optional[str] = None) -> str:
-        """
-        构造媒体服务器网页中的条目播放链接。
-
-        :param item_id: Emby 条目标识
-        :param server_id: 链接使用的服务器标识，省略时采用当前实例标识
-        :return: 优先使用外网播放地址的网页链接；只构造链接，不验证条目存在
-        """
-        server_id = server_id or self.serverid
-        server_query = f"&serverId={server_id}" if server_id else ""
-        return f"{self._playhost or self._host}web/index.html#!" \
-            f"/item?id={item_id}&context=home{server_query}"
-
     def get_backdrop_url(self, item_id: str, image_tag: str, remote: Optional[bool] = False) -> str:
         """
         构造带 API 密钥和版本标签的背景图片地址。
@@ -1253,8 +1158,6 @@ class Emby:
         username: Optional[str] = None,
         *,
         query: Optional[MediaServerQueryOptions] = None,
-        user_token: Optional[str] = None,
-        remote_user_id: Optional[str] = None,
     ) -> Optional[List[_SchemaMediaServerPlayItem]]:
         """
         查询用户的继续观看列表并按可同步媒体库路径筛选。
@@ -1262,13 +1165,9 @@ class Emby:
         :param num: 最多保留的条目数量，默认 12
         :param username: 用于限定可见内容的用户名，省略时使用当前实例的查询用户
         :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        :param user_token: 可选当前用户绑定的访问令牌，显式指定时禁止回退配置账号
-        :param remote_user_id: 可选已持久化的远端用户标识
         :return: 电影或电视剧播放条目列表；配置不完整、用户不可用或请求失败时返回 None
         """
-        user, request, api_key = self._resolve_user_request(
-            username, user_token=user_token, remote_user_id=remote_user_id,
-        )
+        user, request, api_key = self._resolve_user_request(username)
         if not user or not request or not api_key:
             return None
         url = f"{self._host}Users/{user}/Items/Resume"
@@ -1278,7 +1177,6 @@ class Emby:
             "Fields": "ProductionYear,Path,ImageTags",
             "api_key": api_key,
         }
-        options = query or MediaServerQueryOptions()
         try:
             params.update(emby_query_params(query.with_fields(MediaServerField.PATH) if query is not None else None))
             res = request.get_res(url, params)
@@ -1301,11 +1199,6 @@ class Emby:
                         continue
                     item_type = MediaType.MOVIE.value if item.get("Type") == "Movie" else MediaType.TV.value
                     server_id = item.get("ServerId") or self.serverid
-                    link = (
-                        self.get_play_url(item.get("Id"), server_id=server_id)
-                        if options.includes(MediaServerField.LINK)
-                        else None
-                    )
                     if item_type == MediaType.MOVIE.value:
                         title = item.get("Name")
                         subtitle = str(item.get("ProductionYear")) if item.get("ProductionYear") else None
@@ -1322,7 +1215,6 @@ class Emby:
                             subtitle=subtitle,
                             type=item_type,
                             image=image,
-                            link=link,
                             percent=item.get("UserData", {}).get("PlayedPercentage"),
                             server_type="emby",
                         )
@@ -1374,39 +1266,24 @@ class Emby:
         username: Optional[str] = None,
         *,
         query: Optional[MediaServerQueryOptions] = None,
-        user_token: Optional[str] = None,
-        remote_user_id: Optional[str] = None,
     ) -> Optional[List[_SchemaMediaServerPlayItem]]:
         """
         查询用户最近入库的媒体条目。
 
         :param num: 最多保留的条目数量，默认 20；先查询 100 条再按库路径筛选
         :param username: 用于限定可见内容的用户名，省略时使用当前实例的查询用户
-        :param user_token: 当前用户绑定的媒体服务器令牌，优先使用其所属用户
-        :param remote_user_id: 可选已持久化的远端用户标识
         :param query: 可选查询内容投影，省略时保留原有请求和返回内容
         :return: 转换后的最新媒体列表；配置不完整、用户不可用或请求失败时返回 None
         """
-        if not self._host or not self._apikey:
-            return None
-        request = RequestUtils(headers={"X-Emby-Token": user_token}) if user_token else RequestUtils()
-        user: Optional[Union[str, int]]
-        if user_token:
-            user = emby_bound_user_id(
-                request, self._host, user_token, username=username, user_id=remote_user_id,
-            )
-        elif username:
-            user = self.get_user(username)
-        else:
-            user = self.user
-        if not user:
+        user, request, api_key = self._resolve_user_request(username)
+        if not user or not request or not api_key:
             return None
         url = f"{self._host}Users/{user}/Items/Latest"
         params = {
             "Limit": 100,
             "MediaTypes": "Video",
             "Fields": "ProductionYear,Path,BackdropImageTags,ImageTags",
-            "api_key": user_token or self._apikey,
+            "api_key": api_key,
         }
         options = query or MediaServerQueryOptions()
         try:
@@ -1431,11 +1308,6 @@ class Emby:
                         continue
                     item_type = MediaType.MOVIE.value if item.get("Type") == "Movie" else MediaType.TV.value
                     server_id = item.get("ServerId") or self.serverid
-                    link = (
-                        self.get_play_url(item.get("Id"), server_id=server_id)
-                        if options.includes(MediaServerField.LINK)
-                        else None
-                    )
                     image = (
                         self.__get_local_image_by_id(
                             item_id=item.get("Id"),
@@ -1457,7 +1329,6 @@ class Emby:
                             played=played,
                             unplayed_count=unplayed_count,
                             image=image,
-                            link=link,
                             BackdropImageTags=item.get("BackdropImageTags")
                             if options.includes(MediaServerField.IMAGES)
                             else None,
