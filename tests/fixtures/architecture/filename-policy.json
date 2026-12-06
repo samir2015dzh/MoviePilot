@@ -16,34 +16,9 @@
       "reason": "数据库包根保留 Engine 特殊解析和生成的历史兼容导出表，宿主直接导入 owner 子模块。"
     },
     {
-      "mode": "implementation",
-      "path": "app/agent/callback/__init__.py",
-      "reason": "StreamingHandler 仍是消息回调能力的既有 owner，后续拆分必须单独迁移状态和插件合同。"
-    },
-    {
-      "mode": "implementation",
-      "path": "app/agent/capabilities/__init__.py",
-      "reason": "包根集中声明无实现副作用的 Agent capability 标识常量。"
-    },
-    {
-      "mode": "implementation",
-      "path": "app/agent/memory/__init__.py",
-      "reason": "MemoryManager 是既有会话记忆 owner，当前包根不是对子模块的重复导出门面。"
-    },
-    {
-      "mode": "public_facade",
-      "path": "app/agent/middleware/__init__.py",
-      "reason": "LangChain middleware 构建入口由包根集中公开，具体实现仍从单词子模块导入。"
-    },
-    {
       "mode": "public_facade",
       "path": "app/agent/policy/__init__.py",
       "reason": "策略包根按显式 __all__ 提供稳定懒加载 API。"
-    },
-    {
-      "mode": "implementation",
-      "path": "app/agent/prompt/__init__.py",
-      "reason": "PromptManager 与系统任务定义仍共同拥有提示配置加载合同。"
     },
     {
       "mode": "public_facade",
