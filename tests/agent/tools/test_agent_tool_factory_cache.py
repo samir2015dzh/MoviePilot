@@ -9,13 +9,8 @@ from unittest.mock import patch
 import pytest
 from pydantic import BaseModel
 
-from app.agent.middleware.memory import SearchMemoryInput
-from app.agent.middleware.skills import SkillToolInput
 from app.agent.tools.base import MoviePilotTool
 from app.agent.tools.factory import MoviePilotToolFactory
-from app.agent.tools.impl.ask_user_choice import AskUserChoiceInput, AskUserChoiceTool
-from app.agent.tools.impl.send_local_file import SendLocalFileTool
-from app.agent.tools.impl.send_voice_message import SendVoiceMessageTool
 from app.foundation.singleton import Singleton
 from app.runtime.extensions.plugin.manager import PluginManager
 
@@ -84,42 +79,6 @@ def _schema_properties(args_schema: Type[BaseModel]) -> dict:
     返回工具输入模型的 JSON Schema 属性。
     """
     return args_schema.model_json_schema().get("properties", {})
-
-
-def test_agent_tool_schemas_do_not_expose_explanation_parameter() -> None:
-    """
-    仓库内置 Agent 工具和中间件输入模型不应暴露 explanation 参数。
-    """
-    tool_classes = [
-        *MoviePilotToolFactory.BUILTIN_TOOL_CLASSES,
-        AskUserChoiceTool,
-        SendLocalFileTool,
-        SendVoiceMessageTool,
-    ]
-    middleware_schemas = [
-        SkillToolInput,
-        SearchMemoryInput,
-    ]
-
-    for tool_class in tool_classes:
-        args_schema = getattr(tool_class, "args_schema", None)
-        if args_schema is None:
-            continue
-        assert "explanation" not in _schema_properties(args_schema), tool_class.name
-
-    for args_schema in middleware_schemas:
-        assert "explanation" not in _schema_properties(args_schema), args_schema.__name__
-
-
-def test_ask_user_choice_option_schema_does_not_expose_description() -> None:
-    """
-    询问用户意图工具的选项参数不应暴露 description 字段。
-    """
-    schema = AskUserChoiceInput.model_json_schema()
-    option_schema = schema["$defs"]["UserChoiceOptionInput"]
-
-    assert "description" not in option_schema["properties"]
-    assert option_schema["required"] == ["label", "value"]
 
 
 def test_plugin_agent_tools_are_cached(plugin_manager: PluginManager) -> None:
@@ -220,25 +179,6 @@ def test_factory_reuses_plugin_registry_but_creates_new_tool_instances(
     assert first_demo_tool is not second_demo_tool
     assert first_demo_tool._session_id == "session-1"
     assert second_demo_tool._session_id == "session-2"
-
-
-def test_factory_suppresses_plugin_message_tools_for_subagents(
-    plugin_manager: PluginManager,
-) -> None:
-    """
-    子代理静默工具列表不应包含会直接向用户发消息的插件工具。
-    """
-    plugin_manager.running_plugins["DemoPlugin"] = _build_plugin([DemoAgentTool, DemoMessageAgentTool])
-
-    tools = MoviePilotToolFactory.create_tools(
-        session_id="session-1",
-        user_id="10001",
-        allow_message_tools=False,
-    )
-    tool_names = {tool.name for tool in tools}
-
-    assert "demo_agent_tool" in tool_names
-    assert "demo_message_agent_tool" not in tool_names
 
 
 def test_factory_catalog_rejects_two_plugin_duplicate_names(

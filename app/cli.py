@@ -1387,7 +1387,7 @@ def scheduler_list() -> None:
     """
     result = _unwrap_api_data(
         _call_tool(
-            "moviepilot_api",
+            "moviepilot_api_read",
             {"operation_id": "scheduler.list"},
             runtime=_backend_runtime(),
         )
@@ -1405,16 +1405,20 @@ def scheduler_run(job_id: str) -> None:
     """
     通过统一 API 网关立即执行某个调度任务。
     """
-    result = _unwrap_api_data(
-        _call_tool(
-            "moviepilot_api",
-            {
-                "operation_id": "scheduler.run",
-                "query": {"job_id": job_id},
-            },
-            runtime=_backend_runtime(),
+    runtime = _backend_runtime()
+    arguments: Dict[str, Any] = {
+        "operation_id": "scheduler.run",
+        "query": {"jobid": job_id},
+    }
+    result = _call_tool("moviepilot_api_write", arguments, runtime=runtime)
+    if isinstance(result, dict) and result.get("error") == "confirmation_required":
+        # 本地 CLI 由用户显式输入命令触发，视为已确认，携带一次性令牌重试。
+        result = _call_tool(
+            "moviepilot_api_write",
+            {**arguments, "confirmation_token": result.get("confirmation_token")},
+            runtime=runtime,
         )
-    )
+    result = _unwrap_api_data(result)
     if result is None or result == "":
         click.echo("调度任务调用成功（无返回内容）")
     elif isinstance(result, (dict, list)):

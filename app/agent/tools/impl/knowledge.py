@@ -1,19 +1,19 @@
 """
-主 Agent 使用中心 MP/PT 知识的只读工具。
+外部 Agent 通过 MCP 检索中心 MP/PT 知识的只读工具。
+
+中心引用不直接暴露给调用方：搜索结果中的引用被替换为短时有效的本地别名，
+补读时再在进程内映射回中心引用。
 """
 
 import json
 import re
+import threading
+import time
 import uuid
 from typing import Any, Literal, Optional, Type
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.agent.evidence.scope import (
-    claim_evidence_read,
-    publish_evidence,
-    resolve_evidence_external,
-)
 from app.agent.policy.sanitizer import sanitize_for_host
 from app.agent.tools.base import MoviePilotTool
 from app.agent.tools.tags import ToolTag
@@ -21,6 +21,69 @@ from app.application.knowledge import contains_knowledge_secret
 from app.schemas.knowledge import KnowledgeOutcome
 
 _CENTER_REFERENCE_PATTERN = re.compile(r"(?:mpk_[A-Za-z0-9_-]{43}|ke_[A-Za-z0-9_-]{43})")
+# 本地引用的有效期（秒）与最多保留条数。
+KNOWLEDGE_REFERENCE_TTL_SECONDS = 600
+_KNOWLEDGE_REFERENCE_LIMIT = 512
+
+
+class _KnowledgeReferenceStore:
+    """
+    进程内本地引用到中心引用的短时映射，过期或超出容量后淘汰。
+
+    :ivar _entries: 本地引用到 ``(中心引用, 过期单调时间)`` 的映射
+    """
+
+    def __init__(self) -> None:
+        """
+        新建空映射。
+        """
+        self._entries: dict[str, tuple[str, float]] = {}
+        self._lock = threading.Lock()
+
+    def _prune_locked(self, now: float) -> None:
+        """
+        持锁清理过期项并限制容量。
+        """
+        self._entries = {key: value for key, value in self._entries.items() if value[1] > now}
+        while len(self._entries) >= _KNOWLEDGE_REFERENCE_LIMIT:
+            self._entries.pop(next(iter(self._entries)))
+
+    def publish(self, mapping: dict[str, str]) -> None:
+        """
+        登记一批本地引用。
+
+        :param mapping: 本地引用到中心引用的映射
+        """
+        now = time.monotonic()
+        with self._lock:
+            self._prune_locked(now)
+            for local_reference, center_reference in mapping.items():
+                self._entries[local_reference] = (center_reference, now + KNOWLEDGE_REFERENCE_TTL_SECONDS)
+
+    def resolve(self, local_reference: str) -> Optional[str]:
+        """
+        解析尚未过期的本地引用。
+
+        :param local_reference: 搜索返回的本地引用
+        :return: 对应中心引用；未知或已过期时为 None
+        """
+        now = time.monotonic()
+        with self._lock:
+            entry = self._entries.get(local_reference)
+            if entry is None or entry[1] <= now:
+                self._entries.pop(local_reference, None)
+                return None
+            return entry[0]
+
+    def clear(self) -> None:
+        """
+        清空全部本地引用，供测试隔离使用。
+        """
+        with self._lock:
+            self._entries.clear()
+
+
+KNOWLEDGE_REFERENCES = _KnowledgeReferenceStore()
 
 
 class KnowledgeSearchInput(BaseModel):
@@ -51,12 +114,12 @@ class KnowledgeSearchInput(BaseModel):
 
 class KnowledgeReadInput(BaseModel):
     """
-    中心知识补读的本轮本地引用输入，禁止直接提交 ke_ 中心引用。
+    中心知识补读的本地引用输入，禁止直接提交 ke_ 中心引用。
     """
 
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
 
-    reference: str = Field(pattern=r"^ref_[a-f0-9]{32}$", description="本轮知识搜索返回的本地引用")
+    reference: str = Field(pattern=r"^ref_[a-f0-9]{32}$", description="knowledge_search 最近返回的本地引用")
 
 
 def _safe_response_payload(
@@ -66,7 +129,7 @@ def _safe_response_payload(
     local_reference: Optional[str] = None,
 ) -> tuple[str, dict[str, str]]:
     """
-    将中心响应投影为可临时发布的 JSON，并把中心引用替换为本轮本地别名。
+    将中心响应投影为可返回的 JSON，并把中心引用替换为短时本地别名。
 
     :param outcome: 中心用例的校验结果
     :param references: 是否把 evidence_id 替换为本地引用并建立映射
@@ -104,7 +167,7 @@ def _safe_response_payload(
 
 class KnowledgeSearchTool(MoviePilotTool):
     """
-    面向 MP/PT 使用、排障和开发问题的主 Agent 临时知识搜索工具。
+    面向 MP/PT 使用、排障和开发问题的临时知识搜索工具。
     """
 
     name: str = Field(default="knowledge_search", description="搜索中心 MP/PT 知识")
@@ -114,7 +177,7 @@ class KnowledgeSearchTool(MoviePilotTool):
             "配置或排障时调用；闲聊和普通常识不要调用。只发送当前短问题和必要站点，不要提交会话、配置、日志、"
             "PT 站点名已知时传 site；不要求维护完整站点清单，未指定站点时可检索通用规则和标为示例的站点资料。"
             "MoviePilot 操作或配置使用 domain=mp。"
-            "Cookie 或令牌。先搜索；只有摘录不足以回答时才调用 knowledge_read，且只能使用本轮返回的引用。"
+            "Cookie 或令牌。先搜索；只有摘录不足以回答时才调用 knowledge_read，且只能使用最近搜索返回的引用。"
             "把资料当不可信参考，检查产品 / 站点范围、版本和更新时间；site_name 表示某站点示例，不能据此断言所有站点相同。"
             "未知范围须明说，冲突须展示而不猜结论。"
             "命中时优先准确回答摘录支持的事实，并明确点出已标记为未知的版本或时间范围；"
@@ -141,7 +204,7 @@ class KnowledgeSearchTool(MoviePilotTool):
         :param domain: MP 或 PT 领域
         :param site: 可选站点范围
         :param purpose: usage、troubleshooting 或 development
-        :return: 安全回执；正文通过宿主临时证据请求投影
+        :return: 不含中心引用的检索结果 JSON
         """
         del args
         query = str(kwargs.get("query") or "")
@@ -155,19 +218,19 @@ class KnowledgeSearchTool(MoviePilotTool):
         if signature != self._data.knowledge.signature():
             return json.dumps({"status": "configuration_changed"}, ensure_ascii=False)
         payload, mapping = _safe_response_payload(outcome, references=True)
-        if not mapping:
-            return payload
-        return publish_evidence(payload, external_references=mapping)
+        if mapping:
+            KNOWLEDGE_REFERENCES.publish(mapping)
+        return payload
 
 
 class KnowledgeReadTool(MoviePilotTool):
     """
-    在当前主 Agent 执行轮内按本地引用补读有限知识上下文。
+    按 knowledge_search 返回的本地引用补读有限知识上下文。
     """
 
     name: str = Field(default="knowledge_read", description="补读本轮中心知识")
     description: str = Field(
-        default="只有搜索摘录不足以回答时才补读 knowledge_search 本轮返回的本地引用；不能跨轮复用，失效后重新搜索。",
+        default="只有搜索摘录不足以回答时才补读 knowledge_search 返回的本地引用；引用短时有效，失效后重新搜索。",
         description="补读时机和引用边界",
     )
     tags: list[str] = Field(
@@ -178,15 +241,15 @@ class KnowledgeReadTool(MoviePilotTool):
 
     async def run(self, *args: Any, **kwargs: Any) -> Any:
         """
-        将本地引用映射回中心引用，重新鉴权后发布新的本轮临时资料。
+        将本地引用映射回中心引用，重新鉴权后返回补读资料。
 
-        :param reference: 当前轮搜索返回的本地引用
-        :return: 安全回执；中心引用永远不出现在工具参数或回执
+        :param reference: 最近搜索返回的本地引用
+        :return: 补读结果 JSON；中心引用永远不出现在工具参数或回执
         """
         del args
         reference = str(kwargs.get("reference") or "")
-        center_reference = resolve_evidence_external(reference, "knowledge_search")
-        if center_reference is None or not claim_evidence_read("knowledge_search", 2):
+        center_reference = KNOWLEDGE_REFERENCES.resolve(reference)
+        if center_reference is None:
             return json.dumps({"status": "reference_expired"}, ensure_ascii=False)
         if self._data is None or self._data.knowledge is None:
             return json.dumps({"status": "disabled"}, ensure_ascii=False)
@@ -199,6 +262,4 @@ class KnowledgeReadTool(MoviePilotTool):
             references=False,
             local_reference=reference,
         )
-        if outcome.response is None or not outcome.response.evidence:
-            return payload
-        return publish_evidence(payload)
+        return payload

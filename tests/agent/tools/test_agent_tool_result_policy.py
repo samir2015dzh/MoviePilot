@@ -11,7 +11,6 @@ from typing import Annotated, NamedTuple
 from unittest.mock import MagicMock, patch
 
 import pytest
-from langgraph.types import Command
 from pydantic import (
     AliasChoices,
     AliasPath,
@@ -30,7 +29,6 @@ import app.agent.policy.sanitizer as sanitizer_module
 from app.agent.policy import sanitize_for_host, summarize_error, summarize_input, summarize_result
 from app.agent.tools.base import MoviePilotTool, serialize_tool_result_for_agent
 from app.agent.tools.manager import MoviePilotToolsManager
-from app.agent.tools.result import ToolExecutionError
 
 SECRET_MARKER = "nested-secret-marker-8472"
 
@@ -1754,20 +1752,6 @@ def test_sanitizer_fails_closed_for_oversized_json_identity_values() -> None:
     assert sanitized.endswith("<truncated>")
 
 
-def test_sanitizer_handles_cyclic_command_without_raising() -> None:
-    """
-    循环 LangGraph Command 必须生成有界摘要而不是破坏工具成功结果。
-    """
-    cycle = []
-    command = Command(update={"state": cycle})
-    cycle.append(command)
-
-    summary = summarize_result(command, max_chars=240)
-
-    assert len(summary) <= 240
-    assert summary
-
-
 def test_tool_result_json_fallback_warning_is_sanitized() -> None:
     """
     结果序列化 fallback 不能把第三方异常中的凭据写入 warning。
@@ -1816,23 +1800,6 @@ def test_summary_helpers_bound_output_without_losing_normal_context() -> None:
     assert "MoviePilot" in input_summary
 
 
-def test_agent_tool_logs_are_sanitized_but_shadow_result_is_unchanged() -> None:
-    """
-    G1 只净化宿主日志，shadow 工具返回值仍保持兼容。
-    """
-    tool = _SecretResultTool(session_id="session-1", user_id="user-1")
-    payload = {"token": SECRET_MARKER, "label": "visible"}
-    mock_logger = MagicMock()
-
-    with patch("app.agent.tools.base.logger", mock_logger):
-        result = asyncio.run(tool._arun(payload=payload))
-
-    assert SECRET_MARKER in result
-    logged = _logged_text(mock_logger)
-    assert SECRET_MARKER not in logged
-    assert "visible" in logged
-
-
 def test_direct_manager_logs_are_sanitized_but_result_is_unchanged() -> None:
     """
     HTTP/MCP/CLI manager 与 Agent 路径使用同一 secret-safe 日志语义。
@@ -1853,20 +1820,3 @@ def test_direct_manager_logs_are_sanitized_but_result_is_unchanged() -> None:
     logged = _logged_text(mock_logger)
     assert SECRET_MARKER not in logged
     assert "visible" in logged
-
-
-def test_tool_error_does_not_echo_secret_to_logs_or_result() -> None:
-    """
-    异常消息中的凭据既不能进日志，也不能回显给模型或 direct 调用方。
-    """
-    tool = _SecretErrorTool(session_id="session-1", user_id="user-1")
-    payload = {"token": SECRET_MARKER}
-    mock_logger = MagicMock()
-
-    with patch("app.agent.tools.base.logger", mock_logger):
-        with pytest.raises(ToolExecutionError) as failure:
-            asyncio.run(tool._arun(payload=payload))
-
-    assert SECRET_MARKER not in str(failure.value)
-    assert SECRET_MARKER not in _logged_text(mock_logger)
-    assert "RuntimeError" in str(failure.value)

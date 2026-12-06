@@ -7,7 +7,11 @@ from typing import cast
 from sqlalchemy import and_, delete, desc, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.application.security.mcpkey import McpApiKeyRecord, serialize_mcp_key_scopes
+from app.application.security.mcpkey import (
+    McpApiKeyRecord,
+    serialize_mcp_key_operations,
+    serialize_mcp_key_scopes,
+)
 from app.db.base import execute_dml
 from app.db.models.mcpkey import McpApiKey
 
@@ -88,6 +92,7 @@ class McpApiKeyOper:
                 secret_digest=record.secret_digest,
                 read_only=record.read_only,
                 scopes=serialize_mcp_key_scopes(record.scopes),
+                operations=serialize_mcp_key_operations(record.operations),
                 created_at=record.created_at,
                 expires_at=record.expires_at,
                 last_used_at=record.last_used_at,

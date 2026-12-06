@@ -13,7 +13,11 @@ from starlette.requests import Request
 
 from app.agent.policy.api import API_OPERATION_ROUTES
 from app.agent.tools.base import MoviePilotTool
-from app.agent.tools.impl.api import MoviePilotApiTool
+from app.agent.tools.impl.api import (
+    MoviePilotApiDangerousTool,
+    MoviePilotApiReadTool,
+    MoviePilotApiWriteTool,
+)
 from app.agent.tools.manager import MoviePilotToolsManager
 from app.agent.tools.projection import (
     PROJECTION_MARKER,
@@ -91,12 +95,12 @@ def _request(headers: Optional[list[tuple[bytes, bytes]]] = None, body: bytes = 
     )
 
 
-def _manager_with(tool: MoviePilotTool) -> MoviePilotToolsManager:
+def _manager_with(*tools: MoviePilotTool) -> MoviePilotToolsManager:
     """
     构造只包含指定工具的隔离 MCP 工具管理器。
     """
     manager = MoviePilotToolsManager(session_id="schema-budget-test", user_id="api_user")
-    manager.tools = [tool]
+    manager.tools = list(tools)
     return manager
 
 
@@ -267,21 +271,37 @@ def test_projection_cleans_compositions_in_subschemas(keyword: str) -> None:
 
 def test_handle_tools_list_keeps_full_moviepilot_api_one_of_by_default(monkeypatch) -> None:
     """
-    handle_tools_list 默认返回完整 oneOf；compact 模式才投影。
+    handle_tools_list 默认按读、写、危险三级返回完整 oneOf，合起来覆盖全部 operation；compact 模式才投影。
     """
-    manager = _manager_with(MoviePilotApiTool(session_id="session", user_id="api_user"))
+    manager = _manager_with(
+        MoviePilotApiReadTool(session_id="session", user_id="api_user"),
+        MoviePilotApiWriteTool(session_id="session", user_id="api_user"),
+        MoviePilotApiDangerousTool(session_id="session", user_id="api_user"),
+    )
     monkeypatch.setattr(mcp, "moviepilot_tool_manager", manager)
+    tier_names = {"moviepilot_api_read", "moviepilot_api_write", "moviepilot_api_dangerous"}
 
     tools = asyncio.run(mcp.handle_tools_list())["tools"]
-    api_tool = next(tool for tool in tools if tool["name"] == "moviepilot_api")
-    branches = api_tool["inputSchema"]["oneOf"]
-    operation_ids = {branch["properties"]["operation_id"]["const"] for branch in branches}
-    assert operation_ids == set(API_OPERATION_ROUTES)
+    per_tier = {
+        tool["name"]: {branch["properties"]["operation_id"]["const"] for branch in tool["inputSchema"]["oneOf"]}
+        for tool in tools
+        if tool["name"] in tier_names
+    }
+    assert set(per_tier) == tier_names
+    assert set().union(*per_tier.values()) == set(API_OPERATION_ROUTES)
+    assert sum(len(ids) for ids in per_tier.values()) == len(API_OPERATION_ROUTES)
 
     compacted = asyncio.run(mcp.handle_tools_list(mcp.MCP_SCHEMA_MODE_COMPACT))["tools"]
-    compacted_api = next(tool for tool in compacted if tool["name"] == "moviepilot_api")
-    assert "oneOf" not in compacted_api["inputSchema"]
-    assert set(compacted_api["inputSchema"]["properties"]["operation_id"]["enum"]) == set(API_OPERATION_ROUTES)
+    compacted_ids: set[str] = set()
+    for tool in compacted:
+        if tool["name"] not in tier_names:
+            continue
+        schema = tool["inputSchema"]
+        if "oneOf" in schema:
+            compacted_ids |= {branch["properties"]["operation_id"]["const"] for branch in schema["oneOf"]}
+        else:
+            compacted_ids |= set(schema["properties"]["operation_id"]["enum"])
+    assert compacted_ids == set(API_OPERATION_ROUTES)
 
 
 def test_tools_list_compact_mode_projects_oversized_tools(monkeypatch) -> None:
@@ -355,7 +375,7 @@ def test_jsonrpc_tools_list_honours_compact_header(monkeypatch) -> None:
         for headers in (None, [(b"x-mcp-schema-mode", b"compact")])
     ]
     assert call_results[0] == call_results[1]
-    assert call_results[0]["isError"] is True
+    assert "未找到" in json.loads(call_results[0]["content"][0]["text"])["error"]
 
 
 def test_rest_tool_list_always_returns_full_contract(monkeypatch) -> None:

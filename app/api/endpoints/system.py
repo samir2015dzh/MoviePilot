@@ -45,6 +45,7 @@ from app.application.configuration import (
 )
 from app.application.database import get_database_governance
 from app.application.image import ImageHelper
+from app.application.logquery import DEFAULT_LOG_TAIL, MAX_LOG_TAIL, read_log_tail
 from app.application.mediaserver import get_mediaserver_configs
 from app.application.messaging.image import verify_wechat_image_url
 from app.application.messaging.message import MessageHelper
@@ -77,6 +78,8 @@ from app.schemas.common import ValueData as _SchemaValueData
 from app.schemas.response import Response as _SchemaResponse
 from app.schemas.system import DatabaseBackupArtifactData as _SchemaDatabaseBackupArtifactData
 from app.schemas.system import DatabaseBackupVerificationData as _SchemaDatabaseBackupVerificationData
+from app.schemas.system import DoctorReportData as _SchemaDoctorReportData
+from app.schemas.system import LogTailData as _SchemaLogTailData
 from app.schemas.system import NetTestTarget as _SchemaNetTestTarget
 from app.schemas.system import PluginMarketSyncData as _SchemaPluginMarketSyncData
 from app.schemas.system import PluginMarketSyncRequest as _SchemaPluginMarketSyncRequest
@@ -491,25 +494,14 @@ async def get_user_global_setting(
     runtime_settings = get_runtime_settings()
     info = runtime_settings.snapshot(
         include={
-            "AI_AGENT_ENABLE",
-            "AI_AGENT_HIDE_ENTRY",
-            "AI_AGENT_PET",
             "BANGUMI_PROXY_ENABLE",
             "BANGUMI_IMAGE_DOMAIN",
-            "LLM_SUPPORT_AUDIO_INPUT",
-            "LLM_SUPPORT_AUDIO_OUTPUT",
             "RECOGNIZE_SOURCE",
             "SEARCH_SOURCE",
             "APP_RESOURCE_SEARCH_ENABLE",
             "TMDB_LOCALE",
-            "AI_RECOMMEND_ENABLED",
         }
     )
-    # 智能助手总开关未开启，智能推荐状态强制返回False
-    if not runtime_settings.get("AI_AGENT_ENABLE"):
-        info["AI_RECOMMEND_ENABLED"] = False
-        info["LLM_SUPPORT_AUDIO_INPUT"] = False
-        info["LLM_SUPPORT_AUDIO_OUTPUT"] = False
 
     # 追加用户唯一ID和订阅分享管理权限
     info.update(
@@ -916,6 +908,96 @@ async def download_logging(
     按日志标识下载主程序或插件滚动日志，返回 zip 文件。
     """
     return await _build_log_zip_response(name, runtime)
+
+
+@router.get(
+    "/logs/read",
+    summary="读取日志尾部记录",
+    response_model=_SchemaResponse[_SchemaLogTailData],
+)
+async def read_log_records(
+    logfile: Annotated[str, Query(max_length=255, description="相对于日志目录的日志文件名，例如 moviepilot.log 或 plugins/插件名.log")] = "moviepilot.log",
+    tail: Annotated[int, Query(ge=1, le=MAX_LOG_TAIL, description="返回最近多少条记录")] = DEFAULT_LOG_TAIL,
+    level: Annotated[Optional[str], Query(max_length=64, description="级别筛选，多个级别用逗号分隔，例如 ERROR,WARNING")] = None,
+    keyword: Annotated[Optional[str], Query(max_length=200, description="不区分大小写的关键字筛选")] = None,
+    _: ApiPrincipal = Depends(get_current_active_superuser_async),
+) -> _SchemaResponse[Any]:
+    """
+    读取日志目录内单个 .log 文件的有界尾部记录，支持级别与关键字筛选。
+
+    :param logfile: 相对于日志目录的日志文件名
+    :param tail: 返回最近多少条记录
+    :param level: 级别筛选
+    :param keyword: 关键字筛选
+    :return: 结构化日志尾部记录；文件不存在或参数无效时返回失败
+    """
+    try:
+        data = await run_in_threadpool_to_completion(
+            read_log_tail,
+            str(get_runtime_settings().get("LOG_PATH")),
+            logfile,
+            tail=tail,
+            level=level,
+            keyword=keyword,
+        )
+    except ValueError as error:
+        return _SchemaResponse(success=False, message=str(error))
+    except FileNotFoundError:
+        return _SchemaResponse(success=False, message=f"日志文件不存在：{logfile}")
+    return _SchemaResponse(success=True, data=data)
+
+
+def _compact_doctor_report(report: dict[str, Any]) -> dict[str, Any]:
+    """
+    压缩 Doctor 报告，只保留判断问题所需的发现项核心字段。
+
+    :param report: 完整报告字典
+    :return: 省略 detail、recommendation 与 context 的报告副本
+    """
+    compact_keys = ("id", "severity", "status", "title", "fixable", "fixed", "affects_report_status")
+    return {
+        **{key: value for key, value in report.items() if key != "findings"},
+        "findings": [
+            {key: item.get(key) for key in compact_keys}
+            for item in report.get("findings") or []
+            if isinstance(item, dict)
+        ],
+    }
+
+
+def _run_doctor_report(deep: bool) -> dict[str, Any]:
+    """
+    在线程池中运行只读 Doctor 诊断。
+
+    :param deep: 是否执行耗时更长的深度检查
+    :return: 报告字典
+    """
+    from app.doctor.runner import run_doctor
+
+    return run_doctor(deep=deep).to_dict()
+
+
+@router.get(
+    "/doctor",
+    summary="运行 Doctor 只读诊断",
+    response_model=_SchemaResponse[_SchemaDoctorReportData],
+)
+async def doctor_report(
+    deep: Annotated[bool, Query(description="是否执行耗时更长的深度检查")] = False,
+    include_details: Annotated[bool, Query(description="是否返回发现项的详情、建议与上下文")] = True,
+    _: ApiPrincipal = Depends(get_current_active_superuser_async),
+) -> _SchemaResponse[Any]:
+    """
+    运行与 ``moviepilot doctor`` 相同的只读诊断，不执行任何修复。
+
+    :param deep: 是否执行深度检查
+    :param include_details: 是否返回发现项详情
+    :return: 诊断报告
+    """
+    report = await run_in_threadpool_to_completion(_run_doctor_report, deep)
+    if not include_details:
+        report = _compact_doctor_report(report)
+    return _SchemaResponse(success=True, data=report)
 
 
 @router.get(

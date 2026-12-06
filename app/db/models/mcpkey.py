@@ -2,7 +2,7 @@
 用户个人 MCP API 密钥记录；完整密钥明文绝不落库，仅保存单向摘要、作用域约束与展示前缀。
 """
 
-from sqlalchemy import Boolean, Float, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, get_id_column
@@ -34,6 +34,8 @@ class McpApiKey(Base):
     read_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # 可选权限分类子集（规范逗号分隔，如 search,subscribe）；为空表示继承账号实时权限。
     scopes: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    # 可选业务 API 操作白名单（规范逗号分隔，支持 ``前缀.*``）；为空表示不按操作裁剪。
+    operations: Mapped[str | None] = mapped_column(Text, nullable=True)
     # 创建时间的 UTC Unix 秒。
     created_at: Mapped[float] = mapped_column(Float, nullable=False)
     # 可选过期时间的 UTC Unix 秒；为空表示未设到期时间。

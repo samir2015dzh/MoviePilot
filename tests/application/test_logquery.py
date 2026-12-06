@@ -1,15 +1,12 @@
 """
-只读日志读取工具测试。
+日志尾部读取用例测试；REST 接口 ``system.log.read`` 与 MCP 均经此读取。
 """
 
-import asyncio
-import json
 from pathlib import Path
 
 import pytest
 
-from app.agent.tools.impl import read_log as read_log_module
-from app.agent.tools.impl.read_log import MAX_LOG_RESULT_CHARS, MAX_LOG_TAIL, ReadLogTool
+from app.application.logquery import MAX_LOG_RESULT_CHARS, MAX_LOG_TAIL, read_log_tail
 
 
 def _record(level: str, message: str) -> str:
@@ -30,23 +27,23 @@ def _write_log(root: Path, relative: str, lines: list[str]) -> Path:
 
 
 @pytest.fixture()
-def log_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def log_root(tmp_path: Path) -> Path:
     """
-    将只读日志工具指向临时日志目录。
+    创建临时日志目录。
     """
     root = tmp_path / "logs"
     root.mkdir()
-    monkeypatch.setattr(read_log_module, "get_runtime_setting", lambda *_args, **_kwargs: str(root))
     return root
 
 
-def _run(logfile: str, **kwargs: object) -> dict:
+def _run(log_root: Path, logfile: str, **kwargs: object) -> dict:
     """
-    以管理员身份执行日志工具并解析 JSON 结果。
+    读取日志并把参数错误折叠为与接口一致的失败结构。
     """
-    tool = ReadLogTool(session_id="session-log", user_id="admin")
-    tool.set_agent_context({"is_admin": True})
-    return json.loads(asyncio.run(tool.run(logfile=logfile, **kwargs)))
+    try:
+        return {"success": True, **read_log_tail(str(log_root), logfile, **kwargs)}
+    except (ValueError, FileNotFoundError) as error:
+        return {"success": False, "message": str(error)}
 
 
 def test_read_log_returns_recent_records(log_root: Path) -> None:
@@ -59,7 +56,7 @@ def test_read_log_returns_recent_records(log_root: Path) -> None:
         _record("WARNING", "slow"),
     ])
 
-    payload = _run("moviepilot.log")
+    payload = _run(log_root, "moviepilot.log")
 
     assert payload["success"] is True
     assert payload["returned_records"] == 3
@@ -77,7 +74,7 @@ def test_read_log_filters_level_and_keyword(log_root: Path) -> None:
         _record("INFO", "request timeout"),
     ])
 
-    payload = _run("moviepilot.log", level="error", keyword="TIMEOUT")
+    payload = _run(log_root, "moviepilot.log", level="error", keyword="TIMEOUT")
 
     assert payload["success"] is True
     assert payload["matched_records"] == 1
@@ -96,7 +93,7 @@ def test_read_log_keeps_traceback_with_parent_record(log_root: Path) -> None:
         _record("INFO", "recovered"),
     ])
 
-    payload = _run("moviepilot.log", level="ERROR")
+    payload = _run(log_root, "moviepilot.log", level="ERROR")
 
     assert payload["returned_records"] == 1
     assert "Traceback (most recent call last)" in payload["content"]
@@ -109,7 +106,7 @@ def test_read_log_reads_plugin_log_directory(log_root: Path) -> None:
     """
     _write_log(log_root, "plugins/demo.log", [_record("ERROR", "plugin failed")])
 
-    payload = _run("plugins/demo.log")
+    payload = _run(log_root, "plugins/demo.log")
 
     assert payload["success"] is True
     assert "plugin failed" in payload["content"]
@@ -128,7 +125,7 @@ def test_read_log_rejects_invalid_targets(log_root: Path, tmp_path: Path, logfil
     _write_log(log_root, "moviepilot.log", [_record("INFO", "ready")])
     _write_log(log_root, "moviepilot.txt", [_record("INFO", "ready")])
 
-    payload = _run(logfile)
+    payload = _run(log_root, logfile)
 
     assert payload["success"] is False
     assert payload["message"]
@@ -140,7 +137,7 @@ def test_read_log_rejects_absolute_path(log_root: Path) -> None:
     """
     path = _write_log(log_root, "moviepilot.log", [_record("INFO", "ready")])
 
-    payload = _run(str(path))
+    payload = _run(log_root, str(path))
 
     assert payload["success"] is False
     assert "相对" in payload["message"]
@@ -154,7 +151,7 @@ def test_read_log_rejects_symlink_escape(log_root: Path, tmp_path: Path) -> None
     outside.write_text(_record("ERROR", "secret"), encoding="utf-8")
     (log_root / "linked.log").symlink_to(outside)
 
-    payload = _run("linked.log")
+    payload = _run(log_root, "linked.log")
 
     assert payload["success"] is False
 
@@ -165,8 +162,8 @@ def test_read_log_clamps_tail_and_rejects_non_positive(log_root: Path) -> None:
     """
     _write_log(log_root, "moviepilot.log", [_record("INFO", f"line {index}") for index in range(3)])
 
-    invalid = _run("moviepilot.log", tail=0)
-    clamped = _run("moviepilot.log", tail=MAX_LOG_TAIL * 10)
+    invalid = _run(log_root, "moviepilot.log", tail=0)
+    clamped = _run(log_root, "moviepilot.log", tail=MAX_LOG_TAIL * 10)
 
     assert invalid["success"] is False
     assert clamped["success"] is True
@@ -179,7 +176,7 @@ def test_read_log_truncates_oversized_record(log_root: Path) -> None:
     """
     _write_log(log_root, "moviepilot.log", [_record("ERROR", "x" * (MAX_LOG_RESULT_CHARS * 2))])
 
-    payload = _run("moviepilot.log")
+    payload = _run(log_root, "moviepilot.log")
 
     assert payload["success"] is True
     assert payload["returned_records"] == 1
@@ -195,14 +192,7 @@ def test_read_log_drops_partial_first_line_of_partial_scan(log_root: Path) -> No
     lines = [_record("INFO", f"{filler} {index}") for index in range(400)]
     _write_log(log_root, "moviepilot.log", lines)
 
-    payload = _run("moviepilot.log", tail=1)
+    payload = _run(log_root, "moviepilot.log", tail=1)
 
     assert payload["scan_truncated"] is True
     assert payload["content"].startswith("【INFO】")
-
-
-def test_read_log_requires_admin() -> None:
-    """
-    日志可能包含敏感信息，工具必须保持管理员可用限制。
-    """
-    assert ReadLogTool.model_fields["require_admin"].default is True

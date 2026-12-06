@@ -15,11 +15,7 @@ from anyio.to_thread import current_default_thread_limiter, run_sync
 from app.adapters.web.priority import ExecutionPriorityMiddleware
 from app.agent.api import executor as api_module
 from app.agent.api.executor import ApiExecutionContext, MoviePilotApiExecutor
-from app.agent.middleware.config import RuntimeConfigMiddleware
-from app.agent.orchestrator import MoviePilotAgent
-from app.agent.terminal.ownership import TerminalScope
 from app.agent.tools import base as tool_module
-from app.application.messaging.chat import AgentChatPersistenceService
 from app.db.worker import DatabaseWorker
 from app.runtime import priority
 from app.runtime.execution import run_in_threadpool
@@ -307,107 +303,6 @@ async def test_sync_entry_on_loop_does_not_block_for_defer() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("scheduled", [False, True])
-async def test_agent_process_binds_interactive_only_for_foreground(monkeypatch, scheduled) -> None:
-    """
-    真实 Agent 入口在交互轮次绑定优先级，定时任务即使带回传渠道也不升级。
-    """
-    agent = MoviePilotAgent("priority-test", user_id="1", channel="Web", source="web-agent")
-    observed = []
-
-    async def process(_message, **_kwargs):
-        """
-        代替模型推理记录实际调用上下文。
-        """
-        observed.append(priority.is_interactive())
-        return "done"
-
-    monkeypatch.setattr(agent, "_process", process)
-    scope = TerminalScope("1", "run", "scheduled") if scheduled else None
-    assert await agent.process("message", terminal_scope=scope) == "done"
-    assert observed == [not scheduled]
-    assert not priority.is_interactive()
-    assert await agent.cleanup()
-
-
-@pytest.mark.asyncio
-async def test_model_request_timeout_and_disabled_timeout(monkeypatch) -> None:
-    """
-    模型请求超时包含内部重试，取消真正传入 handler；0 保留无限等待语义。
-    """
-    from app.agent.middleware import config as config_module
-
-    middleware = RuntimeConfigMiddleware()
-    monkeypatch.setattr(middleware, "modify_request", lambda request: request)
-    monkeypatch.setattr(config_module, "get_runtime_setting", lambda *_args: 0.01)
-    cancelled = asyncio.Event()
-
-    async def handler(_request):
-        """
-        持有模型请求直到超时，并记录取消传播。
-        """
-        try:
-            await asyncio.Event().wait()
-        finally:
-            cancelled.set()
-
-    with pytest.raises(TimeoutError):
-        await middleware.awrap_model_call(None, handler)
-    assert cancelled.is_set()
-    monkeypatch.setattr(config_module, "get_runtime_setting", lambda *_args: 0)
-    assert await middleware.awrap_model_call(None, AsyncMock(return_value="done")) == "done"
-
-
-def test_timeout_notice_requires_checking_existing_write_status() -> None:
-    """
-    超时提示必须说明操作仍可能收尾，避免用户直接重复执行写入。
-    """
-    message = MoviePilotAgent._friendly_execution_error_message(TimeoutError())
-    assert "超时" in message
-    assert "先确认状态" in message
-
-
-@pytest.mark.asyncio
-async def test_chat_admission_keeps_foreground_capacity_when_background_is_full() -> None:
-    """
-    聊天写入的上层准入同样隔离，避免请求到达保留 DB worker 前就被后台挤出。
-    """
-    entered = asyncio.Event()
-    release = asyncio.Event()
-
-    class Executor:
-        """
-        用异步屏障隔离数据库 I/O，观察聊天服务自己的准入。
-        """
-
-        async def run(self, operation):
-            """
-            后台持有容量，交互直接完成；不访问真实仓储。
-            """
-            if not priority.is_interactive():
-                entered.set()
-                await release.wait()
-
-    service = AgentChatPersistenceService(
-        repository=lambda _session: None, async_executor=Executor(),
-        sync_transaction=lambda operation: None, capacity=1,
-    )
-    background = asyncio.create_task(service._run_write("background", lambda _repository: None))
-    try:
-        await entered.wait()
-        with priority.interactive_execution():
-            await service._run_write("interactive", lambda _repository: None)
-        assert not background.done()
-        assert service._pending_writes == 1
-        assert service._pending_interactive_writes == 0
-    finally:
-        release.set()
-        await background
-        await service.shutdown()
-    assert service._pending_writes == 0
-
-
-@pytest.mark.asyncio
 async def test_scheduler_applies_default_timeout_and_finishes_timed_out_job(monkeypatch) -> None:
     """
     默认超时只填补协程任务的空声明，超时取消后由原 owner 发布失败终态。
@@ -446,3 +341,27 @@ async def test_scheduler_applies_default_timeout_and_finishes_timed_out_job(monk
     unlimited = {"func": task}
     owner._assign_job_generation("unlimited", unlimited)
     assert unlimited["timeout_seconds"] is None
+
+
+@pytest.mark.asyncio
+async def test_mcp_tool_calls_run_in_interactive_scope(monkeypatch) -> None:
+    """
+    外部 Agent 经 MCP 发起的工具调用在交互作用域内执行，调用结束后作用域随之退出。
+    """
+    from app.api.endpoints import mcp as mcp_endpoint
+
+    observed: list[bool] = []
+
+    async def _call_tool(_name, _arguments):
+        """
+        记录工具执行期间的交互归属。
+        """
+        observed.append(priority.is_interactive())
+        return "ok"
+
+    manager = SimpleNamespace(get_strict_tool=lambda _name: None, call_tool=_call_tool)
+    monkeypatch.setattr(mcp_endpoint, "moviepilot_tool_manager", manager)
+
+    assert await mcp_endpoint._execute_mcp_tool("demo", {}) == "ok"
+    assert observed == [True]
+    assert not priority.is_interactive()

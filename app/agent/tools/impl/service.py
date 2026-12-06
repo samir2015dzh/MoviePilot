@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import os
 import runpy
 import subprocess
 import sys
@@ -14,7 +15,8 @@ from typing import Any, ClassVar, Dict, Optional, Type, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.agent.shell import agent_text_subprocess_kwargs
+from app.agent.policy.confirmation import CONFIRMATION_TOKEN_FIELD, confirmation_token_schema
+from app.agent.policy.registry import requests_database_secret_rows
 from app.agent.tools.base import MoviePilotTool
 from app.agent.tools.tags import ToolTag
 from app.runtime.settings import get_runtime_setting
@@ -75,6 +77,28 @@ class DatabaseOperationInput(BaseModel):
     )
 
     model_config = ConfigDict(extra="forbid")
+
+
+# Windows 子进程默认编码不一定是 UTF-8，固定脚本输出统一按 UTF-8 解码。
+_WINDOWS_UTF8_ENVIRONMENT = {
+    "LANG": "C.UTF-8",
+    "LC_ALL": "C.UTF-8",
+    "PYTHONIOENCODING": "utf-8",
+    "PYTHONUTF8": "1",
+}
+
+
+def _text_subprocess_kwargs() -> dict[str, Any]:
+    """
+    为 Windows 文本子进程补充 UTF-8 解码参数与环境，POSIX 返回空参数。
+    """
+    if os.name != "nt":
+        return {}
+    environment = os.environ.copy()
+    # Python 会把该变量的任意非空值视为启用，必须移除而不是写入 "0"。
+    environment.pop("PYTHONLEGACYWINDOWSSTDIO", None)
+    environment.update(_WINDOWS_UTF8_ENVIRONMENT)
+    return {"encoding": "utf-8", "errors": "replace", "env": environment}
 
 
 @lru_cache(maxsize=3)
@@ -275,6 +299,7 @@ def _build_mcp_input_schema(
         properties = {
             "action": {"type": "string", "const": action},
             "arguments": _build_arguments_schema(action, actions[action]),
+            CONFIRMATION_TOKEN_FIELD: confirmation_token_schema(),
         }
         if selector_name:
             properties[selector_name] = {
@@ -300,6 +325,7 @@ def _build_mcp_input_schema(
             "type": "object",
             "description": "arguments 必须匹配 action 选中的 oneOf 分支。",
         },
+        CONFIRMATION_TOKEN_FIELD: confirmation_token_schema(),
     }
     if selector_name:
         properties[selector_name] = {
@@ -363,7 +389,7 @@ def _run_service_script(
         capture_output=True,
         text=True,
         check=False,
-        **agent_text_subprocess_kwargs(),
+        **_text_subprocess_kwargs(),
     )
     return _parse_script_payload(completed.stdout)
 
@@ -391,17 +417,46 @@ class _ServiceOperationTool(MoviePilotTool):
     _selector_flag: ClassVar[Optional[str]]
     _blocking_bucket: ClassVar[str]
 
+    def _action_contracts(self) -> dict[str, Any]:
+        """
+        读取固定 Skill 脚本声明的 action 合同。
+        """
+        root_path = Path(get_runtime_setting("ROOT_PATH"))
+        return _load_action_contracts(str(root_path / self._relative_script))
+
+    def action_effect(self, action: str) -> Optional[str]:
+        """
+        返回 action 合同声明的影响分类。
+
+        :param action: 精确 action 名称
+        :return: ``safe_read``、``reversible_write`` 等分类；未知 action 返回 None
+        """
+        spec = self._action_contracts().get(action)
+        effect = getattr(spec, "effect", None)
+        return str(effect) if effect else None
+
+    def confirmation_reason(self, arguments: Any) -> Optional[str]:
+        """
+        非安全只读的 action 在 MCP 入口需要二次确认；未知 action 同样需要确认。
+
+        :param arguments: 已去掉确认令牌字段的调用参数
+        :return: 需要确认时返回原因说明
+        """
+        action = str(arguments.get("action") or "")
+        effect = self.action_effect(action)
+        if effect == "safe_read":
+            return None
+        return f"{self.name}.{action} 会修改外部服务或数据（影响：{effect or 'unknown'}）"
+
     def get_mcp_input_schema(self) -> dict[str, Any]:
         """
         返回保留 action 条件分支的完整 MCP JSON Schema。
         """
-        root_path = Path(get_runtime_setting("ROOT_PATH"))
-        actions = _load_action_contracts(str(root_path / self._relative_script))
+        actions = self._action_contracts()
         selector_description = None
         if self._selector_name:
-            selector_description = cast(type[BaseModel], self.get_input_schema()).model_json_schema()["properties"][self._selector_name][
-                "description"
-            ]
+            schema = cast(type[BaseModel], self.args_schema).model_json_schema()
+            selector_description = schema["properties"][self._selector_name]["description"]
         return _build_mcp_input_schema(
             actions=actions,
             selector_name=self._selector_name,
@@ -466,7 +521,7 @@ class DownloaderOperationTool(_ServiceOperationTool):
     _blocking_bucket: ClassVar[str] = "downloader"
 
     # 具体参数由 args_schema 验证，执行入口保留与工具基类的动态分发兼容。
-    async def run(  # type: ignore[override]
+    async def run(
         self,
         action: str,
         arguments: Optional[Dict[str, Any]] = None,
@@ -517,7 +572,7 @@ class MediaServerOperationTool(_ServiceOperationTool):
     _blocking_bucket: ClassVar[str] = "mediaserver"
 
     # 具体参数由 args_schema 验证，执行入口保留与工具基类的动态分发兼容。
-    async def run(  # type: ignore[override]
+    async def run(
         self,
         action: str,
         arguments: Optional[Dict[str, Any]] = None,
@@ -639,7 +694,7 @@ def _run_database_script(arguments: Dict[str, Any], *, root_path: Path) -> dict[
         capture_output=True,
         text=True,
         check=False,
-        **agent_text_subprocess_kwargs(),
+        **_text_subprocess_kwargs(),
     )
     if completed.returncode != 0:
         error_text = completed.stderr.strip() or completed.stdout.strip() or "数据库脚本执行失败"
@@ -681,21 +736,30 @@ class DatabaseOperationTool(_ServiceOperationTool):
     _selector_flag: ClassVar[Optional[str]] = None
     _blocking_bucket: ClassVar[str] = "db"
 
+    def confirmation_reason(self, arguments: Any) -> Optional[str]:
+        """
+        数据库写入及读取凭据配置行都需要二次确认。
+
+        :param arguments: 已去掉确认令牌字段的调用参数
+        :return: 需要确认时返回原因说明
+        """
+        if requests_database_secret_rows(arguments):
+            return "database_operation.query 将返回未脱敏的凭据配置行"
+        return super().confirmation_reason(arguments)
+
     def get_mcp_input_schema(self) -> dict[str, Any]:
         """
         返回数据库 action 的完整 MCP JSON Schema。
         """
-        root_path = Path(get_runtime_setting("ROOT_PATH"))
-        actions = _load_action_contracts(str(root_path / self._relative_script))
         return _build_mcp_input_schema(
-            actions=actions,
+            actions=self._action_contracts(),
             selector_name=None,
             selector_description=None,
             title=self.name,
         )
 
     # 具体参数由 args_schema 验证，执行入口保留与工具基类的动态分发兼容。
-    async def run(  # type: ignore[override]
+    async def run(
         self,
         action: str,
         arguments: Optional[Dict[str, Any]] = None,

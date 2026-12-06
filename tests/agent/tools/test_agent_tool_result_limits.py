@@ -12,6 +12,7 @@ from app.agent.tools.base import (
     MoviePilotTool,
     format_tool_result_for_agent,
 )
+from app.agent.tools.manager import MoviePilotToolsManager
 
 
 class OversizedResultTool(MoviePilotTool):
@@ -29,13 +30,15 @@ class OversizedResultTool(MoviePilotTool):
         return "x" * (DEFAULT_TOOL_RESULT_MAX_CHARS + 100)
 
 
-def test_arun_truncates_oversized_tool_result() -> None:
+def test_manager_truncates_oversized_tool_result() -> None:
     """
-    工具执行入口截断超限结果并保留完整长度信息。
+    manager 执行入口截断超限结果并保留完整长度信息。
     """
     tool = OversizedResultTool(session_id="session-1", user_id="10001")
+    manager = MoviePilotToolsManager(is_admin=True)
+    manager.tools = [tool]
 
-    result = asyncio.run(tool._arun())
+    result = asyncio.run(manager.call_tool(tool.name, {}))
     payload = json.loads(result)
 
     assert payload["tool_result_truncated"]

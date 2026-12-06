@@ -70,7 +70,7 @@ def test_mcp_refreshes_tools_after_plugin_lifecycle_change(
         MoviePilotToolFactory,
         "_get_builtin_tool_classes",
         return_value=[],
-    ), patch.object(MoviePilotToolFactory, "EXTERNAL_SERVICE_TOOL_CLASSES", ()):
+    ):
         tool_manager = MoviePilotToolsManager(
             session_id="mcp-plugin-test",
             user_id="api_user",
@@ -135,16 +135,15 @@ def test_direct_manager_rejects_ambiguous_tool_identity() -> None:
         asyncio.run(manager.call_tool("demo_plugin_tool", {}))
 
 
-def test_read_skill_is_hidden_from_mcp_calls() -> None:
+def test_read_skill_is_not_exposed_over_mcp() -> None:
     """
-    read_skill 只属于内置 Agent，中间件工具不得通过 MCP 直接调用。
+    read_skill 随内置 Agent 删除，MCP 不再列出或执行它；Skill 改由 MCP 资源读取。
     """
     builtin_names = {
-        MoviePilotToolFactory._tool_class_name(tool_class)
+        tool_class.model_fields["name"].default
         for tool_class in MoviePilotToolFactory.BUILTIN_TOOL_CLASSES
     }
 
-    assert "read_skill" in mcp.MCP_HIDDEN_TOOLS
     assert "read_skill" not in builtin_names
 
     result = asyncio.run(
@@ -156,5 +155,5 @@ def test_read_skill_is_hidden_from_mcp_calls() -> None:
         )
     )
 
-    assert result["isError"] is True
-    assert "未找到" in result["content"][0]["text"]
+    payload = json.loads(result["content"][0]["text"])
+    assert "未找到" in payload["error"]

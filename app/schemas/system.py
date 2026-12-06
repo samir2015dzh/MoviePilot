@@ -10,6 +10,7 @@ from uuid import uuid4 as _uuid4
 from pydantic import BaseModel, Field, field_validator
 from pydantic import ConfigDict as _ConfigDict
 
+from app.schemas.common import JsonData
 from app.schemas.context import MediaInfo, MetaInfo, TorrentInfo
 from app.schemas.rule import FilterRuleGroup
 
@@ -388,6 +389,40 @@ class DatabaseBackupVerificationData(BaseModel):
     valid: bool = Field(description="最近一次校验是否有效")
     # SQLite integrity_check 或 PostgreSQL 归档目录校验
     method: str = Field(description="处理方式")
+
+
+class LogTailData(BaseModel):
+    """
+    日志尾部记录的有界查询结果。
+    """
+
+    logfile: str = Field(description="相对于日志目录的日志文件名")
+    levels: list[str] = Field(default_factory=list, description="本次生效的级别筛选；为空表示不按级别筛选")
+    keyword: Optional[str] = Field(default=None, description="本次生效的关键字筛选（已转为小写）")
+    tail: int = Field(description="请求返回的最大记录条数")
+    scanned_bytes: int = Field(description="本次从文件尾部扫描的字节数")
+    scan_truncated: bool = Field(description="文件是否超过扫描上限，仅扫描了尾部")
+    matched_records: int = Field(description="扫描范围内满足筛选条件的记录数")
+    returned_records: int = Field(description="实际返回的记录数")
+    result_truncated: bool = Field(description="是否因条数或字符上限而少返回了匹配记录")
+    content: str = Field(description="按时间正序拼接的日志记录文本")
+
+
+class DoctorReportData(BaseModel):
+    """
+    Doctor 只读诊断报告。
+    """
+
+    schema_version: Any = Field(default=None, description="报告结构版本")
+    status: str = Field(description="整体诊断状态")
+    generated_at: str = Field(description="生成时间（秒级 ISO 8601）")
+    version: Optional[str] = Field(default=None, description="诊断对应的 MoviePilot 版本")
+    environment: dict[str, JsonData] = Field(default_factory=dict, description="运行平台、配置路径等环境信息")
+    summary: dict[str, JsonData] = Field(default_factory=dict, description="按状态与严重度汇总的发现项计数")
+    findings: list[dict[str, JsonData]] = Field(
+        default_factory=list,
+        description="发现项列表；include_details=false 时省略 detail、recommendation 与 context",
+    )
 
 
 class TransferDirectoryConf(BaseModel):
