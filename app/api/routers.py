@@ -7,9 +7,7 @@ from typing import NamedTuple
 from fastapi import APIRouter
 
 from app.api.endpoints import (
-    agent,
     anilist,
-    anthropic,
     auth,
     authorization,
     bangumi,
@@ -20,7 +18,6 @@ from app.api.endpoints import (
     download,
     github,
     history,
-    llm,
     login,
     mcp,
     mcpkey,
@@ -29,7 +26,6 @@ from app.api.endpoints import (
     message,
     mfa,
     notification,
-    openai,
     plugin,
     pluginclone,
     plugininstance,
@@ -73,7 +69,6 @@ API_V1_ROUTER_SPECS: tuple[RouterSpec, ...] = (
     RouterSpec(mfa.router, "/mfa", ("mfa",)),
     RouterSpec(site.router, "/site", ("site",)),
     RouterSpec(message.router, "/message", ("message",)),
-    RouterSpec(agent.router, "/message/agent", ("agent",)),
     RouterSpec(webhook.router, "/webhook", ("webhook",)),
     RouterSpec(subscribe.router, "/subscribe", ("subscribe",)),
     RouterSpec(subexecution.router, "/subscribe", ("subscribe",)),
@@ -89,7 +84,6 @@ API_V1_ROUTER_SPECS: tuple[RouterSpec, ...] = (
     RouterSpec(github.initialization_router, "/login/github-auth", ("login",)),
     RouterSpec(notification.router, "/notification", ("notification",)),
     RouterSpec(widget.router, "/widget", ("widget",)),
-    RouterSpec(llm.router, "/llm", ("llm",)),
     RouterSpec(plugin.router, "/plugin", ("plugin",)),
     RouterSpec(pluginclone.router, "/plugin", ("plugin",)),
     RouterSpec(plugininstance.router, "/plugin", ("plugin",)),
@@ -106,6 +100,4 @@ API_V1_ROUTER_SPECS: tuple[RouterSpec, ...] = (
     RouterSpec(torrent.router, "/torrent", ("torrent",)),
     RouterSpec(mcpkey.router, "/mcp/keys", ("mcp",)),
     RouterSpec(mcp.router, "/mcp", ("mcp",)),
-    RouterSpec(openai.router, "/openai/v1", ("openai",)),
-    RouterSpec(anthropic.router, "/anthropic/v1", ("anthropic",)),
 )

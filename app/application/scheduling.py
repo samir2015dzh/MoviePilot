@@ -7,16 +7,13 @@ Scheduler 实现由 startup 组合根在生命周期装配阶段注册，避免 
 
 依赖方向：
 
-    agent.tools / api.endpoints -> application.scheduling <- startup（注册 Scheduler 类）
+    api.endpoints -> application.scheduling <- startup（注册 Scheduler 类）
 """
 
 import asyncio
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Awaitable, Callable, List, Optional, cast
-
-# Agent 自主定时任务在运行时调度器中的任务 ID 前缀。
-AGENT_TASK_JOB_PREFIX = "agent-task"
 
 # Scheduler 类：由 startup/initializers/scheduler.py 在显式启动阶段注册。
 _scheduler_class: Any = None
@@ -257,31 +254,3 @@ def remove_plugin_once_job(plugin_id: str, job_id: str) -> None:
     取消插件尚未执行的一次性任务。
     """
     get_scheduler().remove_plugin_once_job(plugin_id, job_id)
-
-
-def start_agent_task(task_id: int) -> bool:
-    """
-    立即执行 Agent 自主定时任务。
-    """
-    return cast(bool, get_scheduler().start_agent_task(task_id))
-
-
-def get_agent_task_next_run(task_id: int) -> Optional[Any]:
-    """
-    查询 Agent 自主定时任务的下一次运行时间。
-    """
-    return get_scheduler().get_agent_task_next_run(task_id)
-
-
-def update_agent_task_job(task_id: int) -> Optional[Any]:
-    """
-    更新 Agent 自主定时任务的注册信息，返回下一次运行时间。
-    """
-    return get_scheduler().update_agent_task_job(task_id)
-
-
-def remove_agent_task_job(task_id: int) -> None:
-    """
-    移除 Agent 自主定时任务的注册信息。
-    """
-    get_scheduler().remove_agent_task_job(task_id)

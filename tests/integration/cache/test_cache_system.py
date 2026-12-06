@@ -7,7 +7,7 @@ import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
 
@@ -169,8 +169,8 @@ def test_init_modules_does_not_clear_package_tool_cache(monkeypatch):
     monkeypatch.setattr(modules_initializer.MoviePilotServerHelper, "async_init_subscribe_report", AsyncMock())
     monkeypatch.setattr(modules_initializer.MoviePilotServerHelper, "get_user_uuid", lambda: None)
     monkeypatch.setattr(modules_initializer.MoviePilotServerHelper, "get_github_user", lambda: None)
-    init_agent = AsyncMock()
-    monkeypatch.setattr(modules_initializer, "init_agent", init_agent)
+    start_mcp_tools = Mock()
+    monkeypatch.setattr(modules_initializer, "start_mcp_tools", start_mcp_tools)
     monkeypatch.setattr(modules_initializer, "start_frontend", lambda: None)
     monkeypatch.setattr(modules_initializer, "check_auth", lambda: None)
 
@@ -183,7 +183,7 @@ def test_init_modules_does_not_clear_package_tool_cache(monkeypatch):
     asyncio.run(initialize_modules())
 
     assert called is False
-    init_agent.assert_awaited_once_with()
+    start_mcp_tools.assert_called_once()
 
 
 def test_file_backend_delete_missing_key_is_noop(tmp_path):

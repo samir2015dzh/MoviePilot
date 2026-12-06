@@ -126,9 +126,8 @@ class ChannelAuthorizationOper:
 
     def consume_binding(self, member_id: str, code_hash: str, now: float) -> ChannelAuthorization:
         """
-        消费验证码并迁移本人订阅和下载归属；运行中的任务与归属冲突拒绝合并。
+        消费验证码并迁移本人订阅和下载归属；归属冲突拒绝合并。
         """
-        from app.db.models.agenttask import AgentTask
         from app.db.models.downloadhistory import DownloadHistory
         from app.db.models.subscribe import Subscribe
         from app.db.models.subscribehistory import SubscribeHistory
@@ -152,12 +151,6 @@ class ChannelAuthorizationOper:
             raise ValueError("关联账号已失效，请重新登录后生成关联码")
         if member.linked_user_id is not None and member.linked_user_id != user.id:
             raise ValueError("此渠道身份已关联其它账号，请先联系管理员核对")
-        if self._session.scalar(
-            select(AgentTask.id)
-            .where(AgentTask.execution_authorization_id == member.id, AgentTask.last_status == "running")
-            .limit(1)
-        ):
-            raise ValueError("此成员仍有执行中的任务，请等待任务结束后重新关联")
         previous = self._session.get(User, member.user_id)
         if previous is None or previous.notification_identity != member.user_identity:
             raise ValueError("原业务归属已失效，无法关联")
@@ -167,13 +160,6 @@ class ChannelAuthorizationOper:
                 for record in self._session.scalars(select(model).where(model.username == previous.name)):
                     record.username = user.name
             self._session.flush()
-            self._session.execute(
-                update(AgentTask)
-                .where(AgentTask.execution_authorization_id == member.id)
-                .values(
-                    username=user.name, execution_user_id=user.id, execution_user_identity=user.notification_identity
-                )
-            )
         member.user_id = user.id
         member.user_identity = user.notification_identity
         member.linked_user_id = user.id

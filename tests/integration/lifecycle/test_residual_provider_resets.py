@@ -133,36 +133,26 @@ def test_tool_manager_data_context_reset_contract() -> None:
 
 def test_scheduler_runtime_binding_reset_contract() -> None:
     """
-    停止态 Scheduler reset 后拒绝旧仓储和服务，并允许下一代装配。
+    停止态 Scheduler reset 后拒绝旧服务，并允许下一代装配。
     """
     scheduler = object.__new__(Scheduler)
     Scheduler.__init__(scheduler)
-    first_tasks = object()
     first_services = object()
-    second_tasks = object()
     second_services = object()
 
     # 注入只实现当前用例所需能力的替身，验证配置替换与重置。
-    scheduler.configure_agent_tasks(first_tasks)  # type: ignore[arg-type]
-    # 注入只实现当前用例所需能力的替身，验证配置替换与重置。
     scheduler.configure_services(first_services)  # type: ignore[arg-type]
-    assert scheduler._agent_task_repository() is first_tasks
     assert scheduler._scheduler_services() is first_services
 
     scheduler.reset_runtime_bindings()
     scheduler.reset_runtime_bindings()
-    with pytest.raises(RuntimeError, match="AgentTask 仓储尚未注入"):
-        scheduler._agent_task_repository()
     with pytest.raises(RuntimeError, match="业务能力尚未注入"):
         scheduler._scheduler_services()
 
     # 注入只实现当前用例所需能力的替身，验证配置替换与重置。
-    scheduler.configure_agent_tasks(second_tasks)  # type: ignore[arg-type]
-    # 注入只实现当前用例所需能力的替身，验证配置替换与重置。
     scheduler.configure_services(second_services)  # type: ignore[arg-type]
-    assert scheduler._agent_task_repository() is second_tasks
     assert scheduler._scheduler_services() is second_services
-    assert scheduler._agent_task_repository() is not first_tasks
+    assert scheduler._scheduler_services() is not first_services
 
 
 def test_event_manager_host_binding_reset_contract() -> None:

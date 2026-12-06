@@ -35,10 +35,10 @@ from app.application.subscription.contract import (
     SubscriptionHistoryQueryPort,
     SubscriptionRepository,
 )
+from app.application.transfer.aiqueue import TransferAiQueueRepository
 from app.application.transfer.execution import TransferExecutionRepository
 from app.runtime.tasks import TaskRegistry
 from app.startup.composition.context import (
-    AgentChatRuntime,
     AuthenticationRuntime,
     HistoryRuntime,
     HostRuntime,
@@ -54,7 +54,6 @@ if TYPE_CHECKING:
     from app.application.classification.runtime import ClassificationRuntime
     from app.application.messaging.message import MessageHelper, MessageQueueManager
     from app.application.subscription.execution import SubscriptionSearchRepository
-    from app.startup.composition.agent import AgentComposition
     from app.startup.composition.configuration import ConfigurationComposition
     from app.startup.composition.security import SecurityComposition
 
@@ -62,7 +61,7 @@ if TYPE_CHECKING:
 @dataclass(frozen=True, slots=True)
 class RuntimeDependencies:
     """
-    保存 HostRuntime、Agent 与 Chain 复用的同一批有状态依赖。
+    保存 HostRuntime 与 Chain 复用的同一批有状态依赖。
 
     :param download_history: 下载历史的持久化查询与写入端口
     :param transfer_history: 整理历史的持久化查询端口
@@ -73,6 +72,7 @@ class RuntimeDependencies:
     :param message_helper: 封装消息提交和状态查询的应用门面
     :param message_queue: 进程级消息队列管理对象
     :param subscription_search: 可选订阅搜索仓储；未配置时为 None
+    :param transfer_ai_queue: 整理失败 AI 队列仓储；未配置时为 None
     """
 
     download_history: DownloadHistoryRepository
@@ -84,6 +84,7 @@ class RuntimeDependencies:
     message_helper: MessageHelper
     message_queue: MessageQueueManager
     subscription_search: SubscriptionSearchRepository | None = None
+    transfer_ai_queue: TransferAiQueueRepository | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,7 +93,6 @@ class RuntimeInputs:
     描述构造 HostRuntime 所需的已完成组合输入。
 
     :param configuration: 配置与用户设置组合结果
-    :param agent: Agent 数据端口及执行服务组合结果
     :param authentication: 用户、通行密钥等认证端口组合结果
     :param classification: 媒体分类运行时规则
     :param classification_execution: 分类规则执行端口
@@ -101,7 +101,6 @@ class RuntimeInputs:
     """
 
     configuration: ConfigurationComposition
-    agent: AgentComposition
     authentication: SecurityComposition
     classification: ClassificationRuntime
     classification_execution: ClassificationExecutionPort
@@ -130,7 +129,7 @@ class RuntimeComposition:
 
 def compose_runtime_dependencies() -> RuntimeDependencies:
     """
-    构造一个 lifespan 内由 Agent、Chain 与 HostRuntime 共享的依赖。
+    构造一个 lifespan 内由 Chain 与 HostRuntime 共享的依赖。
     """
     # 具体 DB adapter 延迟到执行期加载，导入组合 owner 不得启动或牵入数据库 worker。
     from app.application.messaging.message import MessageHelper, MessageQueueManager
@@ -142,6 +141,7 @@ def compose_runtime_dependencies() -> RuntimeDependencies:
         TransactionalSubscriptionRepository,
     )
     from app.db.adapters.subscriptionsearch import TransactionalSubscriptionSearchRepository
+    from app.db.adapters.transfer.aiqueue import TransactionalTransferAiQueueRepository
     from app.db.adapters.transfer.execution import (
         TransactionalTransferExecutionRepository,
     )
@@ -174,6 +174,7 @@ def compose_runtime_dependencies() -> RuntimeDependencies:
         ),
         message_helper=message_helper_factory(),
         message_queue=MessageQueueManager(auto_start=False),
+        transfer_ai_queue=TransactionalTransferAiQueueRepository(SessionFactory),
         subscription_search=TransactionalSubscriptionSearchRepository(
             SessionFactory,
             async_session_scope,
@@ -194,6 +195,7 @@ def compose_runtime(inputs: RuntimeInputs) -> RuntimeComposition:
         SqlAlchemyAsyncOutboxDispatchStore,
         SqlAlchemyAsyncOutboxStager,
     )
+    from app.db.adapters.plugindata import TransactionalPluginDataRepository
     from app.db.adapters.site import SessionSiteRepository
     from app.db.adapters.subscription import (
         SessionSubscriptionHistoryRepository,
@@ -231,13 +233,6 @@ def compose_runtime(inputs: RuntimeInputs) -> RuntimeComposition:
         configuration.system_config.publish_many,
     )
     host_runtime = HostRuntime(
-        agent_chat=AgentChatRuntime(
-            async_session=get_async_db,
-            repository=inputs.agent.chat_repository,
-            transaction=SqlAlchemyAsyncUnitOfWork,
-            persistence=inputs.agent.persistence,
-        ),
-        agent=inputs.agent.data,
         persistence=PersistenceRuntime(
             sync_session=get_db,
             async_session=get_async_db,
@@ -256,6 +251,7 @@ def compose_runtime(inputs: RuntimeInputs) -> RuntimeComposition:
             transfer_mutation_repository=SessionTransferHistoryRepository,
             media_server_repository=cast(RepositoryFactory, MediaServerOper),
             transfer_execution_repository=dependencies.transfer_execution,
+            transfer_ai_queue_repository=dependencies.transfer_ai_queue,
             registration_scope=TransferRegistrationScopeFactory(SessionFactory),
             registration_local_entry=partial(probe_local_entry, entry_factory=LocalRegistrationEntry),
         ),
@@ -270,6 +266,7 @@ def compose_runtime(inputs: RuntimeInputs) -> RuntimeComposition:
             execution_status_repository=SessionSubscriptionExecutionStatusRepository,
             search_repository=dependencies.subscription_search,
             activity_repository=TransactionalSubscriptionActivityRepository(SessionFactory, async_session_scope),
+            standalone=dependencies.subscription,
             transaction=SqlAlchemyAsyncUnitOfWork,
             outbox=SqlAlchemyAsyncOutboxStager,
             dispatch_store=SqlAlchemyAsyncOutboxDispatchStore(async_session_scope),
@@ -294,6 +291,7 @@ def compose_runtime(inputs: RuntimeInputs) -> RuntimeComposition:
         configuration=configuration.runtime,
         settings=configuration.settings,
         tasks=inputs.tasks,
+        plugin_data=TransactionalPluginDataRepository(async_session_scope),
     )
     api_data = ApiDataPorts(
         sync_session=host_runtime.persistence.sync_session,

@@ -100,14 +100,3 @@ class SearchLastContextData(BaseModel):
     params: dict[str, JsonData] = Field(default_factory=dict, description="请求参数")
     results: list[Union[_Context, SubtitleInfo]] = Field(default_factory=list, description="查询结果列表")
     diagnostics: Optional[SearchDiagnostics] = Field(default=None, description="当前用户最近完整搜索的诊断；未覆盖入口或未搜索时为 None")
-
-
-class SearchRecommendStatusData(BaseModel):
-    """
-    AI 搜索结果推荐任务状态。
-    """
-
-    status: Literal["disabled", "idle", "running", "completed", "error"] = Field(
-        description="推荐任务状态：disabled 未启用、idle 空闲、running 运行中、completed 已完成、error 失败",
-    )
-    results: list[int] = Field(default_factory=list, description="推荐结果在搜索列表中的索引")

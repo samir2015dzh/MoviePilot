@@ -329,70 +329,6 @@ def test_retired_canonical_filenames_do_not_return():
     assert leftovers == []
 
 
-def test_agent_manager_uses_focused_owner_modules_and_precise_facade():
-    """
-    AgentManager 必须保持薄门面，编排器不得重新聚合 Manager 实现。
-    """
-    owner_paths = {
-        "manager": APP_ROOT / "agent" / "manager.py",
-        "session": APP_ROOT / "agent" / "session.py",
-        "lifecycle": APP_ROOT / "agent" / "lifecycle.py",
-        "tasks": APP_ROOT / "agent" / "tasks.py",
-        "orchestrator": APP_ROOT / "agent" / "orchestrator.py",
-    }
-    assert all(path.is_file() for path in owner_paths.values())
-
-    manager_tree = ast.parse(owner_paths["manager"].read_text(encoding="utf-8-sig"))
-    manager_class = next(
-        node for node in manager_tree.body if isinstance(node, ast.ClassDef) and node.name == "AgentManager"
-    )
-    manager_methods = {
-        node.name for node in manager_class.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
-    assert manager_methods == {"__init__"}
-    assert [ast.unparse(base) for base in manager_class.bases] == ["AgentTaskOwner"]
-
-    orchestrator_tree = ast.parse(owner_paths["orchestrator"].read_text(encoding="utf-8-sig"))
-    orchestrator_classes = {node.name for node in orchestrator_tree.body if isinstance(node, ast.ClassDef)}
-    orchestrator_assignments = {
-        target.id
-        for node in orchestrator_tree.body
-        if isinstance(node, ast.Assign)
-        for target in node.targets
-        if isinstance(target, ast.Name)
-    }
-    assert "AgentManager" not in orchestrator_classes
-    assert "_MessageTask" not in orchestrator_classes
-    assert "agent_manager" not in orchestrator_assignments
-
-    startup_source = (APP_ROOT / "startup" / "initializers" / "agent.py").read_text(encoding="utf-8-sig")
-    assert "from app.agent.manager import AgentManager" in startup_source
-    assert "from app.agent.orchestrator import AgentManager" not in startup_source
-
-
-def test_agent_graph_resources_have_one_owner() -> None:
-    """
-    图资源只归 graph 所有，执行对象不得重新建立平行资源集合或私有兼容导出。
-    """
-    graph_path = APP_ROOT / "agent" / "graph.py"
-    assert graph_path.is_file()
-    graph_tree = _parse_source(graph_path)
-    assert {node.name for node in graph_tree.body if isinstance(node, ast.ClassDef)} == {
-        "GraphResources", "CompiledAgentBundle", "AgentGraphCache",
-    }
-    orchestrator_path = APP_ROOT / "agent" / "orchestrator.py"
-    orchestrator = orchestrator_path.read_text(encoding="utf-8")
-    for retired in ("_compiled_agent_bundle", "_retired_llm_models", "self._subagent_middlewares",
-                    "def _cache_agent", "def _release_llm_models", "class _CompiledAgentBundle"):
-        assert retired not in orchestrator
-    assert "from app.agent.graph import AgentGraphCache, CompiledAgentBundle" in orchestrator
-    assert not any(
-        isinstance(node, ast.ImportFrom) and node.module == "app.agent.orchestrator"
-        for node in ast.walk(graph_tree)
-    )
-    assert "app/agent/graph.py" in (PROJECT_ROOT / "docs/rules/05-architecture.md").read_text(encoding="utf-8")
-
-
 def test_mcp_schema_projection_has_one_pure_owner() -> None:
     """
     MCP schema 投影使用单词 owner，且不引入运行时或端点依赖。
@@ -833,21 +769,7 @@ def test_startup_composes_typed_chain_and_agent_data_contexts():
         "AgentDataContext": (
             APP_ROOT / "application" / "agent.py",
             APP_ROOT / "startup" / "composition" / "agent.py",
-            {
-                "chat",
-                "chat_persistence",
-                "tasks",
-                "users",
-                "sites",
-                "subscriptions",
-                "subscription_mutation_scope",
-                "subscription_delete_scope",
-                "subscription_history",
-                "transfer_history",
-                "transfer_execution",
-                "download_history",
-                "plugin_data",
-            },
+            {"users", "knowledge"},
         ),
     }
     for class_name, (context_path, composition_path, expected_fields) in context_specs.items():
@@ -912,12 +834,7 @@ def test_download_history_ports_are_typed_detached_and_canonically_injected():
         APP_ROOT / "application" / "chain" / "context.py",
         "ChainRuntimeContext",
     )
-    agent_annotations = _class_annotations(
-        APP_ROOT / "application" / "agent.py",
-        "AgentDataContext",
-    )
     assert chain_annotations["download_history_repository"] == "DownloadHistoryRepository"
-    assert agent_annotations["download_history"] == "DownloadHistoryRepository"
 
     consumer_paths = (
         *sorted((APP_ROOT / "chain" / "download").glob("*.py")),
@@ -1106,31 +1023,16 @@ def test_modules_initializer_delegates_server_service_composition():
 
 def test_modules_initializer_delegates_agent_composition():
     """
-    模块初始化器只编排 Agent composition，不再内联数据与任务构造。
+    模块初始化器只编排 MCP 工具数据上下文的组合根，不内联数据上下文构造。
     """
     initializer_source = (APP_ROOT / "startup" / "initializers" / "modules.py").read_text(encoding="utf-8")
     agent_source = (APP_ROOT / "startup" / "composition" / "agent.py").read_text(encoding="utf-8")
-    runtime_source = (APP_ROOT / "startup" / "composition" / "runtime.py").read_text(encoding="utf-8")
 
     assert "compose_agent(" in initializer_source
-    assert "publish_agent_services(" in initializer_source
+    assert "start_mcp_tools(agent_composition.data)" in initializer_source
     assert initializer_source.index("await start_database_runtime()") < initializer_source.index("compose_agent(")
-    for detail in (
-        "AgentDataContext(",
-        "AgentChatPersistenceService(",
-        "AgentChatService(",
-        "TransactionalAgentTaskRepository(",
-        "AgentTaskExecutionService(",
-        "configure_agent_chat_service(",
-        "configure_agent_chat_persistence(",
-        "configure_agent_task_execution(",
-    ):
-        assert detail not in initializer_source
-        assert detail in agent_source
-    assert "AgentChatRuntime(" not in initializer_source
-    assert "AgentChatRuntime(" not in agent_source
-    assert "AgentChatRuntime(" in runtime_source
-    assert "runtime.worker.snapshot().capacity" in agent_source
+    assert "AgentDataContext(" not in initializer_source
+    assert "AgentDataContext(" in agent_source
     assert "startup.initializers" not in agent_source
 
 
@@ -1158,7 +1060,6 @@ def test_runtime_composition_is_the_sole_host_and_domain_runtime_owner():
         "class RuntimeInputs:",
         "class RuntimeComposition:",
         "HostRuntime(",
-        "AgentChatRuntime(",
         "AuthenticationRuntime(",
         "PersistenceRuntime(",
         "MessagingRuntime(",
@@ -1431,7 +1332,7 @@ def test_user_chain_and_agent_ports_are_typed_and_orm_free():
         APP_ROOT / "chain" / "user.py",
         APP_ROOT / "chain" / "interaction.py",
         APP_ROOT / "chain" / "_messaging.py",
-        APP_ROOT / "agent" / "orchestrator.py",
+        APP_ROOT / "agent" / "tools" / "impl" / "api.py",
         APP_ROOT / "modules" / "feishu" / "feishu.py",
     ]
     violations: list[str] = []
@@ -1578,7 +1479,6 @@ def test_canonical_service_config_consumers_use_application_directory():
         APP_ROOT / "chain" / "mediaserver.py",
         APP_ROOT / "api" / "endpoints" / "message.py",
         *(APP_ROOT / "scheduler").glob("*.py"),
-        APP_ROOT / "agent" / "llm" / "capability.py",
         APP_ROOT / "agent" / "tools" / "base.py",
         APP_ROOT / "api" / "endpoints" / "mediaserver.py",
     ]
@@ -2270,27 +2170,12 @@ def test_host_consumers_get_agent_manager_through_application_facade():
 
 def test_agent_package_roots_do_not_duplicate_implementation_exports():
     """
-    Agent 与 LLM 包根不得实现动态转发，旧符号只能由精确 Compat 路由承接。
+    Agent 包根不得实现动态转发；内置编排移除后不再保留包根旧符号或 LLM 兼容路由。
     """
-    for relative_path in ("app/agent/__init__.py", "app/agent/llm/__init__.py"):
-        path = PROJECT_ROOT / relative_path
-        tree = _parse_source(path)
-        assert all(isinstance(node, ast.Expr) for node in tree.body), relative_path
-
-    assert set(SYMBOL_ALIASES["app.agent"]) == {
-        "AgentChain",
-        "AgentManager",
-        "HEARTBEAT_SESSION_PREFIX",
-        "MoviePilotAgent",
-        "ReplyMode",
-        "UNSUPPORTED_IMAGE_INPUT_MESSAGE",
-        "agent_manager",
-    }
-    assert set(SYMBOL_ALIASES["app.agent.llm"]) == {"LLMHelper"}
-    helper_alias = MODULE_ALIASES["app.helper.llm"]
-    assert helper_alias.target == "app.agent.llm.helper"
-    assert helper_alias.replacement == "app.agent.llm.helper"
-    assert not helper_alias.is_package
+    tree = _parse_source(PROJECT_ROOT / "app/agent/__init__.py")
+    assert all(isinstance(node, ast.Expr) for node in tree.body)
+    assert not any(name == "app.agent" or name.startswith("app.agent.llm") for name in SYMBOL_ALIASES)
+    assert not any(name == "app.helper.llm" or name.startswith("app.agent.llm") for name in MODULE_ALIASES)
 
 
 def test_host_code_imports_agent_and_llm_symbols_from_owner_modules():
@@ -2516,60 +2401,6 @@ def test_api_does_not_import_factory():
         if forbidden:
             violations[module_name] = forbidden
     assert violations == {}
-
-
-def test_web_agent_non_transport_state_stays_in_application():
-    """
-    Agent 端点不得重新拥有附件、音频、投影或会话写入实现。
-    """
-    endpoint_path = APP_ROOT / "api" / "endpoints" / "agent.py"
-    application_path = APP_ROOT / "application" / "messaging" / "agent.py"
-    endpoint_tree = ast.parse(
-        endpoint_path.read_text(encoding="utf-8-sig"),
-        filename=str(endpoint_path),
-    )
-    application_tree = ast.parse(
-        application_path.read_text(encoding="utf-8-sig"),
-        filename=str(application_path),
-    )
-    endpoint_owners = {
-        node.name
-        for node in endpoint_tree.body
-        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
-    }
-    application_owners = {
-        node.name
-        for node in application_tree.body
-        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
-    }
-    required = {
-        "WebAgentEventPublisher",
-        "apply_web_agent_display_event",
-        "build_web_agent_command_items",
-        "build_web_agent_input_attachments",
-        "build_web_agent_message_events_async",
-        "build_web_agent_session_id_async",
-        "build_web_agent_stream",
-        "collect_web_agent_traditional_events",
-        "get_web_agent_registered_file",
-        "prepare_web_agent_audio_attachment_path_async",
-        "save_web_agent_display_snapshot",
-        "transcribe_web_agent_audio_input",
-    }
-    forbidden_endpoint_imports = {
-        "app.application.commands",
-        "app.application.messaging.router",
-        "app.chain.message",
-        "app.runtime.execution",
-        "app.runtime.stop",
-    }
-    endpoint_imports = {
-        node.module for node in ast.walk(endpoint_tree) if isinstance(node, ast.ImportFrom) and node.module
-    }
-
-    assert required <= application_owners
-    assert required.isdisjoint(endpoint_owners)
-    assert endpoint_imports.isdisjoint(forbidden_endpoint_imports)
 
 
 def test_plugin_market_use_cases_stay_in_application():

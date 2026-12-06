@@ -65,7 +65,6 @@ from app.runtime.tasks import TaskRegistry
 from app.schemas.common import JsonObject as _SchemaJsonObject
 from app.schemas.exception import PluginMutationRejectedError
 from app.schemas.plugin import Plugin as _SchemaPlugin
-from app.schemas.plugin import PluginAgentPet as _SchemaPluginAgentPet
 from app.schemas.plugin import PluginDashboard as _SchemaPluginDashboard
 from app.schemas.plugin import PluginDashboardMetaItem as _SchemaPluginDashboardMetaItem
 from app.schemas.plugin import PluginDataSummary as _SchemaPluginDataSummary
@@ -650,18 +649,6 @@ def plugin_sidebar_nav(
 
 
 @router.get(
-    "/agent_pets", summary="获取插件 Agent 助手形象", response_model=List[_SchemaPluginAgentPet]
-)
-def plugin_agent_pets(
-    _: _SchemaTokenPayload = Depends(verify_token), page: CompatiblePageParam = None, count: CompatibleCountParam = None
-) -> Any:
-    """
-    聚合已启用 Vue 插件声明的 Agent 助手形象（get_agent_pets），供前端助手入口选择与挂载。
-    """
-    return get_plugin_manager().get_plugin_agent_pets()
-
-
-@router.get(
     "/form/{plugin_id}",
     summary="获取插件表单页面",
     response_model=_SchemaJsonObject,
@@ -974,7 +961,7 @@ async def plugin_data(
     """
     try:
         data = await PluginDataQueryService(
-            runtime.agent.plugin_data,
+            runtime.plugin_data,
             get_plugin_snapshot,
         ).query(plugin_id, key=key, max_chars=max_chars)
     except ValueError as error:
@@ -997,7 +984,7 @@ async def plugin_data_summary(
     """
     try:
         data = await PluginDataSummaryService(
-            runtime.agent.plugin_data,
+            runtime.plugin_data,
             get_plugin_snapshot,
         ).summarize(plugin_id)
     except ValueError as error:

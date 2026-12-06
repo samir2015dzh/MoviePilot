@@ -21,7 +21,6 @@ _AGENT_HEAVY_MODULE_PREFIXES = tuple(
     for prefix in os.environ.get(
         "MP_PERF_AGENT_MODULE_PREFIXES",
         (
-            "app.agent.orchestrator,app.agent.callback,app.agent.llm.helper,"
             "app.agent.tools.base,app.agent.tools.catalog,"
             "app.agent.tools.factory,app.agent.tools.impl,langgraph,langchain,"
             "langchain_core,openai,anthropic,google.genai,boto3,botocore"
@@ -187,14 +186,12 @@ def _agent_module_observation() -> dict[str, object]:
 
 def _read_agent_runtime() -> dict[str, object]:
     """
-    读取轻量 Agent 加载器的公开只读状态，不触发能力首次使用。
+    读取 MCP 工具工厂是否已被导入，不触发能力首次使用。
     """
     try:
-        from app.agent.loader import is_tool_factory_materialized
-
         return {
             "available": True,
-            "tool_factory_materialized": is_tool_factory_materialized(),
+            "tool_factory_materialized": "app.agent.tools.factory" in sys.modules,
         }
     # 候选未就绪或真实运行时错误。
     except Exception as error:  # pragma: no cover
@@ -207,20 +204,12 @@ def _read_agent_runtime() -> dict[str, object]:
 
 def _probe_router_openapi(app_instance=None, settings_object=None) -> dict[str, object]:
     """
-    在主进程中生成 OpenAPI，并验证禁用态 Agent 路由仍完整存在。
+    在主进程中生成 OpenAPI，并验证 MCP 路由完整存在。
     """
     if app_instance is None:
         from app.factory import app as app_instance
-    if settings_object is None:
-        from app.runtime.config import settings as settings_object
 
     required_paths = (
-        "/api/v1/message/agent/stream",
-        "/api/v1/message/agent/sessions",
-        "/api/v1/openai/v1/chat/completions",
-        "/api/v1/openai/v1/responses",
-        "/api/v1/anthropic/v1/messages",
-        "/api/v1/llm/manage",
         "/api/v1/mcp",
         "/api/v1/mcp/tools",
     )
@@ -237,12 +226,8 @@ def _probe_router_openapi(app_instance=None, settings_object=None) -> dict[str, 
     missing_openapi_paths = [
         path for path in required_paths if path not in openapi_paths
     ]
-    agent_enabled = bool(settings_object.AI_AGENT_ENABLE)
     return {
-        "success": not agent_enabled
-        and not missing_routes
-        and not missing_openapi_paths,
-        "ai_agent_enable": agent_enabled,
+        "success": not missing_routes and not missing_openapi_paths,
         "required_paths": list(required_paths),
         "missing_routes": missing_routes,
         "missing_openapi_paths": missing_openapi_paths,

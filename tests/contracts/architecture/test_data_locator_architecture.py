@@ -151,21 +151,7 @@ def test_injected_data_contexts_use_owned_typed_ports() -> None:
         "download_failure_repository",
         "user_repository",
     }
-    expected_agent_fields = {
-        "chat",
-        "chat_persistence",
-        "tasks",
-        "users",
-        "sites",
-        "subscriptions",
-        "subscription_mutation_scope",
-        "subscription_delete_scope",
-        "subscription_history",
-        "transfer_history",
-        "transfer_execution",
-        "download_history",
-        "plugin_data",
-    }
+    expected_agent_fields = {"users", "knowledge"}
 
     assert expected_chain_fields <= chain_fields.keys()
     assert expected_agent_fields <= agent_fields.keys()

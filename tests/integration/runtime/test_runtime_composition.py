@@ -27,6 +27,7 @@ def _inputs() -> runtime_composition.RuntimeInputs:
         transfer_execution=Mock(name="transfer_execution"),
         message_helper=Mock(name="message_helper"),
         message_queue=Mock(name="message_queue"),
+        transfer_ai_queue=Mock(name="transfer_ai_queue"),
     )
     system_config = Mock(name="system_config")
     configuration = SimpleNamespace(
@@ -34,19 +35,6 @@ def _inputs() -> runtime_composition.RuntimeInputs:
         system_service=Mock(name="system_service"),
         runtime=Mock(name="runtime_configuration"),
         settings=Mock(name="runtime_settings"),
-    )
-    agent_data = SimpleNamespace(
-        sites=dependencies.site,
-        subscriptions=dependencies.subscription,
-        subscription_history=dependencies.subscription_history,
-        transfer_history=dependencies.transfer_history,
-        transfer_execution=dependencies.transfer_execution,
-        download_history=dependencies.download_history,
-    )
-    agent = SimpleNamespace(
-        data=agent_data,
-        chat_repository=Mock(name="chat_repository"),
-        persistence=Mock(name="chat_persistence"),
     )
     authentication = SimpleNamespace(
         user_repository=Mock(name="user_repository"),
@@ -59,7 +47,6 @@ def _inputs() -> runtime_composition.RuntimeInputs:
     )
     return runtime_composition.RuntimeInputs(
         configuration=configuration,
-        agent=agent,
         authentication=authentication,
         classification=Mock(name="classification_runtime"),
         classification_execution=Mock(name="classification_execution"),
@@ -70,7 +57,7 @@ def _inputs() -> runtime_composition.RuntimeInputs:
 
 def test_runtime_composition_reuses_dependencies_and_projects_api_identity() -> None:
     """
-    HostRuntime、Agent、Chain 依赖与旧 API 投影必须保持同一对象身份。
+    HostRuntime、Chain 依赖与旧 API 投影必须保持同一对象身份。
     """
     inputs = _inputs()
 
@@ -79,9 +66,6 @@ def test_runtime_composition_reuses_dependencies_and_projects_api_identity() -> 
     ports = composition.api_data
 
     assert composition.dependencies is inputs.dependencies
-    assert runtime.agent is inputs.agent.data
-    assert runtime.agent_chat.repository is inputs.agent.chat_repository
-    assert runtime.agent_chat.persistence is inputs.agent.persistence
     assert runtime.authentication.user_repository is inputs.authentication.user_repository
     assert runtime.authentication.passkey_repository is inputs.authentication.passkey_repository
     assert runtime.authentication.widget_scope is inputs.authentication.widget_scope
@@ -95,9 +79,8 @@ def test_runtime_composition_reuses_dependencies_and_projects_api_identity() -> 
     assert runtime.messaging.queue is inputs.dependencies.message_queue
     assert runtime.history.transfer_repository is inputs.dependencies.transfer_history
     assert runtime.history.transfer_execution_repository is inputs.dependencies.transfer_execution
+    assert runtime.history.transfer_ai_queue_repository is inputs.dependencies.transfer_ai_queue
     assert runtime.site.standalone is inputs.dependencies.site
-    assert inputs.agent.data.transfer_execution is runtime.history.transfer_execution_repository
-    assert inputs.agent.data.sites is runtime.site.standalone
     assert ports.sync_session is runtime.persistence.sync_session
     assert ports.async_session is runtime.persistence.async_session
     assert ports.repositories == {

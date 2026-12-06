@@ -19,7 +19,6 @@ ensure_optional_stub("dateparser")
 ensure_optional_stub("Pinyin2Hanzi", is_pinyin=lambda value: False)
 
 # 先安装可选依赖占位，避免加载飞书及消息模块时缺少依赖。
-from app.agent.callback import StreamingHandler  # noqa: E402
 
 # 先安装可选依赖占位，避免加载飞书及消息模块时缺少依赖。
 from app.modules.feishu.feishu import Feishu  # noqa: E402
@@ -1118,57 +1117,6 @@ def test_edit_streaming_card_backoff_is_capped_and_card_local(client, api, monke
     assert client.edit_message("om_other", text="独立卡片", metadata=_stream_metadata(card_id="other"))
     assert api.update_card_element_content.call_args.kwargs["card_id"] == "other"
     api.update_card_settings.assert_not_called()
-    api.patch_message.assert_not_called()
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("recover", [False, True])
-async def test_agent_flush_preserves_unsent_text_during_feishu_backoff(client, api, monkeypatch, recover):
-    """
-    真实刷新链保留失败文本和共享序号；收尾只在全部送达后报告成功。
-    """
-    clock = [100.0]
-    monkeypatch.setattr("app.modules.feishu.feishu.time.monotonic", lambda: clock[0])
-    api.update_card_element_content.return_value = FeishuResponse(code=300309, msg="closed")
-    api.update_card_settings.return_value = FeishuResponse(code=-1, msg="timeout")
-    handler = StreamingHandler()
-    handler._streaming_enabled = True
-    handler._channel = NotificationChannel.Feishu.value
-    handler._source = "feishu-test"
-    handler._buffer = "完整回复"
-    handler._sent_text = "旧回复"
-    handler._message_response = MessageResponse(
-        channel=NotificationChannel.Feishu, source="feishu-test", message_id="om_stream",
-        chat_id="oc_test", success=True, metadata=_stream_metadata(),
-    )
-    response = handler._message_response
-    chain = MagicMock()
-    chain.edit_message.side_effect = lambda **kwargs: client.edit_message(
-        kwargs["message_id"], text=kwargs["text"], metadata=kwargs["metadata"],
-    )
-    chain.finalize_message.side_effect = lambda result: client.close_streaming_card(
-        result.metadata["feishu_streaming"]["card_id"],
-        result.metadata["feishu_streaming"]["sequence"] + 1,
-    )
-    with patch("app.agent.callback._StreamChain", return_value=chain):
-        await handler._flush()
-        for _ in range(10):
-            await handler._flush()
-        assert api.update_card_element_content.call_count == 1
-        assert handler._sent_text == "旧回复"
-        assert response.metadata["feishu_streaming"]["sequence"] == 2
-
-        if recover:
-            clock[0] += Feishu._STREAM_RETRY_INITIAL_SECONDS
-            api.update_card_element_content.return_value = _ok()
-        api.update_card_settings.return_value = _ok()
-        all_sent, final_text = await handler.stop_streaming()
-
-    assert all_sent is recover
-    assert final_text == ("完整回复" if recover else "")
-    if not recover:
-        assert await handler.take() == "完整回复"
-    assert api.update_card_settings.call_args.kwargs["sequence"] == (4 if recover else 3)
     api.patch_message.assert_not_called()
 
 

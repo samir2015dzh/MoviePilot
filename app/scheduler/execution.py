@@ -332,8 +332,6 @@ class SchedulerExecutionOwner(_SchedulerOwnerBase):
             func = job.get("func")
             if not func:
                 return False
-            if func == self.execute_agent_task:
-                kwargs.setdefault("scheduler_generation", generation)
             if self._supports_progress_callback(func) and "progress_callback" not in kwargs:
                 kwargs["progress_callback"] = self._build_progress_callback(job_id=job_id, job=job)
             # 是否多进程运行

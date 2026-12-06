@@ -40,12 +40,6 @@ from app.chain.download.ports import (
     configure_download_ports,
     reset_download_ports,
 )
-from app.chain.message import (
-    MessageHttpPort,
-    MessageResponsePort,
-    configure_message_http_port,
-    reset_message_http_port,
-)
 from app.chain.scraping import (
     ScrapingHttpPort,
     ScrapingStreamResponsePort,
@@ -510,19 +504,6 @@ class _DownloadArchiveAdapter:
         return SystemUtils.list_files(directory, list(extensions))
 
 
-class _MessageHttpAdapter:
-    """
-    把 RequestUtils 收窄为消息附件同步 GET 端口。
-    """
-
-    def get(self, url: str, *, timeout: int) -> Optional[MessageResponsePort]:
-        """
-        按消息链固定超时读取附件响应。
-        """
-        response = RequestUtils(timeout=timeout).get_res(url)
-        return cast(Optional[MessageResponsePort], response)
-
-
 class _ScrapingHttpAdapter:
     """
     把 RequestUtils 收窄为刮削链流式 GET 端口。
@@ -613,7 +594,7 @@ def reset_application_network_ports() -> None:
 
 def configure_chain_network_composition() -> None:
     """
-    原子装配四个 Chain 的同步网络与系统技术端口。
+    原子装配三个 Chain 的同步网络与系统技术端口。
     """
     reset_chain_network_composition()
     try:
@@ -621,7 +602,6 @@ def configure_chain_network_composition() -> None:
             http=cast(DownloadHttpPort, _DownloadHttpAdapter()),
             archive=cast(DownloadArchivePort, _DownloadArchiveAdapter()),
         )
-        configure_message_http_port(cast(MessageHttpPort, _MessageHttpAdapter()))
         configure_scraping_http_port(cast(ScrapingHttpPort, _ScrapingHttpAdapter()))
         configure_system_ports(
             http=cast(SystemHttpPort, _SystemHttpAdapter()),
@@ -634,11 +614,10 @@ def configure_chain_network_composition() -> None:
 
 def reset_chain_network_composition() -> None:
     """
-    清除四个 Chain 的技术端口，支持重复 lifespan 与失败回滚。
+    清除三个 Chain 的技术端口，支持重复 lifespan 与失败回滚。
     """
     reset_system_ports()
     reset_scraping_http_port()
-    reset_message_http_port()
     reset_download_ports()
 
 

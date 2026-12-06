@@ -52,9 +52,6 @@ CRITICAL_SUBSTRATE_PATHS = (
 # 数据库迁移变动会影响已生成 SQLite 种子卷的可复用性。
 SEED_COMPATIBILITY_PATHS = ("database/versions",)
 AGENT_HEAVY_MODULE_PREFIXES = (
-    "app.agent.orchestrator",
-    "app.agent.callback",
-    "app.agent.llm.helper",
     "app.agent.tools.base",
     "app.agent.tools.catalog",
     "app.agent.tools.factory",
@@ -68,8 +65,8 @@ AGENT_HEAVY_MODULE_PREFIXES = (
     "boto3",
     "botocore",
 )
-# 基础 Schema 已允许加载的依赖不计入智能体业务能力延迟加载门禁。
-AGENT_SCHEMA_BASELINE_PREFIXES = ("langchain", "langchain_core")
+# MCP 工具层为纯 pydantic，不再有允许随基础 Schema 加载的 LLM 框架依赖。
+AGENT_SCHEMA_BASELINE_PREFIXES: tuple[str, ...] = ()
 AGENT_NONMATERIALIZATION_PREFIXES = tuple(
     prefix
     for prefix in AGENT_HEAVY_MODULE_PREFIXES
@@ -647,7 +644,6 @@ def fixed_environment(args: argparse.Namespace, instrument: bool) -> dict[str, s
         "API_WORKERS": "1",
         "DB_TYPE": "sqlite",
         "CACHE_BACKEND_TYPE": "cachetools",
-        "AI_AGENT_ENABLE": "false",
         "DEV": "false",
         "DEBUG": "false",
         "MOVIEPILOT_SAFE_MODE": "false",
@@ -663,7 +659,6 @@ def fixed_environment(args: argparse.Namespace, instrument: bool) -> dict[str, s
         "GITHUB_TOKEN": "",
         "REPO_GITHUB_TOKEN": "",
         "AUTH_SITE": "",
-        "SKILL_MARKET": "",
         "BROWSER_EMULATION": "cloakbrowser",
         "FANART_ENABLE": "false",
         "API_TOKEN": LAB_API_TOKEN,
@@ -1454,10 +1449,8 @@ def evaluate_agent_activation(
     action_summary: dict[str, Any]
     if scenario == "agent-disabled-router":
         router = agent.get("router_openapi") or {}
-        if router.get("ai_agent_enable") is not False:
-            errors.append("router/OpenAPI 场景必须运行在 AI_AGENT_ENABLE=false")
         if router.get("missing_routes") or router.get("missing_openapi_paths"):
-            errors.append("禁用态缺少 Agent 相关 router 或 OpenAPI path")
+            errors.append("缺少 MCP 相关 router 或 OpenAPI path")
         forbidden_after = {
             prefix: prefix_after[prefix]
             for prefix in AGENT_NONMATERIALIZATION_PREFIXES

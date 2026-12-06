@@ -2,7 +2,6 @@
 验证消息渠道中的媒体候选交互和能力回退。
 """
 
-from dataclasses import replace
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
@@ -196,16 +195,11 @@ def test_rebuild_download_scope_keeps_special_season_zero():
     assert no_exists["tmdb:1"][0].total_episode == 2
 
 
-def test_message_routes_text_reply_to_media_interaction_before_ai():
+def test_message_routes_text_reply_to_media_interaction():
     """
-    已有传统媒体交互时，用户回复应优先交给传统交互处理。
+    已有传统媒体交互时，用户回复应交给传统交互处理，不再广播为普通用户消息。
     """
     chain = MessageChain()
-    chain.runtime_config = replace(
-        chain.runtime_config,
-        ai_agent_enable=True,
-        ai_agent_global=True,
-    )
     request = media_interaction_manager.create_or_replace(
         user_id="10001",
         channel=NotificationChannel.Wechat,
@@ -225,7 +219,7 @@ def test_message_routes_text_reply_to_media_interaction_before_ai():
             "app.chain.interaction.MediaInteractionChain.handle_text_interaction",
             return_value=True,
         ) as handle_text,
-        patch.object(chain, "_handle_ai_message") as handle_ai,
+        patch.object(chain, "_publish_user_message") as publish,
     ):
         chain.handle_message(
             channel=NotificationChannel.Wechat,
@@ -236,7 +230,7 @@ def test_message_routes_text_reply_to_media_interaction_before_ai():
         )
 
     handle_text.assert_called_once()
-    handle_ai.assert_not_called()
+    publish.assert_not_called()
 
 
 def test_message_process_preserves_parser_message_id_context():
@@ -1640,50 +1634,6 @@ def test_target_plugin_filter_only_allows_target_plugin_handler():
     assert should_dispatch(demo_plugin_handler, "tests.plugins.other_plugin.handle", "demo_plugin") is False
     assert should_dispatch(other_plugin_handler, "tests.plugins.other_plugin.handle", "demo_plugin") is False
     assert should_dispatch(module_handler, "tests.module_handler", "demo_plugin") is False
-
-
-def test_noai_prefix_starts_traditional_search_when_global_ai_enabled():
-    """
-    全局 AI 开启时，/noai 前缀应让本条消息进入传统搜索交互。
-    """
-    chain = MessageChain()
-    chain.runtime_config = replace(
-        chain.runtime_config,
-        ai_agent_enable=True,
-        ai_agent_global=True,
-    )
-    meta = _build_meta("星际穿越")
-    medias = [
-        MediaInfo(title="星际穿越", year="2014"),
-        MediaInfo(title="Interstellar", year="2014"),
-    ]
-
-    with (
-        patch.object(chain, "_record_user_message"),
-        patch(
-            "app.chain.media.MediaChain.search",
-            return_value=(meta, medias),
-        ) as search_media,
-        patch("app.chain.interaction.MediaInteractionChain.post_medias_message") as post_medias_message,
-        patch.object(chain, "_handle_ai_message") as handle_ai,
-    ):
-        chain.handle_message(
-            channel=NotificationChannel.Telegram,
-            source="telegram-test",
-            userid="10001",
-            username="tester",
-            text="/noai 星际穿越",
-        )
-
-    search_media.assert_called_once_with("星际穿越")
-    post_medias_message.assert_called_once()
-    handle_ai.assert_not_called()
-
-    request = media_interaction_manager.get_by_user("10001")
-    assert request is not None
-    assert request.action == "Search"
-    assert request.keyword == "星际穿越"
-    assert len(request.items) == 2
 
 
 def test_callback_routes_to_media_interaction_chain():

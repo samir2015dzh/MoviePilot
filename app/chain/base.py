@@ -82,6 +82,7 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
         self.media_server_repository = context.media_server_repository
         self.download_failure_repository = context.download_failure_repository
         self.download_pending_repository = context.download_pending_repository
+        self.transfer_ai_queue_repository = context.transfer_ai_queue_repository
         self.user_repository = context.user_repository
         self.classification_service = context.classification_service
         self._runtime_config_provider = context.configuration_provider

@@ -6,8 +6,6 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-import pytest
-
 from app.testing.bootstrap import ensure_optional_stub
 
 ensure_optional_stub("qbittorrentapi", TorrentFilesList=list)
@@ -17,14 +15,7 @@ ensure_optional_stub("aioshutil")
 ensure_optional_stub("pyquery", PyQuery=object)
 
 from app.application.messaging.interaction import InteractionContext, InteractionDispatch
-from app.application.messaging.router import (
-    CallbackRoute,
-    InteractionRouter,
-    SessionRoute,
-    has_pending_interaction,
-)
-from app.application.messaging.site import site_interaction_manager
-from app.application.messaging.skill import skill_interaction_manager
+from app.application.messaging.router import CallbackRoute, InteractionRouter, SessionRoute
 from app.schemas.types import NotificationChannel
 
 
@@ -174,31 +165,3 @@ def test_dispatch_callback_unhandled_when_no_route_matches() -> None:
     assert not result.defer_processing_finish
 
 
-@pytest.fixture
-def _clear_pending_interactions():
-    """
-    隔离测试之间共享的会话与交互状态，并在结束时清理。
-    """
-    try:
-        yield
-    finally:
-        site_interaction_manager.clear()
-        skill_interaction_manager.clear()
-
-
-@pytest.mark.usefixtures("_clear_pending_interactions")
-def test_has_pending_interaction_detects_real_sessions() -> None:
-    """
-    WebAgent 判断应覆盖真实交互会话管理器。
-    """
-    assert not has_pending_interaction("10001")
-
-    site_interaction_manager.create_or_replace(
-        user_id="10001",
-        command="/sites",
-        channel=NotificationChannel.Telegram,
-        source="telegram-test",
-        username="tester",
-    )
-    assert has_pending_interaction("10001")
-    assert not has_pending_interaction("10002")

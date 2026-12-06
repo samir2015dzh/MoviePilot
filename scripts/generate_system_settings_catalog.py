@@ -57,14 +57,13 @@ SECTION_GROUPS = {
     "整理配置": "transfer",
     "服务地址配置": "services",
     "插件配置": "plugins",
-    "技能配置": "skills",
     "Github & PIP": "dependencies",
     "GitHub 与 Python 包索引配置": "dependencies",
     "飞书通知配置": "feishu",
     "性能配置": "performance",
     "安全配置": "security",
     "存储配置": "storage",
-    "AI智能体配置": "ai_agent",
+    "MCP 与外部 Agent 配置": "mcp",
 }
 
 

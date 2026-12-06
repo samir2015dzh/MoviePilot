@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from app.agent.api.arguments import canonical_api_arguments
-from app.agent.tools.impl.api import MoviePilotApiTool
+from app.agent.tools.impl.api import MoviePilotApiWriteTool
 from app.chain.media import MediaChain
 from app.chain.media import plugin as media_plugin
 from app.chain.transfer import execution as transfer_execution
@@ -179,20 +179,23 @@ def test_recognition_keeps_existing_positional_arguments(monkeypatch, asynchrono
 
 def test_replan_skill_example_matches_runtime_input_contract() -> None:
     """
-    失败重试技能的结构化示例必须符合实际 MCP Schema，并保留已核实身份与类型。
+    失败重试技能的 AI 队列回写示例必须符合写入级 MCP Schema，并保留已核实身份与类型。
     """
     root = Path(__file__).resolve().parents[3]
     skill = (root / "skills/transfer-failed-retry/SKILL.md").read_text(encoding="utf-8")
     examples = re.findall(r"```json\n(.*?)\n```", skill, re.DOTALL)
     assert len(examples) == 1
     payload = json.loads(examples[0])
-    schema = MoviePilotApiTool(session_id="replan-contract", user_id="1").get_mcp_input_schema()
+    schema = MoviePilotApiWriteTool(session_id="replan-contract", user_id="1").get_mcp_input_schema()
     assert canonical_api_arguments(payload, schema) == {**payload, "query": {}}
-    model = schema["$defs"]["TransferHistoryReplanRequest"]
-    assert set(model["required"]) == {"task_id", "settlement_revision", "media_source", "media_id", "media_type"}
-    assert "直接" in model["properties"]["media_id"]["description"]
+    model = schema["$defs"]["TransferAiQueueResolveRequest"]
+    assert set(model["required"]) == {"claim_token", "idempotency_key", "action"}
+    assert payload["body"]["action"] == "replan"
     assert payload["body"]["media_type"] == "tv"
     assert payload["body"]["season"] == 2 and payload["body"]["episode"] == 3
+    replan = schema["$defs"]["TransferHistoryReplanRequest"]
+    assert set(replan["required"]) == {"task_id", "settlement_revision", "media_source", "media_id", "media_type"}
+    assert "直接" in replan["properties"]["media_id"]["description"]
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])

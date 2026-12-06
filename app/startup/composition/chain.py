@@ -131,6 +131,7 @@ def build_chain_runtime_context(
         transfer_history_repository=dependencies.transfer_history,
         transfer_admission_repository=TransactionalTransferAdmissionRepository(SessionFactory),
         transfer_execution_repository=dependencies.transfer_execution,
+        transfer_ai_queue_repository=dependencies.transfer_ai_queue,
         media_server_repository=TransactionalMediaServerRepository(SessionFactory),
         download_failure_repository=TransactionalDownloadFailureRepository(SessionFactory, async_session_scope),
         download_pending_repository=TransactionalDownloadPendingRepository(SessionFactory),

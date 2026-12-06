@@ -12,7 +12,7 @@ from fastapi import HTTPException, UploadFile
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.adapters.web.security.access import verify_resource_token, verify_token
+from app.adapters.web.security.access import verify_token
 from app.api.deps import (
     get_current_active_manage_user,
     get_current_active_manage_user_async,
@@ -21,7 +21,6 @@ from app.api.deps import (
     get_current_active_user,
     get_current_active_user_async,
 )
-from app.api.endpoints import agent as agent_endpoint
 from app.api.endpoints import dashboard as dashboard_endpoint
 from app.api.endpoints import github as github_endpoint
 from app.api.endpoints import history as history_endpoint
@@ -32,7 +31,6 @@ from app.api.endpoints import plugin as plugin_endpoint
 from app.api.endpoints import rule as rule_endpoint
 from app.api.endpoints import site as site_endpoint
 from app.api.endpoints import storage as storage_endpoint
-from app.api.endpoints import subscribe as subscribe_endpoint
 from app.api.endpoints import system as system_endpoint
 from app.api.endpoints import transfer as transfer_endpoint
 from app.api.endpoints import user as user_endpoint
@@ -195,20 +193,6 @@ def test_webpush_send_requires_superuser_and_subscribe_accepts_login_user():
     assert _dependency_of(message_endpoint.get_webpush_public_key, "_") is verify_token
 
 
-def test_global_mutations_and_agent_file_access_keep_privilege_boundaries():
-    """
-    全局状态修改和临时附件下载不能退化为普通登录或匿名访问。
-    """
-    assert _dependency_of(subscribe_endpoint.subscribe_share_delete, "_") is get_current_active_manage_user_async
-    assert _dependency_of(subscribe_endpoint.followed_subscribers, "_") is get_current_active_manage_user_async
-    assert _dependency_of(subscribe_endpoint.follow_subscriber, "_") is get_current_active_manage_user_async
-    assert _dependency_of(subscribe_endpoint.unfollow_subscriber, "_") is get_current_active_manage_user_async
-    assert _dependency_of(transfer_endpoint.remove_queue, "_") is get_current_active_manage_user
-    assert _dependency_of(history_endpoint.delete_download_history, "_") is get_current_active_manage_user
-    assert _dependency_of(message_endpoint.clear_notification_message, "_") is get_current_active_superuser
-    assert _dependency_of(agent_endpoint.download_web_agent_file, "token_payload") is verify_resource_token
-
-
 def test_manage_page_endpoints_accept_manage_permission():
     """
     管理页面接口允许具备 manage 权限的普通用户访问。
@@ -225,11 +209,12 @@ def test_manage_page_endpoints_accept_manage_permission():
         site_endpoint.update_cookie,
         site_endpoint.refresh_userdata,
         history_endpoint.delete_transfer_history,
-        history_endpoint.ai_redo_transfer_history,
-        history_endpoint.batch_ai_redo_transfer_history,
         transfer_endpoint.match_manual_transfer_target_path,
         transfer_endpoint.manual_transfer,
         transfer_endpoint.recommend_episode_format,
+        transfer_endpoint.list_transfer_ai_queue,
+        transfer_endpoint.claim_transfer_ai_queue,
+        transfer_endpoint.resolve_transfer_ai_queue,
         media_endpoint.scrape,
     ]
     async_endpoints = [

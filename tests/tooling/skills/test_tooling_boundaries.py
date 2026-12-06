@@ -4,9 +4,6 @@
 
 import ast
 import json
-import os
-import shutil
-import subprocess
 import sys
 from argparse import Namespace
 from types import SimpleNamespace
@@ -15,11 +12,8 @@ import pytest
 from sqlalchemy import create_engine
 
 from scripts.architecture import baseline, coverage_ratchet
-from scripts.evaluation.score import evaluate
-from scripts.evaluation.world import EvaluationWorld
 from scripts.perf import moviepilot_docker_ab as perf
 from tests.support.tooling.scripts import (
-    ROOT,
     _load_script,
 )
 
@@ -50,109 +44,12 @@ def test_type_checking_else_imports_are_runtime_dependencies(tmp_path, guard) ->
     assert [node.module for node in imports] == ["app.adapters.network.http"]
 
 
-@pytest.mark.parametrize("pages", [(6, 5, 4, 3, 2, 1), (1, 2, 3, 4, 5, 6, 1)])
-def test_long_context_score_rejects_reordered_or_repeated_pages(pages) -> None:
-    """
-    分页证据不能丢失读取顺序和重复次数。
-    """
-    world = EvaluationWorld("long_context")
-    for page in pages:
-        assert world.execute("subscription.list", query={"page": page, "count": 20})["success"]
-    report = {"status": "completed", "completed": ["subscription"], "unresolved": [],
-              "subscription_ids": [9001], "download_ids": [], "enabled_site_ids": []}
-    assert evaluate(world, report).to_dict()["passed"] is False
-
-
 def test_perf_container_reads_config_labels() -> None:
     """
     同 campaign 容器的 Docker inspect 标签位于 Config 下，可受控复用。
     """
     container = SimpleNamespace(name="isolated-review", attrs={"Config": {"Labels": {perf.CAMPAIGN_LABEL: "review"}}})
     perf.assert_owned(container, Namespace(campaign="review"), "container")
-
-
-@pytest.mark.parametrize("command,flag", [("search", "--domain"), ("get_sub_domains", "--domain"),
-                                         ("extract", "--url"), ("batch_search", "--query")])
-def test_anysearch_missing_flag_value_exits_without_loop(command, flag) -> None:
-    """
-    缺少参数值应立即错误退出，不启动请求或持续占用 CPU。
-    """
-    result = subprocess.run(["bash", str(ROOT / "skills/anysearch/scripts/anysearch_cli.sh"), command, flag],
-                            capture_output=True, text=True, timeout=2)
-    assert result.returncode != 0
-    assert result.stderr.strip()
-
-
-def test_anysearch_help_resolves_invocation_template() -> None:
-    """
-    离线帮助包含可直接执行的 Bash 命令。
-    """
-    result = subprocess.run(["bash", str(ROOT / "skills/anysearch/scripts/anysearch_cli.sh"), "--help"],
-                            capture_output=True, text=True, timeout=2)
-    assert result.returncode == 0
-    assert "{{LANG_INVOKE}}" not in result.stdout
-    assert "bash scripts/anysearch_cli.sh" in result.stdout
-
-
-def test_anysearch_propagates_mcp_tool_error(tmp_path) -> None:
-    """
-    HTTP 成功但 MCP isError 时，CLI 以失败退出并说明工具错误。
-    """
-    (tmp_path / "requests.py").write_text(
-        "from types import SimpleNamespace\n"
-        "def post(*args, **kwargs):\n"
-        "    return SimpleNamespace(raise_for_status=lambda: None, json=lambda: "
-        "{'result': {'isError': True, 'content': [{'type': 'text', 'text': 'fixture tool failure'}]}})\n"
-    )
-    result = subprocess.run([sys.executable, str(ROOT / "skills/anysearch/scripts/anysearch_cli.py"),
-                             "search", "review"], env={**os.environ, "PYTHONPATH": str(tmp_path)},
-                            capture_output=True, text=True, timeout=5)
-    assert result.returncode != 0
-    assert "fixture tool failure" in result.stderr
-
-
-def test_anysearch_bash_propagates_mcp_tool_error(tmp_path):
-    """
-    Bash 入口也把HTTP成功的工具失败作为错误退出，curl边界固定为本地响应。
-    """
-    curl = tmp_path / "curl"
-    curl.write_text("#!/bin/bash\nprintf '%s\\n' '{\"result\":{\"isError\":true,\"content\":[{\"type\":\"text\",\"text\":\"fixture tool failure\"}]}}'\n")
-    curl.chmod(0o755)
-    result = subprocess.run(["bash", str(ROOT / "skills/anysearch/scripts/anysearch_cli.sh"), "search", "review"],
-                            env={**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"]},
-                            capture_output=True, text=True, timeout=5)
-    assert result.returncode != 0
-    assert "fixture tool failure" in result.stderr
-
-
-def test_anysearch_node_propagates_mcp_tool_error():
-    """
-    Node CLI只替换HTTPS进程边界，工具错误不能返回成功状态。
-    """
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("Node runtime is unavailable")
-    path = str(ROOT / "skills/anysearch/scripts/anysearch_cli.js")
-    source = '''
-const https = require('https');
-const { EventEmitter } = require('events');
-https.request = (_options, callback) => {
-  const request = new EventEmitter();
-  request.setTimeout = () => {};
-  request.write = () => {};
-  request.end = () => {
-    const response = new EventEmitter();
-    response.statusCode = 200;
-    callback(response);
-    response.emit('data', JSON.stringify({result: {isError: true, content: [{type: 'text', text: 'fixture tool failure'}]}}));
-    response.emit('end');
-  };
-  return request;
-};
-''' + "process.argv = ['node', " + json.dumps(path) + ", 'search', 'review'];\nrequire(" + json.dumps(path) + ");\n"
-    result = subprocess.run([node, "-e", source], capture_output=True, text=True, timeout=5)
-    assert result.returncode != 0
-    assert "fixture tool failure" in result.stderr
 
 
 @pytest.mark.parametrize("sql", ["SELECT 'update' AS action", "SELECT 'chapter; title' AS title",
