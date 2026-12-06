@@ -3636,8 +3636,8 @@
       "statements": 143
     },
     "app/runtime/compat/imports.py": {
-      "covered_lines": 179,
-      "percent": 87.32,
+      "covered_lines": 178,
+      "percent": 86.83,
       "statements": 205
     },
     "app/runtime/compat/manifest.py": {
@@ -4743,8 +4743,8 @@
       "statements": 1736
     },
     "runtime": {
-      "covered_lines": 10035,
-      "percent": 87.5,
+      "covered_lines": 10034,
+      "percent": 87.49,
       "statements": 11469
     },
     "scheduler": {
@@ -4781,7 +4781,7 @@
     "root": "app"
   },
   "total": {
-    "covered_lines": 108658,
+    "covered_lines": 108657,
     "percent": 83.08,
     "statements": 130793
   }

@@ -944,3 +944,23 @@ def test_dashboard_downloader_forwards_btrfs_fsid_setting():
         [Path("/downloads")],
         btrfs_fsid_dedup=True,
     )
+
+
+def test_wait_process_tree_polls_until_exit_and_returns_survivors_at_deadline(monkeypatch):
+    """
+    有界等待在进程退出前轮询，超过截止时间后把仍存活的进程交给调用方升级处理。
+    """
+    process = MagicMock(spec=psutil.Process)
+    snapshots = [[process], []]
+    monkeypatch.setattr(
+        SystemUtils, "_alive_processes", staticmethod(lambda processes: snapshots.pop(0))
+    )
+
+    assert asyncio.run(SystemUtils._wait_process_tree([process], timeout=5)) == []
+    assert not snapshots
+
+    monkeypatch.setattr(
+        SystemUtils, "_alive_processes", staticmethod(lambda processes: list(processes))
+    )
+
+    assert asyncio.run(SystemUtils._wait_process_tree([process], timeout=0)) == [process]
