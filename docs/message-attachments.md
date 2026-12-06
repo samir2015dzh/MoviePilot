@@ -41,7 +41,7 @@ self.post_message(title="字幕附件", text="请下载查看", file_path=subtit
 | 微信 ClawBot | 上传图片，并保留说明 | 复用已有附件协议，保留说明 |
 | 钉钉、QQ、SynologyChat、VoceChat | HTTP(S) 图片沿用现有行内图片；本地或 Base64 来源明确提示暂不支持 | 当前宿主接入暂不支持，发送明确提示 |
 | WebPush、AppPush | 保留现有系统通知行为，原图请求降级为图片链接或明确提示 | 当前宿主接入暂不支持，发送明确提示 |
-| Web / WebAgent | 沿用站内消息及 Agent 回调的图片展示 | WebAgent 使用已有附件回调；普通站内通知不提供本地文件上传 |
+| Web | 沿用站内消息的图片展示 | 普通站内通知不提供本地文件上传 |
 
 普通通知中的 `image` 和 `native_image=False` 保留旧行为，包括企业微信 `news` 海报卡片。
 显式原图不把插件默认详情链接变成图片点击目标。只有链接图片能力的渠道仍可能需要一个能被客户端访问的 HTTP(S) 地址。

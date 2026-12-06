@@ -1,8 +1,8 @@
 ---
 name: moviepilot-update
-version: 8
+version: 9
 description: Use this skill to check MoviePilot versions, inspect site resource package update state, download a site resource package in the background, confirm its installation, or restart MoviePilot. MoviePilot itself has no in-app program update; upgrade the program by pulling a new image or source release. Prefer the built-in system APIs instead of container commands or manual file replacement.
-allowed-tools: moviepilot_api
+allowed-tools: moviepilot_api_read moviepilot_api_write moviepilot_api_dangerous
 allowed-api-operations: >-
   system.versions system.update.status system.update.check system.update.download
   system.restart system.update.install
@@ -12,7 +12,7 @@ allowed-api-operations: >-
 
 Use this skill for MoviePilot restart and site resource package update operations.
 
-Use the built-in `moviepilot_api` tool only. The host selects fixed API routes, authenticates with the trusted Agent identity, and applies administrator and confirmation policy. Never request or pass an API token, URL, HTTP method, shell command, or legacy helper script.
+Use the tiered `moviepilot_api_*` gateways only. The host selects fixed API routes, authenticates with the caller's MCP identity, and applies administrator and confirmation policy. Never request or pass an API token, URL, HTTP method, shell command, or legacy helper script.
 
 MoviePilot does not update its own program in place. When the user asks to upgrade MoviePilot itself, explain that the program is upgraded by pulling a newer Docker image or source release outside MoviePilot; only site resources can be updated here.
 

@@ -1,6 +1,6 @@
 ---
 name: create-moviepilot-plugin
-version: 9
+version: 10
 description: >-
   Use this skill when the user asks to create, modify, debug, validate, or
   scaffold a MoviePilot local plugin. Covers version-aware V3/V2 plugin development,
@@ -8,10 +8,10 @@ description: >-
   plugins.v3/plugins.v2/plugins source layout, PLUGIN_LOCAL_REPO_PATHS local plugin
   sources, plugin APIs, Vuetify JSON forms/pages/dashboards, Vue module
   federation remote components, get_render_mode, get_sidebar_nav, plugin
-  sidebar pages, get_agent_pets assistant avatars, commands, services, agent tools, and local
+  sidebar pages, commands, services, agent tools, and local
   install/reload flows. Also use for Chinese requests mentioning 编写插件、本地插件源,
-  插件开发, V3插件, V2插件, 插件市场, 本地安装插件, 插件热加载, 前端联邦, 侧栏入口, Vue插件页面, 助手形象.
-allowed-tools: read_file write_file edit_file apply_patch execute_command search_web browse_webpage moviepilot_api
+  插件开发, V3插件, V2插件, 插件市场, 本地安装插件, 插件热加载, 前端联邦, 侧栏入口, Vue插件页面.
+allowed-tools: read_file write_file edit_file apply_patch execute_command search_web browse_webpage moviepilot_api_read moviepilot_api_write moviepilot_api_dangerous
 allowed-api-operations: config.system.get config.system.update plugin.market plugin.installed plugin.install plugin.reload
 ---
 
@@ -117,7 +117,7 @@ immediately and require that runtime effect to be within the authorized scope.
    - Do not silently default to either mode just because one seems easier.
 3. Inspect existing plugins before creating a new one:
    - Local runtime examples: `app/plugins/<plugin>/__init__.py`
-   - Market/local source candidates: call `moviepilot_api` with
+   - Market/local source candidates: call `moviepilot_api_read` with
      `operation_id=plugin.market` when the running instance is available.
    - Installed plugin candidates: use `operation_id=plugin.installed`; its summaries
      include `repo_url` when the source can be matched from a local plugin
@@ -402,9 +402,6 @@ Use only the extension points the requested plugin actually needs:
 - Custom Vue UI: implement `get_render_mode()` when Vue is the selected UI
   mode. Return `("vue", "<compiled-assets-path>")` and include
   built frontend assets in the plugin directory.
-- Agent assistant avatar. Implement `get_agent_pets()` on a Vue plugin to
-  replace the web assistant's on-screen character. See
-  "Agent Assistant Avatar" below.
 
 ## Vue Federation UI
 
@@ -467,9 +464,6 @@ Sidebar rules:
 - `nav_key` defaults to `main` and must not contain `/`, `?`, `#`, or spaces.
 - Multiple sidebar entries are allowed; each entry needs a stable `nav_key`.
 
-When the plugin provides an Agent assistant avatar (助手形象), also implement
-`get_agent_pets()`. See "Agent Assistant Avatar" below.
-
 Frontend federation requirements:
 
 ```js
@@ -517,51 +511,6 @@ Component contracts:
 - A single `AppPage` may branch on `navKey`, or separate
   `AppPage{PascalCase}` files may be exposed for specific entries.
 
-Agent Assistant Avatar:
-
-```python
-def get_agent_pets(self) -> List[Dict[str, Any]]:
-    """声明插件提供的 Agent 助手形象。"""
-    return [
-        {
-            "key": "girl",
-            "name": "看板娘",
-            "mode": "stage",
-            "component": "AgentPet",
-            "preview": "girl-preview.png",
-            "avatar": "girl-avatar.png",
-        }
-    ]
-```
-
-- Declarations are aggregated by `GET /api/v1/plugin/agent_pets` only for
-  enabled plugins whose `get_render_mode()` returns `"vue"`.
-- Required fields are `key` (`[a-z0-9_-]{1,32}`, unique within the plugin) and
-  `name`. Optional fields are `description`, `mode` (`renderer` by default, or
-  `stage`), `component` (federation expose name, default `AgentPet`),
-  `api_version` (default `1`), `preview`, `avatar`, `bubbles` (stage only,
-  `host` or `self`), and `random_actions` (renderer only).
-- `preview` and `avatar` are paths relative to the directory that holds
-  `remoteEntry.js` (the directory returned by `get_render_mode()`), or
-  `http(s)://` / `data:` URLs. With `("vue", "dist/assets")`, put
-  `girl-preview.png` next to `dist/assets/remoteEntry.js` and declare
-  `"girl-preview.png"`. Writing `"assets/girl-preview.png"` would resolve to
-  `dist/assets/assets/girl-preview.png`. Relative paths must not contain `..`, `\`, or
-  `:`.
-- An item with any invalid field is dropped with a warning, and a duplicate
-  `key` keeps the first item. One plugin may declare several avatars, each with
-  its own `mode` and `component`, and must expose every referenced component.
-- The avatar only renders the character. It must not take over the Agent panel
-  or send messages, and `agent.open({ draft })` only fills the input box.
-- The user picks an avatar from the "更换形象" button in the Agent panel
-  header, and the admin default is `AI_AGENT_PET` (`<plugin_id>:<key>`). Load
-  failures, timeouts over 8 seconds, and runtime errors fall back to the
-  built-in robot.
-- Read the "Agent 助手形象（AgentPet）" section (5.11) of
-  `MoviePilot-Frontend/docs/module-federation-guide.md` for component props,
-  the `moviepilot:agent` host API, `agent.*` events, the renderer
-  action/intent mapping, the 16KB `pet.storage` limit, and a stage example.
-
 Vue API calls:
 
 - Define frontend-facing plugin APIs with `auth: "bear"`.
@@ -574,7 +523,7 @@ Vue API calls:
 Run this phase only within the authorized installation/runtime scope.
 
 1. After writing files in a configured local plugin repository, call
-   `moviepilot_api` with `operation_id=plugin.market` and query fields
+   `moviepilot_api_read` with `operation_id=plugin.market` and query fields
    `query="<PluginID>"`, `force_refresh=true` to confirm the
    local source is visible.
 2. Install or reinstall with `operation_id=plugin.install`, path parameter

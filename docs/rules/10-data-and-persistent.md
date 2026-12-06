@@ -57,8 +57,6 @@ directly in chain, module, or endpoint code.
 
 | Oper Class | File |
 |---|---|
-| `AgentChatOper` | `oper/agentchat.py` |
-| `AgentTaskOper` | `oper/agenttask.py` |
 | `DownloadFailureOper` | `oper/downloadfailure.py` |
 | `DownloadHistoryOper` | `oper/downloadhistory.py` |
 | `MediaServerOper` | `oper/mediaserver.py` |
@@ -152,7 +150,7 @@ AI 识别修正由执行仓储在单一短事务中校验失败历史归属、�
   and publish process snapshots only after commit; this remains the S1-L4/S1-L5
   acceptance boundary.
 - The same rule applies to `SiteMutationCommand`, history commands,
-  `AgentChatService.delete()`, and `DeletePluginDataCommand`: bind the repository
+  and `DeletePluginDataCommand`: bind the repository
   and UoW to one request/operation Session. Legacy plugin-facing Oper methods may
   remain temporarily, but a new endpoint or startup workflow must call `stage_*`.
 - Site reads and standalone writes use `TransactionalSiteRepository`; request
@@ -220,28 +218,12 @@ shared `DATA_CLEANUP_ENABLE` policy when it has a safe time boundary:
   保持无索引；
 
   不限制扫描工作量，规模增长可能增加维护耗时；索引是可选性能优化，不是正确性前提。详见[订阅生命周期](../subscribe-lifecycle.md#活动归属与清理)。
-- `agentchat` removes only expired sessions not referenced by an `agenttask`;
-  Agent 原始会话存于独立 `config/agent/runtime/history/users/<user-key>/state.db`，
-  不新增主库模型或 Alembic 表。独立库沿用 `DATA_CLEANUP_ENABLE` 和 Agent 会话保留期，
-  活跃用户后台维护按 last_active 分批删除；显式删除同步收回原文和 FTS，墓碑阻止在途复活。
-  恢复快照与原始证据分开，压缩不删除原文。旧快照只读分批导出并标记 legacy_snapshot，
-  导入完成后查询不依赖主库。SQLite schema 由 Agent 独立版本管理。
-  `agenttaskrun` removes only expired terminal runs that are neither running nor
-  the task's current `last_run_id`.
-- `agentinvocation` stores only write-call identity, argument digests and fixed
-  host status summaries. Successful/failed receipts and pending receipts that
-  confirm an asynchronous submission are deleted in the same transaction as
-  their owning chat, including shared chat retention cleanup. Pending means
-  submission is confirmed while downstream completion has not been observed;
-  it is history rather than a queue to execute. Replaying the same invocation
-  never repeats submission, but a new user intent may submit again.
-  These history receipts without a chat (including background task calls) use the
-  same Agent chat retention period, based on their UTC settlement timestamp;
-  both the shared cleanup switch and a zero-day retention disable this cleanup.
-  Running/unknown receipts are recovery state and have no age-based deletion;
-  they also protect their chat from automatic retention cleanup. Cold startup
-  changes running receipts to unknown and rotates their fencing token; elapsed
-  time never grants permission to repeat the write.
+- `transferaiqueue` rows reference failed `transferhistory` rows by primary key
+  without a foreign key. They follow their parent history: the
+  `transferaiqueue` cleanup item (enabled by the transfer history retention
+  period) deletes, in bounded batches, rows whose history no longer exists.
+  Rows with a live parent are never age-deleted; terminal rows keep the audit
+  trail and idempotent resolve replay.
 - `outboxmessage` has separate completed and dead-letter retention periods;
   pending and processing intents are recovery state and are never age-deleted.
 

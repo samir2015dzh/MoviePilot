@@ -156,12 +156,12 @@ moviepilot config describe API_TOKEN --show-secrets
 moviepilot tool list
 
 # 查看工具参数
-moviepilot tool show moviepilot_api
-moviepilot tool show agent_task
+moviepilot tool show moviepilot_api_read
+moviepilot tool show moviepilot_api_write
 
-# 直接调用工具
-moviepilot tool run moviepilot_api operation_id=scheduler.list
-moviepilot tool run moviepilot_api operation_id=media.search 'query={"title":"流浪地球","type":"media"}'
+# 直接调用工具（写入/高危操作需追加返回的 confirmation_token=<令牌> 重试）
+moviepilot tool run moviepilot_api_read operation_id=scheduler.list
+moviepilot tool run moviepilot_api_read operation_id=media.search 'query={"title":"流浪地球","type":"media"}'
 
 # 列出定时任务
 moviepilot scheduler list
@@ -170,8 +170,10 @@ moviepilot scheduler list
 moviepilot scheduler run subscribe_refresh
 ```
 
-**Tool catalog rule:** MoviePilot business operations use `moviepilot_api` with a
-fixed `operation_id`; old business tool names are not registered. Structured
+**Tool catalog rule:** MoviePilot business operations use the tiered gateways
+`moviepilot_api_read`, `moviepilot_api_write` and `moviepilot_api_dangerous` with a
+fixed `operation_id`; an operation called on the wrong tier returns
+`wrong_tool_tier`, and old business tool names are not registered. Structured
 `query`, `body`, arrays, and booleans are passed as JSON values in `key=value`
 arguments. Media operations use the complete `media_source` + `media_id` pair
 returned by media search. Built-in sources use `MediaSource` constants; plugins

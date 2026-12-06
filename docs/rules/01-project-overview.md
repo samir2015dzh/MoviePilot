@@ -11,7 +11,7 @@ MoviePilot is a self-hosted media automation platform targeting Chinese-language
 5. **Scraping** — fetches metadata (posters, descriptions, episode info) from TMDB, TheTVDB, Douban, and Bangumi.
 6. **Media Server Integration** — notifies and refreshes Emby, Jellyfin, or Plex after files are organized.
 7. **Messaging** — sends status notifications through Telegram, WeChat, Feishu, Slack, Discord, and other channels.
-8. **AI Agent** — provides a conversational agent interface (via MCP and LLM chain) for natural-language management tasks.
+8. **External Agent Integration** — exposes tiered MCP tools, read-only resources and signed webhooks so external agents (no built-in LLM) can drive management tasks.
 
 ---
 
@@ -38,10 +38,10 @@ MoviePilot is a self-hosted media automation platform targeting Chinese-language
 | `app/sdk/` | Stable imports for plugins |
 | `app/runtime/compat/` | Virtual legacy import compatibility and DEBUG diagnostics |
 | `app/schemas/` | Pydantic request/response models and shared enums |
-| `app/agent/` | LLM Agent runtime, tools, middleware, and Skill lifecycle |
+| `app/agent/` | MCP tool surface for external agents: tools, operation policy/tiers, confirmation gate, Skill resources |
 | `database/versions/` | Alembic migration scripts |
 | `docs/` | CLI, MCP/API, and development workflow documentation |
-| `skills/` | AI agent skills and associated scripts |
+| `skills/` | Skills for external agents, published as MCP resources |
 | `tests/` | Pytest test suite |
 
 ### What Is NOT in This Repository
@@ -73,7 +73,7 @@ An alternative for users running from source. The `moviepilot` CLI handles insta
 | Media servers | Emby, Jellyfin, Plex, TrimMedia, Zspace, Ugreen |
 | Metadata sources | TMDB, TheTVDB, Douban, Bangumi, Fanart |
 | Message channels | Telegram, WeChat, WeChatClawBot, Feishu, Slack, Discord, VoceChat, Synology Chat, WebPush, QQBot |
-| LLM providers | OpenAI-compatible, Anthropic, and other configurable providers |
+| Outbound webhooks | Signed transfer events (`TRANSFER_WEBHOOK_URL` / `TRANSFER_WEBHOOK_SECRET`) |
 
 ---
 

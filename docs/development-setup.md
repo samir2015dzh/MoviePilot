@@ -210,7 +210,7 @@ dependencies = ["example-package>=1,<2"]
 入口 `app.utils.http.AsyncRequestUtils` 共享同一实现。未显式传入客户端时，返回的响应与抛出的
 请求异常均来自 `httpx2`；直接依赖响应类型或异常类型的 V3 代码应导入 `httpx2`。
 
-OpenAI、Anthropic、Google GenAI、LangChain、CloakBrowser 等第三方 SDK 继续使用它们声明的
+CloakBrowser 等第三方 SDK 继续使用它们声明的
 HTTPX 版本。不得调用 `httpx2.alias_httpx()` 在进程内替换 `httpx`，否则会同时改变第三方 SDK、
 测试工具和插件的导入结果。确需复用调用方自管客户端时，向 `AsyncRequestUtils` 传入
 `httpx2.AsyncClient`。
@@ -328,7 +328,7 @@ CI 上传 `complexity-report` 工件，门禁失败时也保留已生成的指�
 
 门禁拒绝新增或变化的 `type: ignore`、没有错误码的忽略、`no_type_check`、文件内 mypy
 配置和未经复核的本地类型桩；同时锁定完整 mypy 配置，防止缩小检查范围或扩大导入豁免。
-供应方导入仍使用现有 `follow_imports=skip` 边界；已接入的 LangChain/LangGraph、Pydantic、
+供应方导入仍使用现有 `follow_imports=skip` 边界；已接入的 Pydantic、
 FastAPI/Starlette、Slack 等读取真实供应方声明，不允许用本地类型桩遮蔽它们。
 缺失导入豁免只覆盖配置中逐一列出的既有无类型 SDK，新依赖不会自动得到豁免。
 psutil、regex、tqdm 的正式类型声明由锁文件中的开发依赖提供。
@@ -368,19 +368,6 @@ Python 3.14 还会在平台支持时输出 C 栈；关闭 GIL 时只转储当前
 - [MoviePilot-Resources](https://github.com/jxxghp/MoviePilot-Resources)
 - [MoviePilot-Plugins](https://github.com/jxxghp/MoviePilot-Plugins)
 
-### Agent 历史消息索引验证
+### MCP 交互执行
 
-独立消息库位于 Agent 运行目录，不参与主库 Alembic。使用临时运行目录运行 `tests/agent/memory/test_agent_recall_persistence.py`，不得用真实用户的 `state.db` 做索引破坏或重建测试。CJK tokenizer 保留 Hermes 原版源码及许可证于 `native/fts5_cjk/`；Docker 构建与 CLI 依赖安装使用该目录的 `install.py`，按本机架构编译并用目标解释器实际验证两字中文查询，安装到 `<sys.prefix>/lib/moviepilot/libfts5_cjk.so`。旧配置目录内的手工扩展作为加载回退；编译器要求和补装/检查命令见该目录 README。测试有本地 C 编译器时在临时目录构建，无编译器时只跳过原生扩展用例，不能宣称该分词路径已验证。常规 FTS5 与 trigram、短中文回退无需该扩展，扩展缺失或失效时索引状态会明确降级。独立 schema 版本不等于产品版本；后续新增主库升级脚本从 3.1.0 命名。
-
-### Agent 学习验证
-
-交互执行隔离、后台避让及超时配置见 [智能助手执行优先策略](agent-execution.md)。
-
-`tests/agent/memory/test_agent_learning_skills.py`、`tests/agent/memory/test_agent_learning_memory.py` 和
-`tests/agent/memory/test_agent_learning_review.py` 用临时目录与确定性模型核对 Hermes 学习契约，
-不访问实际 LLM 或个人记忆。匹配器、威胁模式和提示词的上游来源及 MIT 许可在
-`app/agent/learning/LICENSE.hermes`；不得以这些离线测试替代固定真实模型的效果评测。
-
-`tests/agent/security/test_agent_guardrail_controller.py` 保留 Hermes 原始循环规则的纯行为回归，
-`tests/agent/security/test_agent_guardrails.py` 使用真实 LangGraph 验证并行顺序、逐运行隔离、正常轮询、
-未知结果、尾部行动继续提示和流式停止交付。派生代码许可在 `app/agent/guardrails/LICENSE.hermes`。
+外部 Agent 的 MCP 调用使用的交互执行隔离、后台避让及超时配置见 [交互执行优先策略](agent-execution.md)。
