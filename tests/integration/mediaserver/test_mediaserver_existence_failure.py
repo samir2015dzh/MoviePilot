@@ -16,8 +16,6 @@ from app.domain.context import MediaInfo
 from app.domain.meta.metavideo import MetaVideo
 from app.modules.emby import EmbyModule
 from app.modules.emby.emby import Emby
-from app.modules.jellyfin import JellyfinModule
-from app.modules.jellyfin.jellyfin import Jellyfin
 from app.runtime.extensions.module.dispatcher import ModuleInvocationDispatcher
 from app.schemas.mediaserver import ExistMediaInfo
 from app.schemas.types import MediaSource, MediaType
@@ -35,18 +33,17 @@ def _response(payload: object, status: int = 200) -> Response:
     return response
 
 
-@pytest.fixture(params=[(Emby, EmbyModule), (Jellyfin, JellyfinModule)], ids=["emby", "jellyfin"])
-def library_query(request, monkeypatch):
+@pytest.fixture
+def library_query(monkeypatch):
     """
-    连接真实客户端、模块调度器与缺集链，只替换 HTTP 和持久化出口。
+    连接真实 Emby 客户端、模块调度器与缺集链，只替换 HTTP 和持久化出口。
     """
-    client_type, module_type = request.param
-    client = client_type.__new__(client_type)
+    client = Emby.__new__(Emby)
     client._host, client._apikey, client.user = "https://media.invalid/", "synthetic-key", "user"
     client._sync_libraries = []
     transport = Mock()
-    monkeypatch.setattr(f"{client_type.__module__}.RequestUtils", Mock(return_value=transport))
-    module = module_type.__new__(module_type)
+    monkeypatch.setattr("app.modules.emby.emby.RequestUtils", Mock(return_value=transport))
+    module = EmbyModule.__new__(EmbyModule)
     module._instances = {"main": client}
     dispatcher = ModuleInvocationDispatcher(
         module_catalog=Mock(get_running_modules=Mock(return_value=[module])),

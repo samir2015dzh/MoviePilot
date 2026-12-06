@@ -3,7 +3,6 @@
 """
 
 import asyncio
-import base64
 import json
 import tempfile
 from dataclasses import replace
@@ -20,19 +19,11 @@ from app.agent.llm import LLMHelper  # pylint: disable=no-name-in-module
 from app.agent.tools.impl.send_local_file import SendLocalFileInput
 from app.agent.tools.impl.send_message import SendMessageInput, SendMessageTool
 from app.chain.message import MessageChain
-from app.modules.discord import DiscordModule
-
-# 此导入使用兼容包的惰性公开符号，Pylint 无法静态解析。
-from app.modules.qqbot import QQBotModule  # pylint: disable=no-name-in-module
-from app.modules.qqbot.qqbot import QQBot
-from app.modules.slack import SlackModule
-from app.modules.synologychat import SynologyChatModule
 
 # 此导入使用兼容包的惰性公开符号，Pylint 无法静态解析。
 from app.modules.telegram import TelegramModule  # pylint: disable=no-name-in-module
 from app.modules.telegram.botapi import TelegramBotApi
 from app.modules.telegram.telegram import Telegram
-from app.modules.vocechat import VoceChatModule
 from app.modules.wechat import WechatModule
 from app.modules.wechat.wechatbot import WeChatBot
 from app.runtime.config import settings
@@ -342,18 +333,15 @@ def test_file_message_routes_to_agent_even_when_global_agent_is_disabled():
     assert handle_ai_message.call_args.kwargs["files"][0].name == "report.txt"
 
 
-def test_transcribe_audio_refs_supports_new_channel_refs():
+def test_transcribe_audio_refs_routes_wechat_refs_and_skips_unknown():
     """
-    音频转写支持新增渠道引用格式。
+    音频转写把企业微信与微信 ClawBot 语音交给微信下载器，未登记的引用跳过且不下载。
     """
     chain = MessageChain()
     audio_refs = [
-        "slack://file/" + quote("https://files.slack.com/test.mp3", safe=""),
-        "discord://file/" + quote("https://cdn.discordapp.com/voice.ogg", safe=""),
-        "qq://file/" + quote("https://example.com/qq-voice.ogg", safe=""),
-        "vocechat://file/%2Fuploads%2Fvoice.ogg",
-        "synology://file/" + quote("https://example.com/synology-voice.wav", safe=""),
-        "feishu://file/om_audio/file_audio/voice.opus",
+        "wxwork://voice_media_id/media-1",
+        "wxclaw://voice/" + quote("https://example.com/claw-voice.mp3", safe=""),
+        "unknown://file/voice.ogg",
     ]
 
     with patch(
@@ -361,41 +349,24 @@ def test_transcribe_audio_refs_supports_new_channel_refs():
     ), patch.object(
         chain,
         "run_module",
-        side_effect=[b"slack", b"discord", b"qq", b"vocechat", b"synology", b"feishu"],
+        side_effect=[b"wxwork", b"wxclaw"],
     ) as run_module, patch(
         "app.chain.message.transcribe_audio",
-        side_effect=[
-            "slack text",
-            "discord text",
-            "qq text",
-            "vocechat text",
-            "synology text",
-            "feishu text",
-        ],
+        side_effect=["wxwork text", "wxclaw text"],
     ) as transcribe_bytes:
         result = chain._transcribe_audio_refs(
             audio_refs=audio_refs,
-            channel=NotificationChannel.Slack,
+            channel=NotificationChannel.Wechat,
             source="mixed-source",
         )
 
-    assert result == "slack text\ndiscord text\nqq text\nvocechat text\nsynology text\nfeishu text"
-    assert [call.args[0] for call in run_module.call_args_list] == [
-            "download_slack_file_bytes",
-            "download_discord_file_bytes",
-            "download_qq_file_bytes",
-            "download_vocechat_file_bytes",
-            "download_synologychat_file_bytes",
-            "download_feishu_file_bytes",
-        ]
+    assert result == "wxwork text\nwxclaw text"
+    assert [call.kwargs["media_ref"] for call in run_module.call_args_list] == audio_refs[:2]
+    assert {call.args[0] for call in run_module.call_args_list} == {"download_wechat_media_bytes"}
     assert [call.kwargs["filename"] for call in transcribe_bytes.call_args_list] == [
-            "test.mp3",
-            "voice.ogg",
-            "qq-voice.ogg",
-            "voice.ogg",
-            "synology-voice.wav",
-            "voice.opus",
-        ]
+        "input.amr",
+        "claw-voice.mp3",
+    ]
 
 
 def test_agent_send_agent_message_keeps_default_text_reply():
@@ -604,73 +575,6 @@ def test_handle_ai_message_forwards_voice_input_to_agent_manager():
     assert process_message.call_args.kwargs["has_audio_input"]
 
 
-def test_slack_images_use_authenticated_data_url_download():
-    """
-    Slack 图片通过带认证的下载流程转换为数据 URL。
-    """
-    chain = MessageChain()
-
-    with patch.object(
-        chain,
-        "run_module",
-        return_value="data:image/png;base64,abc123",
-    ) as run_module:
-        images = chain._download_attachments_to_data_urls(
-            attachments=["https://files.slack.com/files-pri/T1-F1/test.png"],
-            channel=NotificationChannel.Slack,
-            source="slack-test",
-        )
-
-    assert images == ["data:image/png;base64,abc123"]
-    run_module.assert_called_once_with(
-        "download_slack_file_to_data_url",
-        file_url="https://files.slack.com/files-pri/T1-F1/test.png",
-        source="slack-test",
-    )
-
-
-def test_slack_module_download_file_to_data_url():
-    """
-    Slack 模块将下载文件内容转换为数据 URL。
-    """
-    module = SlackModule()
-    client = Mock()
-    client.download_file.return_value = (b"png-binary", "image/png")
-
-    with patch.object(
-        module, "get_config", return_value=SimpleNamespace(name="slack-test")
-    ), patch.object(module, "get_instance", return_value=client):
-        data_url = module.download_slack_file_to_data_url(
-            "https://files.slack.com/files-pri/T1-F1/test.png",
-            "slack-test",
-        )
-
-    assert data_url == f"data:image/png;base64,{base64.b64encode(b'png-binary').decode()}"
-
-
-def test_slack_extract_audio_refs_returns_private_file_refs():
-    """
-    Slack 音频解析保留私有文件引用。
-    """
-    audio_refs = SlackModule._extract_audio_refs(
-        {
-            "files": [
-                {
-                    "type": "audio",
-                    "filetype": "mp3",
-                    "mimetype": "audio/mpeg",
-                    "url_private": "https://files.slack.com/files-pri/T1-F1/test.mp3",
-                }
-            ]
-        }
-    )
-
-    assert audio_refs == [
-            "slack://file/"
-            + quote("https://files.slack.com/files-pri/T1-F1/test.mp3", safe="")
-        ]
-
-
 def test_send_message_input_accepts_image_only_payload():
     """
     消息发送参数允许只提供图片。
@@ -791,97 +695,6 @@ def test_send_local_file_input_accepts_file_payload():
     assert payload.file_path == "/tmp/report.txt"
 
 
-def test_discord_extract_images_supports_attachment_content_type():
-    """
-    Discord 根据附件内容类型提取图片。
-    """
-    images = DiscordModule._extract_images(
-        {
-            "attachments": [
-                {
-                    "content_type": "image/png",
-                    "url": "https://cdn.discordapp.com/test.png",
-                }
-            ]
-        }
-    )
-
-    assert [image.ref for image in images] == ["https://cdn.discordapp.com/test.png"]
-    assert images[0].mime_type == "image/png"
-
-
-def test_discord_extract_audio_refs_supports_attachment_content_type():
-    """
-    Discord 根据附件内容类型提取音频引用。
-    """
-    audio_refs = DiscordModule._extract_audio_refs(
-        {
-            "attachments": [
-                {
-                    "content_type": "audio/ogg",
-                    "filename": "voice.ogg",
-                    "url": "https://cdn.discordapp.com/voice.ogg",
-                }
-            ]
-        }
-    )
-
-    assert audio_refs == [
-            "discord://file/"
-            + quote("https://cdn.discordapp.com/voice.ogg", safe="")
-        ]
-
-
-def test_discord_extract_files_supports_non_media_attachment():
-    """
-    Discord 将非媒体附件保留为通用文件。
-    """
-    files = DiscordModule._extract_files(
-        {
-            "attachments": [
-                {
-                    "content_type": "application/pdf",
-                    "filename": "guide.pdf",
-                    "url": "https://cdn.discordapp.com/guide.pdf",
-                    "size": 1024,
-                }
-            ]
-        }
-    )
-
-    assert files[0].name == "guide.pdf"
-    assert files[0].ref == ("discord://file/" + quote("https://cdn.discordapp.com/guide.pdf", safe=""))
-
-
-def test_discord_send_direct_message_returns_chat_id():
-    """
-    Discord 私信发送返回会话 ID。
-    """
-    module = DiscordModule()
-    client = Mock()
-    client.send_msg.return_value = (
-        True,
-        {"message_id": "discord-msg-1", "chat_id": "discord-chat-1"},
-    )
-
-    with patch.object(
-        module,
-        "get_configs",
-        return_value={"discord-test": SimpleNamespace(name="discord-test")},
-    ), patch.object(
-        module, "check_message", return_value=True
-    ), patch.object(
-        module, "get_instance", return_value=client
-    ):
-        response = module.send_direct_message(
-            Message(title="hi", userid="user-1")
-        )
-
-    assert response is not None
-    assert response.message_id == "discord-msg-1"
-    assert response.chat_id == "discord-chat-1"
-
-
 def test_download_images_routes_wechat_refs_to_module_downloader():
     """
     微信图片引用交给对应模块下载器处理。
@@ -907,54 +720,52 @@ def test_download_images_routes_wechat_refs_to_module_downloader():
     )
 
 
-def test_download_images_routes_feishu_refs_to_module_downloader():
+def test_download_images_skips_unregistered_channel_refs():
     """
-    飞书图片引用交给对应模块下载器处理。
+    没有对应下载器的渠道图片引用直接跳过，不调用任何模块，也不产出数据 URL。
     """
     chain = MessageChain()
 
-    with patch.object(
-        chain,
-        "run_module",
-        return_value="data:image/png;base64,feishu123",
-    ) as run_module:
+    with patch.object(chain, "run_module") as run_module:
         data_urls = chain._download_attachments_to_data_urls(
             attachments=[
                 IncomingMessage.MessageImage(
-                    ref="feishu://image/img_v2_xxx",
+                    ref="unknown://image/img_v2_xxx",
                     mime_type="image/png",
                 )
             ],
-            channel=NotificationChannel.Feishu,
-            source="feishu-test",
+            channel=NotificationChannel.Wechat,
+            source="wechat-test",
         )
 
-    assert data_urls == ["data:image/png;base64,feishu123"]
-    run_module.assert_called_once_with(
-        "download_feishu_image_to_data_url",
-        image_ref="feishu://image/img_v2_xxx",
-        source="feishu-test",
-    )
+    assert data_urls is None
+    run_module.assert_not_called()
 
 
-def test_download_message_file_bytes_supports_feishu_refs():
+def test_download_message_file_bytes_supports_wechat_clawbot_refs():
     """
-    消息文件下载支持飞书引用并返回原始字节。
+    消息文件下载把微信 ClawBot 文件引用交给微信媒体下载器并返回原始字节；未登记引用返回 None。
     """
     chain = MessageChain()
 
-    with patch.object(chain, "run_module", return_value=b"feishu-file") as run_module:
+    with patch.object(chain, "run_module", return_value=b"claw-file") as run_module:
         content = chain._download_message_file_bytes(
-            file_ref="feishu://file/file_xxx/report.pdf",
-            channel=NotificationChannel.Feishu,
-            source="feishu-test",
+            file_ref="wxclaw://file/report.pdf",
+            channel=NotificationChannel.WechatClawBot,
+            source="claw-test",
+        )
+        missing = chain._download_message_file_bytes(
+            file_ref="unknown://file/report.pdf",
+            channel=NotificationChannel.WechatClawBot,
+            source="claw-test",
         )
 
-    assert content == b"feishu-file"
+    assert content == b"claw-file"
+    assert missing is None
     run_module.assert_called_once_with(
-        "download_feishu_file_bytes",
-        file_ref="feishu://file/file_xxx/report.pdf",
-        source="feishu-test",
+        "download_wechat_media_bytes",
+        media_ref="wxclaw://file/report.pdf",
+        source="claw-test",
     )
 
 
@@ -1110,419 +921,6 @@ def test_wechat_bot_handles_image_only_callback():
 
     bot._remember_target.assert_called_once_with("wxbot-user")
     bot._forward_to_message_chain.assert_called_once_with(payload)
-
-
-def test_vocechat_message_parser_extracts_image_file_payload():
-    """
-    VoceChat 消息解析保留图片文件载荷。
-    """
-    module = VoceChatModule()
-    body = json.dumps(
-        {
-            "detail": {
-                "type": "normal",
-                "content_type": "vocechat/file",
-                "content": "/uploads/poster.png",
-                "properties": {"content_type": "image/png"},
-            },
-            "from_uid": 7910,
-            "target": {"gid": 2},
-        }
-    )
-
-    with patch.object(
-        module,
-        "get_config",
-        return_value=SimpleNamespace(
-            name="vocechat-test", config={"channel_id": "2"}
-        ),
-    ):
-        message = module.message_parser(
-            source="vocechat-test",
-            body=body,
-            form={},
-            args={},
-        )
-
-    assert message is not None
-    assert [image.ref for image in message.images] == ["vocechat://file/%2Fuploads%2Fposter.png"]
-    assert message.images[0].mime_type == "image/png"
-
-
-def test_vocechat_message_parser_extracts_audio_file_payload():
-    """
-    VoceChat 消息解析保留音频文件载荷。
-    """
-    module = VoceChatModule()
-    body = json.dumps(
-        {
-            "detail": {
-                "type": "normal",
-                "content_type": "vocechat/file",
-                "content": "/uploads/voice.ogg",
-                "properties": {"content_type": "audio/ogg"},
-            },
-            "from_uid": 7910,
-            "target": {"gid": 2},
-        }
-    )
-
-    with patch.object(
-        module,
-        "get_config",
-        return_value=SimpleNamespace(
-            name="vocechat-test", config={"channel_id": "2"}
-        ),
-    ):
-        message = module.message_parser(
-            source="vocechat-test",
-            body=body,
-            form={},
-            args={},
-        )
-
-    assert message is not None
-    assert message.audio_refs == ["vocechat://file/%2Fuploads%2Fvoice.ogg"]
-
-
-def test_vocechat_message_parser_extracts_generic_file_payload():
-    """
-    VoceChat 消息解析保留通用文件载荷。
-    """
-    module = VoceChatModule()
-    body = json.dumps(
-        {
-            "detail": {
-                "type": "normal",
-                "content_type": "vocechat/file",
-                "content": "/uploads/manual.pdf",
-                "properties": {"content_type": "application/pdf"},
-            },
-            "from_uid": 7910,
-            "target": {"gid": 2},
-        }
-    )
-
-    with patch.object(
-        module,
-        "get_config",
-        return_value=SimpleNamespace(
-            name="vocechat-test", config={"channel_id": "2"}
-        ),
-    ):
-        message = module.message_parser(
-            source="vocechat-test",
-            body=body,
-            form={},
-            args={},
-        )
-
-    assert message is not None
-    assert message.files[0].ref == "vocechat://file/%2Fuploads%2Fmanual.pdf"
-
-
-def test_vocechat_post_message_passes_image_and_correct_target():
-    """
-    VoceChat 发送消息时传递图片及正确的接收目标。
-    """
-    module = VoceChatModule()
-    client = Mock()
-
-    with patch.object(
-        module,
-        "get_configs",
-        return_value={"vocechat-test": SimpleNamespace(name="vocechat-test")},
-    ), patch.object(
-        module, "check_message", return_value=True
-    ), patch.object(
-        module, "get_instance", return_value=client
-    ):
-        module.post_message(
-            Message(
-                title="poster",
-                image="https://example.com/poster.png",
-                targets={"vocechat_userid": "UID#100"},
-            )
-        )
-
-    client.send_msg.assert_called_once_with(
-        title="poster",
-        text=None,
-        image="https://example.com/poster.png",
-        userid="UID#100",
-        link=None,
-    )
-
-
-def test_slack_post_message_passes_local_file():
-    """
-    Slack 消息发送向客户端传递本地文件。
-    """
-    module = SlackModule()
-    client = Mock()
-
-    with tempfile.TemporaryDirectory() as tempdir:
-        file_path = Path(tempdir) / "guide.pdf"
-        file_path.write_bytes(b"pdf")
-
-        with patch.object(
-            module,
-            "get_configs",
-            return_value={"slack-test": SimpleNamespace(name="slack-test")},
-        ), patch.object(
-            module, "check_message", return_value=True
-        ), patch.object(
-            module, "get_instance", return_value=client
-        ):
-            module.post_message(
-                Message(
-                    title="手册",
-                    text="请下载",
-                    file_path=str(file_path),
-                    file_name="guide.pdf",
-                    userid="U123",
-                )
-            )
-
-    client.send_file.assert_called_once()
-
-
-def test_discord_post_message_passes_local_file():
-    """
-    Discord 消息发送向客户端传递本地文件。
-    """
-    module = DiscordModule()
-    client = Mock()
-
-    with tempfile.TemporaryDirectory() as tempdir:
-        file_path = Path(tempdir) / "guide.pdf"
-        file_path.write_bytes(b"pdf")
-
-        with patch.object(
-            module,
-            "get_configs",
-            return_value={
-                "discord-test": SimpleNamespace(
-                    name="discord-test",
-                    type="discord",
-                    enabled=True,
-                )
-            },
-        ), patch.object(
-            module, "check_message", return_value=True
-        ), patch.object(
-            module, "get_instance", return_value=client
-        ):
-            module.post_message(
-                Message(
-                    title="手册",
-                    text="请下载",
-                    file_path=str(file_path),
-                    file_name="guide.pdf",
-                    userid="user-1",
-                )
-            )
-
-    client.send_file.assert_called_once()
-
-
-def test_qq_message_parser_accepts_image_only_attachment():
-    """
-    QQ 消息解析支持纯图片附件。
-    """
-    module = QQBotModule()
-
-    with patch.object(
-        module,
-        "get_config",
-        return_value=SimpleNamespace(name="qq-test", config={}),
-    ):
-        message = module.message_parser(
-            source="qq-test",
-            body={
-                "type": "C2C_MESSAGE_CREATE",
-                "author": {"user_openid": "qq-user"},
-                "attachments": [
-                    {
-                        "content_type": "image/png",
-                        "url": "https://example.com/qq-image.png",
-                    }
-                ],
-            },
-            form={},
-            args={},
-        )
-
-    assert message is not None
-    assert [image.ref for image in message.images] == ["https://example.com/qq-image.png"]
-    assert message.images[0].mime_type == "image/png"
-
-
-def test_qq_markdown_image_size_preserves_poster_ratio():
-    """
-    QQ Markdown 图片尺寸保留海报宽高比。
-    """
-    with patch.object(QQBot, "_get_image_size", return_value=(1000, 1500)):
-        content, use_markdown = QQBot._format_message_markdown(
-            title="poster",
-            image="https://example.com/poster.jpg",
-        )
-
-    assert use_markdown
-    assert "![image #341px #512px](https://example.com/poster.jpg)" in content
-
-
-def test_qq_markdown_image_uses_poster_ratio_fallback():
-    """
-    QQ 无法取得图片尺寸时使用海报比例回退值。
-    """
-    with patch.object(QQBot, "_get_image_size", return_value=None):
-        content, use_markdown = QQBot._format_message_markdown(
-            image="https://example.com/poster.jpg",
-        )
-
-    assert use_markdown
-    assert content == "![image #208px #320px](https://example.com/poster.jpg)"
-
-
-def test_qq_message_parser_accepts_audio_only_attachment():
-    """
-    QQ 消息解析支持纯音频附件。
-    """
-    module = QQBotModule()
-
-    with patch.object(
-        module,
-        "get_config",
-        return_value=SimpleNamespace(name="qq-test", config={}),
-    ):
-        message = module.message_parser(
-            source="qq-test",
-            body={
-                "type": "C2C_MESSAGE_CREATE",
-                "author": {"user_openid": "qq-user"},
-                "attachments": [
-                    {
-                        "content_type": "audio/ogg",
-                        "filename": "voice.ogg",
-                        "url": "https://example.com/qq-voice.ogg",
-                    }
-                ],
-            },
-            form={},
-            args={},
-        )
-
-    assert message is not None
-    assert message.audio_refs == ["qq://file/" + quote("https://example.com/qq-voice.ogg", safe="")]
-
-
-def test_synology_message_parser_accepts_image_only_form():
-    """
-    群晖 Chat 消息解析接受仅图片的表单。
-    """
-    module = SynologyChatModule()
-
-    with patch.object(
-        module,
-        "get_config",
-        return_value=SimpleNamespace(name="synology-test", config={}),
-    ), patch.object(
-        module,
-        "get_instance",
-        return_value=SimpleNamespace(check_token=lambda token: token == "token-1"),
-    ):
-        message = module.message_parser(
-            source="synology-test",
-            body={},
-            form={
-                "token": "token-1",
-                "user_id": "42",
-                "username": "tester",
-                "file_url": "https://example.com/image.png",
-            },
-            args={},
-        )
-
-    assert message is not None
-    assert [image.ref for image in message.images] == ["https://example.com/image.png"]
-
-
-def test_synology_message_parser_accepts_audio_only_form():
-    """
-    群晖 Chat 消息解析接受仅音频的表单。
-    """
-    module = SynologyChatModule()
-
-    with patch.object(
-        module,
-        "get_config",
-        return_value=SimpleNamespace(name="synology-test", config={}),
-    ), patch.object(
-        module,
-        "get_instance",
-        return_value=SimpleNamespace(check_token=lambda token: token == "token-1"),
-    ):
-        message = module.message_parser(
-            source="synology-test",
-            body={},
-            form={
-                "token": "token-1",
-                "user_id": "42",
-                "username": "tester",
-                "attachments": json.dumps(
-                    [
-                        {
-                            "url": "https://example.com/voice.ogg",
-                            "content_type": "audio/ogg",
-                        }
-                    ]
-                ),
-            },
-            args={},
-        )
-
-    assert message is not None
-    assert message.audio_refs == ["synology://file/" + quote("https://example.com/voice.ogg", safe="")]
-
-
-def test_synology_message_parser_accepts_generic_file_attachment():
-    """
-    群晖 Chat 消息解析保留通用文件附件。
-    """
-    module = SynologyChatModule()
-
-    with patch.object(
-        module,
-        "get_config",
-        return_value=SimpleNamespace(name="synology-test", config={}),
-    ), patch.object(
-        module,
-        "get_instance",
-        return_value=SimpleNamespace(check_token=lambda token: token == "token-1"),
-    ):
-        message = module.message_parser(
-            source="synology-test",
-            body={},
-            form={
-                "token": "token-1",
-                "user_id": "42",
-                "username": "tester",
-                "attachments": json.dumps(
-                    [
-                        {
-                            "url": "https://example.com/manual.pdf",
-                            "content_type": "application/pdf",
-                            "filename": "manual.pdf",
-                        }
-                    ]
-                ),
-            },
-            args={},
-        )
-
-    assert message is not None
-    assert message.files[0].ref == ("synology://file/" + quote("https://example.com/manual.pdf", safe=""))
 
 
 def test_prepare_agent_files_saves_local_file():

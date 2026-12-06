@@ -12,7 +12,7 @@ from fastapi import HTTPException, UploadFile
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.adapters.web.security.access import verify_resource_token, verify_token
+from app.adapters.web.security.access import verify_resource_token
 from app.api.deps import (
     get_current_active_manage_user,
     get_current_active_manage_user_async,
@@ -32,7 +32,6 @@ from app.api.endpoints import plugin as plugin_endpoint
 from app.api.endpoints import rule as rule_endpoint
 from app.api.endpoints import site as site_endpoint
 from app.api.endpoints import storage as storage_endpoint
-from app.api.endpoints import subscribe as subscribe_endpoint
 from app.api.endpoints import system as system_endpoint
 from app.api.endpoints import transfer as transfer_endpoint
 from app.api.endpoints import user as user_endpoint
@@ -186,23 +185,10 @@ def test_transfer_history_clear_requires_superuser():
     assert _dependency_of(history_endpoint.empty_transfer_history, "_") is get_current_active_superuser
 
 
-def test_webpush_send_requires_superuser_and_subscribe_accepts_login_user():
-    """
-    主动推送到全部浏览器订阅只允许管理员，订阅与读取公钥保持登录用户可用。
-    """
-    assert _dependency_of(message_endpoint.send_notification, "_") is get_current_active_superuser
-    assert _dependency_of(message_endpoint.subscribe, "_") is verify_token
-    assert _dependency_of(message_endpoint.get_webpush_public_key, "_") is verify_token
-
-
 def test_global_mutations_and_agent_file_access_keep_privilege_boundaries():
     """
     全局状态修改和临时附件下载不能退化为普通登录或匿名访问。
     """
-    assert _dependency_of(subscribe_endpoint.subscribe_share_delete, "_") is get_current_active_manage_user_async
-    assert _dependency_of(subscribe_endpoint.followed_subscribers, "_") is get_current_active_manage_user_async
-    assert _dependency_of(subscribe_endpoint.follow_subscriber, "_") is get_current_active_manage_user_async
-    assert _dependency_of(subscribe_endpoint.unfollow_subscriber, "_") is get_current_active_manage_user_async
     assert _dependency_of(transfer_endpoint.remove_queue, "_") is get_current_active_manage_user
     assert _dependency_of(history_endpoint.delete_download_history, "_") is get_current_active_manage_user
     assert _dependency_of(message_endpoint.clear_notification_message, "_") is get_current_active_superuser
@@ -363,7 +349,6 @@ def test_system_public_setting_storages_returns_safe_instance_metadata(monkeypat
         SystemConfigKey.EpisodeFormatRuleTable,
         SystemConfigKey.DefaultMovieSubscribeConfig,
         SystemConfigKey.DefaultTvSubscribeConfig,
-        SystemConfigKey.FollowSubscribers,
     ],
 )
 def test_system_public_setting_returns_other_keys_as_stored(monkeypatch, config_key):

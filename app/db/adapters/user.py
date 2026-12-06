@@ -372,11 +372,7 @@ class TransactionalUserRepository(ChainUserRepository):
         user = self.get_by_name(name)
         if user is None:
             return None
-        settings = dict(user.settings)
-        settings.pop("apppush", None)
-        if user.is_active and user.notification_identity:
-            settings["apppush"] = user.notification_identity
-        return settings
+        return dict(user.settings)
 
     async def async_get_notification_settings(
         self,
@@ -388,59 +384,21 @@ class TransactionalUserRepository(ChainUserRepository):
         user = await self.async_get_by_name(name)
         if user is None:
             return None
-        settings = dict(user.settings)
-        settings.pop("apppush", None)
-        if user.is_active and user.notification_identity:
-            settings["apppush"] = user.notification_identity
-        return settings
+        return dict(user.settings)
 
-    def get_notification_broadcast_targets(self) -> Mapping[str, tuple[str, ...]]:
+    def find_name_by_bindings(self, bindings: Mapping[str, object]) -> Optional[str]:
         """
-        在独立会话中读取启用账号的通知身份，不使用可编辑的个人设置。
-
-        :return: AppPush 的明确接收账号集合；没有可用账号时返回空字典
-        """
-        with self._sync_session() as session:
-            owners = tuple(session.execute(
-                select(User.notification_identity)
-                .where(User.is_active.is_(True), User.notification_identity != "")
-                .order_by(User.id)
-            ).scalars())
-        return {"apppush": owners} if owners else {}
-
-    async def async_get_notification_broadcast_targets(self) -> Mapping[str, tuple[str, ...]]:
-        """
-        在独占异步会话中读取与同步入口相同的启用账号集合。
-
-        :return: AppPush 的明确接收账号集合；没有可用账号时返回空字典
-        """
-        async with self._async_session() as session:
-            owners = tuple((await session.execute(
-                select(User.notification_identity)
-                .where(User.is_active.is_(True), User.notification_identity != "")
-                .order_by(User.id)
-            )).scalars())
-        return {"apppush": owners} if owners else {}
-
-    def find_name_by_bindings(
-        self,
-        bindings: Mapping[str, object],
-        *,
-        match_any: bool = False,
-    ) -> Optional[str]:
-        """
-        默认匹配全部绑定；候选字段可匹配任一项，但跨字段命中多位用户仍拒绝。
+        要求全部绑定字段匹配，命中多位启用用户时拒绝。
         """
         if not bindings:
             return None
         expected = {key: str(value) for key, value in bindings.items()}
-        matches_bindings = any if match_any else all
         with self._sync_session() as session:
             matches = {
                 model.name
                 for model in UserOper(db=session).list()
                 if model.is_active
                 and model.settings
-                and matches_bindings(model.settings.get(key) == value for key, value in expected.items())
+                and all(model.settings.get(key) == value for key, value in expected.items())
             }
         return next(iter(matches)) if len(matches) == 1 else None

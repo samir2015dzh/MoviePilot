@@ -614,7 +614,7 @@ class ImageHelper(metaclass=Singleton):
     @staticmethod
     def thumbnail_url(url: str, max_width: Optional[int] = None, quality: Optional[int] = None) -> str:
         """
-        为 Emby、Jellyfin 的图片接口补充上游缩略参数，保留标签、鉴权和子路径。
+        为 Emby 的图片接口补充上游缩略参数，保留标签、鉴权和子路径。
 
         调用方先校验原始签名和访问目标；此处只改同一 URL 的图片参数，已有更小尺寸或
         更低质量时继续沿用。不识别的图片协议保留原地址，不假设任意站点支持缩略参数。

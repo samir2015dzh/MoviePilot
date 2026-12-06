@@ -84,7 +84,7 @@ class MediaServerSyncItem:
         """
         冻结远端媒体条目和本轮剧集快照，供短事务持久化。
 
-        :param server: 媒体服务器配置名称；模块条目只携带 emby/jellyfin 等类型名，
+        :param server: 媒体服务器配置名称；模块条目只携带 emby 等类型名，
             陈旧清理、排除清理与存在性检查均按配置名称隔离缓存，同步写入必须使用同一键。
         """
         return cls(
@@ -388,14 +388,13 @@ class MediaServerIdentityHelper:
         return cls.are_compatible(item_source, item_id, media_source, media_id)
 
 
-def format_emby_family_item(
+def format_emby_item(
     item: Mapping[str, Any],
     *,
     server: str,
-    include_server_id: bool = False,
 ) -> Optional[_SchemaMediaServerItem]:
     """
-    把 Emby 系服务条目转换为统一媒体服务器模型，并保留各服务既有字段差异。
+    把 Emby 条目转换为统一媒体服务器模型，保留服务器 ID。
     """
     try:
         user_data = item.get("UserData") or {}
@@ -429,9 +428,8 @@ def format_emby_family_item(
             "media_id": media_id,
             "path": item.get("Path"),
             "user_state": user_state,
+            "server_id": item.get("ServerId"),
         }
-        if include_server_id:
-            fields["server_id"] = item.get("ServerId")
         return _SchemaMediaServerItem.model_validate(fields)
     except Exception as error:
         logger.error(error)

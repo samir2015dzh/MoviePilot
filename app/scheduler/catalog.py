@@ -225,7 +225,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                 JobSpec("subscribe_tmdb", "订阅元数据更新", services.check_subscribe, "subscription"),
                 *_subscription_search_job_specs(services, config.subscribe_search_interval),
                 JobSpec("subscribe_refresh", "订阅刷新", services.refresh_subscribe, "subscription", timeout_seconds=0),
-                JobSpec("subscribe_follow", "关注的订阅分享", services.follow_subscribe, "subscription"),
                 JobSpec(
                     "transfer",
                     "下载文件整理",
@@ -397,16 +396,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                 minutes=config.subscribe_rss_interval,
                 kwargs={"job_id": "subscribe_refresh"},
             )
-
-        # 关注订阅分享（每1小时）
-        self._scheduler.add_job(
-            self.start,
-            "interval",
-            id="subscribe_follow",
-            name="关注的订阅分享",
-            hours=1,
-            kwargs={"job_id": "subscribe_follow"},
-        )
 
         # 下载器文件转移（每5分钟）
         self._scheduler.add_job(

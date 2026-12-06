@@ -545,7 +545,7 @@ def test_channel_tokens_cannot_be_reused_for_other_paths(channel_authorization, 
 
 @pytest.mark.parametrize(
     "channel_type",
-    ["telegram", "wechat", "wechatclawbot", "feishu", "qqbot", "discord", "slack", "vocechat", "synologychat"],
+    ["telegram", "wechat", "wechatclawbot"],
 )
 def test_every_channel_uses_common_grants_instead_of_legacy_keys(channel_authorization, channel_type):
     """

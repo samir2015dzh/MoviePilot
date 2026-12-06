@@ -8,8 +8,6 @@ from unittest.mock import Mock
 import pytest
 
 from app.modules.emby.emby import Emby
-from app.modules.jellyfin.jellyfin import Jellyfin
-from app.modules.zspace.zspace import ZSpace
 from app.schemas.mediaserver import WebhookEventInfo
 from app.schemas.types import MediaSource
 
@@ -55,30 +53,11 @@ def test_webhook_event_rejects_invalid_unified_identity(payload: dict) -> None:
         WebhookEventInfo(**payload)
 
 
-def test_jellyfin_webhook_uses_provider_identity_pair() -> None:
+def test_emby_webhook_uses_provider_identity_pair() -> None:
     """
-    Jellyfin webhook 应把 Provider 字段转换为统一身份。
+    Emby webhook 应支持非 TMDB Provider 并输出统一身份。
     """
-    client = Jellyfin.__new__(Jellyfin)
-    event = client.get_webhook_message(json.dumps({
-        "NotificationType": "ItemAdded",
-        "ItemType": "Movie",
-        "Name": "测试电影",
-        "Year": 2026,
-        "Provider_tmdb": "1001",
-    }))
-
-    assert event is not None
-    assert event.media_source == MediaSource.TMDB
-    assert event.media_id == "1001"
-
-
-@pytest.mark.parametrize("client_class", [Emby, ZSpace])
-def test_emby_family_webhook_uses_provider_identity_pair(client_class: type) -> None:
-    """
-    Emby 系 webhook 应支持非 TMDB Provider 并输出统一身份。
-    """
-    client = client_class.__new__(client_class)
+    client = Emby.__new__(Emby)
     event = client.get_webhook_message({
         "data": json.dumps({
             "Event": "library.new",
@@ -175,21 +154,3 @@ def test_emby_series_identity_requests_provider_ids(monkeypatch) -> None:
         "http://emby.local/emby/Users/user-1/Items/series-item-1",
         {"api_key": "test-key", "Fields": "ProviderIds"},
     )
-
-
-def test_jellyfin_webhook_ignores_zero_runtime_percentage() -> None:
-    """
-    时长为 0 的条目（如 strm）不应因计算播放进度而中断 webhook 解析。
-    """
-    client = Jellyfin.__new__(Jellyfin)
-    event = client.get_webhook_message(json.dumps({
-        "NotificationType": "PlaybackStart",
-        "ItemType": "Movie",
-        "Name": "测试电影",
-        "Year": 2026,
-        "PlaybackPositionTicks": 0,
-        "RunTimeTicks": 0,
-    }))
-
-    assert event is not None
-    assert event.percentage is None

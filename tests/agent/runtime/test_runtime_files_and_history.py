@@ -539,7 +539,7 @@ async def test_message_ingress_separates_channels_and_sources(monkeypatch):
     monkeypatch.setattr("app.chain.message.get_running_agent_manager", lambda: SimpleNamespace(process_message=process))
     monkeypatch.setattr("app.chain.message.main_loop_registry.require", asyncio.get_running_loop)
     monkeypatch.setattr("app.chain.message.asyncio.run_coroutine_threadsafe", submit)
-    for channel, source in [(NotificationChannel.Telegram, "one"), (NotificationChannel.Feishu, "one"),
+    for channel, source in [(NotificationChannel.Telegram, "one"), (NotificationChannel.Wechat, "one"),
                             (NotificationChannel.Telegram, "two"), (NotificationChannel.Telegram, "one")]:
         assert ingress._handle_ai_message("/ai review", channel, source, "same", "review")
         await asyncio.wrap_future(submitted[-1])
@@ -615,7 +615,7 @@ async def test_message_namespace_separates_real_agent_memory(monkeypatch):
     monkeypatch.setattr(MoviePilotAgent, "send_agent_message", AsyncMock())
     try:
         for text, channel, source in [("first private", NotificationChannel.Telegram, "one"),
-                                      ("second private", NotificationChannel.Feishu, "two"),
+                                      ("second private", NotificationChannel.Wechat, "two"),
                                       ("third private", NotificationChannel.Telegram, "one")]:
             assert ingress._handle_ai_message("/ai " + text, channel, source, "same", "review")
             await asyncio.wrap_future(submitted[-1])

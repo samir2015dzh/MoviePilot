@@ -43,13 +43,17 @@ class ChannelAuthorizationOper:
 
     def find(self, notification_id: str, sender_id: str) -> ChannelAuthorization | None:
         """
-        精确匹配实例内发送者及平台证明的别名，不跨实例匹配。
+        精确匹配实例内发送者，不跨实例匹配。
         """
-        rows = self._session.scalars(
-            select(ChannelAuthorization).where(ChannelAuthorization.notification_id == notification_id)
+        return cast(
+            ChannelAuthorization | None,
+            self._session.scalars(
+                select(ChannelAuthorization).where(
+                    ChannelAuthorization.notification_id == notification_id,
+                    ChannelAuthorization.sender_id == sender_id,
+                )
+            ).first(),
         )
-        matches = [row for row in rows if row.sender_id == sender_id or sender_id in (row.aliases or [])]
-        return matches[0] if len(matches) == 1 else None
 
     def request(self, notification_id: str, channel: str, sender_id: str, display_name: str) -> ChannelAuthorization:
         """
@@ -89,7 +93,6 @@ class ChannelAuthorizationOper:
             user_id=user.id,
             user_identity=user.notification_identity,
             linked_user_id=None,
-            aliases=[],
             created_at=now,
             updated_at=now,
             origin="request",
@@ -180,16 +183,3 @@ class ChannelAuthorizationOper:
         member.updated_at = now
         self._session.flush()
         return member
-
-    def observe_aliases(self, notification_id: str, sender_id: str, aliases: tuple[str, ...]) -> None:
-        """
-        在单事务内为唯一历史成员登记平台别名，冲突时拒绝合并权限。
-        """
-        values = {sender_id, *aliases}
-        matches = {member.id: member for value in values if (member := self.find(notification_id, value)) is not None}
-        if len(matches) > 1:
-            raise ValueError("平台发送者 ID 对应多条授权，请管理员在渠道授权中核对")
-        if matches:
-            member = next(iter(matches.values()))
-            member.aliases = sorted(set(member.aliases or []) | (values - {member.sender_id}))
-            self._session.flush()

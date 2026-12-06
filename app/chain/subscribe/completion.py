@@ -123,7 +123,6 @@ class SubscribeCompletionOwner(_SubscribeOwnerBase):
                 subscribe_info=subscribe.to_dict(),
                 mediainfo=mediainfo.to_dict(),
                 notify=notify,
-                report=self._SubscribeChain__report_completed,
                 notification=completion_message.model_dump(mode="json"),
                 classification_snapshot=effective_classification_snapshot(mediainfo),
             )

@@ -13,7 +13,6 @@ from app.db.oper.plugininstance import PluginInstanceOper
 from app.db.oper.systemconfig import SystemConfigOper
 from app.db.plugin.container import PluginDatabaseHandle
 from app.db.plugin.registry import get_database as get_plugin_database
-from app.domain.plugin import plugin_notification_icon_reference
 from app.runtime.events import EventManager
 from app.schemas.message import Message
 from app.schemas.types import MessageType, NotificationChannel
@@ -199,29 +198,6 @@ class _PluginBase(metaclass=ABCMeta):
         """
         pass
 
-    def get_widgets(self) -> Optional[List[Dict[str, Any]]]:
-        """
-        声明插件提供的移动端桌面小组件元信息。
-
-        每项至少包含插件内唯一的 ``key`` 与展示名称 ``name``，可选提供 ``description``、
-        ``kind``（``metrics``、``list``、``poster``、``nowPlaying`` 或 ``custom``）和建议刷新秒数 ``refresh``。
-
-        :return: 小组件声明字典列表；未提供专属声明时返回 None
-        """
-        pass
-
-    def get_widget_data(self, key: str = "") -> Optional[Dict[str, Any]]:
-        """
-        返回指定桌面小组件的只读展示数据或声明式布局节点树。
-
-        返回字典可包含 ``title``、``subtitle``、``kind``、``metrics``、``items``、
-        ``layout`` 或按尺寸区分的 ``layouts``；宿主会对体积、层级深度和链接执行有界清洗。
-
-        :param key: 插件内声明的小组件标识，缺省为空字符串以兼容单卡片实现
-        :return: 小组件快照字典；当前无可展示数据时返回 None
-        """
-        pass
-
     def get_auth_providers(self) -> Optional[List[Dict[str, Any]]]:
         """
         声明插件提供的登录认证入口。
@@ -233,36 +209,6 @@ class _PluginBase(metaclass=ABCMeta):
             "icon": "mdi-openid",
             "component": "AuthPage",
             "enabled": True
-        }]
-        """
-        pass
-
-    def get_agent_pets(self) -> Optional[List[Dict[str, Any]]]:
-        """
-        声明插件提供的 Agent 助手形象，仅对已启用的 Vue 联邦插件生效。
-
-        每项字段：
-        - key：插件内唯一，匹配 ``[a-z0-9_-]{1,32}``（必填）
-        - name：展示名（必填）
-        - description：一句话说明
-        - mode：``stage``（插件拥有角色和整个视口图层）或 ``renderer``
-          （宿主负责入口行为，插件只负责绘制），默认 ``renderer``
-        - component：联邦暴露名，默认 ``AgentPet``（即 ``./AgentPet``）
-        - api_version：形象契约版本，默认 1；前端忽略不认识的版本
-        - preview：预览图，相对插件联邦产物目录的路径，或 ``http(s)://``、``data:`` URL
-        - avatar：方形头像，用于 Agent 面板头部与消息头像，路径规则同 preview
-        - bubbles：仅 stage 模式，``host``（插件上报锚点、宿主画气泡，默认）或 ``self``
-        - random_actions：仅 renderer 模式，宿主随机动作的候选名单
-
-        任一字段非法的项会被宿主丢弃并记录警告，同一插件内重复的 key 只保留第一项。
-
-        返回示例：
-        [{
-            "key": "chibi",
-            "name": "Q 版看板娘",
-            "mode": "stage",
-            "preview": "preview.png",
-            "avatar": "avatar.png"
         }]
         """
         pass
@@ -450,13 +396,10 @@ class _PluginBase(metaclass=ABCMeta):
         :param native_image: 将 image 作为完整 JPG/PNG 原图发送；支持 HTTP(S)、Base64 或本地路径，无需判断渠道
         :param file_path: 本地附件路径；宿主负责渠道上传，发送后保留源文件
         :param file_name: 可选的附件展示名；为空时使用源文件名
-        :param kwargs: 可传 rich_content 通用结构化通知；宿主按渠道能力排版，不支持附件的渠道明确提示。
-            可传 icon 覆盖来源图标引用，缺省使用插件自身图标
+        :param kwargs: 可传 rich_content 通用结构化通知；宿主按渠道能力排版，不支持附件的渠道明确提示
         """
         if not link:
             link = settings.MP_DOMAIN(f"#/plugins?tab=installed&id={self.__class__.__name__}")
-        if not kwargs.get("icon"):
-            kwargs["icon"] = plugin_notification_icon_reference(getattr(self, "plugin_icon", None))
         self.chain.post_message(Message(
             channel=channel, mtype=mtype, title=title, text=text,
             image=str(image) if image is not None else None, native_image=native_image,

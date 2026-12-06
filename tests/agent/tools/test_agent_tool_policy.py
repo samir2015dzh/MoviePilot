@@ -503,7 +503,7 @@ def test_policy_context_maps_trusted_host_origins() -> None:
             AuthSource.CHANNEL,
         ),
         (
-            {"channel": NotificationChannel.Feishu.value, "source": "feishu"},
+            {"channel": NotificationChannel.WechatClawBot.value, "source": "wechatclawbot"},
             ToolOrigin.AGENT_INTERACTIVE,
             PrincipalType.HUMAN,
             AuthSource.CHANNEL,

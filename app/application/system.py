@@ -159,9 +159,9 @@ class ServerInfoPort(Protocol):
 
     async def user_global(self) -> dict[str, Any]:
         """
-        返回当前用户的服务端权限投影。
+        返回当前安装实例的服务端身份投影。
 
-        :return: 当前用户在 MoviePilot Server 上的权限与权益数据
+        :return: 当前安装实例的用户 UUID 等身份数据
         """
         ...
 
@@ -491,7 +491,7 @@ class SystemService:
 
     async def user_global(self) -> dict[str, Any]:
         """
-        返回 MoviePilot Server 用户权限投影。
+        返回 MoviePilot Server 实例身份投影。
         """
         return await self._server.user_global()
 

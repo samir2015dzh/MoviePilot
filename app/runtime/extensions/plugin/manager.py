@@ -1223,12 +1223,6 @@ class PluginManager(ConfigReloadMixin, metaclass=Singleton):
         """
         return self._plugin_projection().sidebar()
 
-    def get_plugin_agent_pets(self) -> List[Dict[str, Any]]:
-        """
-        聚合所有已启用 Vue 插件声明的 Agent 助手形象（get_agent_pets）。
-        """
-        return self._plugin_projection().agent_pets()
-
     def get_plugin_dashboard_meta(self) -> List[Dict[str, str]]:
         """
         获取所有插件仪表盘元信息。
@@ -1240,24 +1234,6 @@ class PluginManager(ConfigReloadMixin, metaclass=Singleton):
         获取插件仪表盘。
         """
         return self._plugin_projection().dashboard(pid, key, user_agent)
-
-    def get_plugin_widget_meta(self) -> List[Dict[str, Any]]:
-        """
-        获取所有已启用插件的桌面小组件元信息。
-
-        :return: 插件桌面小组件声明与仪表板兜底目录
-        """
-        return self._plugin_projection().widget_metadata()
-
-    def get_plugin_widget_data(self, pid: str, key: str = "") -> Optional[Dict[str, Any]]:
-        """
-        获取指定插件桌面小组件的数据快照。
-
-        :param pid: 运行态插件标识
-        :param key: 插件内小组件或仪表板键名
-        :return: 小组件原始数据字典；无内容时返回 None
-        """
-        return self._plugin_projection().widget_data(pid, key)
 
     def get_plugin_attr(self, pid: str, attr: str) -> Any:
         """

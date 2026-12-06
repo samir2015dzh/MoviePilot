@@ -2,18 +2,6 @@
 
 本文面向通过 MCP 调用 MoviePilot 的外部 Agent 和工具开发者。接入后，客户端通过工具目录发现能力，按 JSON Schema 构造参数，并根据业务结果判断操作是否完成。
 
-### App 原生通行密钥（REST）
-
-新增 `/api/v1/mfa/passkey/native/status`、管理员确认当前入口的 `native/instance` 及 `register/start`、`register/finish`、
-`authenticate/start`、`authenticate/finish`。原生 RP 固定为 `movie-pilot.org`，账号和令牌仍属于当前实例；
-不增加 MCP operation。start 请求必须带 `platform` 与管理员已声明的 `instance_url`，
-注册另需当前登录身份。finish 请求带标准 WebAuthn `credential` 和一次性 `transaction_token`。
-状态返回标准包装 `{available,enabled}`；认证完成沿用既有原始 Token 合同。
-`/mfa/passkey/list` 新增 `client` 与可空 `platform` 字段；旧网页记录和密码确认删除合同保持兼容。
-
-客户端必须在调起系统认证器前校验 challenge 的 MPN1 实例绑定，不能只检查 RP。
-协议、配置、迁移及签名部署条件见 [App 原生通行密钥](native-passkeys.md)。
-
 ### 订阅活动日期筛选（REST）
 
 `GET /api/v1/subscribe/{id}/activity` 保留 `history`、`kind`、`days`、`before` 与 `limit`。
@@ -126,7 +114,7 @@ Server 使用独立 SQL 表长期保存关系，不属于识别缓存清理范�
 ### 媒体服务器图片缩略
 
 `GET /api/v1/system/img/{proxy}` 可选 `maxWidth`（1 至 2048 像素）与 `quality`（0 至 100）。
-原始图片 URL 的签名与访问目标先按原有规则校验，随后仅对 Emby、Jellyfin 的
+原始图片 URL 的签名与访问目标先按原有规则校验，随后仅对 Emby 的
 `Items/{id}/Images/Primary`、`Backdrop`、`Thumb` 地址添加上游缩略参数；媒体标签、鉴权字段、
 子路径及原有更小的尺寸保持有效。原图和各个缩略版本使用不同的磁盘缓存键。
 未传参数或其它图片协议仍按原图获取，不承诺任意外站都支持上游缩略。
@@ -136,70 +124,18 @@ Server 使用独立 SQL 表长期保存关系，不属于识别缓存清理范�
 和 Authorization 区分缓存变体；切换身份后重新校验访问。其它业务 API
 继续按 `no-store` 读取。
 
-### iOS 媒体流与电视剧选集
+### 最新入库观看状态与电视剧选集
 
 `library.latest`（`GET /api/v1/mediaserver/latest`）为当前查询账号返回最新入库条目，新增可空
-`item_type`、`played`、`unplayed_count`。Emby/Jellyfin/Plex 的 Series/Season 未看集数只统计已有未看集，
+`item_type`、`played`、`unplayed_count`。Emby 的 Series/Season 未看集数只统计已有未看集，
 不统计缺集；电影没有集数角标。旧服务、字段缺失或不支持观看状态时保留 `null`，不可补零或据入库标记判定已看完。
 绑定凭据优先且失效不回退管理员，详情见 [媒体查询内容契约](media-server-query.md)。
 
-`GET /api/v1/mediaserver/browse` 与 `/seasons` 的条目也提供可空、非负的 `unplayed_count`。
-Emby 系使用实际查询用户在当前剧集或季上的 `UserData.UnplayedItemCount`，不按 `child_count` 推算。
-客户端应优先展示正数未看计数，只有明确 `played=true` 且没有相反计数时显示已看完；未知时隐藏观看角标。
-
-`POST /api/v1/mediaserver/played` 接收 `server`、`item_id` 和严格布尔值 `played`，
-为当前用户有效绑定的 Emby/Jellyfin/Plex 账号标记或取消已播放。未绑定或失效返回 403，
-远端未确认写入返回 502；成功时 `data` 为目标状态，取消时 `success=true,data=false`。
-不接收客户端传入的远端用户或令牌，不回退配置账号，也不伪造播放事件。写入后重新查询分集、详情和未看计数。
-
-`GET /api/v1/mediaserver/search?keyword=...&type=电影&type=电视剧&limit=40` 按关键词调用
-已启用媒体服务器的搜索接口，返回支持的电影与电视剧；未指定 `type` 时默认搜索两类。
-每条结果包含服务器配置名 `server`、可播放条目标识 `item_id` 和签名海报地址 `image`，供 App
-在播放前精确读取同一服务器的电视剧季集。
-
-`POST /api/v1/mediaserver/stream-ticket` 仅供已登录的管理用户使用，接收文件管理器选中的
-`FileItem`。接口再次核验用户的存储目录范围，只接受本地支持的视频或 `.strm` 文件，并返回绑定当前用户、
-六小时后失效且不包含明文路径的 `file.` 条目标识。文件被替换或当前登录用户不匹配时票据失效。
-整理历史播放成功记录时使用目标文件，失败记录使用源文件；不会把媒体库目录或剧集系列作为播放对象。
-
-`GET /api/v1/mediaserver/stream-info?itemid=...` 按已入库媒体服务器条目返回 `content_url`
-、可选 `strm_url`、媒体类型、所属媒体服务器 `server` 和同目录同基础文件名的外挂字幕清单。
-当条目对应无内嵌账号密码的 HTTP(S) `.strm` 媒体源时，`strm_url` 提供规范化后的客户端直链地址（供 App 优先直连播放并在不可达时回退 `content_url`）；普通媒体文件及需要服务端密钥鉴权的原始流不填充 `strm_url`，响应始终不包含本机文件路径或媒体服务器密钥。
-使用普通 Bearer 登录请求该清单会签发短期资源 Cookie。App 将该 Cookie 限定到当前实例的
-媒体流路径后交给播放器，不把访问令牌放入网页桥或播放 URL。
-
-`GET /api/v1/mediaserver/stream?itemid=...` 需要资源 Cookie，支持单段 HTTP `Range`
-请求供播放器拖动进度；无效或多段范围返回 `416`。来自媒体详情和媒体库搜索的
-媒体服务器条目优先通过对应服务器的原始文件流播放，无需 MoviePilot 挂载该服务器的媒体目录。
-Emby/Jellyfin 使用静态媒体流，Plex 使用原始文件部分；
-未实现文件流的适配器回退本地文件。上游明确返回 `404`、`405`、`501`、网页/JSON，或不支持
-Range 时，也在发送响应前尝试本地回退；鉴权、服务器错误和 `416` 不触发该回退。
-只有本地回退和文件管理、媒体整理签发的 `file.` 票据要求 MoviePilot 进程能读取文件路径；
-容器部署时这些文件需要映射对应目录。文件票据不会匹配或改用媒体服务器中的同名条目。
-STRM 接受一行本地文件路径或 HTTP(S) 地址，不支持播放列表、嵌套 STRM、需要额外请求头的地址或 DRM。
-HTTP(S) 重定向逐跳校验；私有网络目标必须属于已配置的媒体服务器或存储主机。
-若上游不支持 Range 且无法本地回退，接口以 `501` 拒绝无法可靠跳转的请求；当前接口不转码。
-媒体服务器鉴权参数只保留在后端代理请求中，不进入 App 清单或网页桥。外挂字幕仍只在
-MoviePilot 可读取同目录文件时返回，缺少本地挂载不影响媒体服务器原始流播放。
-`stream-info` 同时返回 `chapters: [{start_ms, title, image_url}]`：时间以毫秒计，严格递增，点击可直接跳转；无章节时为 `[]`。Emby/Jellyfin 系与 Plex 沿用条目详情请求获取章节，不额外探测视频文件。章节按当前 `media_source_id` 选择；非默认剪辑版本缺少独立章节时不复用默认版本时间。当前 `image_url` 为 `null`，不返回含服务器凭据的上游图片地址。
-
-`stream-info`、媒体资源及季集查询支持可选 `server` 参数；客户端应沿用搜索返回的服务器，
-避免不同服务器复用条目 ID 时播放错误内容。
-
-`GET /api/v1/mediaserver/stream-subtitle?itemid=...&subtitle_id=...` 使用当前登录身份，
-且只允许读取视频同目录中名称匹配的常见外挂字幕。符号链接不得越出媒体目录；字幕 ID
-只是文件名，不能提交路径。`stream-info`、`stream` 和 `stream-subtitle` 也接受上述短期文件票据，
-并验证当前用户与签发时的文件身份。视频文件内嵌音轨和字幕由 App 播放引擎读取及切换。
-
 电视剧详情页先调用 `GET /api/v1/mediaserver/episodes?itemid=<series-item-id>`，返回
 `data` 中按季号和集号映射的已入库单集媒体服务器 ID。季号 `0` 表示特别篇；缺集不会返回。
-客户端必须让用户选择季和集，再以选中集的 ID 请求播放清单，不能把系列或整季 ID 当作视频条目。
-ID 使用查询参数以兼容 Plex `/library/metadata/...` 条目路径。
-
-媒体库搜索选集可调用 `GET /api/v1/mediaserver/episode-metadata?itemid=...&server=...&season=...`，
-按同一服务器中系列的明确 TMDB 身份补充集海报、标题、简介、播出日期和时长。
-没有明确 TMDB 身份时返回空列表，不按标题匹配其它作品；客户端只给已入库集映射补充展示信息，
-元数据不可用时仍可选择真实单集播放。该接口需要普通登录认证，季号 `0` 同样表示特别篇。
+可选 `server` 参数精确绑定条目所属服务器，避免不同服务器复用条目 ID 时选错内容。
+客户端让用户选择季和集后，以选中集的 ID 调用 `GET /api/v1/mediaserver/play/{itemid}`
+获取 Emby 网页播放地址，不能把系列或整季 ID 当作单集条目。
 
 ### 插件生命周期忙碌与超时
 
@@ -350,13 +286,6 @@ Web 影视精确与标题 SSE 的 `manual_paging=true` 模式在最终 `done` �
 翻月或离开页面后客户端取消旧窗口，服务端探测断开后停止继续派发详情。
 该界面专用聚合端点未增加 Agent 操作；Agent 的 `subscription.list` 合同不变。
 
-### App 小组件只读接口
-
-主 App 使用既有登录通过 `/api/v1/widget/context` 核对账号、`/api/v1/widget/registrations` 登记。
-扩展使用独立的有限期只读 Bearer 通过 `/api/v1/widget/snapshot` 刷新主体快照，超级管理员还可通过 `/api/v1/widget/plugins` 与 `/api/v1/widget/plugins/{plugin_id}` 只读刷新插件桌面小组件。
-该凭据不适用于普通 REST/MCP，小组件接口也不加入 Agent 工具目录；
-详见[授权、权限与快照协议](widgets.md)。主登录凭据不得交给系统扩展。
-
 ### 通知配置与交互身份
 
 渠道用户和管理员统一在用户管理右下角“渠道授权”弹窗管理。`GET /api/v1/authorization/`
@@ -389,29 +318,6 @@ Web 会话沿用当前用户；无渠道调用不携带收件人，插件回执�
 改名应保留原 `id`；复制为新的渠道实例应使用新的 `id`，避免共享登录凭据。
 通过消息渠道发起普通重启时，完成回执保留发起时的 `source` 配置。
 
-`POST /api/v1/notification/app` 使用当前激活用户的既有 Bearer 登录态管理 AppPush，
-请求包含 `action`（`status/register/unregister/pair/test`）、随机 `installation` 和实例 `origin`。
-`register` 另需 APNs `token/topic/environment`；`source` 可选，用于选择启用的 AppPush 渠道。
-账号通知身份由后台注入，客户端不能指定其他用户。注销同时撤销该安装配对的主屏幕通知网页。
-前端仅在用户主动退出登录时请求 `unregister`；服务重启、认证失效及站点认证完成后的重新登录
-只清理登录会话，保留通知绑定。`pair` 返回的绑定码十分钟有效且只能使用一次，完成绑定后无需保留或重新生成。
-AppPush 向中心传递独立海报（旧消息回退到图片）；通知网页点开后显示本条通知的标题、正文和海报，
-并提供 `moviepilot-app://notification` 链接。应先更新 Server，再更新 MoviePilot；图片由接收设备加载，系统通知中的图片展示以浏览器实际支持为准。
-正文不再截取前1000个字符；Server 接受最多65536个字符，系统推送只携带预览和随机消息标识。
-全文在 Server Redis 按设备绑定版本暂存，每个绑定最多20条、每条24小时；网页用自身绑定能力读取，
-不在 URL 中传递正文或令牌。网页也短期暂存最近通知，用于冷启动、恢复和重载时恢复详情，解绑/换绑时清除；
-超过暂存期限或读取失败会给出明确提示，永久历史仍在 MoviePilot 通知中心。
-网页本地绑定记录缺失时，Server 可校验浏览器现存订阅的完整端点与密钥，恢复原设备能力；
-这不需要生成新的绑定码，也不会更改 MoviePilot 登录态或建立另一份订阅。
-AppPush 地址 `PUSH_SERVER_URL` 留空时使用 `MP_SERVER_HOST`；首次操作自动生成并先行持久保存256位实例凭据，再向中心幂等登记现有 `user_uid`。UID 只关联来源，不能据此获取、重置或认领已有凭据。内部 `AppPushCredentials` 按中心地址隔离，不进入通知渠道配置；中心只保存凭据摘要。已有 `PUSH_RELAY_KEY` 手工配置继续兼容。
-`POST /api/v1/notification/app/instance` 仅容器超级管理员可调用，正文为 `{"action":"rotate","source":"已保存的渠道名称"}`。轮换保留设备，候选凭据先落库，响应丢失可在重启后接续；返回值不包含密钥。普通用户的 `/notification/app` 不接受该动作。
-Apple/VAPID 私钥只放在中心 Server，不放入 App 或用户容器。
-消息沿用现有类型开关和管理员/用户路由；“所有用户”范围会查询本实例所有启用账号的不可变通知身份，
-逐账号投递到各自绑定的设备。停用账号和空身份不会进入接收集合，组合路由中已投递的账号不重复发送。
-未经过该范围解析且缺少明确用户目标时不广播，其他渠道继续使用原有默认目标。部署与免费自签说明见
-[MoviePilot-Server](https://github.com/jxxghp/MoviePilot-Server#私有-app-消息推送)。
-
-Discord 仅指定 `userid` 的定向通知使用私聊；无法私聊时返回失败，不转发公共频道。
 `/skills` 安装和删除按展示时的条目身份操作，刷新或翻页后的旧按钮会失效，应使用最新列表重新选择。
 
 ### 文件整理与恢复
@@ -719,7 +625,7 @@ curl -sS "$MP_MCP_URL/tools/moviepilot_api/schema" \
 
 完整动作参考：[下载器](../skills/downloader-operation/SKILL.md)、[媒体服务器](../skills/mediaserver-operation/SKILL.md)。
 
-Emby、Jellyfin、Plex 的目录、条目、搜索、季集和活动查询支持内层可选 `query`，例如
+Emby 的目录、条目、搜索、季集和活动查询支持内层可选 `query`，例如
 `{"parent":"movies","limit":50,"query":{"fields":["identity","path","year"]}}`。
 `fields` 省略或为 null 时保留原内容；空数组只取当前操作必需的信息。输入 schema 从
 `MediaServerQueryOptions` 推导，内容组与服务端能力边界见 [媒体查询内容契约](media-server-query.md)。

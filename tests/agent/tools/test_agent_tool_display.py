@@ -110,7 +110,7 @@ def test_channel_tool_buffer_preserves_multiline_parameters(channel, separator):
         assert handler._get_rich_message(text) is None
 
 
-@pytest.mark.parametrize("channel", [NotificationChannel.Wechat, NotificationChannel.QQ, NotificationChannel.Slack])
+@pytest.mark.parametrize("channel", [NotificationChannel.Wechat, NotificationChannel.WechatClawBot])
 def test_non_editing_channel_sends_complete_tool_message(channel):
     """
     不能编辑消息时，正文与多行参数仍通过独立通知完整发送到原渠道。

@@ -42,7 +42,6 @@ from app.application.subscription.contract import (
     SubscriptionWriteResult,
     subscription_added_event_key,
     subscription_added_notification_key,
-    subscription_added_report_key,
 )
 from app.application.subscription.write import (
     AsyncCreateSubscriptionBatchCommand,
@@ -1173,21 +1172,19 @@ class SessionSubscriptionBatchWriter:
             request: SubscriptionCreateRequest,
         ) -> None:
             """
-            在批量事务提交后结算一条订阅的事件和统计 intents。
+            在批量事务提交后结算一条订阅的事件和通知 intents。
             """
             payload = request.payload.to_payload()
             notification = (
                 dict(request.notification) if request.notification else None
             )
 
-            async def invoke() -> bool | None:
+            async def invoke() -> None:
                 """
                 复用准备阶段冻结的单条新增提交后副作用。
                 """
-                if request.after_commit is None:
-                    return True
-                delivered = await request.after_commit(subscribe_id)
-                return None if delivered is None else bool(delivered)
+                if request.after_commit is not None:
+                    await request.after_commit(subscribe_id)
 
             await _deliver_added_effects_async(
                 self._dispatch_store,
@@ -1225,13 +1222,6 @@ def _added_effect_keys(
                 occurrence_id=occurrence_id,
             )
         )
-    keys.append(
-        subscription_added_report_key(
-            subscribe_id,
-            payload,
-            occurrence_id=occurrence_id,
-        )
-    )
     return tuple(keys)
 
 
@@ -1269,12 +1259,12 @@ def _deliver_added_effects(
     subscribe_id: int,
     payload: dict[str, JsonData],
     notification: Optional[dict[str, JsonData]],
-    effect: Callable[[], Optional[bool]],
+    effect: Callable[[], None],
     *,
     occurrence_id: str,
 ) -> None:
     """
-    认领组合回调并按事件、通知、统计的确认结果分别结算。
+    认领组合回调，执行成功后结算事件与通知 intent，失败时全部转入重试。
     """
     now = datetime.now(timezone.utc)
     claimed = _claim_added_effects(
@@ -1285,7 +1275,7 @@ def _deliver_added_effects(
     if claimed is None:
         return
     try:
-        report_delivered = effect()
+        effect()
     except Exception as error:
         for message in claimed:
             store.retry(
@@ -1296,21 +1286,9 @@ def _deliver_added_effects(
                 dead=False,
             )
         raise
-    for message in claimed[:-1]:
+    for message in claimed:
         if not store.complete(message.message_id, message.attempt, now):
             raise OutboxLeaseLostError("订阅新增完成凭证已失效")
-    report = claimed[-1]
-    if report_delivered is False:
-        store.retry(
-            report.message_id,
-            report.attempt,
-            next_retry_at=now,
-            last_error="订阅新增统计未确认",
-            dead=False,
-        )
-    else:
-        if not store.complete(report.message_id, report.attempt, now):
-            raise OutboxLeaseLostError("订阅新增统计完成凭证已失效")
 
 
 async def _claim_added_effects_async(
@@ -1347,12 +1325,12 @@ async def _deliver_added_effects_async(
     subscribe_id: int,
     payload: dict[str, JsonData],
     notification: Optional[dict[str, JsonData]],
-    effect: Callable[[], Awaitable[bool | None]],
+    effect: Callable[[], Awaitable[None]],
     *,
     occurrence_id: str,
 ) -> None:
     """
-    异步认领组合回调并按各 intent 的确认结果分别结算。
+    异步认领组合回调，执行成功后结算事件与通知 intent，失败时全部转入重试。
     """
     now = datetime.now(timezone.utc)
     claimed = await _claim_added_effects_async(
@@ -1363,7 +1341,7 @@ async def _deliver_added_effects_async(
     if claimed is None:
         return
     try:
-        report_delivered = await effect()
+        await effect()
     except Exception as error:
         for message in claimed:
             await store.retry(
@@ -1374,18 +1352,6 @@ async def _deliver_added_effects_async(
                 dead=False,
             )
         raise
-    for message in claimed[:-1]:
+    for message in claimed:
         if not await store.complete(message.message_id, message.attempt, now):
             raise OutboxLeaseLostError("订阅新增完成凭证已失效")
-    report = claimed[-1]
-    if report_delivered is False:
-        await store.retry(
-            report.message_id,
-            report.attempt,
-            next_retry_at=now,
-            last_error="订阅新增统计未确认",
-            dead=False,
-        )
-    else:
-        if not await store.complete(report.message_id, report.attempt, now):
-            raise OutboxLeaseLostError("订阅新增统计完成凭证已失效")

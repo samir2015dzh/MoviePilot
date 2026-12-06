@@ -197,10 +197,10 @@ def test_native_voice_reply_supports_channels_with_audio_output() -> None:
     """
     assert AgentCapabilityManager.supports_native_voice_reply("telegram", None)
     assert AgentCapabilityManager.supports_native_voice_reply(NotificationChannel.Telegram.value, None)
-    assert AgentCapabilityManager.supports_native_voice_reply(NotificationChannel.Feishu.value, None)
-    assert AgentCapabilityManager.supports_native_voice_reply("Feishu", None)
+    assert AgentCapabilityManager.supports_native_voice_reply("TELEGRAM", None)
     assert AgentCapabilityManager.supports_native_voice_reply(NotificationChannel.WebAgent.value, None)
-    assert not AgentCapabilityManager.supports_native_voice_reply("Slack", None)
+    assert not AgentCapabilityManager.supports_native_voice_reply(NotificationChannel.WechatClawBot.value, None)
+    assert not AgentCapabilityManager.supports_native_voice_reply("UnknownChannel", None)
 
 
 def test_native_voice_reply_respects_wechat_mode() -> None:
@@ -227,12 +227,12 @@ def test_channel_capability_marks_voice_output_channels() -> None:
     """
     for channel in (
         NotificationChannel.Telegram,
-        NotificationChannel.Feishu,
         NotificationChannel.Wechat,
         NotificationChannel.WebAgent,
     ):
         assert ChannelCapabilityManager.supports_capability(channel, ChannelCapability.AUDIO_OUTPUT)
-    assert not ChannelCapabilityManager.supports_capability(NotificationChannel.Slack, ChannelCapability.AUDIO_OUTPUT)
+    assert not ChannelCapabilityManager.supports_capability(
+        NotificationChannel.WechatClawBot, ChannelCapability.AUDIO_OUTPUT)
 
 
 def test_mimo_tts_uses_chat_completions_audio_payload() -> None:

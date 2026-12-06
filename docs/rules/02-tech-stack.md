@@ -70,11 +70,6 @@
 | Module | Directory |
 |---|---|
 | Emby | `app/modules/emby/` |
-| Jellyfin | `app/modules/jellyfin/` |
-| Plex | `app/modules/plex/` |
-| TrimMedia | `app/modules/trimemedia/` |
-| Zspace | `app/modules/zspace/` |
-| Ugreen | `app/modules/ugreen/` |
 
 ### Message Channels
 | Module | Directory |
@@ -82,13 +77,6 @@
 | Telegram | `app/modules/telegram/` |
 | WeChat | `app/modules/wechat/` |
 | WeChatClawBot | `app/modules/wechatclawbot/` |
-| Feishu | `app/modules/feishu/` |
-| Slack | `app/modules/slack/` |
-| Discord | `app/modules/discord/` |
-| VoceChat | `app/modules/vocechat/` |
-| Synology Chat | `app/modules/synologychat/` |
-| WebPush | `app/modules/webpush/` |
-| QQBot | `app/modules/qqbot/` |
 
 ### Metadata Sources
 | Module | Directory |

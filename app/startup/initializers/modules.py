@@ -775,7 +775,7 @@ async def _initialize_modules() -> HostRuntime:
     publish_database_services(database_services)
     publish_runtime(runtime_composition)
     configure_runtime_data_providers()
-    configure_server_services(runtime_dependencies.subscription)
+    configure_server_services()
     configure_outbox_dispatcher(build_outbox_dispatcher, submit=ThreadHelper().submit)
     configure_transfer_retry_config(
         lambda: TransferRetryConfig(
@@ -832,9 +832,7 @@ async def _initialize_modules() -> HostRuntime:
     EventManager().start()
     # 初始化共享服务端状态
     await MoviePilotServerHelper.async_init_plugin_report()
-    await MoviePilotServerHelper.async_init_subscribe_report()
     MoviePilotServerHelper.get_user_uuid()
-    MoviePilotServerHelper.get_github_user()
     # 初始化AI智能体
     await init_agent()
     # 启动前端服务

@@ -30,23 +30,14 @@ async def resolve_channel_user(
     :param channel: 消息渠道名称；未知渠道返回 None
     :return: 唯一匹配的用户，未绑定或存在歧义时返回 None
     """
-    keys = {
-        NotificationChannel.Telegram.value: ("telegram_userid",),
-        NotificationChannel.Discord.value: ("discord_userid",),
-        NotificationChannel.Wechat.value: ("wechat_userid",),
-        NotificationChannel.Feishu.value: ("feishu_userid", "feishu_openid"),
-        NotificationChannel.WechatClawBot.value: ("wechatclawbot_userid",),
-        NotificationChannel.Slack.value: ("slack_userid",),
-        NotificationChannel.VoceChat.value: ("vocechat_userid",),
-        NotificationChannel.SynologyChat.value: ("synologychat_userid",),
-        NotificationChannel.QQ.value: ("qq_userid", "qq_openid"),
+    key = {
+        NotificationChannel.Telegram.value: "telegram_userid",
+        NotificationChannel.Wechat.value: "wechat_userid",
+        NotificationChannel.WechatClawBot.value: "wechatclawbot_userid",
     }.get(channel or "")
-    if not keys or not user_id:
+    if not key or not user_id:
         return None
-    username = await run_agent_blocking(
-        "db", users.find_name_by_bindings,
-        {key: user_id for key in keys}, match_any=True,
-    )
+    username = await run_agent_blocking("db", users.find_name_by_bindings, {key: user_id})
     return await users.async_get_by_name(username) if username else None
 
 

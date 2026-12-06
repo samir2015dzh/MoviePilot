@@ -48,7 +48,7 @@ def _build_downloader(
     btrfs_fsid_dedup: bool = False,
 ) -> _SchemaDownloaderInfo:
     """
-    使用共用采样口径构建下载器统计，保持普通页面的宽容来源语义。
+    使用共用采样口径构建下载器统计。
 
     :param name: 下载器名称，None 表示全部
     :param btrfs_fsid_dedup: 当前请求的 Btrfs 文件系统去重配置

@@ -388,10 +388,7 @@ from importlib import import_module
 import sys
 
 contracts = (
-    ('app.modules.qqbot', 'QQBotModule'),
     ('app.modules.telegram', 'TelegramModule'),
-    ('app.modules.trimemedia', 'TrimeMediaModule'),
-    ('app.modules.ugreen', 'UgreenModule'),
 )
 for package_name, symbol_name in contracts:
     package = import_module(package_name)
@@ -427,17 +424,17 @@ def test_event_contract_baseline_covers_every_public_event_enum() -> None:
 
     assert set(events["event_index"]) == expected
     assert events["event_count"] == len(expected)
-    assert events["producer_call_count"] == 69
-    assert events["static_producer_call_count"] == 67
+    assert events["producer_call_count"] == 68
+    assert events["static_producer_call_count"] == 66
     assert events["dynamic_producer_count"] == 2
     assert events["invalid_producer_count"] == 0
-    assert events["producer_event_reference_count"] == 67
+    assert events["producer_event_reference_count"] == 66
     assert events["consumer_registration_count"] == 18
     assert events["static_consumer_count"] == 18
     assert events["dynamic_consumer_count"] == 0
     assert events["invalid_consumer_count"] == 0
     assert events["consumer_event_reference_count"] == 18
-    assert events["fact_count"] == 87
+    assert events["fact_count"] == 86
     assert len({fact["fingerprint"] for fact in events["consumers"]}) == 18
     assert all(
         not fact["caller"].startswith("app.plugins")

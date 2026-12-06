@@ -161,7 +161,8 @@ def upgrade() -> None:
                     user_id=user_id,
                     user_identity=user_identity,
                     linked_user_id=user_id if len(linked) == 1 and role != "admin" else None,
-                    aliases=[],
+                    # 未标记版本的旧库先按当前模型建表，别名列已由 9eed91893943 移除。
+                    **({"aliases": []} if "aliases" in members.c else {}),
                     created_at=now,
                     updated_at=now,
                     origin="legacy",

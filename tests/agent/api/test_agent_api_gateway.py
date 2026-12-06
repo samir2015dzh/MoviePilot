@@ -46,11 +46,11 @@ def test_api_operation_registry_matches_migration_batches() -> None:
     """
     API 操作注册表必须覆盖各迁移批次且每项具有固定路由。
     """
-    assert len(API_FIRST_BATCH_OPERATION_SPECS) == 50
+    assert len(API_FIRST_BATCH_OPERATION_SPECS) == 48
     assert len(API_PARITY_OPERATION_SPECS) == 17
     assert len(API_SYSTEM_OPERATION_SPECS) == 6
-    assert len(API_EXTENDED_OPERATION_SPECS) == 131
-    assert len(API_OPERATION_SPECS) == 204
+    assert len(API_EXTENDED_OPERATION_SPECS) == 124
+    assert len(API_OPERATION_SPECS) == 195
     assert {spec.operation_id for spec in API_OPERATION_SPECS} == set(API_OPERATION_ROUTES)
     assert {
         "download.list",
@@ -671,18 +671,16 @@ def test_gateway_maps_verified_channel_admin_only_for_admin_operation() -> None:
     assert identity == ("7", "admin", True)
 
 
-@pytest.mark.parametrize("channel", [NotificationChannel.QQ, NotificationChannel.Feishu])
-@pytest.mark.parametrize("bound_suffix,other_suffix", [("openid", "userid"), ("userid", "openid")])
-@pytest.mark.parametrize("other_value", [None, "", "different-id", "channel-id"])
-def test_gateway_resolves_either_channel_binding(db, channel, bound_suffix, other_suffix, other_value) -> None:
+@pytest.mark.parametrize("channel,binding_key", [
+    (NotificationChannel.Telegram, "telegram_userid"),
+    (NotificationChannel.Wechat, "wechat_userid"),
+    (NotificationChannel.WechatClawBot, "wechatclawbot_userid"),
+])
+def test_gateway_resolves_channel_binding(db, channel, binding_key) -> None:
     """
-    任一候选字段匹配即可绑定真实用户，另一字段缺失、为空或不同时仍可使用。
+    渠道发送者 ID 与用户资料中对应渠道的绑定字段一致时解析为真实用户。
     """
-    prefix = channel.name.lower()
-    bindings = {f"{prefix}_{bound_suffix}": "channel-id"}
-    if other_value is not None:
-        bindings[f"{prefix}_{other_suffix}"] = other_value
-    user = db.add(User(name="channel-owner", is_active=True, is_superuser=False, settings=bindings))
+    user = db.add(User(name="channel-owner", is_active=True, is_superuser=False, settings={binding_key: "channel-id"}))
     users = TransactionalUserRepository(sync_session=SessionFactory, async_session=async_session_scope)
     gateway = MoviePilotApiTool(
         session_id="session", user_id="channel-id", data=SimpleNamespace(users=users),
@@ -708,7 +706,7 @@ def test_subscription_writes_keep_bound_channel_identity(
     is_channel_admin, user_id, username, operation_id, arguments,
 ) -> None:
     """
-    不同飞书发送者的订阅写入使用各自绑定用户，不因渠道管理员资格提权。
+    不同 Telegram 发送者的订阅写入使用各自绑定用户，不因渠道管理员资格提权。
     """
     users = SimpleNamespace(
         find_name_by_bindings=Mock(return_value=username),
@@ -717,9 +715,9 @@ def test_subscription_writes_keep_bound_channel_identity(
         )),
     )
     gateway = MoviePilotApiTool(
-        session_id="session", user_id=f"ou_{username}", data=SimpleNamespace(users=users),
+        session_id="session", user_id=f"tg-{username}", data=SimpleNamespace(users=users),
     )
-    gateway.set_message_attr(channel=NotificationChannel.Feishu.value, source="main-bot", username="")
+    gateway.set_message_attr(channel=NotificationChannel.Telegram.value, source="main-bot", username="")
     gateway.set_agent_context({"is_admin": is_channel_admin})
     policy = DEFAULT_TOOL_POLICY_REGISTRY.resolve(
         tool_name="moviepilot_api", arguments={"operation_id": operation_id}, requires_admin=False,
@@ -735,9 +733,7 @@ def test_subscription_writes_keep_bound_channel_identity(
     assert json.loads(result)["success"] is True
     context = executor_type.call_args.kwargs["context"]
     assert (context.user_id, context.username, context.is_admin) == (str(user_id), username, False)
-    users.find_name_by_bindings.assert_called_once_with({
-        "feishu_userid": f"ou_{username}", "feishu_openid": f"ou_{username}",
-    }, match_any=True)
+    users.find_name_by_bindings.assert_called_once_with({"telegram_userid": f"tg-{username}"})
     superuser.assert_not_called()
 
 
@@ -751,9 +747,9 @@ def test_subscription_write_rejects_unbound_or_inactive_channel_admin(is_bound) 
         async_get_by_name=AsyncMock(return_value=SimpleNamespace(is_active=False)),
     )
     gateway = MoviePilotApiTool(
-        session_id="session", user_id="ou_user", data=SimpleNamespace(users=users),
+        session_id="session", user_id="tg-user", data=SimpleNamespace(users=users),
     )
-    gateway.set_message_attr(channel=NotificationChannel.Feishu.value, source="main-bot", username="")
+    gateway.set_message_attr(channel=NotificationChannel.Telegram.value, source="main-bot", username="")
     gateway.set_agent_context({"is_admin": True})
     with patch("app.agent.tools.impl.api.MoviePilotApiExecutor") as executor_type, patch(
         "app.application.security.auth.build_superuser_token_payload",

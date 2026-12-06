@@ -22,7 +22,6 @@ Models are SQLAlchemy declarative classes. Each model maps to one database table
 | `PluginIdentity` | Installed physical-plugin source binding and payload provenance |
 | `PluginInstance` | Per-instance plugin descriptor and configuration, one row per instance |
 | `PassKey` | Passkey authentication records |
-| `WidgetRegistration` | 每账号每安装的小组件只读凭据摘要与到期时间，不保存原文 |
 | `McpApiKey` | 每用户的个人 MCP API 密钥摘要、备注、脱敏前缀、到期时间与最近使用时间，不保存原文 |
 
 ---

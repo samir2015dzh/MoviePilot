@@ -1,16 +1,21 @@
 """
 初始化数据库结构并执行启动期迁移。
+
+Alembic 与其模板依赖 Mako 只在迁移函数内部按需导入，本模块不持有其对象；
+启动迁移在 ``migration_runtime_scope`` 内执行，结束后卸载本次新导入的迁移运行时模块，
+让常驻进程不保留只在启动时用到的迁移代码。
 """
 
-import traceback
-from collections.abc import Callable
-from configparser import ConfigParser as _ConfigParser
+from __future__ import annotations
 
-from alembic.command import upgrade
-from alembic.config import Config
-from alembic.migration import MigrationContext
-from alembic.script import ScriptDirectory
-from alembic.util import CommandError
+import gc
+import sys
+import traceback
+from collections.abc import Callable, Iterator
+from configparser import ConfigParser as _ConfigParser
+from contextlib import contextmanager
+from typing import TYPE_CHECKING
+
 from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 
@@ -21,11 +26,50 @@ from app.runtime.log import logger
 from app.runtime.settings import get_runtime_setting
 from app.startup.composition.database import build_database_governance
 
+if TYPE_CHECKING:
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+# 只在启动迁移期间使用、迁移完成后可从常驻进程卸载的顶层包。
+_MIGRATION_RUNTIME_PACKAGES = ("alembic", "mako")
+
+
+def _is_migration_runtime_module(name: str) -> bool:
+    """
+    判断模块名是否属于迁移运行时包或其子模块。
+    """
+    return any(name == package or name.startswith(f"{package}.") for package in _MIGRATION_RUNTIME_PACKAGES)
+
+
+@contextmanager
+def migration_runtime_scope() -> Iterator[None]:
+    """
+    在作用域内按需加载 Alembic/Mako，退出时卸载本次新导入的迁移运行时模块并回收。
+
+    进入前已加载的模块（命令行工具、测试或插件迁移正在使用）保持不动；之后插件声明迁移
+    目录时会重新导入 Alembic。
+    """
+    preloaded = {name for name in sys.modules if _is_migration_runtime_module(name)}
+    try:
+        yield
+    finally:
+        released = [
+            name for name in list(sys.modules)
+            if _is_migration_runtime_module(name) and name not in preloaded
+        ]
+        for name in released:
+            sys.modules.pop(name, None)
+        if released:
+            gc.collect()
+            logger.debug(f"启动迁移完成，已卸载 {len(released)} 个迁移运行时模块")
+
 
 def _build_alembic_config(engine: Engine | None = None) -> Config:
     """
     构造与应用活动数据库一致的 Alembic 配置。
     """
+    from alembic.config import Config
+
     engine = engine or get_engine()
     alembic_cfg = Config()
     alembic_cfg.file_config = _ConfigParser(interpolation=None)
@@ -47,6 +91,9 @@ def _migration_state(
     """
     读取数据库迁移状态，并在结构写入前校验版本链。
     """
+    from alembic.migration import MigrationContext
+    from alembic.script import ScriptDirectory
+
     script = ScriptDirectory.from_config(alembic_cfg)
     target_heads = tuple(script.get_heads())
     with engine.connect() as connection:
@@ -77,6 +124,8 @@ def _validate_migration_lineage(
         )
     if not current_heads:
         return
+
+    from alembic.util import CommandError
 
     current = current_heads[0]
     target = target_heads[0]
@@ -169,6 +218,8 @@ def update_db(alembic_cfg: Config | None = None) -> None:
     """
     更新数据库
     """
+    from alembic.command import upgrade
+
     try:
         alembic_cfg = alembic_cfg or _build_alembic_config()
         upgrade(alembic_cfg, 'head')

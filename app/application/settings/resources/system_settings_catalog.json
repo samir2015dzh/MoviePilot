@@ -51,11 +51,6 @@
       "group": "ai_agent",
       "source_file": "app/runtime/config.py"
     },
-    "AI_AGENT_PET": {
-      "description": "默认助手形象，格式为 插件ID:形象key，留空使用内置机器人；用户个人选择优先",
-      "group": "ai_agent",
-      "source_file": "app/runtime/config.py"
-    },
     "AI_AGENT_RETRY_TRANSFER": {
       "description": "AI智能体自动重试整理失败记录开关",
       "group": "ai_agent",
@@ -402,7 +397,7 @@
       "source_file": "app/runtime/config.py"
     },
     "DB_ASYNC_FALLBACK_LIMIT": {
-      "description": "未被池化的事件循环（临时循环）共享的全局并发连接配额。池化路径由连接池自身限流，这里只为 NullPool 兜底路径补上背压，防止临时循环上的突发并发再次无界增长。实测常驻的 feishu/discord 循环不访问数据库，走此路径的只有插件与调度器兜底分支的零星调用，因此取值不必大——它直接计入连接总额度",
+      "description": "未被池化的事件循环（临时循环）共享的全局并发连接配额。池化路径由连接池自身限流，这里只为 NullPool 兜底路径补上背压，防止临时循环上的突发并发再次无界增长。走此路径的只有插件与调度器兜底分支的零星调用，因此取值不必大——它直接计入连接总额度",
       "group": "database",
       "source_file": "app/runtime/config.py"
     },
@@ -614,41 +609,6 @@
     "FANART_LANG": {
       "description": "Fanart语言",
       "group": "fanart",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_ADMINS": {
-      "description": "飞书管理员 Open ID 列表，多个使用 , 分隔",
-      "group": "feishu",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_APP_ID": {
-      "description": "飞书应用 App ID",
-      "group": "feishu",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_APP_SECRET": {
-      "description": "飞书应用 App Secret",
-      "group": "feishu",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_CHAT_ID": {
-      "description": "飞书默认接收群聊 Chat ID",
-      "group": "feishu",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_ENCRYPT_KEY": {
-      "description": "飞书事件加密 Key",
-      "group": "feishu",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_OPEN_ID": {
-      "description": "飞书默认接收用户 Open ID",
-      "group": "feishu",
-      "source_file": "app/runtime/config.py"
-    },
-    "FEISHU_VERIFICATION_TOKEN": {
-      "description": "飞书事件校验 Token",
-      "group": "feishu",
       "source_file": "app/runtime/config.py"
     },
     "FLARESOLVERR_URL": {
@@ -931,26 +891,6 @@
       "group": "cache",
       "source_file": "app/runtime/config.py"
     },
-    "PASSKEY_NATIVE_ANDROID_ORIGIN": {
-      "description": "原生 Passkey Android 客户端允许的 android:apk-key-hash Origin；逗号分隔用于签名身份轮换",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
-    "PASSKEY_NATIVE_HARMONY_ORIGIN": {
-      "description": "原生 Passkey HarmonyOS 客户端允许的 WebAuthn Origin；逗号分隔用于签名身份轮换",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
-    "PASSKEY_NATIVE_INSTANCE_URLS": {
-      "description": "原生 Passkey 允许的实例入口，逗号分隔；APP_DOMAIN 自动加入，额外填写内网地址或反代子路径",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
-    "PASSKEY_NATIVE_IOS_ORIGIN": {
-      "description": "原生 Passkey iOS 客户端允许的 WebAuthn Origin；逗号分隔用于签名身份轮换",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
     "PASSKEY_REQUIRE_UV": {
       "description": "PassKey 是否强制用户验证（生物识别等）",
       "group": "security",
@@ -1161,11 +1101,6 @@
       "group": "subscriptions",
       "source_file": "app/runtime/config.py"
     },
-    "SUBSCRIBE_STATISTIC_SHARE": {
-      "description": "订阅数据共享",
-      "group": "subscriptions",
-      "source_file": "app/runtime/config.py"
-    },
     "SUPERUSER": {
       "description": "超级管理员用户名；V3 首次启动时为空，由初始化页面设置",
       "group": "authentication",
@@ -1276,21 +1211,6 @@
       "group": "plugins",
       "source_file": "app/runtime/config.py"
     },
-    "VAPID_PRIVATE_KEY": {
-      "description": "Web Push VAPID 私钥（base64url 编码的 P-256 私钥），留空时使用运行期内置默认值；需与 VAPID_PUBLIC_KEY 成对配置",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
-    "VAPID_PUBLIC_KEY": {
-      "description": "Web Push VAPID 公钥（base64url 编码的未压缩 P-256 公钥），留空时使用运行期内置默认值；需与 VAPID_PRIVATE_KEY 成对配置",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
-    "VAPID_SUBJECT": {
-      "description": "Web Push VAPID 联系主体（mailto: 或 https:// 地址），留空时默认使用超级管理员邮箱地址",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
     "WRITE_TIMEOUT": {
       "description": "日志写入等待超时时间，单位秒",
       "group": "logging",
@@ -1306,11 +1226,6 @@
     "AIAgentMcpServers": {
       "description": "AI智能体外部MCP服务器配置",
       "enum_name": "AIAgentMcpServers",
-      "source_file": "app/schemas/types.py"
-    },
-    "AppPushCredentials": {
-      "description": "App 中心推送自动接入的内部凭据状态；按服务地址隔离，不通过通知渠道配置下发",
-      "enum_name": "AppPushCredentials",
       "source_file": "app/schemas/types.py"
     },
     "BestVersionFilterRuleGroups": {
@@ -1343,16 +1258,6 @@
       "enum_name": "Customization",
       "source_file": "app/schemas/types.py"
     },
-    "DanmakuBindings": {
-      "description": "媒体条目与弹幕剧集的手动纠偏绑定与时间偏移映射",
-      "enum_name": "DanmakuBindings",
-      "source_file": "app/schemas/types.py"
-    },
-    "DanmakuConfig": {
-      "description": "自定义弹弹play 兼容弹幕服务配置与缓存策略；包含加密上游凭据，不向普通用户下发",
-      "enum_name": "DanmakuConfig",
-      "source_file": "app/schemas/types.py"
-    },
     "DefaultMovieSubscribeConfig": {
       "description": "默认电影订阅规则",
       "enum_name": "DefaultMovieSubscribeConfig",
@@ -1376,11 +1281,6 @@
     "EpisodeFormatRuleTable": {
       "description": "集数定位规则词表",
       "enum_name": "EpisodeFormatRuleTable",
-      "source_file": "app/schemas/types.py"
-    },
-    "FollowSubscribers": {
-      "description": "Follow订阅分享者",
-      "enum_name": "FollowSubscribers",
       "source_file": "app/schemas/types.py"
     },
     "GithubAuth": {
@@ -1416,11 +1316,6 @@
     "MountedLocalDiskDeleteEmptyDirs": {
       "description": "挂载型本地盘是否删除空目录",
       "enum_name": "MountedLocalDiskDeleteEmptyDirs",
-      "source_file": "app/schemas/types.py"
-    },
-    "NativePasskeyInstanceUrls": {
-      "description": "管理员在官方 App 中明确确认的原生通行密钥实例入口",
-      "enum_name": "NativePasskeyInstanceUrls",
       "source_file": "app/schemas/types.py"
     },
     "NotificationClearBefore": {
@@ -1498,11 +1393,6 @@
       "enum_name": "SubscribeFilterRuleGroups",
       "source_file": "app/schemas/types.py"
     },
-    "SubscribeReport": {
-      "description": "订阅统计",
-      "enum_name": "SubscribeReport",
-      "source_file": "app/schemas/types.py"
-    },
     "SubscribeSearchStrategy": {
       "description": "补全搜索策略：smart 默认、full 全量、single_page 仅第一页；洗版始终全量",
       "enum_name": "SubscribeSearchStrategy",
@@ -1516,11 +1406,6 @@
     "TransferExcludeWords": {
       "description": "转移屏蔽词",
       "enum_name": "TransferExcludeWords",
-      "source_file": "app/schemas/types.py"
-    },
-    "UgreenSessionCache": {
-      "description": "绿联影视登录会话缓存",
-      "enum_name": "UgreenSessionCache",
       "source_file": "app/schemas/types.py"
     },
     "UserFilterRuleGroups": {

@@ -36,9 +36,6 @@ PUBLIC_CASES = {
     "media.episode_groups": {"path_params": {"tmdbid": 1}},
     "media.episode_group.seasons": {"path_params": {"episode_group": "group"}},
     "media.seasons": {},
-    "subscription.shares": {},
-    "subscription.popular": {"query": {"stype": "movie"}},
-    "subscription.share.statistics": {},
     "plugin.statistics": {},
 }
 
@@ -145,10 +142,6 @@ def test_public_allowlist_only_contains_audited_metadata_queries():
 @pytest.mark.parametrize(
     "operation_id",
     [
-        "subscription.share.delete",
-        "subscription.follow.list",
-        "subscription.follow.add",
-        "subscription.follow.delete",
         "transfer.queue.delete",
     ],
 )
@@ -252,12 +245,6 @@ def test_api_token_integration_uses_host_identity_only_after_authentication(sour
     (NotificationChannel.WechatClawBot, "微信 ClawBot 用户"),
     (NotificationChannel.Wechat, "企业微信用户"),
     (NotificationChannel.Telegram, "Telegram用户"),
-    (NotificationChannel.Discord, "Discord用户"),
-    (NotificationChannel.Feishu, "飞书用户"),
-    (NotificationChannel.QQ, "QQ 用户 ID 或 QQ 用户 OpenID"),
-    (NotificationChannel.Slack, "Slack用户"),
-    (NotificationChannel.VoceChat, "VoceChat用户"),
-    (NotificationChannel.SynologyChat, "SynologyChat用户"),
 ])
 def test_binding_failure_contains_correct_profile_field_and_sender_id(channel, label):
     """
@@ -336,7 +323,7 @@ def test_identity_scopes_cover_every_operation_and_match_rest_dependencies():
             path = re.sub(r"\{[^}]+\}", "{}", "/api/v1" + router_spec.prefix + route.path)
             for method in route.methods:
                 endpoints[method, path] = route
-    assert len(API_OPERATION_SPECS) == len(API_OPERATION_ROUTES) == 204
+    assert len(API_OPERATION_SPECS) == len(API_OPERATION_ROUTES) == 195
     for spec in API_OPERATION_SPECS:
         assert isinstance(spec.identity_scope, ApiIdentityScope)
         if spec.identity_scope is not ApiIdentityScope.PUBLIC:

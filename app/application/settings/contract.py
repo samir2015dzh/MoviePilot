@@ -268,9 +268,6 @@ _LIST_SCALAR_OPERATIONS: tuple[SettingOperation, ...] = (
 _OBJECT_OPERATIONS: tuple[SettingOperation, ...] = ("replace", "merge_dict")
 
 SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
-    SystemConfigKey.NativePasskeyInstanceUrls: _internal_contract(
-        "authentication", Optional[list[str]]
-    ),
     SystemConfigKey.Downloaders: _contract(
         "downloaders",
         Optional[list[DownloaderConf]],
@@ -286,21 +283,12 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
     SystemConfigKey.MediaServerUserCredentials: _internal_contract(
         "media_servers", Optional[dict[str, JsonData]], sensitive=True
     ),
-    SystemConfigKey.DanmakuConfig: _internal_contract(
-        "media_servers", Optional[dict[str, JsonData]], sensitive=True
-    ),
-    SystemConfigKey.DanmakuBindings: _internal_contract(
-        "media_servers", Optional[dict[str, JsonData]]
-    ),
     SystemConfigKey.Notifications: _contract(
         "notifications",
         Optional[list[NotificationConf]],
         operations=_LIST_OBJECT_OPERATIONS,
         match_field="name",
         sensitive=True,
-    ),
-    SystemConfigKey.AppPushCredentials: _internal_contract(
-        "notifications", Optional[dict[str, JsonData]], sensitive=True
     ),
     SystemConfigKey.NotificationSwitchs: _contract(
         "notification_switches",
@@ -415,9 +403,6 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
         operations=_LIST_SCALAR_OPERATIONS,
         dependencies=(SystemConfigKey.UserFilterRuleGroups.value,),
     ),
-    SystemConfigKey.SubscribeReport: _internal_contract(
-        "telemetry", Optional[dict[str, JsonData]]
-    ),
     SystemConfigKey.UserInstalledPlugins: _managed_contract(
         "plugins",
         Optional[list[str]],
@@ -459,13 +444,6 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
         "site.authenticate",
         sensitive=True,
     ),
-    SystemConfigKey.FollowSubscribers: _managed_contract(
-        "subscribe_sharing",
-        Optional[list[str]],
-        "subscription.follow.list",
-        "subscription.follow.add",
-        "subscription.follow.delete",
-    ),
     SystemConfigKey.NotificationSendTime: _contract(
         "notifications",
         Optional[NotificationDeliveryPeriod | list[NotificationDeliveryPeriod]],
@@ -499,9 +477,6 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
     SystemConfigKey.PluginInstallReport: _internal_contract(
         "telemetry", Optional[dict[str, JsonData]]
     ),
-    SystemConfigKey.UgreenSessionCache: _internal_contract(
-        "media_servers", Optional[dict[str, JsonData]], sensitive=True
-    ),
     SystemConfigKey.MediaRecognizeShareCount: _internal_contract(
         "telemetry", Optional[int]
     ),
@@ -533,9 +508,7 @@ _RESTART_REQUIRED_GROUPS = {
     "system_update",
 }
 # 所在分组需要重启，但由调用方逐次读取、修改后立即生效的例外项。
-_IMMEDIATE_SETTINGS_IN_RESTART_GROUPS = frozenset(
-    {"API_DOCS_ENABLE", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"}
-)
+_IMMEDIATE_SETTINGS_IN_RESTART_GROUPS = frozenset({"API_DOCS_ENABLE"})
 
 
 def _load_source_catalog() -> dict[str, Any]:

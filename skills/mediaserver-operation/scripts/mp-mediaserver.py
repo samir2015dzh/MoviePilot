@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 import importlib
-import inspect
 import json
 import os
 import sys
@@ -38,23 +37,9 @@ def _find_project_root() -> Optional[Path]:
 PROJECT_ROOT = _find_project_root()
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
-ALL_PROVIDERS = (
-    "emby",
-    "jellyfin",
-    "plex",
-    "zspace",
-    "ugreen",
-    "trimemedia",
-    "mediavault",
-)
+ALL_PROVIDERS = ("emby",)
 PROVIDER_CLASSES = {
     "emby": "app.modules.emby.emby:Emby",
-    "jellyfin": "app.modules.jellyfin.jellyfin:Jellyfin",
-    "plex": "app.modules.plex.plex:Plex",
-    "zspace": "app.modules.zspace.zspace:ZSpace",
-    "ugreen": "app.modules.ugreen.ugreen:Ugreen",
-    "trimemedia": "app.modules.trimemedia.trimemedia:TrimeMedia",
-    "mediavault": "app.modules.vyo.vyo:Vyo",
 }
 _UNSET = object()
 
@@ -169,22 +154,14 @@ ACTIONS: dict[str, ActionSpec] = {
         ),
     ),
     "server.statistics": ActionSpec("读取媒体数量及服务统计。", "safe_read"),
-    "server.users.count": ActionSpec(
-        "读取服务用户数量。",
-        "safe_read",
-        ("emby", "jellyfin", "zspace", "ugreen", "trimemedia", "mediavault"),
-    ),
-    "server.user.library_folders": ActionSpec(
-        "读取当前用户可见的媒体库目录。",
-        "safe_read",
-        ("emby", "jellyfin", "zspace"),
-    ),
+    "server.users.count": ActionSpec("读取服务用户数量。", "safe_read"),
+    "server.user.library_folders": ActionSpec("读取当前用户可见的媒体库目录。", "safe_read"),
     "libraries.list": ActionSpec(
         "列出可见媒体库。",
         "safe_read",
         arguments=(
             ArgumentSpec("hidden", "boolean", "只返回已配置为同步的媒体库。", default=False),
-            ArgumentSpec("username", "string", "读取该用户名可见的媒体库；Emby、Jellyfin 和 ZSpace 支持。"),
+            ArgumentSpec("username", "string", "读取该用户名可见的媒体库。"),
             QUERY,
         ),
     ),
@@ -208,8 +185,7 @@ ACTIONS: dict[str, ActionSpec] = {
     "items.movies.search": ActionSpec(
         "按标题及可选年份搜索服务中的电影条目。",
         "safe_read",
-        ("emby", "jellyfin", "plex", "zspace", "ugreen", "trimemedia", "mediavault"),
-        (
+        arguments=(
             ArgumentSpec("title", "string", "电影标题。", required=True),
             ArgumentSpec("year", "string|integer", "可选的发行年份。"),
             QUERY,
@@ -218,48 +194,36 @@ ACTIONS: dict[str, ActionSpec] = {
     "items.season_episodes": ActionSpec(
         "读取指定剧集及可选季的现有分集信息。",
         "safe_read",
-        ("emby", "jellyfin", "plex", "zspace", "ugreen", "trimemedia", "mediavault"),
-        (
+        arguments=(
             ITEM_ID,
             ArgumentSpec("title", "string", "剧集标题；须提供本字段或 item_id。"),
             ArgumentSpec("year", "string|integer", "可选的首播年份。"),
             ArgumentSpec("season", "integer", "可选的季编号。"),
             QUERY,
         ),
-        ("Provide at least one of item_id and title.",),
+        argument_rules=("Provide at least one of item_id and title.",),
     ),
     "activity.latest": ActionSpec(
         "读取服务最近添加的媒体条目。",
         "safe_read",
-        arguments=(LIMIT, ArgumentSpec("username", "string", "按该用户名读取；Emby、Jellyfin 和 ZSpace 支持。"), QUERY),
+        arguments=(LIMIT, ArgumentSpec("username", "string", "按该用户名读取。"), QUERY),
     ),
     "activity.resume": ActionSpec(
         "读取服务中正在观看或可继续播放的媒体条目。",
         "safe_read",
-        arguments=(LIMIT, ArgumentSpec("username", "string", "按该用户名读取；Emby、Jellyfin 和 ZSpace 支持。"), QUERY),
+        arguments=(LIMIT, ArgumentSpec("username", "string", "按该用户名读取。"), QUERY),
     ),
-    "activity.backdrops": ActionSpec(
-        "读取服务近期媒体的背景图。",
-        "safe_read",
-        ("ugreen", "trimemedia", "mediavault"),
-        (LIMIT, ArgumentSpec("remote", "boolean", "是否返回可远程访问的服务 URL。", default=False)),
-    ),
-    "playback.sessions": ActionSpec("读取正在进行的播放会话。", "safe_read", ("emby", "jellyfin", "plex")),
+    "playback.sessions": ActionSpec("读取正在进行的播放会话。", "safe_read"),
     "playback.url": ActionSpec(
         "生成单个条目的服务播放链接。",
         "safe_read",
         arguments=(ArgumentSpec("item_id", "string", ITEM_ID.description, required=True),),
     ),
-    "library.scan": ActionSpec(
-        "触发媒体库扫描。",
-        "external_side_effect",
-        arguments=(ArgumentSpec("scan_mode", "string|integer", "UGREEN 原生扫描模式；其他服务必须省略。"),),
-    ),
+    "library.scan": ActionSpec("触发媒体库扫描。", "external_side_effect"),
     "metadata.refresh": ActionSpec(
         "刷新匹配条目的服务端元数据。",
         "external_side_effect",
-        ("emby", "plex", "zspace", "ugreen", "trimemedia"),
-        (
+        arguments=(
             ArgumentSpec(
                 "items",
                 "object[]",
@@ -476,6 +440,8 @@ def _validate_action_arguments(action: str, spec: ActionSpec, arguments: Mapping
         if value is not None and argument.enum and value not in argument.enum:
             errors.append(f"参数 {name} 仅支持: {', '.join(map(str, argument.enum))}")
 
+    if action in {"items.list", "items.count"} and not arguments.get("parent"):
+        errors.append(f"{action} 必须提供 parent")
     if action == "items.season_episodes" and not any(arguments.get(name) for name in ("item_id", "title")):
         errors.append("item_id 与 title 至少提供一项")
     if action == "metadata.refresh":
@@ -484,28 +450,6 @@ def _validate_action_arguments(action: str, spec: ActionSpec, arguments: Mapping
         raise ValueError("参数校验失败：" + "；".join(errors))
     if "query" in argument_specs:
         _query_kwargs(arguments)
-
-
-def _validate_provider_arguments(action: str, provider: str, arguments: Mapping[str, Any]) -> None:
-    """
-    校验需要知道服务实现后才能确定的条件参数。
-    """
-    errors: list[str] = []
-    if arguments.get("query") is not None and provider not in {"emby", "jellyfin", "plex"}:
-        errors.append(f"{provider} 暂不支持参数: query")
-    if action in {"items.list", "items.count"} and not arguments.get("parent"):
-        errors.append(f"{provider} 的 {action} 必须提供 parent")
-    username_providers = {"emby", "jellyfin", "zspace"}
-    if (
-        action in {"libraries.list", "activity.latest", "activity.resume"}
-        and arguments.get("username") is not None
-        and provider not in username_providers
-    ):
-        errors.append(f"{provider} 的 {action} 不支持参数: username")
-    if action == "library.scan" and arguments.get("scan_mode") is not None and provider != "ugreen":
-        errors.append(f"{provider} 的 library.scan 不支持参数: scan_mode")
-    if errors:
-        raise ValueError("参数校验失败：" + "；".join(errors))
 
 
 def _limit(arguments: Mapping[str, Any]) -> int:
@@ -529,15 +473,6 @@ def _query_kwargs(arguments: Mapping[str, Any]) -> dict[str, Any]:
     from app.schemas.mediaserver import MediaServerQueryOptions
 
     return {"query": MediaServerQueryOptions.model_validate(arguments["query"])}
-
-
-def _call_supported(method: Any, **kwargs: Any) -> Any:
-    """
-    仅向服务实现公共方法传递其显式支持的关键字参数。
-    """
-    parameters = inspect.signature(method).parameters
-    supported = {key: value for key, value in kwargs.items() if key in parameters}
-    return method(**supported)
 
 
 def _items_list(client: Any, arguments: Mapping[str, Any]) -> dict[str, Any]:
@@ -564,10 +499,7 @@ def _activity(client: Any, action: str, arguments: Mapping[str, Any]) -> Any:
     读取最近入库或继续播放条目。
     """
     method = client.get_latest if action == "activity.latest" else client.get_resume
-    limit = _limit(arguments)
-    return _call_supported(
-        method, num=limit, count=limit, username=arguments.get("username"), **_query_kwargs(arguments)
-    )
+    return method(num=_limit(arguments), username=arguments.get("username"), **_query_kwargs(arguments))
 
 
 def _season_episodes(client: Any, arguments: Mapping[str, Any]) -> Any:
@@ -576,8 +508,7 @@ def _season_episodes(client: Any, arguments: Mapping[str, Any]) -> Any:
     """
     if not arguments.get("item_id") and not arguments.get("title"):
         raise ValueError("item_id 与 title 至少提供一项")
-    return _call_supported(
-        client.get_tv_episodes,
+    return client.get_tv_episodes(
         item_id=arguments.get("item_id"),
         title=arguments.get("title"),
         year=arguments.get("year"),
@@ -586,22 +517,16 @@ def _season_episodes(client: Any, arguments: Mapping[str, Any]) -> Any:
     )
 
 
-def _playback_sessions(client: Any, provider: str) -> Any:
+def _playback_sessions(client: Any) -> Any:
     """
-    通过固定服务实现端点读取活动播放会话。
+    通过 Emby 固定端点读取活动播放会话。
     """
-    if provider == "plex":
-        plex = client.get_plex()
-        return plex.sessions() if plex else []
-    if provider == "emby":
-        from app.adapters.network.http import RequestUtils
+    from app.adapters.network.http import RequestUtils
 
-        response = RequestUtils().get_res(
-            f"{client._host}emby/Sessions",
-            params={"api_key": client._apikey},
-        )
-    else:
-        response = client._request().get_res(f"{client._host}Sessions")
+    response = RequestUtils().get_res(
+        f"{client._host}emby/Sessions",
+        params={"api_key": client._apikey},
+    )
     return response.json() if response else []
 
 
@@ -616,7 +541,7 @@ def _refresh_metadata(client: Any, arguments: Mapping[str, Any]) -> Any:
     return client.refresh_library_by_items(items)
 
 
-def _dispatch(client: Any, provider: str, action: str, arguments: Mapping[str, Any]) -> Any:
+def _dispatch(client: Any, action: str, arguments: Mapping[str, Any]) -> Any:
     """
     执行动作注册表中允许的媒体服务器调用。
     """
@@ -627,8 +552,7 @@ def _dispatch(client: Any, provider: str, action: str, arguments: Mapping[str, A
     if action == "server.user.library_folders":
         return client.get_user_library_folders()
     if action == "libraries.list":
-        return _call_supported(
-            client.get_librarys,
+        return client.get_librarys(
             hidden=bool(arguments.get("hidden", False)),
             username=arguments.get("username"),
             **_query_kwargs(arguments),
@@ -647,17 +571,12 @@ def _dispatch(client: Any, provider: str, action: str, arguments: Mapping[str, A
         return _season_episodes(client, arguments)
     if action in {"activity.latest", "activity.resume"}:
         return _activity(client, action, arguments)
-    if action == "activity.backdrops":
-        return client.get_latest_backdrops(num=_limit(arguments), remote=bool(arguments.get("remote", False)))
     if action == "playback.sessions":
-        return _playback_sessions(client, provider)
+        return _playback_sessions(client)
     if action == "playback.url":
         return client.get_play_url(str(_require(arguments, "item_id")))
     if action == "library.scan":
-        return _call_supported(
-            client.refresh_root_library,
-            scan_mode=arguments.get("scan_mode"),
-        )
+        return client.refresh_root_library()
     if action == "metadata.refresh":
         return _refresh_metadata(client, arguments)
     raise ValueError(f"未知 media server action: {action}")
@@ -734,8 +653,7 @@ def call_action(server_name: Optional[str], action: str, arguments: Mapping[str,
     provider = str(config.type or "").lower()
     if provider not in spec.providers:
         raise ValueError(f"{provider} 不支持 action: {action}")
-    _validate_provider_arguments(action, provider, arguments)
-    result = _dispatch(_build_client(config), provider, action, arguments)
+    result = _dispatch(_build_client(config), action, arguments)
     if spec.effect != "safe_read" and result is False:
         raise OperationError("媒体服务器 action 返回失败")
     return {

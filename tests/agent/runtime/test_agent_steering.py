@@ -201,7 +201,7 @@ async def test_steering_finish_boundary_returns_pending_messages_once() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("channel", [NotificationChannel.Telegram, NotificationChannel.Feishu, NotificationChannel.Wechat])
+@pytest.mark.parametrize("channel", [NotificationChannel.Telegram, NotificationChannel.WechatClawBot, NotificationChannel.Wechat])
 async def test_channel_followup_enters_running_graph_without_starting_another_task(monkeypatch, channel) -> None:
     """
     真实会话入口应把连续补充消息注入当前图，并仅在消费时切分渠道回复。
@@ -298,7 +298,7 @@ async def test_channel_followup_enters_running_graph_without_starting_another_ta
 @pytest.mark.asyncio
 @pytest.mark.parametrize("changed", [
     {"user_id": "another-user"}, {"source": "another-bot"}, {"original_chat_id": "another-chat"},
-    {"is_channel_admin": False}, {"channel": NotificationChannel.Feishu.value},
+    {"is_channel_admin": False}, {"channel": NotificationChannel.Wechat.value},
     {"channel": NotificationChannel.WebAgent.value}, {"reply_mode": ReplyMode.CAPTURE_ONLY},
     {"allow_message_tools": False}, {"scheduled_run_id": "scheduled"},
 ])

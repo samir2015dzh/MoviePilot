@@ -110,3 +110,16 @@ def test_registry_clear_removes_restart_requirements():
     registry.clear()
 
     assert registry.restart_required_snapshot() == {}
+
+
+def test_registry_advances_generation_on_enabled_state_change():
+    """
+    插件启停切换推进前端刷新代次，前端据此重新拉取侧栏与仪表盘投影。
+    """
+    registry = PluginRegistry()
+    before = registry.generation
+
+    registry.mark_enabled_state_changed("Demo")
+    registry.mark_enabled_state_changed("Demo")
+
+    assert registry.generation == before + 2

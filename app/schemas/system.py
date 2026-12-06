@@ -39,7 +39,7 @@ class MediaServerConf(BaseModel):
     """
 
     name: Optional[str] = Field(default=None, description="名称")
-    type: Optional[str] = Field(default=None, description="类型 emby/zspace/jellyfin/plex/trimemedia/ugreen")
+    type: Optional[str] = Field(default=None, description="类型，目前只支持 emby")
     config: Optional[dict[str, Any]] = Field(default_factory=dict, description="配置")
     enabled: Optional[bool] = Field(default=False, description="是否启用")
     sync_libraries: Optional[list[str]] = Field(default_factory=list, description="同步媒体体库列表")
@@ -88,7 +88,7 @@ class NotificationConf(BaseModel):
     name: Optional[str] = Field(default=None, description="名称")
     type: Optional[str] = Field(
         default=None,
-        description="类型 telegram/wechat/feishu/vocechat/synologychat/slack/webpush/qqbot/apppush",
+        description="类型 telegram/wechat/wechatclawbot",
     )
     config: Optional[dict[str, Any]] = Field(default_factory=dict, description="配置")
     switchs: Optional[list[str]] = Field(

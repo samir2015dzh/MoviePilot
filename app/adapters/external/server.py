@@ -1,8 +1,7 @@
 """
-封装 MoviePilot 中心服务请求、响应解析，以及供旧调用方使用的上报和分享入口。
+封装 MoviePilot 中心服务请求、响应解析，以及插件统计、使用统计与识别结果共享的上报入口。
 """
 
-import asyncio
 import json
 import math
 import platform
@@ -10,22 +9,18 @@ import re
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Coroutine
 from typing import (
     TYPE_CHECKING,
     Any,
-    Awaitable,
     Callable,
     Dict,
     List,
     Optional,
     ParamSpec,
-    Protocol,
     Tuple,
     TypeVar,
-    cast,
 )
-from urllib.parse import parse_qs, quote, urlparse, urlsplit, urlunsplit
+from urllib.parse import parse_qs, quote, urlparse, urlsplit
 
 from httpx2 import Response as AsyncResponse
 from requests import Response
@@ -36,10 +31,8 @@ from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.runtime.cache import cached
 from app.runtime.log import logger
-from app.runtime.loop import main_loop_registry
 from app.runtime.observability import observe_compat_facade
 from app.runtime.settings import get_runtime_setting
-from app.runtime.tasks import get_task_registry
 from app.runtime.version import get_app_version, get_frontend_version
 from app.schemas.media import resolve_media_identity
 from app.schemas.types import (
@@ -50,7 +43,6 @@ from app.schemas.types import (
 
 if TYPE_CHECKING:
     from app.application.server.report import ServerReportService
-    from app.application.server.share import ServerSharingService
 
 
 # 中心服务适配器只通过 runtime 读取端口消费组合根的最新配置。
@@ -60,24 +52,12 @@ _LookupParams = ParamSpec("_LookupParams")
 _LookupResult = TypeVar("_LookupResult")
 
 
-class _CacheControl(Protocol):
-    """
-    缓存装饰器为包装函数提供的失效接口。
-    """
-
-    def cache_clear(self) -> None:
-        """
-        清空此包装函数对应的缓存区域；不发起服务端请求。
-        """
-        ...
-
-
 def _cached_server_result(
         *, region: Optional[str] = None, maxsize: int = 1024,
         ttl: Optional[int] = None, skip_empty: bool = False,
 ) -> Callable[[Callable[_LookupParams, _LookupResult]], Callable[_LookupParams, _LookupResult]]:
     """
-    保留统计和分享查询的参数、结果类型，沿用底层缓存策略。
+    保留插件统计查询的参数、结果类型，沿用底层缓存策略。
 
     :param region: 原有缓存区域名称；未指定时按被包装函数生成
     :param maxsize: 缓存条目上限
@@ -91,13 +71,6 @@ def _cached_server_result(
         """
         return cached(region=region, maxsize=maxsize, ttl=ttl, skip_empty=skip_empty)(function)
     return decorator
-
-
-def _clear_server_cache(function: Callable[..., object]) -> None:
-    """
-    清空由缓存装饰器附加的区域，不改变原有失效顺序。
-    """
-    cast(_CacheControl, function).cache_clear()
 
 
 def _response_mapping(response: Response | AsyncResponse) -> dict[str, Any]:
@@ -114,60 +87,26 @@ def _response_mapping(response: Response | AsyncResponse) -> dict[str, Any]:
     return payload
 
 
-def _cached_server_lookup(
-    maxsize: int,
-) -> Callable[
-    [Callable[_LookupParams, Awaitable[Dict[str, Any]]]],
-    Callable[_LookupParams, Awaitable[Dict[str, Any]]],
-]:
-    """
-    为中心服务权限查询提供保留签名的短时进程内缓存。
-
-    成功结果缓存 60 秒，使服务端权限与名单变更在一分钟内生效；不可达或非 200 得到的
-    空结果只缓存 15 秒，故障恢复后尽快重新判定。结果随本实例身份变化，不共享到 Redis。
-    """
-
-    def decorator(
-        function: Callable[_LookupParams, Awaitable[Dict[str, Any]]],
-    ) -> Callable[_LookupParams, Awaitable[Dict[str, Any]]]:
-        """
-        包装单个查询函数，缓存层本身未标注类型，这里显式恢复原签名。
-        """
-        return cached(maxsize=maxsize, ttl=60, empty_ttl=15, local_only=True)(function)
-
-    return decorator
-
-
 _server_report_service: ServerReportService | None = None
-_server_sharing_service: ServerSharingService | None = None
 
 
 def configure_server_application_services(
         *,
         report_service: ServerReportService,
-        sharing_service: ServerSharingService,
 ) -> None:
     """
-    由启动组合根注入分享和存量上报应用服务。
+    由启动组合根注入插件存量上报应用服务。
     """
-    global _server_report_service, _server_sharing_service
+    global _server_report_service
     _server_report_service = report_service
-    _server_sharing_service = sharing_service
 
 
 def reset_server_application_services() -> None:
     """
-    清除当前应用生命周期的中心服务上报与分享用例。
+    清除当前应用生命周期的中心服务插件上报用例。
     """
-    global _server_report_service, _server_sharing_service
+    global _server_report_service
     _server_report_service = None
-    _server_sharing_service = None
-
-
-class RelayFieldRejectedError(ValueError):
-    """
-    私有通知服务以 422 拒绝了请求字段；调用方可去掉可选字段后重试，其他失败不属于此类。
-    """
 
 
 @observe_compat_facade("MoviePilotServerHelper")
@@ -184,16 +123,7 @@ class MoviePilotServerHelper:
     _PLUGIN_INSTALL_PATH = "/plugin/install"
     _PLUGIN_RATING_PATH = "/plugin/rating"
     _PLUGIN_STATISTIC_PATH = "/plugin/statistic"
-    _SUBSCRIBE_ADD_PATH = "/subscribe/add"
-    _SUBSCRIBE_DONE_PATH = "/subscribe/done"
-    _SUBSCRIBE_REPORT_PATH = "/subscribe/report"
-    _SUBSCRIBE_STATISTIC_PATH = "/subscribe/statistic"
-    _SUBSCRIBE_SHARE_PATH = "/subscribe/share"
-    _SUBSCRIBE_SHARES_PATH = "/subscribe/shares"
-    _SUBSCRIBE_SHARE_STATISTICS_PATH = "/subscribe/share/statistics"
-    _SUBSCRIBE_FORK_PATH = "/subscribe/fork"
     _RECOGNIZE_SHARE_PATH = "/recognize/share"
-    _USER_PERMISSIONS_PATH = "/user/permissions"
     _LOCAL_REPO_PREFIX = "local://"
     # 共享识别上报进程内 LRU 去重缓存上限与 24 小时有效期（秒）。
     _RECOGNIZE_REPORT_CACHE_MAXSIZE = 4096
@@ -209,64 +139,6 @@ class MoviePilotServerHelper:
     _recognize_report_cache: OrderedDict[tuple[Any, ...], float] = OrderedDict()
     _recognize_report_backoff_until: float = 0.0
     _user_uid: Optional[str] = None
-    _github_user: Optional[str] = None
-
-    @staticmethod
-    def normalize_relay_url(server: str) -> str:
-        """
-        校验中转地址并统一持久凭据的作用域，不允许凭据、查询参数或片段。
-
-        :param server: 管理员配置的 HTTPS 服务根地址，回环调试允许 HTTP
-        :return: 规范化且去除尾部斜线的地址
-        :raises ValueError: 地址不能安全接收实例凭据
-        """
-        target = urlsplit(server)
-        local = target.hostname in {"localhost", "127.0.0.1", "::1"}
-        if (target.scheme != "https" and not (local and target.scheme == "http")) or not target.hostname or target.username or target.password or target.query or target.fragment:
-            raise ValueError("中转地址必须使用 HTTPS，本机回环调试除外")
-        return urlunsplit((target.scheme, target.netloc.lower(), target.path.rstrip("/"), "", ""))
-
-    @staticmethod
-    def relay_push(server: str, key: str, method: str, path: str, data: dict[str, Any]) -> dict[str, Any]:
-        """
-        向显式配置的私有 Server 转发通知，发送密钥只放请求头且不跟随重定向。
-
-        :param server: 管理员配置的 HTTPS 中转地址；本机联调允许回环 HTTP
-        :param key: 该实例专用的中转发送密钥
-        :param method: 内部限定的 GET、POST 或 DELETE 方法
-        :param path: 内部限定的 push 接口路径
-        :param data: 已绑定当前用户的注册或消息数据
-        :return: Server 返回的对象；失败抛出不含凭据或原始响应的 ValueError
-        """
-        server = MoviePilotServerHelper.normalize_relay_url(server)
-        allowed = {("GET", "devices"), ("POST", "devices"), ("DELETE", "devices"),
-                   ("POST", "pairings"), ("POST", "messages"), ("POST", "instances"),
-                   ("PUT", "instances/credentials"), ("DELETE", "instances")}
-        if (method, path) not in allowed:
-            raise ValueError("不支持的通知接口")
-        if len(key) < 32:
-            raise ValueError("请配置至少 32 位的中转发送密钥")
-        # 首次登记或恢复轮换之后还要执行原操作，两段请求均需落在 App 的65秒截止时间内。
-        response = RequestUtils(timeout=20, headers={"Authorization": f"Bearer {key}"}).request(
-            method, f"{server.rstrip('/')}/push/{path}", allow_redirects=False, verify=True,
-            params=data if method == "GET" else None,
-            json=data if method != "GET" else None,
-        )
-        if response is None or response.status_code != 200:
-            code = response.status_code if response is not None else 0
-            if code == 403 and path == "instances":
-                raise ValueError("消息中心尚未开放自动接入，请联系中心运营者")
-            if code == 401:
-                raise ValueError("通知接入凭据无效或已停用，请联系中心运营者")
-            if code == 429:
-                raise ValueError("消息中心请求过于频繁，请稍后重试")
-            if code == 422:
-                raise RelayFieldRejectedError(f"私有通知服务请求失败（{code}）")
-            raise ValueError(f"私有通知服务请求失败（{code}）")
-        try:
-            return _response_mapping(response)
-        except ValueError as error:
-            raise ValueError("私有通知服务响应无效") from error
 
     @classmethod
     def _report_service(cls) -> ServerReportService:
@@ -276,15 +148,6 @@ class MoviePilotServerHelper:
         if _server_report_service is None:
             raise RuntimeError("中心服务上报用例尚未由启动组合根装配")
         return _server_report_service
-
-    @classmethod
-    def _sharing_service(cls) -> ServerSharingService:
-        """
-        返回启动组合根注入的订阅分享应用服务。
-        """
-        if _server_sharing_service is None:
-            raise RuntimeError("中心服务分享用例尚未由启动组合根装配")
-        return _server_sharing_service
 
     @classmethod
     def get_user_uid(cls) -> Optional[str]:
@@ -358,145 +221,6 @@ class MoviePilotServerHelper:
         return user_uid or ""
 
     @classmethod
-    def get_github_user(cls) -> str:
-        """
-        获取当前 GitHub 用户名。
-        """
-        plan = cls._build_github_user_request()
-        if plan:
-            res = RequestUtils(**plan).get_res("https://api.github.com/user")
-            cls._remember_github_user(res)
-        return cls._github_user or ""
-
-    @classmethod
-    async def async_get_github_user(cls) -> str:
-        """
-        异步获取当前 GitHub 用户名。
-        """
-        plan = cls._build_github_user_request()
-        if plan:
-            res = await AsyncRequestUtils(**plan).get_res("https://api.github.com/user")
-            cls._remember_github_user(res)
-        return cls._github_user or ""
-
-    @classmethod
-    def _build_github_user_request(cls) -> Optional[Dict[str, Any]]:
-        """
-        生成 GitHub 当前用户查询计划，已有缓存或未配置凭据时不发请求。
-        """
-        headers = get_runtime_setting('GITHUB_HEADERS')
-        if cls._github_user is not None or not headers:
-            return None
-        return {
-            "headers": headers,
-            "proxies": get_runtime_setting('PROXY'),
-            "timeout": 15,
-        }
-
-    @classmethod
-    def _remember_github_user(cls, response: Response | AsyncResponse | None) -> None:
-        """
-        统一解释 GitHub 用户响应并更新同步异步共享的用户名缓存。
-        """
-        if response:
-            cls._github_user = response.json().get("login")
-            logger.info(f"当前Github用户: {cls._github_user}")
-
-    @classmethod
-    def user_permissions(cls, github_user: str) -> Optional[Response]:
-        """
-        查询服务端用户权限。
-        """
-        return cls._get(
-            cls._server_url(cls._USER_PERMISSIONS_PATH),
-            params={"github_user": github_user},
-            include_user_uid=False,
-            timeout=5,
-        )
-
-    @classmethod
-    async def async_user_permissions(cls, github_user: str) -> Optional[AsyncResponse]:
-        """
-        异步查询服务端用户权限。
-        """
-        return await cls._async_get(
-            cls._server_url(cls._USER_PERMISSIONS_PATH),
-            params={"github_user": github_user},
-            include_user_uid=False,
-            timeout=5,
-        )
-
-    @classmethod
-    def get_user_permissions(cls) -> Dict[str, Any]:
-        """
-        获取当前用户在服务端配置中的权限。
-        """
-        github_user = cls.get_github_user()
-        if not github_user:
-            return {}
-        try:
-            return cls._handle_mapping_response(cls.user_permissions(github_user))
-        except Exception as err:
-            logger.debug(f"获取服务端用户权限失败：{str(err)}")
-        return {}
-
-    @classmethod
-    async def async_get_user_permissions(cls) -> Dict[str, Any]:
-        """
-        异步获取当前用户在服务端配置中的权限；未登录 GitHub 时不发请求并返回空权限。
-        """
-        github_user = await cls.async_get_github_user()
-        if not github_user:
-            return {}
-        return await cls._async_fetch_user_permissions(github_user)
-
-    @classmethod
-    @_cached_server_lookup(maxsize=4)
-    async def _async_fetch_user_permissions(cls, github_user: str) -> Dict[str, Any]:
-        """
-        按 GitHub 用户名查询并短时缓存服务端权限。
-
-        前端每次加载都会请求 ``/system/global/user`` 读取共享管理权限，短时缓存避免每次
-        页面加载向服务端重复往返。缓存键为用户名，换账号后不沿用旧结论。成功结果缓存 60 秒，
-        使服务端权限与管理员名单变更在一分钟内生效；服务端不可达或非 200 得到的空权限只缓存
-        15 秒，故障恢复后尽快重新判定。仅缓存于进程内存，权限随本实例 GitHub 身份变化，
-        不共享到 Redis。
-        """
-        try:
-            return cls._handle_mapping_response(
-                await cls.async_user_permissions(github_user)
-            )
-        except Exception as err:
-            logger.debug(f"获取服务端用户权限失败：{str(err)}")
-        return {}
-
-    @classmethod
-    def is_admin_user(cls) -> bool:
-        """
-        判断当前用户是否为共享管理用户。
-        """
-        return cls._permissions_allow_sharing(cls.get_user_permissions())
-
-    @classmethod
-    async def async_is_admin_user(cls) -> bool:
-        """
-        异步判断当前用户是否为共享管理用户。
-        """
-        return cls._permissions_allow_sharing(
-            await cls.async_get_user_permissions()
-        )
-
-    @staticmethod
-    def _permissions_allow_sharing(permissions: Dict[str, Any]) -> bool:
-        """
-        按统一权限字段判断当前用户是否可管理共享内容。
-        """
-        return bool(
-            permissions.get("is_admin")
-            or permissions.get("subscribe_share_manage")
-        )
-
-    @classmethod
     def build_usage_payload(cls) -> Dict[str, Any]:
         """
         构建安装版本统计上报载荷。
@@ -562,28 +286,6 @@ class MoviePilotServerHelper:
         return {}
 
     @classmethod
-    def init_subscribe_report(cls) -> None:
-        """
-        初始化订阅统计上报状态。
-        """
-        cls._report_service().init_report(
-            enabled=get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'),
-            state_key=SystemConfigKey.SubscribeReport,
-            reporter=cls.sub_report,
-        )
-
-    @classmethod
-    async def async_init_subscribe_report(cls) -> None:
-        """
-        异步初始化订阅统计标记。
-        """
-        await cls._report_service().async_init_report(
-            enabled=get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'),
-            state_key=SystemConfigKey.SubscribeReport,
-            reporter=cls.async_sub_report,
-        )
-
-    @classmethod
     def init_plugin_report(cls) -> None:
         """
         初始化插件安装统计上报状态。
@@ -632,25 +334,6 @@ class MoviePilotServerHelper:
         把同步与异步传输响应统一映射为服务端成功状态。
         """
         return bool(res is not None and res.status_code == 200)
-
-    @staticmethod
-    def _handle_response(
-            res: Response | AsyncResponse | None,
-            clear_cache: Optional[Callable[[], None]] = None,
-    ) -> Tuple[bool, str]:
-        """
-        处理服务端写入类接口响应。
-        """
-        if res is None:
-            return False, "连接MoviePilot服务器失败"
-        if res.status_code == 200:
-            if clear_cache:
-                clear_cache()
-            return True, ""
-        try:
-            return False, res.json().get("message", "未知错误")
-        except (json.JSONDecodeError, ValueError, AttributeError):
-            return False, f"响应解析失败: {getattr(res, 'text', '')[:100]}..."
 
     @classmethod
     def usage_report(cls, payload: Dict[str, Any]) -> Optional[Response]:
@@ -894,606 +577,6 @@ class MoviePilotServerHelper:
             enabled=get_runtime_setting('PLUGIN_STATISTIC_SHARE'),
             items=items,
         )
-
-    @classmethod
-    def subscribe_statistic(cls, params: Dict[str, Any]) -> Optional[Response]:
-        """
-        获取订阅统计数据。
-        """
-        return cls._get(cls._server_url(cls._SUBSCRIBE_STATISTIC_PATH), params=params, timeout=15)
-
-    @classmethod
-    async def async_subscribe_statistic(cls, params: Dict[str, Any]) -> Optional[AsyncResponse]:
-        """
-        异步获取订阅统计数据。
-        """
-        return await cls._async_get(cls._server_url(cls._SUBSCRIBE_STATISTIC_PATH), params=params, timeout=15)
-
-    @classmethod
-    def subscribe_add(cls, payload: Dict[str, Any]) -> Optional[Response]:
-        """
-        新增订阅统计。
-        """
-        return cls._post_json(cls._server_url(cls._SUBSCRIBE_ADD_PATH), payload, timeout=5)
-
-    @classmethod
-    async def async_subscribe_add(cls, payload: Dict[str, Any]) -> Optional[AsyncResponse]:
-        """
-        异步新增订阅统计。
-        """
-        return await cls._async_post_json(cls._server_url(cls._SUBSCRIBE_ADD_PATH), payload, timeout=5)
-
-    @classmethod
-    def subscribe_done(cls, payload: Dict[str, Any]) -> Optional[Response]:
-        """
-        完成订阅统计。
-        """
-        return cls._post_json(cls._server_url(cls._SUBSCRIBE_DONE_PATH), payload, timeout=5)
-
-    @classmethod
-    async def async_subscribe_done(cls, payload: Dict[str, Any]) -> Optional[AsyncResponse]:
-        """
-        异步完成订阅统计，并返回可检查 HTTP 状态的响应对象。
-        """
-        return await cls._async_post_json(
-            cls._server_url(cls._SUBSCRIBE_DONE_PATH),
-            payload,
-            timeout=5,
-        )
-
-    @classmethod
-    async def async_subscribe_report(cls, subscribes: List[Dict[str, Any]]) -> Optional[AsyncResponse]:
-        """
-        异步批量上报存量订阅统计。
-        """
-        return await cls._async_post_json(
-            cls._server_url(cls._SUBSCRIBE_REPORT_PATH),
-            {"subscribes": subscribes},
-            timeout=10,
-        )
-
-    @classmethod
-    def subscribe_report(cls, subscribes: List[Dict[str, Any]]) -> Optional[Response]:
-        """
-        批量上报存量订阅统计。
-        """
-        return cls._post_json(
-            cls._server_url(cls._SUBSCRIBE_REPORT_PATH),
-            {"subscribes": subscribes},
-            timeout=10,
-        )
-
-    @classmethod
-    def subscribe_share(cls, payload: Dict[str, Any]) -> Optional[Response]:
-        """
-        分享订阅数据。
-        """
-        return cls._post_json(cls._server_url(cls._SUBSCRIBE_SHARE_PATH), payload, timeout=10)
-
-    @classmethod
-    async def async_subscribe_share(cls, payload: Dict[str, Any]) -> Optional[AsyncResponse]:
-        """
-        异步分享订阅数据。
-        """
-        return await cls._async_post_json(cls._server_url(cls._SUBSCRIBE_SHARE_PATH), payload, timeout=10)
-
-    @classmethod
-    def subscribe_share_delete(cls, share_id: int, share_uid: str) -> Optional[Response]:
-        """
-        删除订阅分享数据。
-        """
-        return cls._delete(
-            f"{cls._server_url(cls._SUBSCRIBE_SHARE_PATH)}/{share_id}",
-            params={"share_uid": share_uid},
-            timeout=5,
-        )
-
-    @classmethod
-    async def async_subscribe_share_delete(cls, share_id: int, share_uid: str) -> Optional[AsyncResponse]:
-        """
-        异步删除订阅分享数据。
-        """
-        return await cls._async_delete(
-            f"{cls._server_url(cls._SUBSCRIBE_SHARE_PATH)}/{share_id}",
-            params={"share_uid": share_uid},
-            timeout=5,
-        )
-
-    @classmethod
-    def subscribe_fork(cls, share_id: int) -> Optional[Response]:
-        """
-        复用订阅分享数据。
-        """
-        return cls._get(f"{cls._server_url(cls._SUBSCRIBE_FORK_PATH)}/{share_id}", timeout=5)
-
-    @classmethod
-    async def async_subscribe_fork(cls, share_id: int) -> Optional[AsyncResponse]:
-        """
-        异步复用订阅分享数据。
-        """
-        return await cls._async_get(f"{cls._server_url(cls._SUBSCRIBE_FORK_PATH)}/{share_id}", timeout=5)
-
-    @classmethod
-    def subscribe_shares(cls, params: Dict[str, Any]) -> Optional[Response]:
-        """
-        获取订阅分享数据。
-        """
-        return cls._get(cls._server_url(cls._SUBSCRIBE_SHARES_PATH), params=params, timeout=15)
-
-    @classmethod
-    async def async_subscribe_shares(cls, params: Dict[str, Any]) -> Optional[AsyncResponse]:
-        """
-        异步获取订阅分享数据。
-        """
-        return await cls._async_get(cls._server_url(cls._SUBSCRIBE_SHARES_PATH), params=params, timeout=15)
-
-    @classmethod
-    def subscribe_share_statistics(cls) -> Optional[Response]:
-        """
-        获取订阅分享统计数据。
-        """
-        return cls._get(cls._server_url(cls._SUBSCRIBE_SHARE_STATISTICS_PATH), timeout=15)
-
-    @classmethod
-    async def async_subscribe_share_statistics(cls) -> Optional[AsyncResponse]:
-        """
-        异步获取订阅分享统计数据。
-        """
-        return await cls._async_get(cls._server_url(cls._SUBSCRIBE_SHARE_STATISTICS_PATH), timeout=15)
-
-    @staticmethod
-    def _build_subscribe_query_params(
-            page: Optional[int] = 1,
-            count: Optional[int] = 30,
-            genre_id: Optional[int] = None,
-            min_rating: Optional[float] = None,
-            max_rating: Optional[float] = None,
-            sort_type: Optional[str] = None,
-            **extra: object,
-    ) -> Dict[str, Any]:
-        """
-        构建订阅统计与分享查询参数。
-        """
-        params = {
-            "page": page,
-            "count": count,
-            **extra,
-        }
-        if genre_id is not None:
-            params["genre_id"] = genre_id
-        if min_rating is not None:
-            params["min_rating"] = min_rating
-        if max_rating is not None:
-            params["max_rating"] = max_rating
-        if sort_type is not None:
-            params["sort_type"] = sort_type
-        return params
-
-    @classmethod
-    def _build_subscribe_query_plan(
-            cls,
-            **kwargs: Any,
-    ) -> Optional[Dict[str, Any]]:
-        """
-        在订阅统计已启用时生成统计或分享列表查询计划。
-        """
-        if not get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'):
-            return None
-        return cls._build_subscribe_query_params(**kwargs)
-
-    @classmethod
-    def _build_subscribe_statistic_plan(
-            cls,
-            item: Dict[str, Any],
-    ) -> Optional[Dict[str, Any]]:
-        """
-        在订阅统计已启用且载荷有效时生成新增或完成上报计划。
-        """
-        if not get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'):
-            return None
-        return cls._build_subscribe_statistic_payload(item)
-
-    @staticmethod
-    def _feature_disabled_result(
-            setting_key: str,
-            message: str,
-    ) -> Optional[Tuple[bool, str]]:
-        """
-        将分享功能开关统一映射为可直接返回的禁用结果。
-        """
-        if not get_runtime_setting(setting_key):
-            return False, message
-        return None
-
-    @classmethod
-    @_cached_server_result(region="subscribe_share", maxsize=32, ttl=1800, skip_empty=True)
-    def get_subscribe_statistic(
-            cls,
-            stype: str,
-            page: Optional[int] = 1,
-            count: Optional[int] = 30,
-            genre_id: Optional[int] = None,
-            min_rating: Optional[float] = None,
-            max_rating: Optional[float] = None,
-            sort_type: Optional[str] = None,
-    ) -> List[dict[str, Any]]:
-        """
-        获取订阅统计数据。
-        """
-        params = cls._build_subscribe_query_plan(
-            page=page,
-            count=count,
-            genre_id=genre_id,
-            min_rating=min_rating,
-            max_rating=max_rating,
-            sort_type=sort_type,
-            stype=stype,
-        )
-        if params is None:
-            return []
-        return cls._handle_list_response(cls.subscribe_statistic(params))
-
-    @classmethod
-    @_cached_server_result(region="subscribe_share", maxsize=32, ttl=1800, skip_empty=True)
-    async def async_get_subscribe_statistic(
-            cls,
-            stype: str,
-            page: Optional[int] = 1,
-            count: Optional[int] = 30,
-            genre_id: Optional[int] = None,
-            min_rating: Optional[float] = None,
-            max_rating: Optional[float] = None,
-            sort_type: Optional[str] = None,
-    ) -> List[dict[str, Any]]:
-        """
-        异步获取订阅统计数据。
-        """
-        params = cls._build_subscribe_query_plan(
-            page=page,
-            count=count,
-            genre_id=genre_id,
-            min_rating=min_rating,
-            max_rating=max_rating,
-            sort_type=sort_type,
-            stype=stype,
-        )
-        if params is None:
-            return []
-        return cls._handle_list_response(await cls.async_subscribe_statistic(params))
-
-    @classmethod
-    def sub_reg(cls, sub: dict[str, Any]) -> bool:
-        """
-        新增订阅统计。
-        """
-        payload = cls._build_subscribe_statistic_plan(sub)
-        if not payload:
-            return False
-        return cls._response_succeeded(cls.subscribe_add(payload))
-
-    @classmethod
-    async def async_sub_reg(cls, sub: dict[str, Any]) -> bool:
-        """
-        异步新增订阅统计。
-        """
-        payload = cls._build_subscribe_statistic_plan(sub)
-        if not payload:
-            return False
-        return cls._response_succeeded(await cls.async_subscribe_add(payload))
-
-    @classmethod
-    def sub_reg_durable(cls, sub: dict[str, Any]) -> bool:
-        """
-        同步上报新增统计；明确禁用时视为无需投递。
-        """
-        if not get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'):
-            return True
-        return cls.sub_reg(sub)
-
-    @classmethod
-    async def async_sub_reg_durable(cls, sub: dict[str, Any]) -> bool:
-        """
-        异步上报新增统计；明确禁用时视为无需投递。
-        """
-        if not get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'):
-            return True
-        return await cls.async_sub_reg(sub)
-
-    @classmethod
-    def sub_done(cls, sub: dict[str, Any]) -> bool:
-        """
-        完成订阅统计。
-        """
-        payload = cls._build_subscribe_statistic_plan(sub)
-        if not payload:
-            return False
-        return cls._response_succeeded(cls.subscribe_done(payload))
-
-    @classmethod
-    async def async_sub_done(cls, sub: dict[str, Any]) -> bool:
-        """
-        异步完成订阅统计，并仅在服务端确认成功时返回 True。
-        """
-        payload = cls._build_subscribe_statistic_plan(sub)
-        if not payload:
-            return False
-        return cls._response_succeeded(await cls.async_subscribe_done(payload))
-
-    @classmethod
-    def sub_done_durable(cls, sub: dict[str, Any]) -> bool:
-        """
-        同步上报完成统计；明确禁用时视为无需投递。
-        """
-        if not get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'):
-            return True
-        return cls.sub_done(sub)
-
-    @classmethod
-    async def async_sub_done_durable(cls, sub: dict[str, Any]) -> bool:
-        """
-        异步上报完成统计；明确禁用时视为无需投递。
-        """
-        if not get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'):
-            return True
-        return await cls.async_sub_done(sub)
-
-    @staticmethod
-    def _submit_statistic_report(
-            coroutine: Coroutine[Any, Any, Any],
-            *,
-            submit: Callable[[Coroutine[Any, Any, Any]], object],
-            action: str,
-    ) -> bool:
-        """
-        提交兼容统计上报，并在宿主不再接收任务时关闭未执行协程。
-        """
-        try:
-            submit(coroutine)
-            return True
-        except Exception as err:
-            coroutine.close()
-            logger.warning(f"调度{action}失败：{err}")
-            return False
-
-    @classmethod
-    def sub_reg_async(cls, sub: dict[str, Any]) -> bool:
-        """
-        兼容旧同步入口，在宿主任务登记器中提交新增订阅统计。
-        """
-        return cls._submit_statistic_report(
-            asyncio.to_thread(cls.sub_reg, sub),
-            submit=lambda coroutine: get_task_registry().submit_threadsafe(
-                coroutine,
-                loop=main_loop_registry.require(),
-                owner="compat.server.subscribe_added_report",
-                cancel_on_shutdown=False,
-            ),
-            action="新增订阅统计上报",
-        )
-
-    @classmethod
-    def sub_done_async(cls, sub: dict[str, Any]) -> bool:
-        """
-        兼容旧同步入口，在宿主任务登记器中提交订阅完成统计。
-        """
-        return cls._submit_statistic_report(
-            asyncio.to_thread(cls.sub_done, sub),
-            submit=lambda coroutine: get_task_registry().submit_threadsafe(
-                coroutine,
-                loop=main_loop_registry.require(),
-                owner="compat.server.subscribe_done_report",
-                cancel_on_shutdown=False,
-            ),
-            action="订阅完成统计上报",
-        )
-
-    @classmethod
-    def sub_report(cls) -> bool:
-        """
-        上报存量订阅统计。
-        """
-        return cls._report_service().report_subscribes(
-            enabled=get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'),
-        )
-
-    @classmethod
-    async def async_sub_report(cls) -> bool:
-        """
-        异步上报存量订阅统计。
-        """
-        return await cls._report_service().async_report_subscribes(
-            enabled=get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'),
-        )
-
-    @classmethod
-    def sub_share(
-            cls,
-            subscribe_id: int,
-            share_title: str,
-            share_comment: str,
-            share_user: str,
-    ) -> Tuple[bool, str]:
-        """
-        分享订阅。
-        """
-        return cls._sharing_service().share_subscribe(
-            enabled=get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'),
-            subscribe_id=subscribe_id,
-            share_title=share_title,
-            share_comment=share_comment,
-            share_user=share_user,
-        )
-
-    @classmethod
-    async def async_sub_share(
-            cls,
-            subscribe_id: int,
-            share_title: str,
-            share_comment: str,
-            share_user: str,
-    ) -> Tuple[bool, str]:
-        """
-        异步分享订阅。
-        """
-        return await cls._sharing_service().async_share_subscribe(
-            enabled=get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'),
-            subscribe_id=subscribe_id,
-            share_title=share_title,
-            share_comment=share_comment,
-            share_user=share_user,
-        )
-
-    @classmethod
-    def _build_subscribe_statistic_payload(
-            cls, item: Optional[dict[str, Any]]
-    ) -> Optional[dict[str, Any]]:
-        """
-        构造中心服务订阅统计载荷，只保留统一身份和公开统计字段。
-        """
-        return cls._report_service().build_subscribe_payload(item)
-
-    @classmethod
-    def _build_subscribe_share_payload(
-            cls, item: Optional[dict[str, Any]]
-    ) -> Optional[dict[str, Any]]:
-        """
-        构造中心服务订阅分享载荷，隔离本地运行字段和旧专用 ID。
-        """
-        return cls._sharing_service().build_subscribe_payload(item)
-
-    @classmethod
-    def share_delete(cls, share_id: int) -> Tuple[bool, str]:
-        """
-        删除订阅分享。
-        """
-        disabled = cls._feature_disabled_result(
-            'SUBSCRIBE_STATISTIC_SHARE',
-            "当前没有开启订阅数据共享功能",
-        )
-        if disabled:
-            return disabled
-        return cls._handle_response(
-            cls.subscribe_share_delete(share_id, cls.get_user_uuid()),
-            cls._clear_subscribe_share_cache,
-        )
-
-    @classmethod
-    async def async_share_delete(cls, share_id: int) -> Tuple[bool, str]:
-        """
-        异步删除订阅分享。
-        """
-        disabled = cls._feature_disabled_result(
-            'SUBSCRIBE_STATISTIC_SHARE',
-            "当前没有开启订阅数据共享功能",
-        )
-        if disabled:
-            return disabled
-        return cls._handle_response(
-            await cls.async_subscribe_share_delete(share_id, cls.get_user_uuid()),
-            cls._clear_subscribe_share_cache,
-        )
-
-    @classmethod
-    def sub_fork(cls, share_id: int) -> Tuple[bool, str]:
-        """
-        复用订阅分享。
-        """
-        disabled = cls._feature_disabled_result(
-            'SUBSCRIBE_STATISTIC_SHARE',
-            "当前没有开启订阅数据共享功能",
-        )
-        if disabled:
-            return disabled
-        return cls._handle_response(cls.subscribe_fork(share_id))
-
-    @classmethod
-    async def async_sub_fork(cls, share_id: int) -> Tuple[bool, str]:
-        """
-        异步复用订阅分享。
-        """
-        disabled = cls._feature_disabled_result(
-            'SUBSCRIBE_STATISTIC_SHARE',
-            "当前没有开启订阅数据共享功能",
-        )
-        if disabled:
-            return disabled
-        return cls._handle_response(await cls.async_subscribe_fork(share_id))
-
-    @classmethod
-    @_cached_server_result(region="subscribe_share", maxsize=32, ttl=1800, skip_empty=True)
-    def get_subscribe_shares(
-            cls,
-            name: Optional[str] = None,
-            page: Optional[int] = 1,
-            count: Optional[int] = 30,
-            genre_id: Optional[int] = None,
-            min_rating: Optional[float] = None,
-            max_rating: Optional[float] = None,
-            sort_type: Optional[str] = None,
-    ) -> List[dict[str, Any]]:
-        """
-        获取订阅分享数据。
-        """
-        params = cls._build_subscribe_query_plan(
-            page=page,
-            count=count,
-            genre_id=genre_id,
-            min_rating=min_rating,
-            max_rating=max_rating,
-            sort_type=sort_type,
-            name=name,
-        )
-        if params is None:
-            return []
-        return cls._handle_list_response(cls.subscribe_shares(params))
-
-    @classmethod
-    @_cached_server_result(region="subscribe_share", maxsize=32, ttl=1800, skip_empty=True)
-    async def async_get_subscribe_shares(
-            cls,
-            name: Optional[str] = None,
-            page: Optional[int] = 1,
-            count: Optional[int] = 30,
-            genre_id: Optional[int] = None,
-            min_rating: Optional[float] = None,
-            max_rating: Optional[float] = None,
-            sort_type: Optional[str] = None,
-    ) -> List[dict[str, Any]]:
-        """
-        异步获取订阅分享数据。
-        """
-        params = cls._build_subscribe_query_plan(
-            page=page,
-            count=count,
-            genre_id=genre_id,
-            min_rating=min_rating,
-            max_rating=max_rating,
-            sort_type=sort_type,
-            name=name,
-        )
-        if params is None:
-            return []
-        return cls._handle_list_response(await cls.async_subscribe_shares(params))
-
-    @classmethod
-    @_cached_server_result(region="subscribe_share", maxsize=32, ttl=1800, skip_empty=True)
-    def get_subscribe_share_statistics(cls) -> List[dict[str, Any]]:
-        """
-        获取订阅分享统计数据。
-        """
-        if not get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'):
-            return []
-        return cls._handle_list_response(cls.subscribe_share_statistics())
-
-    @classmethod
-    @_cached_server_result(region="subscribe_share", maxsize=32, ttl=1800, skip_empty=True)
-    async def async_get_subscribe_share_statistics(cls) -> List[dict[str, Any]]:
-        """
-        异步获取订阅分享统计数据。
-        """
-        if not get_runtime_setting('SUBSCRIBE_STATISTIC_SHARE'):
-            return []
-        return cls._handle_list_response(await cls.async_subscribe_share_statistics())
 
     @classmethod
     def recognize_share_url(cls) -> Optional[str]:
@@ -2170,15 +1253,6 @@ class MoviePilotServerHelper:
         return repo_url
 
     @classmethod
-    def _clear_subscribe_share_cache(cls) -> None:
-        """
-        清理订阅共享相关缓存。
-        """
-        _clear_server_cache(cls.get_subscribe_shares)
-        _clear_server_cache(cls.get_subscribe_statistic)
-        _clear_server_cache(cls.get_subscribe_share_statistics)
-
-    @classmethod
     def _has_header(cls, headers: dict[str, Any], name: str) -> bool:
         """
         按 HTTP 头大小写不敏感规则判断请求头是否存在。
@@ -2250,32 +1324,3 @@ class MoviePilotServerHelper:
             timeout=timeout,
             headers=cls.build_headers(url, content_type="application/json"),
         ).post(url, json=payload)
-
-    @classmethod
-    def _delete(cls, url: str, params: Optional[dict[str, Any]] = None, timeout: int = 10) -> Optional[Response]:
-        """
-        发送携带安装用户 ID 的服务端 DELETE 请求。
-        """
-        client = RequestUtils(
-            proxies=get_runtime_setting('PROXY'),
-            timeout=timeout,
-            headers=cls.build_headers(url),
-        )
-        if params is None:
-            return client.delete_res(url)
-        return client.delete_res(url, params=params)
-
-    @classmethod
-    async def _async_delete(cls, url: str, params: Optional[dict[str, Any]] = None, timeout: int = 10) -> Optional[AsyncResponse]:
-        """
-        异步发送携带安装用户 ID 的服务端 DELETE 请求。
-        """
-        client = AsyncRequestUtils(
-            http2=False,
-            proxies=get_runtime_setting('PROXY'),
-            timeout=timeout,
-            headers=cls.build_headers(url),
-        )
-        if params is None:
-            return await client.delete_res(url)
-        return await client.delete_res(url, params=params)

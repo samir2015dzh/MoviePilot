@@ -243,7 +243,7 @@ def test_bot_receives_same_file_request_as_application(
 
 
 @pytest.mark.parametrize("channel", [NotificationChannel.Wechat, NotificationChannel.Telegram,
-                                     NotificationChannel.Feishu, NotificationChannel.Slack, NotificationChannel.Discord])
+                                     NotificationChannel.WechatClawBot])
 def test_agent_file_sending_uses_common_channel_capability(
     attachment: Path, monkeypatch: pytest.MonkeyPatch, channel: NotificationChannel,
 ) -> None:
@@ -274,7 +274,7 @@ def test_unsupported_file_channel_returns_reason_without_sending(
     send = AsyncMock()
     monkeypatch.setattr(SendLocalFileTool, "send_message", send)
     tool = SendLocalFileTool(session_id="file-test", user_id="member-1")
-    tool.set_message_attr(channel=NotificationChannel.DingTalk.value, source="dingtalk-test", username="member")
+    tool.set_message_attr(channel=NotificationChannel.Web.value, source="web-test", username="member")
 
     assert "暂不支持" in asyncio.run(tool.run(str(attachment)))
     send.assert_not_awaited()

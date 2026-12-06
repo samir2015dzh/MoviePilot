@@ -219,7 +219,7 @@ async def test_repeated_streaming_start_retains_previous_flush_owner() -> None:
 
     restart = asyncio.create_task(
         handler.start_streaming(
-            channel=NotificationChannel.Feishu.value,
+            channel=NotificationChannel.Telegram.value,
             source="new-source",
         ),
         name="agent.streaming.restart",
@@ -274,7 +274,7 @@ async def test_streaming_start_waits_for_concurrent_stop_final_flush() -> None:
     await flush_started.wait()
     start_task = asyncio.create_task(
         handler.start_streaming(
-            channel=NotificationChannel.Feishu.value,
+            channel=NotificationChannel.Telegram.value,
             source="next-source",
         ),
         name="agent.streaming.next",
@@ -498,7 +498,7 @@ def failed_channel_edits(channel_stream, monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("channel", [NotificationChannel.Telegram, NotificationChannel.Feishu])
+@pytest.mark.parametrize("channel", [NotificationChannel.Telegram])
 @pytest.mark.parametrize("verbose", [False, True])
 async def test_failed_final_edit_does_not_repeat_delivered_tool_progress(
     failed_channel_edits, channel, verbose

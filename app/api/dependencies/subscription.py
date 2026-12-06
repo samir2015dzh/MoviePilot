@@ -10,7 +10,6 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from app.adapters.external.server import MoviePilotServerHelper
 from app.api.context import (
     get_async_session,
     get_background_task_registry,
@@ -85,13 +84,6 @@ async def _publish_subscribe_modified(payload: Mapping[str, JsonData]) -> None:
     await eventmanager.async_send_event(EventType.SubscribeModified, dict(payload))
 
 
-async def _report_subscribe_deleted(payload: Mapping[str, JsonData]) -> bool:
-    """
-    把只读删除快照复制给远端上报边界。
-    """
-    return bool(await MoviePilotServerHelper.async_sub_done_durable(dict(payload)))
-
-
 def get_delete_subscribe_command(
     repository_port: SubscriptionStagingPort = Depends(get_subscription_repository),
     unit_of_work: object = Depends(get_subscription_transaction),
@@ -105,7 +97,6 @@ def get_delete_subscribe_command(
         repository=repository_port,
         unit_of_work=cast(DeleteUnitOfWork, unit_of_work),
         publish_deleted=_publish_subscribe_deleted,
-        report_deleted=_report_subscribe_deleted,
         outbox=outbox,
         dispatch_store=dispatch_store,
     )

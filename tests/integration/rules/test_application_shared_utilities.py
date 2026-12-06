@@ -3,12 +3,10 @@ Application 重复逻辑收敛后的共享纯函数回归测试。
 """
 
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
 from app.application.download.validation import validate_torrent_hash
-from app.application.server.payload import build_subscribe_payload
 from app.domain.classification.conditions import condition_field_ids
 from app.schemas.category import ClassificationCondition, ClassificationConditionGroup
 
@@ -33,7 +31,6 @@ def test_application_refactor_modules_follow_single_word_leaf_names() -> None:
         application_root / "messaging" / "webagent" / "__init__.py",
         application_root / "messaging" / "webagent" / "events.py",
         application_root / "messaging" / "webagent" / "stream.py",
-        application_root / "server" / "payload.py",
         application_root / "transfer" / "jobs.py",
         application_root / "transfer" / "models.py",
         application_root / "transfer" / "notifications.py",
@@ -90,25 +87,3 @@ def test_validate_torrent_hash_rejects_non_v1_hash(value: str) -> None:
     """
     with pytest.raises(ValueError, match="hash 格式无效"):
         validate_torrent_hash(value)
-
-
-def test_build_subscribe_payload_filters_fields_and_requires_identity() -> None:
-    """
-    中心服务公共载荷投影只保留白名单字段并要求媒体身份完整。
-    """
-    payload = build_subscribe_payload(
-        {
-            "name": "Demo",
-            "media_source": "tmdb",
-            "media_id": "123",
-            "private": "hidden",
-        },
-        {"name", "media_source", "media_id"},
-    )
-
-    assert payload == {
-        "name": "Demo",
-        "media_source": "themoviedb",
-        "media_id": "123",
-    }
-    assert build_subscribe_payload(SimpleNamespace(), {"name"}) is None

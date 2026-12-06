@@ -13,7 +13,6 @@ from alembic.operations import Operations
 from sqlalchemy.engine import Connection
 
 from app.application.history import DownloadHistoryWrite, TransferHistoryWrite
-from app.application.server.share import ServerSharingService
 from app.application.subscription.contract import (
     SubscriptionHistoryPatch,
     SubscriptionHistorySnapshot,
@@ -39,7 +38,6 @@ from app.schemas.query import SubscriptionHistorySnapshot as SubscriptionHistory
 from app.schemas.query import SubscriptionSnapshot as SubscriptionQuery
 from app.schemas.query import TransferHistorySnapshot as TransferHistoryQuery
 from app.schemas.subscribe import Subscribe as SubscribeSchema
-from app.schemas.subscribe import SubscribeShare
 
 _MIGRATION = "database.versions.c9a4d7e2f1b6_3_0_27"
 _HISTORY_FIELDS = {
@@ -303,7 +301,7 @@ def test_classification_persistence_adapters_project_all_fields() -> None:
 
 def test_classification_persistence_public_schemas_are_complete() -> None:
     """
-    REST、分享和插件查询模型应公开各自需要的分类字段。
+    REST 和插件查询模型应公开各自需要的分类字段。
     """
     history_schemas = (
         SubscribeSchema,
@@ -317,9 +315,7 @@ def test_classification_persistence_public_schemas_are_complete() -> None:
         assert _HISTORY_FIELDS.issubset(schema.model_fields)
 
     assert "media_category_id" in SubscribeSchema.model_fields
-    assert "media_category_id" in SubscribeShare.model_fields
     assert "media_category_id" in SubscriptionQuery.model_fields
-    assert "media_category_id" in ServerSharingService.SUBSCRIBE_FIELDS
     assert (_HISTORY_FIELDS - {"media_category_id"}).issubset(SubscribeSchema.PUBLIC_WRITE_EXCLUDED_FIELDS)
 
 

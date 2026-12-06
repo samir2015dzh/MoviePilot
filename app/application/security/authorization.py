@@ -152,16 +152,6 @@ class AuthorizationUnitOfWork(Protocol):
         """
         ...
 
-    def observe_aliases(self, notification_id: str, sender_id: str, aliases: tuple[str, ...]) -> None:
-        """
-        只记录同一已验证平台报文中的发送者别名，不合并相互冲突的授权记录。
-
-        :param notification_id: 已定位的稳定通知实例
-        :param sender_id: 报文中的规范发送者 ID
-        :param aliases: 平台同时提供并证明属于同一人的其它 ID
-        """
-        ...
-
     def commit(self) -> None:
         """
         提交已暂存的申请或授权；失败时向上传播且不发送成功通知。
@@ -371,16 +361,6 @@ class ChannelAuthorizationService:
             member = transaction.consume_binding(member.id, hashlib.sha256(code.encode()).hexdigest(), time.time())
             transaction.commit()
             return member
-
-    def observe_aliases(self, channel: str, source: str, sender_id: str, *aliases: str | None) -> None:
-        """
-        由可信平台适配器补齐历史 ID 别名，前端和模型参数不能调用此身份证明入口。
-        """
-        notification = self.notification(channel, source)
-        with self._scope() as transaction:
-            transaction.observe_aliases(notification.id, sender_id, tuple(value for value in aliases if value))
-            transaction.commit()
-
 
 _configured_service: ChannelAuthorizationService | None = None
 

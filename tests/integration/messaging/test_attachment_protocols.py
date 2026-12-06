@@ -2,8 +2,6 @@
 通过真实网关回调、附件密码协议及交互入口验证消息修复，隔离所有外部发送。
 """
 
-import json
-import threading
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -15,43 +13,10 @@ from app.application.messaging.media import media_interaction_manager
 from app.application.messaging.skill import PendingSkillInteraction, SkillInteractionHandler, skill_interaction_manager
 from app.chain.interaction import MediaInteractionChain
 from app.domain.context import Context, MediaInfo, TorrentInfo
-from app.modules.qqbot import gateway
 from app.modules.telegram.telegram import Telegram
 from app.modules.wechat.wechatbot import WeChatBot
 from app.modules.wechatclawbot.wechatclawbot import ILinkClient, WechatClawBot
 from app.schemas.types import NotificationChannel
-
-
-@pytest.mark.parametrize("event", ["C2C_MESSAGE_CREATE", "GROUP_AT_MESSAGE_CREATE"])
-@pytest.mark.parametrize("text", ["", "Attached review"])
-def test_qq_gateway_preserves_attachments(monkeypatch, event, text):
-    """
-    两种网关事件均转交纯附件及带文字附件，实际回调处理保留原附件字段。
-    """
-    stop = threading.Event()
-    attachments = [{"url": "https://files.invalid/review.pdf", "content_type": "application/pdf"}]
-    received = []
-    message = {"op": 0, "t": event, "d": {"id": "M1", "content": text,
-        "author": {"user_openid": "U1", "member_openid": "U1"}, "group_openid": "G1",
-        "attachments": attachments}}
-
-    def websocket(_url, **callbacks):
-        """
-        仅把固定事件交回真实网关处理函数，不创建网络连接。
-        """
-        def receive(**_kwargs):
-            """
-            将固定附件事件交给网关回调并结束隔离的接收循环。
-            """
-            callbacks["on_message"](None, json.dumps(message))
-            stop.set()
-        return SimpleNamespace(run_forever=receive)
-
-    monkeypatch.setattr(gateway.websocket, "WebSocketApp", websocket)
-    gateway.run_gateway("id", "secret", "review", lambda *_args: "token",
-                        lambda _token: "wss://gateway.invalid", received.append, stop, [])
-    assert received[0]["attachments"] == attachments
-    assert received[0]["content"] == text
 
 
 def test_wechat_bot_gateway_forwards_supported_file(monkeypatch):

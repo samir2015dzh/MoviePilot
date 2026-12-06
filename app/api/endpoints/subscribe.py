@@ -5,14 +5,11 @@
 from datetime import date
 from typing import Annotated, Any, List, Optional
 
-import cn2an
 from fastapi import Depends, Header, HTTPException, Query, Request, Response
 
-from app.adapters.external.server import MoviePilotServerHelper
 from app.adapters.web.security.access import (
     validate_api_credential_identity,
     verify_apitoken,
-    verify_token,
 )
 from app.api.context import (
     get_background_task_registry,
@@ -20,7 +17,6 @@ from app.api.context import (
     resolve_background_task_registry,
 )
 from app.api.dependencies.auth import (
-    get_current_active_manage_user_async,
     get_current_active_user,
     get_current_active_user_async,
 )
@@ -54,7 +50,6 @@ from app.api.response import (
 )
 from app.application.configuration import (
     get_api_runtime_config_snapshot,
-    get_configured_system_config,
 )
 from app.application.subscription.contract import (
     SubscriptionIdentity,
@@ -76,27 +71,21 @@ from app.application.subscription.query import SubscriptionQueryService
 from app.application.subscription.status import SubscriptionExecutionStatusService
 from app.chain.subscribe.calendar import SubscribeCalendarChain
 from app.chain.subscribe.facade import SubscribeChain
-from app.domain.context import MediaInfo
 from app.domain.metainfo import MetaInfo
 from app.runtime.execution import run_in_threadpool
 from app.runtime.log import logger
 from app.runtime.tasks import TaskRegistry
 from app.schemas.calendar import SubscribeCalendarPage as _SchemaSubscribeCalendarPage
 from app.schemas.common import IdData as _SchemaIdData
-from app.schemas.context import MediaInfo as _SchemaMediaInfo
 from app.schemas.media import normalize_media_source, resolve_media_identity
 from app.schemas.response import Response as _SchemaResponse
 from app.schemas.subscribe import SubscrbieInfo as _SchemaSubscrbieInfo
 from app.schemas.subscribe import Subscribe as _SchemaSubscribe
 from app.schemas.subscribe import SubscribeDeletionResult as _SchemaSubscribeDeletionResult
-from app.schemas.subscribe import SubscribeShare as _SchemaSubscribeShare
-from app.schemas.subscribe import SubscribeShareStatistics as _SchemaSubscribeShareStatistics
 from app.schemas.subscribe import SubscriptionExecutionStatus as _SchemaSubscriptionExecutionStatus
-from app.schemas.token import TokenPayload as _SchemaTokenPayload
 from app.schemas.types import (
     MediaSource,
     MediaType,
-    SystemConfigKey,
 )
 
 router = ResponseAPIRouter()
@@ -688,93 +677,6 @@ async def delete_subscribe_history(
 
 
 @router.get(
-    "/popular",
-    summary="热门订阅（基于用户共享数据）",
-    response_model=List[_SchemaMediaInfo],
-)
-async def popular_subscribes(
-    stype: str,
-    page: Optional[int] = 1,
-    count: Optional[int] = 30,
-    min_sub: Optional[int] = None,
-    genre_id: Optional[int] = None,
-    min_rating: Optional[float] = None,
-    max_rating: Optional[float] = None,
-    sort_type: Optional[str] = None,
-    _: _SchemaTokenPayload = Depends(verify_token),
-) -> Any:
-    """
-    查询热门订阅
-    """
-    subscribes = await MoviePilotServerHelper.async_get_subscribe_statistic(
-        stype=stype,
-        page=page,
-        count=count,
-        genre_id=genre_id,
-        min_rating=min_rating,
-        max_rating=max_rating,
-        sort_type=sort_type,
-    )
-    if subscribes:
-        ret_medias = []
-        for sub in subscribes:
-            # 订阅人数
-            raw_count = sub.get("count")
-            count = (
-                int(raw_count)
-                if isinstance(raw_count, (int, float, str)) and str(raw_count).strip()
-                else 0
-            )
-            if min_sub and count < min_sub:
-                continue
-            media = MediaInfo()
-            raw_type = sub.get("type")
-            if not isinstance(raw_type, str):
-                continue
-            media.type = MediaType.from_agent(raw_type) or MediaType(raw_type)
-            raw_source = sub.get("media_source")
-            if isinstance(raw_source, str):
-                normalized_source = normalize_media_source(raw_source)
-                if normalized_source is not None:
-                    media.media_source = normalized_source
-            raw_media_id = sub.get("media_id")
-            if raw_media_id is not None:
-                media.media_id = str(raw_media_id)
-            # 处理标题
-            raw_title = sub.get("name")
-            title = str(raw_title) if raw_title is not None else ""
-            raw_season = sub.get("season")
-            season = int(raw_season) if isinstance(raw_season, (int, float, str)) and str(raw_season).strip() else None
-            if season is not None and season != 1:
-                # 小写数据转大写
-                season_str = cn2an.an2cn(season, "low")
-                title = f"{title} 第{season_str}季"
-            media.title = title
-            raw_year = sub.get("year")
-            if isinstance(raw_year, (int, float, str)) and str(raw_year).strip():
-                # 共享数据可能使用数值年份，公开响应仍遵循字符串年份契约
-                media.year = str(int(float(raw_year)))
-            if season is not None:
-                media.season = season
-            raw_description = sub.get("description")
-            if raw_description is not None:
-                media.overview = str(raw_description)
-            raw_vote = sub.get("vote")
-            if isinstance(raw_vote, (int, float, str)) and str(raw_vote).strip():
-                media.vote_average = float(raw_vote)
-            raw_poster = sub.get("poster")
-            if raw_poster is not None:
-                media.poster_path = str(raw_poster)
-            raw_backdrop = sub.get("backdrop")
-            if raw_backdrop is not None:
-                media.backdrop_path = str(raw_backdrop)
-            media.popularity = count
-            ret_medias.append(media)
-        return [media.to_dict() for media in ret_medias]
-    return []
-
-
-@router.get(
     "/user/{username}",
     summary="用户订阅",
     response_model=List[_SchemaSubscribe],
@@ -822,154 +724,6 @@ def subscribe_files(
     if subscribe is not None and SubscriptionMutationService.can_access(subscribe, actor):
         return SubscribeChain().subscribe_files_info(subscribe)
     return _SchemaSubscrbieInfo()
-
-
-@router.post("/share", summary="分享订阅", response_model=_SchemaResponse[None])
-async def subscribe_share(
-    sub: _SchemaSubscribeShare,
-    mutation: SubscriptionMutationService = Depends(get_subscription_mutation_service),
-    current_user: ApiPrincipal = Depends(get_current_active_user_async),
-) -> Any:
-    """
-    分享订阅
-    """
-    actor = SubscriptionActor(
-        name=current_user.name,
-        is_superuser=current_user.is_superuser,
-    )
-    if sub.subscribe_id is None or sub.share_title is None or sub.share_comment is None or sub.share_user is None:
-        return _SchemaResponse(success=False, message="订阅分享参数不完整")
-    subscribe = await mutation.get_accessible(sub.subscribe_id, actor)
-    if not subscribe:
-        return _SchemaResponse(success=False, message="订阅不存在")
-    state, errmsg = await MoviePilotServerHelper.async_sub_share(
-        subscribe_id=sub.subscribe_id,
-        share_title=sub.share_title,
-        share_comment=sub.share_comment,
-        share_user=sub.share_user,
-    )
-    return _SchemaResponse(
-        success=state,
-        message=(_public_subscription_message(errmsg) if errmsg else ""),
-    )
-
-
-@router.delete("/share/{share_id}", summary="删除分享", response_model=_SchemaResponse[None])
-async def subscribe_share_delete(
-    share_id: int,
-    _: ApiPrincipal = Depends(get_current_active_manage_user_async),
-) -> Any:
-    """
-    删除分享
-    """
-    state, errmsg = await MoviePilotServerHelper.async_share_delete(share_id=share_id)
-    return _SchemaResponse(
-        success=state,
-        message=(_public_subscription_message(errmsg) if errmsg else ""),
-    )
-
-
-@router.post("/fork", summary="复用订阅", response_model=_SchemaResponse[_SchemaIdData])
-async def subscribe_fork(
-    sub: _SchemaSubscribeShare,
-    current_user: ApiPrincipal = Depends(get_current_active_user_async),
-) -> Any:
-    """
-    复用订阅
-    """
-    sub_dict = sub.model_dump()
-    sub_dict.pop("id")
-    for key in list(sub_dict.keys()):
-        if not hasattr(_SchemaSubscribe(), key):
-            sub_dict.pop(key)
-    result = await create_subscribe(subscribe_in=_SchemaSubscribe(**sub_dict), current_user=current_user)
-    if result.success and sub.id is not None:
-        await MoviePilotServerHelper.async_sub_fork(share_id=sub.id)
-    return result
-
-
-@router.get("/follow", summary="查询已Follow的订阅分享人", response_model=List[str])
-async def followed_subscribers(
-    _: ApiPrincipal = Depends(get_current_active_manage_user_async),
-    page: CompatiblePageParam = None,
-    count: CompatibleCountParam = None,
-) -> Any:
-    """
-    查询已Follow的订阅分享人
-    """
-    return get_configured_system_config().get(SystemConfigKey.FollowSubscribers) or []
-
-
-@router.post("/follow", summary="Follow订阅分享人", response_model=_SchemaResponse[None])
-async def follow_subscriber(
-    share_uid: Optional[str] = None,
-    _: ApiPrincipal = Depends(get_current_active_manage_user_async),
-) -> Any:
-    """
-    Follow订阅分享人
-    """
-    subscribers = get_configured_system_config().get(SystemConfigKey.FollowSubscribers) or []
-    if share_uid and share_uid not in subscribers:
-        subscribers.append(share_uid)
-        await get_configured_system_config().async_set(SystemConfigKey.FollowSubscribers, subscribers)
-    return _SchemaResponse(success=True)
-
-
-@router.delete("/follow", summary="取消Follow订阅分享人", response_model=_SchemaResponse[None])
-async def unfollow_subscriber(
-    share_uid: Optional[str] = None,
-    _: ApiPrincipal = Depends(get_current_active_manage_user_async),
-) -> Any:
-    """
-    取消Follow订阅分享人
-    """
-    subscribers = get_configured_system_config().get(SystemConfigKey.FollowSubscribers) or []
-    if share_uid and share_uid in subscribers:
-        subscribers.remove(share_uid)
-        await get_configured_system_config().async_set(SystemConfigKey.FollowSubscribers, subscribers)
-    return _SchemaResponse(success=True)
-
-
-@router.get("/shares", summary="查询分享的订阅", response_model=List[_SchemaSubscribeShare])
-async def subscribe_shares(
-    name: Optional[str] = None,
-    page: Optional[int] = 1,
-    count: Optional[int] = 30,
-    genre_id: Optional[int] = None,
-    min_rating: Optional[float] = None,
-    max_rating: Optional[float] = None,
-    sort_type: Optional[str] = None,
-    _: _SchemaTokenPayload = Depends(verify_token),
-) -> Any:
-    """
-    查询分享的订阅
-    """
-    return await MoviePilotServerHelper.async_get_subscribe_shares(
-        name=name,
-        page=page,
-        count=count,
-        genre_id=genre_id,
-        min_rating=min_rating,
-        max_rating=max_rating,
-        sort_type=sort_type,
-    )
-
-
-@router.get(
-    "/share/statistics",
-    summary="查询订阅分享统计",
-    response_model=List[_SchemaSubscribeShareStatistics],
-)
-async def subscribe_share_statistics(
-    _: _SchemaTokenPayload = Depends(verify_token),
-    page: CompatiblePageParam = None,
-    count: CompatibleCountParam = None,
-) -> Any:
-    """
-    查询订阅分享统计
-    返回每个分享人分享的媒体数量以及总的复用人次
-    """
-    return await MoviePilotServerHelper.async_get_subscribe_share_statistics()
 
 
 @router.get("/{subscribe_id}", summary="订阅详情", response_model=_SchemaSubscribe)

@@ -7,8 +7,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
 from app.api.endpoints import douban, media, mediaserver, subscribe, tmdb, transfer
 from app.schemas.context import MediaInfo
@@ -94,104 +92,6 @@ def test_create_subscription_forwards_normalized_type(monkeypatch, type_name, ex
 
     assert result.success is True
     assert add.await_args.kwargs["mtype"] is expected
-
-
-@pytest.mark.parametrize("type_name,expected", MEDIA_TYPES)
-def test_popular_subscriptions_normalize_record_type(monkeypatch, type_name, expected) -> None:
-    """
-    共享订阅记录使用英文类型时，公开响应仍输出原生中文类型。
-    """
-    statistic = AsyncMock(return_value=[{
-        "name": "测试媒体", "type": type_name, "count": 1,
-    }])
-    monkeypatch.setattr(
-        subscribe.MoviePilotServerHelper, "async_get_subscribe_statistic", statistic,
-    )
-
-    result = asyncio.run(subscribe.popular_subscribes(stype="all"))
-
-    assert len(result) == 1
-    assert result[0]["type"] == expected.value
-
-
-def test_popular_subscriptions_preserves_optional_fields_and_filters_invalid_records(monkeypatch) -> None:
-    """
-    热门订阅应转换可选字段，并跳过类型或人数无效的记录。
-    """
-    statistic = AsyncMock(return_value=[
-        {
-            "name": "测试媒体",
-            "type": "tv",
-            "count": "2",
-            "media_source": "tmdb",
-            "media_id": 123,
-            "season": "2",
-            "year": "2024",
-            "description": "简介",
-            "vote": "8.5",
-            "poster": "/poster",
-            "backdrop": "/backdrop",
-        },
-        {"name": "无类型", "count": 3},
-        {"name": "无人数", "type": "movie", "count": ""},
-    ])
-    monkeypatch.setattr(
-        subscribe.MoviePilotServerHelper, "async_get_subscribe_statistic", statistic,
-    )
-
-    result = asyncio.run(subscribe.popular_subscribes(stype="all"))
-
-    assert len(result) == 2
-    assert result[0]["type"] == MediaType.TV.value
-    assert result[0]["media_id"] == "123"
-    assert result[0]["season"] == 2
-    assert result[0]["year"] == "2024"
-    assert result[0]["vote_average"] == 8.5
-    assert result[1]["type"] == MediaType.MOVIE.value
-
-
-@pytest.mark.parametrize("year,expected", [
-    ("2023", "2023"), (2023, "2023"), (2023.0, "2023"),
-    ("2023.0", "2023"), (" 2023 ", "2023"), (None, None), ("", None), (" ", None),
-])
-def test_popular_subscriptions_validates_year_in_http_response(monkeypatch, year, expected) -> None:
-    """
-    真实响应路由应把共享年份输出为字符串或空值，避免响应校验导致 500。
-    """
-    statistic = AsyncMock(return_value=[{
-        "name": "测试媒体", "type": "movie", "count": 1, "year": year,
-    }])
-    monkeypatch.setattr(
-        subscribe.MoviePilotServerHelper, "async_get_subscribe_statistic", statistic,
-    )
-    app = FastAPI()
-    app.dependency_overrides[subscribe.verify_token] = lambda: None
-    app.include_router(subscribe.router, prefix="/api/v1/subscribe")
-
-    with TestClient(app) as client:
-        response = client.get("/api/v1/subscribe/popular", params={"stype": "电影", "count": 5})
-
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["success"] is True
-    assert payload["data"][0]["year"] == expected
-
-
-def test_share_subscribe_rejects_incomplete_payload() -> None:
-    """分享订阅缺少必要字段时应直接返回参数错误。"""
-    from app.api.endpoints.subscribe import subscribe_share
-    from app.schemas.subscribe import SubscribeShare
-
-    response = asyncio.run(
-        subscribe_share(
-            sub=SubscribeShare(subscribe_id=7, share_title=None, share_comment="", share_user="alice"),
-            mutation=Mock(),
-            current_user=SimpleNamespace(name="alice", is_superuser=False),
-        )
-    )
-
-    assert not response.success
-    assert response.message == "订阅分享参数不完整"
 
 
 @pytest.mark.parametrize("type_name,expected", MEDIA_TYPES + [(None, MediaType.UNKNOWN)])

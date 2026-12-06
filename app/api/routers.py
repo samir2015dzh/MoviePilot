@@ -14,7 +14,6 @@ from app.api.endpoints import (
     authorization,
     bangumi,
     classification,
-    danmaku,
     dashboard,
     douban,
     download,
@@ -47,7 +46,6 @@ from app.api.endpoints import (
     transfer,
     user,
     webhook,
-    widget,
 )
 
 
@@ -88,7 +86,6 @@ API_V1_ROUTER_SPECS: tuple[RouterSpec, ...] = (
     RouterSpec(github.router, "/github", ("github",)),
     RouterSpec(github.initialization_router, "/login/github-auth", ("login",)),
     RouterSpec(notification.router, "/notification", ("notification",)),
-    RouterSpec(widget.router, "/widget", ("widget",)),
     RouterSpec(llm.router, "/llm", ("llm",)),
     RouterSpec(plugin.router, "/plugin", ("plugin",)),
     RouterSpec(pluginclone.router, "/plugin", ("plugin",)),
@@ -100,7 +97,6 @@ API_V1_ROUTER_SPECS: tuple[RouterSpec, ...] = (
     RouterSpec(storage.router, "/storage", ("storage",)),
     RouterSpec(transfer.router, "/transfer", ("transfer",)),
     RouterSpec(mediaserver.router, "/mediaserver", ("mediaserver",)),
-    RouterSpec(danmaku.router, "/danmaku", ("danmaku",)),
     RouterSpec(bangumi.router, "/bangumi", ("bangumi",)),
     RouterSpec(anilist.router, "/anilist", ("anilist",)),
     RouterSpec(torrent.router, "/torrent", ("torrent",)),

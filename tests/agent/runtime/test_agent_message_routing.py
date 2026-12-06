@@ -285,7 +285,7 @@ def test_message_chain_does_not_trust_channel_display_username():
     assert manager.process_message.call_args.kwargs["is_channel_admin"] is False
 
 
-def test_message_chain_uses_same_admin_contract_for_slack():
+def test_message_chain_uses_same_admin_contract_for_wechat_clawbot():
     """
     管理员事实透传应复用于其他消息渠道，而不是 Telegram 特判。
     """
@@ -302,9 +302,9 @@ def test_message_chain_uses_same_admin_contract_for_slack():
         side_effect=lambda coro, _loop: (coro.close(), Mock())[1],
     ):
         chain.handle_message(
-            channel=NotificationChannel.Slack,
-            source="slack-test",
-            userid="UADMIN",
+            channel=NotificationChannel.WechatClawBot,
+            source="clawbot-test",
+            userid="admin-user",
             username="renamed-user",
             is_channel_admin=True,
             text="/ai 检查系统状态",

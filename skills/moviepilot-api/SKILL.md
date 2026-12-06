@@ -1,6 +1,6 @@
 ---
 name: moviepilot-api
-version: 86
+version: 90
 description: >-
   Use this skill for MoviePilot product operations such as media search, torrent
   search, downloads, subscriptions, library checks, sites, storage, schedulers,
@@ -12,39 +12,36 @@ allowed-tools: moviepilot_api
 allowed-api-operations: >-
   media.search media.person.search media.person.credits media.recognize media.scrape
   media.episode_schedule media.detail subscription.add subscription.update subscription.search
-  subscription.list subscription.shares subscription.popular subscription.history
-  subscription.delete download.add download.tasks.active download.clients download.paths
-  download.history.list download.history.delete transfer.history.delete site.update site.list
-  site.userdata site.test site.cookie.update library.exists library.latest storage.settings
-  storage.list transfer.history transfer.history.register transfer.file scheduler.list
-  scheduler.run plugin.installed plugin.market plugin.capabilities plugin.config.get
-  plugin.config.update plugin.source.options plugin.source.install plugin.source.change
-  plugin.reload plugin.install plugin.uninstall slash.list config.identifiers.get
-  config.identifiers.update search.torrents search.results filter.builtin filter.custom
-  filter.groups filter.custom.add filter.custom.update filter.custom.delete filter.group.add
-  filter.group.update filter.group.delete plugin.data config.system.list config.system.describe
-  config.system.get config.system.update slash.run system.versions system.update.status
-  system.update.check system.update.download system.restart system.update.install
-  dashboard.media.statistics dashboard.storage dashboard.processes dashboard.system
-  dashboard.downloader scheduler.progress dashboard.transfer.statistics dashboard.cpu
-  dashboard.memory dashboard.network media.sources media.recognize_file media.cache.get
-  media.cache.delete media.cache.clear media.classification.fields media.classification.policy.get
-  media.classification.policy.validate media.classification.policy.preview
-  media.classification.policy.impact media.classification.policy.history
-  media.classification.policy.update media.classification.policy.rollback media.episode_groups
-  media.episode_group.seasons media.seasons search.title search.recommend subtitle.search.title
-  subtitle.search.media site.add site.delete site.auth.options site.authenticate
-  site.cookiecloud.sync site.cookie.set site.reset site.priorities.update site.userdata.refresh
-  site.userdata.latest site.category site.resource site.searchable site.rss site.statistics
-  site.statistic site.mapping site.supporting subscription.get subscription.find
-  subscription.delete_by_media subscription.status.update subscription.reset
-  subscription.search_all subscription.refresh subscription.metadata.refresh
+  subscription.list subscription.history subscription.delete download.add download.tasks.active
+  download.clients download.paths download.history.list download.history.delete
+  transfer.history.delete site.update site.list site.userdata site.test site.cookie.update
+  library.exists library.latest storage.settings storage.list transfer.history
+  transfer.history.register transfer.file scheduler.list scheduler.run plugin.installed
+  plugin.market plugin.capabilities plugin.config.get plugin.config.update plugin.source.options
+  plugin.source.install plugin.source.change plugin.reload plugin.install plugin.uninstall
+  slash.list config.identifiers.get config.identifiers.update search.torrents search.results
+  filter.builtin filter.custom filter.groups filter.custom.add filter.custom.update
+  filter.custom.delete filter.group.add filter.group.update filter.group.delete plugin.data
+  config.system.list config.system.describe config.system.get config.system.update slash.run
+  system.versions system.update.status system.update.check system.update.download system.restart
+  system.update.install dashboard.media.statistics dashboard.storage dashboard.processes
+  dashboard.system dashboard.downloader scheduler.progress dashboard.transfer.statistics
+  dashboard.cpu dashboard.memory dashboard.network media.sources media.recognize_file
+  media.cache.get media.cache.delete media.cache.clear media.classification.fields
+  media.classification.policy.get media.classification.policy.validate
+  media.classification.policy.preview media.classification.policy.impact
+  media.classification.policy.history media.classification.policy.update
+  media.classification.policy.rollback media.episode_groups media.episode_group.seasons
+  media.seasons search.title search.recommend subtitle.search.title subtitle.search.media site.add
+  site.delete site.auth.options site.authenticate site.cookiecloud.sync site.cookie.set site.reset
+  site.priorities.update site.userdata.refresh site.userdata.latest site.category site.resource
+  site.searchable site.rss site.statistics site.statistic site.mapping site.supporting
+  subscription.get subscription.find subscription.delete_by_media subscription.status.update
+  subscription.reset subscription.search_all subscription.refresh subscription.metadata.refresh
   subscription.history.delete subscription.user.list subscription.files
   subscription.execution.list subscription.execution.get subscription.execution.cancel
-  subscription.share subscription.share.delete subscription.fork subscription.follow.list
-  subscription.follow.add subscription.follow.delete subscription.share.statistics storage.manage
-  storage.mkdir storage.rename storage.delete transfer.queue transfer.queue.delete transfer.name
-  transfer.target_path transfer.manual_history transfer.episode_format.recommend
+  storage.manage storage.mkdir storage.rename storage.delete transfer.queue transfer.queue.delete
+  transfer.name transfer.target_path transfer.manual_history transfer.episode_format.recommend
   transfer.manual_reviews transfer.manual_review transfer.manual_review.resolve
   transfer.history.redo transfer.history.redo_batch transfer.history.replan transfer.history.clear
   torrent.cache.get torrent.cache.delete torrent.cache.clear torrent.cache.refresh
@@ -127,11 +124,10 @@ The separate global subscription integration endpoint requires a valid API_TOKEN
 and administrator identity. It is outside this skill's allowed operations and must
 never be used to bypass user scope.
 
-For QQ, either `qq_userid` or `qq_openid` may match the current channel ID; for
-Feishu, either `feishu_userid` or `feishu_openid` may match. A single matching
-field is sufficient, but the match must identify exactly one active MoviePilot
-user across all candidate fields. Do not copy an openid into the userid field
-as a workaround or bypass an ambiguous binding.
+Telegram, WeChat and WeChat ClawBot each match the current channel ID against
+one binding field (`telegram_userid`, `wechat_userid`, `wechatclawbot_userid`).
+The match must identify exactly one active MoviePilot user. Do not copy another
+user's ID into a binding field as a workaround or bypass an ambiguous binding.
 
 For `subscription.update`, omit settings that should stay unchanged. Send JSON
 `null` to clear a supported optional setting; see [Subscription APIs](api/subscription.md)
@@ -255,13 +251,6 @@ operation is added or moved, update its category file, this index, the
 frontmatter allowlist, and the matching gateway contract together.
 
 ## API Surface Scope
-
-System widget endpoints under `/api/v1/widget/*` are outside this skill and the Agent tool catalog.
-Context, registration, and owner revocation use the existing main login. Snapshot reads and self
-revocation use a separate, expiring, read-only Bearer; never use it as an ordinary API/MCP login
-credential, or enable, rotate, or export widget grants on a user's behalf. Reading context must not
-issue or rotate credentials. See `docs/widgets.md` for the protocol and user scope. System extensions
-must not hold the main login token.
 
 `GET /api/v1/plugin/history/{plugin_id}?force=false` reads one installed plugin (or instance)
 from its bound repository without aggregating the market; unknown plugins return 404
@@ -492,9 +481,3 @@ New records returned by `download.history.list` may include `note.subscription_d
 Filling missing episodes remains an initial download even when quality upgrades are enabled.
 A pack containing both missing and previously downloaded episodes counts as an upgrade and retains both lists.
 Do not infer provenance from current subscription settings when an older history record has no marker.
-
-Manual watched-state changes in the native App use REST `POST /api/v1/mediaserver/played`
-with `server`, `item_id`, and boolean `played`. This requires the current user's valid
-Emby/Jellyfin/Plex binding and never falls back to an administrator. A successful
-unmark returns `success=true,data=false`; refresh authoritative item and parent
-counts afterward. This REST route does not add a gateway or provider action.

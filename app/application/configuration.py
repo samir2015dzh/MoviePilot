@@ -232,9 +232,6 @@ class ApiRuntimeConfig:
     :param audio_extensions: 受支持的音频文件扩展名集合
     :param movie_rename_format: 电影重命名格式
     :param television_rename_format: 电视剧文件的重命名模板
-    :param vapid_public_key: Web Push 浏览器订阅使用的 VAPID 公钥
-    :param vapid_private_key: Web Push 消息签名使用的 VAPID 私钥
-    :param vapid_subject: Web Push VAPID 声明中的联系地址或主体标识
     :param cookiecloud_enable_local: CookieCloud是否启动本地服务
     :param cookiecloud_auth_header: CookieCloud本地上传接口的X-CookieCloud-Auth期望值，留空表示不校验
     :param cookie_path: 站点 Cookie 文件存储目录
@@ -243,10 +240,6 @@ class ApiRuntimeConfig:
     :param app_domain: 域名 格式；https://movie-pilot.org
     :param nginx_port: 前端监听端口
     :param passkey_require_uv: PassKey 是否强制用户验证（生物识别等）
-    :param passkey_native_ios_origin: iOS 原生 Passkey 的受信任 WebAuthn Origin 列表
-    :param passkey_native_android_origin: Android 原生 Passkey 的签名证书 Origin 列表
-    :param passkey_native_harmony_origin: HarmonyOS 原生 Passkey 的受信任 WebAuthn Origin 列表
-    :param passkey_native_instance_urls: 管理员额外声明的原生 Passkey 实例入口
     """
 
     access_token_expire_minutes: int
@@ -262,9 +255,6 @@ class ApiRuntimeConfig:
     audio_extensions: tuple[str, ...] = ()
     movie_rename_format: str = ""
     television_rename_format: str = ""
-    vapid_public_key: str = ""
-    vapid_private_key: str = ""
-    vapid_subject: str = ""
     cookiecloud_enable_local: bool = False
     cookiecloud_auth_header: Optional[str] = None
     cookie_path: Path = Path(".")
@@ -273,10 +263,6 @@ class ApiRuntimeConfig:
     app_domain: str | None = None
     nginx_port: int = 3000
     passkey_require_uv: bool = True
-    passkey_native_ios_origin: str = "https://movie-pilot.org"
-    passkey_native_android_origin: str = ""
-    passkey_native_harmony_origin: str = ""
-    passkey_native_instance_urls: str = ""
 
     def rename_format(self, media_type: MediaType) -> str:
         """

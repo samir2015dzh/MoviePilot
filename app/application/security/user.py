@@ -264,31 +264,11 @@ class ChainUserRepository(Protocol):
         :return: 用户通知设置的只读快照；用户不存在时返回 None
         """
 
-    def get_notification_broadcast_targets(self) -> Mapping[str, tuple[str, ...]]:
+    def find_name_by_bindings(self, bindings: Mapping[str, object]) -> Optional[str]:
         """
-        查询所有启用用户的逐账号通知目标，仅由所有用户范围使用。
+        要求全部绑定字段匹配，且只命中唯一启用用户。
 
-        :return: 渠道绑定键与不可变用户身份集合，不包含用户自行填写的目标或停用账号
-        """
-
-    async def async_get_notification_broadcast_targets(self) -> Mapping[str, tuple[str, ...]]:
-        """
-        异步查询所有启用用户的逐账号通知目标。
-
-        :return: 与同步入口一致的渠道绑定键和不可变用户身份集合
-        """
-
-    def find_name_by_bindings(
-        self,
-        bindings: Mapping[str, object],
-        *,
-        match_any: bool = False,
-    ) -> Optional[str]:
-        """
-        默认匹配全部绑定；渠道候选字段可显式匹配任一项，仍须唯一启用用户。
-
-        :param bindings: 渠道绑定字段到候选身份值的映射
-        :param match_any: 是否接受任一绑定字段命中；默认要求全部匹配
+        :param bindings: 渠道绑定字段到身份值的映射
         :return: 唯一匹配的启用用户名；无匹配或有歧义时返回 None
         """
 

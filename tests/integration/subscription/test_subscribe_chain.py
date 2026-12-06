@@ -465,33 +465,9 @@ def _load_subscribe_chain_class():
     )
 
     class _MoviePilotServerHelper:
-        @staticmethod
-        def sub_done_async(*args, **kwargs):
-            """
-            忽略订阅完成统计上报。
-            """
-            return None
-
-        @staticmethod
-        def sub_reg_async(*args, **kwargs):
-            """
-            忽略订阅新增统计上报。
-            """
-            return None
-
-        @staticmethod
-        async def async_sub_reg(*args, **kwargs):
-            """
-            忽略异步订阅新增统计上报。
-            """
-            return None
-
-        @staticmethod
-        def get_subscribe_shares():
-            """
-            返回空的订阅共享数据。
-            """
-            return []
+        """
+        订阅链不再调用中心服务统计与分享，仅保留模块占位。
+        """
 
     helper_server_module.MoviePilotServerHelper = _MoviePilotServerHelper
 
@@ -1502,119 +1478,6 @@ class TestSubscribeChain:
 
         assert meta.begin_season == 0
         assert meta.type == MediaType.TV
-
-    def test_follow_preserves_shared_special_season_and_episode_group(self):
-        """
-        Follow 分享必须保留合法 S0 与自定义剧集组的完整订阅范围。
-        """
-        added_calls = []
-        exists_calls = []
-        history_calls = []
-
-        class _SubscribeOper:
-            """
-            提供订阅存在性查询，避免依赖真实数据库。
-            """
-
-            def exists(self, identity):
-                """
-                记录订阅查重条件并模拟尚无重复订阅。
-
-                :return: 固定返回 False
-                """
-                exists_calls.append(identity)
-                return False
-
-            def history_exists(self, identity):
-                """
-                记录历史查重条件并模拟尚无重复记录。
-
-                :return: 固定返回 False
-                """
-                history_calls.append(identity)
-                return False
-
-        class _SystemConfigOper:
-            """
-            提供 follow 用户配置。
-            """
-
-            def get(self, *args, **kwargs):
-                """
-                返回预设关注用户，隔离真实系统配置查询。
-
-                :return: 测试关注用户列表
-                """
-                return ["follow-user"]
-
-        class _MoviePilotServerHelper:
-            """
-            提供单条 S0 分享订阅。
-            """
-
-            @staticmethod
-            def get_subscribe_shares():
-                """
-                提供带剧集组的豆瓣特别篇共享订阅，检验媒体身份传递。
-
-                :return: 预设共享订阅列表
-                """
-                return [
-                    {
-                        "share_uid": "follow-user",
-                        "name": "Test Show",
-                        "type": MediaType.TV.value,
-                        "year": "2026",
-                        "media_source": "douban",
-                        "media_id": "12345",
-                        "season": 0,
-                        "episode_group": "eg-special",
-                        "best_version": 0,
-                        "save_path": None,
-                        "search_imdbid": False,
-                        "custom_words": None,
-                        "media_category": None,
-                        "filter_groups": [],
-                    }
-                ]
-
-        def _add(self, **kwargs):
-            added_calls.append(kwargs)
-            return 1, None
-
-        def _metainfo(title):
-            return SimpleNamespace(name=title, begin_season=None, episode_list=[])
-
-        with (
-            patch.object(SubscribeChain, "subscription_repository", _SubscribeOper(), create=True),
-            patch.object(
-                SUBSCRIBE_CHAIN_MODULE,
-                "get_configured_system_config",
-                _SystemConfigOper,
-            ),
-            patch.object(
-                SUBSCRIBE_CHAIN_MODULE,
-                "MoviePilotServerHelper",
-                _MoviePilotServerHelper,
-            ),
-            patch.object(
-                SUBSCRIBE_CHAIN_MODULE,
-                "MetaInfo",
-                _metainfo,
-            ),
-            patch.object(
-                SubscribeChain,
-                "add",
-                _add,
-            ),
-        ):
-            SubscribeChain().follow()
-
-        assert len(added_calls) == 1
-        assert added_calls[0]["season"] == 0
-        assert added_calls[0]["episode_group"] == "eg-special"
-        assert exists_calls[0].episode_group == "eg-special"
-        assert history_calls[0].episode_group == "eg-special"
 
     def test_resolve_subscribe_missing_accepts_downloaded_episode_best_version_targets(self):
         """
