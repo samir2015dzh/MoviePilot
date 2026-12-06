@@ -401,14 +401,17 @@ def prepare_database_component(app: FastAPI) -> None:
     完成数据库建表、迁移与 head 校验后发布数据库就绪状态。
     """
     # Alembic 及全部 ORM 元数据只在 lifespan 真正启动时加载，create_app/import 阶段
-    # 继续保持不建库、不加载迁移运行时的纯 ASGI 结构语义。
+    # 继续保持不建库、不加载迁移运行时的纯 ASGI 结构语义；迁移与 head 校验完成后
+    # 卸载本次加载的 Alembic/Mako，常驻进程不再保留迁移运行时。
     from app.startup.initializers.database import (
+        migration_runtime_scope,
         prepare_database,
         verify_database_revision,
     )
 
-    prepare_database()
-    verify_database_revision()
+    with migration_runtime_scope():
+        prepare_database()
+        verify_database_revision()
     get_application_health(app).mark_database_ready()
 
 

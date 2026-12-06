@@ -12,6 +12,7 @@ import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from alembic.script import ScriptDirectory
 from alembic.util import CommandError
 from fastapi import FastAPI
 from sqlalchemy import (
@@ -45,7 +46,8 @@ def test_update_db_preserves_migration_error_and_traceback(monkeypatch) -> None:
     def fail_upgrade(*_args, **_kwargs) -> None:
         raise migration_error
 
-    monkeypatch.setattr(db_init, "upgrade", fail_upgrade)
+    # update_db 在调用时才从 alembic.command 导入 upgrade，替换模块属性即可拦截。
+    monkeypatch.setattr("alembic.command.upgrade", fail_upgrade)
     monkeypatch.setattr(db_init.logger, "error", logged_errors.append)
 
     with pytest.raises(RuntimeError) as raised:
@@ -228,7 +230,7 @@ def test_migration_state_distinguishes_fresh_legacy_and_current_sqlite(
     """
     engine = create_engine(f"sqlite:///{tmp_path / 'migration.db'}")
     config = db_init._build_alembic_config(engine)
-    target_heads = tuple(db_init.ScriptDirectory.from_config(config).get_heads())
+    target_heads = tuple(ScriptDirectory.from_config(config).get_heads())
 
     assert db_init._migration_state(engine, config) == (False, (), target_heads)
 
@@ -781,3 +783,120 @@ def test_user_permission_migration_uses_alembic_transaction(
             (2, existing_permissions),
             (3, None),
         ]
+
+
+def test_migration_runtime_scope_releases_only_modules_imported_inside(monkeypatch) -> None:
+    """
+    迁移作用域退出时只卸载期间新导入的 Alembic/Mako 模块，进入前已加载的模块与其他包保持不动。
+    """
+    import sys
+    import types
+
+    preloaded = types.ModuleType("alembic._scope_probe_preloaded")
+    monkeypatch.setitem(sys.modules, preloaded.__name__, preloaded)
+    new_names = ("mako._scope_probe", "alembic._scope_probe_new", "mako")
+    unrelated = "makoish_scope_probe"
+    for name in (*new_names, unrelated):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    previous_mako = sys.modules.get("mako")
+
+    with db_init.migration_runtime_scope():
+        for name in (*new_names, unrelated):
+            sys.modules[name] = types.ModuleType(name)
+
+    try:
+        assert sys.modules[preloaded.__name__] is preloaded
+        assert unrelated in sys.modules
+        assert not [name for name in new_names if name in sys.modules]
+    finally:
+        sys.modules.pop(unrelated, None)
+        if previous_mako is not None:
+            sys.modules["mako"] = previous_mako
+
+
+def test_migration_runtime_scope_releases_modules_when_migration_fails(monkeypatch) -> None:
+    """
+    迁移失败向外传播异常，作用域内新导入的迁移运行时模块同样被卸载。
+    """
+    import sys
+    import types
+
+    name = "alembic._scope_probe_failed"
+    monkeypatch.delitem(sys.modules, name, raising=False)
+
+    with pytest.raises(RuntimeError, match="boom"):
+        with db_init.migration_runtime_scope():
+            sys.modules[name] = types.ModuleType(name)
+            raise RuntimeError("boom")
+
+    assert name not in sys.modules
+
+
+def test_prepare_database_component_runs_inside_migration_runtime_scope(monkeypatch) -> None:
+    """
+    lifespan 数据库组件在迁移运行时作用域内完成建表迁移与 head 校验，之后才发布就绪。
+    """
+    from contextlib import contextmanager
+
+    calls: list[str] = []
+
+    @contextmanager
+    def scope():
+        calls.append("enter")
+        yield
+        calls.append("exit")
+
+    monkeypatch.setattr(db_init, "migration_runtime_scope", scope)
+    monkeypatch.setattr(db_init, "prepare_database", lambda: calls.append("prepare"))
+    monkeypatch.setattr(db_init, "verify_database_revision", lambda: calls.append("verify"))
+    app = FastAPI()
+
+    lifecycle.prepare_database_component(app)
+
+    assert calls == ["enter", "prepare", "verify", "exit"]
+
+
+def test_startup_migration_unloads_alembic_and_keeps_cli_usable(tmp_path: Path) -> None:
+    """
+    真实启动迁移在新进程中把空 SQLite 升级到 head 后卸载 Alembic/Mako；之后仍可重新导入 Alembic 命令。
+    """
+    import json
+    import os
+    import subprocess
+    import sys
+
+    script = (
+        "import json, sys\n"
+        "from app.testing.bootstrap import isolate_config_dir, ensure_sites_stub\n"
+        "isolate_config_dir()\n"
+        "ensure_sites_stub()\n"
+        "from app.startup.initializers import database as db_init\n"
+        "before = sorted(m for m in sys.modules if m.split('.')[0] in ('alembic', 'mako'))\n"
+        "with db_init.migration_runtime_scope():\n"
+        "    db_init.prepare_database()\n"
+        "    db_init.verify_database_revision()\n"
+        "after = sorted(m for m in sys.modules if m.split('.')[0] in ('alembic', 'mako'))\n"
+        "from alembic.script import ScriptDirectory\n"
+        "from alembic.migration import MigrationContext\n"
+        "config = db_init._build_alembic_config()\n"
+        "with db_init.get_engine().connect() as connection:\n"
+        "    current = MigrationContext.configure(connection).get_current_heads()\n"
+        "head = ScriptDirectory.from_config(config).get_heads()\n"
+        "print(json.dumps({'before': before, 'after': after, 'current': list(current), 'head': head}))\n"
+    )
+    env = {**os.environ, "CONFIG_DIR": str(tmp_path / "config")}
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=Path(__file__).resolve().parents[3],
+        env=env,
+        timeout=300,
+    )
+    payload = json.loads(result.stdout.strip().splitlines()[-1])
+
+    assert payload["before"] == []
+    assert payload["after"] == []
+    assert payload["current"] == payload["head"]
+    assert len(payload["head"]) == 1
