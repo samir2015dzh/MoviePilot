@@ -350,11 +350,6 @@ class ConfigModel(BaseModel):
     FANART_LANG: str = Field(default="zh,en", description='Fanart语言')
     FANART_API_KEY: str = Field(default="d2d31f9ecabea050fc7d68aa3146015f", description='Fanart 接口访问密钥')
 
-    # 云盘配置
-    U115_APP_ID: str = Field(default="100197847", description='115 云盘开放平台应用标识')
-    U115_AUTH_SERVER: str = Field(default="https://movie-pilot.org", description='115 OAuth2 Server 地址')
-    ALIPAN_APP_ID: str = Field(default="ac1bf04dc9fd4d9aaabb65b4a668d403", description='阿里云盘开放平台应用标识')
-
     # 站点资源更新配置
     AUTO_UPDATE_RESOURCE: bool = Field(default=True, description='后台检查站点资源包，确认后由启动器在进程拉起前应用')
 
@@ -649,13 +644,6 @@ class ConfigModel(BaseModel):
     )
 
     # 存储配置
-    RCLONE_SNAPSHOT_CHECK_FOLDER_MODTIME: bool = Field(default=True, description='对rclone进行快照对比时，是否检查文件夹的修改时间')
-    OPENLIST_SNAPSHOT_CHECK_FOLDER_MODTIME: bool = Field(default=True, description='对OpenList进行快照对比时，是否检查文件夹的修改时间')
-    ALIPAN_SNAPSHOT_CHECK_FOLDER_MODTIME: bool = Field(
-        default=False,
-        description='对阿里云盘进行快照对比时，是否检查文件夹的修改时间（默认关闭，因为阿里云盘目录时间不随子文件变更而更新）',
-    )
-
     PLAYWRIGHT_BROWSER_TYPE: str = Field(
         default="chromium",
         description='Playwright浏览器类型，供智能体浏览器工具和插件直接使用 Playwright 时读取',

@@ -566,7 +566,7 @@ class NotificationAction(str, Enum):
 
 class StorageAction(str, Enum):
     """
-    网盘存储通用管理动作。
+    存储通用管理动作。
 
     作为存储管理契约的公共词汇表，具体动作的支持范围与参数语义由存储实现自行解释
     """
@@ -574,12 +574,6 @@ class StorageAction(str, Enum):
     SAVE_CONFIG = "save_config"
     # 重置存储配置
     RESET_CONFIG = "reset_config"
-    # 生成登录二维码
-    GENERATE_QRCODE = "generate_qrcode"
-    # 生成 OAuth2 授权 URL
-    GENERATE_AUTH_URL = "generate_auth_url"
-    # 登录确认
-    CHECK_LOGIN = "check_login"
     # 查询存储空间用量
     USAGE = "usage"
     # 查询支持的整理方式
@@ -639,23 +633,11 @@ class UserConfigKey(Enum):
 # 支持的存储类型
 class StorageSchema(Enum):
     """
-    文件地址支持的存储协议。
+    宿主内置的存储协议，其他存储类型由插件提供。
     """
 
-    # 存储类型
+    # 本地存储
     Local = "local"
-    # 阿里云盘
-    Alipan = "alipan"
-    # 115 网盘
-    U115 = "u115"
-    # Rclone 存储
-    Rclone = "rclone"
-    # Alist 聚合存储
-    Alist = "alist"
-    # AlistGo 聚合存储
-    AlistGo = "alistgo"
-    # SMB 共享存储
-    SMB = "smb"
 
 
 # 模块类型

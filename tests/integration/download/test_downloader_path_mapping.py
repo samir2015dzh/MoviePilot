@@ -48,10 +48,6 @@ def _load_downloader_base():
 
         # 本地文件存储
         Local = "local"
-        # 通过 Rclone 挂载的存储
-        Rclone = "rclone"
-        # 通过 SMB 访问的共享存储
-        SMB = "smb"
 
     class _ConfigReloadMixin:
         """
@@ -240,7 +236,7 @@ def test_normalize_path_strips_storage_prefix_after_mapping():
     assert result == "/downloads/movie"
 
 
-@pytest.mark.parametrize("reference", ["smb", "storage-account-a", "custom-drive"])
+@pytest.mark.parametrize("reference", ["nas", "storage-account-a", "custom-drive"])
 def test_storage_mapping_round_trip_preserves_storage_identity(reference):
     """
     类型、实例和插件 URI 下发为下载器原生路径，返回时必须恢复原始存储身份。
@@ -255,7 +251,7 @@ def test_storage_mapping_round_trip_preserves_storage_identity(reference):
     assert downloader.normalize_return_path(Path("/downloads2/movie.mkv"), "qb") == "/downloads2/movie.mkv"
 
 
-@pytest.mark.parametrize("reference", ["smb", "storage-account-a", "custom-drive"])
+@pytest.mark.parametrize("reference", ["nas", "storage-account-a", "custom-drive"])
 def test_unmapped_storage_uri_strips_only_reference(reference):
     """
     无需路径映射时同样去掉实例前缀，不能把协议部分发送给下载器。

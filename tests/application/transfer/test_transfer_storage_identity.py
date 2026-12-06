@@ -219,9 +219,9 @@ def test_invalid_frozen_identity_is_rejected_before_planning(payload):
 
 @pytest.mark.parametrize("version", [1, 2, 3])
 @pytest.mark.parametrize("with_identity", [False, True])
-def test_native_move_uses_frozen_kind_without_changing_legacy_serialization(version, with_identity):
+def test_checkpoint_roundtrip_keeps_legacy_serialization(version, with_identity):
     """
-    原生搬运同时要求新版检查点和冻结 SMB 类型，旧类型字面值继续有效。
+    各版本检查点往返序列化保持原形状，未冻结身份时不补写身份快照。
     """
     options = {"_storage_identity": _snapshot().to_payload()} if with_identity else {}
     planning_input = TransferPlanningInput(source_fileitem={"storage": "nas-home", "path": "/movie.mkv"}, options=options)
@@ -229,9 +229,6 @@ def test_native_move_uses_frozen_kind_without_changing_legacy_serialization(vers
         root_target_path="/library", final_target_path="/library/movie.mkv", resolved_transfer_type="move",
         items=(), skip_reason="fixture", schema_version=version)
     before = checkpoint.to_payload()
-    assert checkpoint.allows_native_move("nas-home") is (version == 3 and with_identity)
-    assert checkpoint.allows_native_move("smb") is (version == 3)
-    assert checkpoint.allows_native_move("u115") is False
     assert TransferPlanCheckpoint.from_payload(before).to_payload() == before
     if not with_identity:
         assert "_storage_identity" not in before["planning_input"]["options"]

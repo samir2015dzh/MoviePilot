@@ -83,27 +83,6 @@ runtime-free-threaded = ["free-threaded==3"]
     ]
 
 
-def test_runtime_profiles_share_gil_safe_crcmod_distribution():
-    """
-    两种运行配置共享支持 GIL 策略的 CRC 实现，排除旧间接依赖。
-    """
-    project_file = Path(__file__).resolve().parents[3] / "pyproject.toml"
-    with project_file.open("rb") as file:
-        document = tomllib.load(file)
-
-    assert "crcmod-plus==2.3.1" in document["project"]["dependencies"]
-    groups = document["dependency-groups"]
-    assert all(
-        not requirement.lower().startswith("crcmod")
-        for group in ("runtime-standard", "runtime-free-threaded")
-        for requirement in groups[group]
-    )
-    assert {
-        "package": {"name": "oss2"},
-        "dependencies": ["crcmod"],
-    } in document["tool"]["uv"]["exclude-dependencies"]
-
-
 def test_windows_runtime_profiles_isolate_pywin32_dependency():
     """
     标准 Windows 保留 named-pipe 依赖，free-threaded profile 不解析 pywin32。
@@ -207,7 +186,6 @@ def test_full_dependency_probe_rejects_psycopg_python_fallback(monkeypatch):
             jieba_cut=lambda _value: ["中文", "分词"],
             zhconv_fast=lambda value, _target: value,
         ),
-        "crcmod.crcmod": SimpleNamespace(_usingExtension=True),
         "psycopg": SimpleNamespace(pq=SimpleNamespace(__impl__="python")),
     }
     monkeypatch.setattr(

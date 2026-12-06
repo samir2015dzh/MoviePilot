@@ -40,8 +40,6 @@ FROZEN_EGRESS_EDGES_BY_REASON = {
         ("app.agent.llm.discovery", "google.genai"),
         ("app.agent.llm.discovery", "openai"),
         ("app.agent.tools.impl.search_web", "ddgs"),
-        ("app.modules.filemanager.storages.smb", "smbclient"),
-        ("app.modules.filemanager.storages.u115", "oss2"),
         ("app.modules.qbittorrent.qbittorrent", "qbittorrentapi"),
     },
     "streaming_protocol": {
@@ -64,7 +62,6 @@ FROZEN_EGRESS_EDGES_BY_REASON = {
         ("app.adapters.external.plugin.client", "httpx2"),
         ("app.adapters.external.plugin.client", "requests"),
         ("app.modules.emby.emby", "requests"),
-        ("app.modules.filemanager.storages.smb", "smbprotocol"),
     },
     "test_network_guard": {
         ("app.testing.network", "socket.getaddrinfo"),
@@ -109,12 +106,6 @@ FROZEN_EGRESS_FINGERPRINT_BY_EDGE = {
     ("app.doctor.checks", "socket.create_connection"): "dfb34d4710353029dcc06e0e0ce3b299bae1a7e71a5743de1d253ac26380f9b6",
     ("app.doctor.checks", "urllib.request"): "d8dd2279263ef58c3b4c59c70451533a4fc27d2ccd76960ca3aff29cd73f3354",
     ("app.modules.emby.emby", "requests"): "6c4c17fe170226ea1272f5859bc119c2775442cabe8ce2a9edcabaf9c37bec31",
-    # SMB 原有读写经同一 owner 的故障包装器调用；新增 delete_session 仅移除失效主机缓存。
-    # smbprotocol 新绑定只识别断线异常和状态码，没有新增外连调用方或传输库。
-    # 删除两处进程全局 reset_connection_cache；关闭只收敛实例私有连接，没有新增 SDK 出口。
-    ("app.modules.filemanager.storages.smb", "smbclient"): "f23c19df77c5107e5cff06837e7fb0f5995eb6d6f80ceb6fd37f64b18efbbf53",
-    ("app.modules.filemanager.storages.smb", "smbprotocol"): "f1c9ba18714734a3287d273ecacc9777fdd1d8f5918e95b5003e3a84a518ed6f",
-    ("app.modules.filemanager.storages.u115", "oss2"): "f7b89c8ae6dad2603f0a9e0caaa159769aef5b3581d7e728f62445b979366eae",
     ("app.modules.qbittorrent.qbittorrent", "qbittorrentapi"): "b2f5a27f0c54cf95ed42fe99848fd6c9c0641caca8bc4ff8006a411cb427066d",
     # Session 类型使扫描器识别原有的两处 close；未新增发送或会话关闭路径。
     ("app.modules.themoviedb.tmdbv3api.tmdb", "requests"): "6c4ea48dd83616375a48785f9de9f477268f9236029e57b17ca1d2bde538fd4c",

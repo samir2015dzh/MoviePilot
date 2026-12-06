@@ -614,16 +614,6 @@ class TransferPlanCheckpoint:
         """
         return self.provider_invocation is not None
 
-    def allows_native_move(self, storage: str) -> bool:
-        """
-        仅允许已支持原生覆盖的冻结版本在 SMB 实例内采用改名搬运策略。
-
-        :param storage: 计划项的精确目标身份
-        :return: 当前计划版本和冻结提供方语义是否允许原生搬运
-        """
-        return (self.schema_version == TRANSFER_PLAN_CHECKPOINT_VERSION
-                and self.planning_input.get_storage_type(storage) == "smb")
-
     @property
     def fingerprint(self) -> str:
         """

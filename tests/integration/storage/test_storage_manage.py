@@ -1,5 +1,5 @@
 """
-网盘存储通用管理契约（storage_manage）守护测试
+存储通用管理契约（storage_manage）守护测试
 
 验证与通知渠道一致的通用模式：
 1. 链层 manage_storage 只透明转发存储标识、动作与参数，不做任何存储特定处理
@@ -13,7 +13,6 @@ import pytest
 
 from app import schemas
 from app.chain.storage import StorageChain
-from app.foundation.singleton import WeakSingleton
 from app.modules.filemanager.module import FileManagerModule
 
 
@@ -48,13 +47,6 @@ class _FakeStorageOper:
         声明虚拟存储只支持移动，供传输能力查询使用。
         """
         return {"move": True}
-
-    def check_login(self, **kwargs):
-        """
-        记录登录检查参数，并返回固定成功结果。
-        """
-        _FakeStorageOper.calls.append(("check_login", kwargs))
-        return {"status": True}, None
 
 
 @pytest.fixture
@@ -107,85 +99,6 @@ def test_storage_chain_reports_missing_module(monkeypatch):
     result = chain.manage_storage(storage="unknown", action="usage")
     assert result["success"] is False
     assert result["message"]
-
-
-def test_filemanager_stop_closes_only_materialized_storage_and_releases_owner():
-    """
-    关停不得物化未使用存储，已物化 owner 关闭后必须允许下次重建。
-    """
-
-    class LifecycleStorage(metaclass=WeakSingleton):
-        """
-        记录构造与关闭次数的生命周期存储替身。
-        """
-
-        schema = SimpleNamespace(value="lifecycle")
-        created = 0
-        closed = 0
-
-        def __init__(self) -> None:
-            """
-            记录 owner 物化。
-            """
-            self.__class__.created += 1
-
-        def close(self) -> None:
-            """
-            记录 owner 关闭。
-            """
-            self.__class__.closed += 1
-
-    module = object.__new__(FileManagerModule)
-    module._storage_schemas = [LifecycleStorage]
-
-    assert module.stop() is True
-    assert LifecycleStorage.created == 0
-
-    first = LifecycleStorage()
-    assert module.stop() is True
-    assert LifecycleStorage.closed == 1
-    assert LifecycleStorage.get_existing_instance() is None
-
-    second = LifecycleStorage()
-    assert second is not first
-    assert LifecycleStorage.created == 2
-    assert module.stop() is True
-    assert LifecycleStorage.closed == 2
-
-
-def test_filemanager_stop_retains_unconverged_storage_for_retry():
-    """
-    存储显式返回未收敛时必须保留原 owner，后续关停才能继续重试。
-    """
-
-    class RetryingStorage(metaclass=WeakSingleton):
-        """
-        首次拒绝关闭、再次收敛的生命周期存储替身。
-        """
-
-        schema = SimpleNamespace(value="retrying")
-
-        def __init__(self) -> None:
-            """
-            初始化关闭尝试次数。
-            """
-            self.close_count = 0
-
-        def close(self) -> bool:
-            """
-            第二次关闭时才报告收敛。
-            """
-            self.close_count += 1
-            return self.close_count >= 2
-
-    module = object.__new__(FileManagerModule)
-    module._storage_schemas = [RetryingStorage]
-    storage = RetryingStorage()
-
-    assert module.stop() is False
-    assert RetryingStorage.get_existing_instance() is storage
-    assert module.stop() is True
-    assert RetryingStorage.get_existing_instance() is None
 
 
 def test_storage_manage_rejects_unknown_action(module):
@@ -269,19 +182,9 @@ def test_storage_manage_support_transtype_empty_still_succeeds(module, monkeypat
     assert result["data"] == {"transtype": {}}
 
 
-def test_storage_manage_login_action_forwards_params(module):
+def test_storage_manage_rejects_removed_login_action(module):
     """
-    登录类动作透传表单参数并归一化元组返回值。
-    """
-    result = module.storage_manage(storage="fakestore", action="check_login", ck="ck1", t="t1")
-    assert result["success"] is True
-    assert result["data"] == {"status": True}
-    assert ("check_login", {"ck": "ck1", "t": "t1"}) in _FakeStorageOper.calls
-
-
-def test_storage_manage_reports_unsupported_login_action(module):
-    """
-    存储实现未提供对应登录方法时返回明确失败信息。
+    已删除的扫码登录动作按未知管理动作拒绝。
     """
     result = module.storage_manage(storage="fakestore", action="generate_qrcode")
     assert result["success"] is False

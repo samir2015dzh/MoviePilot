@@ -314,13 +314,13 @@ def test_concurrent_instance_updates_and_additions_do_not_lose_records(configura
 
 @pytest.mark.parametrize("records", [
     [{"type": "local"}, {"type": "local"}],
-    [{"type": "smb", "id": "local"}],
-    [{"type": "smb", "id": "smb"}],
-    [{"type": "u115", "id": "smb"}],
-    [{"type": "smb", "id": "../../escape"}],
-    [{"type": "smb", "id": "C"}],
-    [{"type": "smb", "id": "z"}],
-    [{"type": "smb", "id": "abc"}, {"type": "smb", "id": "abc"}],
+    [{"type": "nas", "id": "local"}],
+    [{"type": "nas", "id": "nas"}],
+    [{"type": "nas", "id": "nas-a"}, {"type": "other", "id": "nas"}],
+    [{"type": "nas", "id": "../../escape"}],
+    [{"type": "nas", "id": "C"}],
+    [{"type": "nas", "id": "z"}],
+    [{"type": "nas", "id": "abc"}, {"type": "nas", "id": "abc"}],
 ])
 def test_invalid_identity_or_second_local_is_rejected_without_rewriting(records):
     """

@@ -1822,14 +1822,14 @@ demo = { index = "private" }
             {
                 "uv check": (
                     False,
-                    "before summary\nThe package `oss2` requires `crcmod>=1.7`, but it's not installed",
+                    "before summary\nThe package `docker` requires `pywin32>=304`, but it's not installed",
                 ),
                 "核心依赖导入检查": (True, "ok"),
             },
             {
                 "uv check": (
                     False,
-                    "after summary\nThe package `oss2` requires `crcmod>=1.7`, but it's not installed",
+                    "after summary\nThe package `docker` requires `pywin32>=304`, but it's not installed",
                 ),
                 "核心依赖导入检查": (True, "ok"),
             },
@@ -1919,12 +1919,12 @@ demo = { index = "private" }
         既有第三方元数据告警不能遮蔽插件安装新增的依赖错误。
         """
 
-        existing_error = "The package `oss2` requires `crcmod>=1.7`, but it's not installed"
+        existing_error = "The package `docker` requires `pywin32>=304`, but it's not installed"
         added_error = "The package `demo` requires `missing>=1`, but it's not installed"
 
         with patch(
             "app.adapters.system.plugin.health.runtime_excluded_dependency_pairs",
-            return_value={("oss2", "crcmod")},
+            return_value={("docker", "pywin32")},
         ):
             message = PluginRuntimeHealth._PluginRuntimeHealth__runtime_health_regression_message(
                 {"uv check": (False, existing_error)},
@@ -1939,10 +1939,10 @@ demo = { index = "private" }
         项目明确排除的传递依赖不得形成插件安装前告警。
         """
 
-        expected_error = "The package `oss2` requires `crcmod>=1.7`, but it's not installed"
+        expected_error = "The package `docker` requires `pywin32>=304`, but it's not installed"
         with patch(
             "app.adapters.system.plugin.health.runtime_excluded_dependency_pairs",
-            return_value={("oss2", "crcmod")},
+            return_value={("docker", "pywin32")},
         ):
             message = PluginRuntimeHealth._PluginRuntimeHealth__runtime_health_regression_message(
                 {},
@@ -2142,7 +2142,7 @@ demo = { index = "private" }
                     find_links_dirs,
                 )
 
-            expected_error = "The package `oss2` requires `crcmod>=1.7`, but it's not installed"
+            expected_error = "The package `docker` requires `pywin32>=304`, but it's not installed"
             health = {
                 "uv check": (False, expected_error),
                 "核心依赖导入检查": (True, "ok"),
@@ -2180,7 +2180,7 @@ demo = { index = "private" }
                     "app.adapters.system.plugin.health.logger.warning",
             ) as warning_mock, patch(
                     "app.adapters.system.plugin.health.runtime_excluded_dependency_pairs",
-                    return_value={("oss2", "crcmod")},
+                    return_value={("docker", "pywin32")},
             ), patch(
                     "app.adapters.system.plugin.health.SystemUtils.execute_with_subprocess_async",
                     new=AsyncMock(return_value=(True, "ok")),

@@ -403,7 +403,7 @@ class TransferQueueOwner(_TransferOwnerBase):
             self, transferinfo: Optional[TransferInfo]
     ) -> Optional[str]:
         """
-        获取整理目标目录路径，兼容 OpenList 等成功后目录项短时间不可见的存储。
+        获取整理目标目录路径，兼容成功后目录项短时间不可见的远程存储。
         """
         if not transferinfo:
             return None

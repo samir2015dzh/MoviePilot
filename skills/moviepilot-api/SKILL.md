@@ -1,6 +1,6 @@
 ---
 name: moviepilot-api
-version: 91
+version: 92
 description: >-
   Use this skill for MoviePilot product operations such as media search, torrent
   search, downloads, subscriptions, library checks, sites, storage, schedulers,
@@ -156,18 +156,6 @@ Never provide a URL, method, authentication header, API key, or access token.
 Never fall back to a retired tool name or `moviepilot tool` MCP command. If an
 operation is not listed in this skill, do not simulate it through arbitrary HTTP;
 use a more specific skill or explain that the structured operation is unavailable.
-
-For SMB organization, keep the source `FileItem.storage` and share-relative
-`path` together. Downloader task paths mapped to SMB retain the `smb:` prefix;
-never interpret them as local filesystem paths. Same-storage SMB copy, move,
-and hard-link operations execute on the server and fail without downloading
-and re-uploading the media when the server cannot perform them. This does not
-change separate content-processing operations such as scraping.
-With `shares: ["video", "downloads"]`, paths start with the share name, such as
-`/downloads/Movie.mkv` and `/video/Movie.mkv`. Legacy `share` keeps share-relative
-paths. Cross-share moves copy on the server before deleting the source and are
-not atomic; cross-share hard links are unsupported. Update saved directory and
-downloader mappings when switching path modes.
 
 ## Overall Workflow
 
