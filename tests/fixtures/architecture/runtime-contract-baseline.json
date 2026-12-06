@@ -5823,9 +5823,7 @@
       "family": "media-server",
       "input_contract": "MediaServerRecentRequest",
       "optional_parameters": [
-        "query",
-        "remote_user_id",
-        "user_token"
+        "query"
       ],
       "plugin_short_circuit": true,
       "public_to_plugins": true,
@@ -5848,9 +5846,7 @@
       "family": "media-server",
       "input_contract": "MediaServerLibrariesRequest",
       "optional_parameters": [
-        "query",
-        "remote_user_id",
-        "user_token"
+        "query"
       ],
       "plugin_short_circuit": true,
       "public_to_plugins": true,
@@ -5866,26 +5862,6 @@
       "timeout_policy": "caller_budget",
       "version": 1
     },
-    "mediaserver_play_url": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "media-server",
-      "input_contract": "MediaServerPlayRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "item_id",
-        "server"
-      ],
-      "result_contract": "str | None",
-      "result_shape": "string",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
     "mediaserver_playing": {
       "aggregation": "ordered_list_merge",
       "error_policy": "isolate_provider",
@@ -5893,9 +5869,7 @@
       "family": "media-server",
       "input_contract": "MediaServerRecentRequest",
       "optional_parameters": [
-        "query",
-        "remote_user_id",
-        "user_token"
+        "query"
       ],
       "plugin_short_circuit": true,
       "public_to_plugins": true,
@@ -7212,10 +7186,10 @@
     }
   },
   "run_module": {
-    "call_count": 187,
+    "call_count": 185,
     "dynamic_call_count": 0,
     "dynamic_calls": [],
-    "method_count": 168,
+    "method_count": 167,
     "methods": {
       "anilist_credits": [
         {
@@ -8003,13 +7977,6 @@
           "mode": "sync"
         }
       ],
-      "mediaserver_play_url": [
-        {
-          "caller": "app.chain.mediaserver",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
       "mediaserver_playing": [
         {
           "caller": "app.chain.mediaserver",
@@ -8420,11 +8387,6 @@
         }
       ],
       "user_authenticate": [
-        {
-          "caller": "app.chain.mediaserver",
-          "count": 1,
-          "mode": "sync"
-        },
         {
           "caller": "app.chain.user",
           "count": 1,
