@@ -43,7 +43,7 @@ def test_high_frequency_capability_families_are_explicit() -> None:
     媒体资料、识别、存储和消息族不能退回未分类 legacy 契约。
     """
     expected_families = {
-        "async_tmdb_trending": "tmdb",
+        "async_tmdb_info": "tmdb",
         "async_douban_info": "douban",
         "bangumi_info": "bangumi",
         "anilist_info": "anilist",
@@ -76,7 +76,7 @@ def test_contract_v2_freezes_every_observed_host_method() -> None:
     """
     contracts = list_explicit_module_contracts()
 
-    assert len(contracts) >= 207
+    assert len(contracts) >= 204
     host_internal_methods = {"plan_transfer", "execute_transfer_plan", "restore_search_torrent", "link_file",
                              "test_site", "parse_torrent_download_response", "get_site_domain", "torrent_resource_identity",
                              "is_expiring_download_url", "is_torrent_download_confirmation", "parse_torrent_download_confirmation",
@@ -237,7 +237,6 @@ def test_media_server_contracts_distinguish_streams_lists_and_scalar_routes() ->
     list_methods = {
         "media_statistic",
         "mediaserver_latest",
-        "mediaserver_latest_images",
         "mediaserver_librarys",
         "mediaserver_playing",
     }
@@ -578,7 +577,6 @@ def test_sync_and_async_tmdb_capabilities_share_contracts() -> None:
         "tmdb_movie_similar",
         "tmdb_person_credits",
         "tmdb_seasons",
-        "tmdb_trending",
         "tmdb_tv_credits",
         "tmdb_tv_recommend",
         "tmdb_tv_similar",

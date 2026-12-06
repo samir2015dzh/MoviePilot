@@ -295,24 +295,3 @@ class VyoModule(_MediaServerModuleBase[Vyo]):
         if not server_obj:
             return None
         return server_obj.get_latest(num=count)
-
-    def mediaserver_latest_images(
-        self,
-        server: Optional[str] = None,
-        count: Optional[int] = 20,
-        remote: Optional[bool] = False,
-        **kwargs: Any,
-    ) -> List[str]:
-        """
-        获取最新电影和电视剧的公开背景图。
-
-        :param server: 媒体服务器配置名称，空值使用默认实例
-        :param count: 目标图片数量，最终限制为 1 至 100
-        :param remote: 是否优先使用外网图片根地址
-        :param kwargs: 兼容统一媒体服务器接口的额外参数，当前不使用
-        :return: 无管理密钥的图片 URL 列表；实例不可用或没有图片时返回空列表
-        """
-        server_obj: Optional[Vyo] = self.get_instance(server)
-        if not server_obj:
-            return []
-        return server_obj.get_latest_backdrops(num=count, remote=remote) or []

@@ -1,8 +1,7 @@
 """
-TMDB 影视趋势、季集、推荐、演职人员与壁纸能力的模块调度入口。
+TMDB 合集、季集、推荐与演职人员能力的模块调度入口。
 """
 
-import random
 from typing import Any, List, Optional, cast
 
 from app.chain.base import ChainBase
@@ -16,15 +15,6 @@ class TmdbChain(ChainBase):
     """
     TheMovieDB处理链，单例运行
     """
-
-    def tmdb_trending(self, page: Optional[int] = 1) -> Optional[List[MediaInfo]]:
-        """
-        TMDB流行趋势
-
-        :param page: 第几页
-        :return: TMDB信息列表
-        """
-        return cast(Optional[List[MediaInfo]], self.run_module("tmdb_trending", page=page))
 
     def tmdb_collection(self, collection_id: int) -> Optional[List[MediaInfo]]:
         """
@@ -126,31 +116,6 @@ class TmdbChain(ChainBase):
         :param page:  页码
         """
         return cast(Optional[List[MediaInfo]], self.run_module("tmdb_person_credits", person_id=person_id, page=page))
-
-    def get_random_wallpager(self) -> Optional[str]:
-        """
-        获取随机壁纸，缓存1个小时
-        """
-        wallpapers = [info.backdrop_path for info in self.tmdb_trending() or [] if info and info.backdrop_path]
-        return random.choice(wallpapers) if wallpapers else None
-
-    def get_trending_wallpapers(self, num: Optional[int] = 10) -> List[str]:
-        """
-        获取所有流行壁纸
-        """
-        infos = self.tmdb_trending()
-        if infos:
-            return [info.backdrop_path for info in infos if info and info.backdrop_path][:num]
-        return []
-
-    async def async_tmdb_trending(self, page: Optional[int] = 1) -> Optional[List[MediaInfo]]:
-        """
-        TMDB流行趋势（异步版本）
-
-        :param page: 第几页
-        :return: TMDB信息列表
-        """
-        return cast(Optional[List[MediaInfo]], await self.async_run_module("async_tmdb_trending", page=page))
 
     async def async_tmdb_collection(self, collection_id: int) -> Optional[List[MediaInfo]]:
         """
@@ -254,27 +219,6 @@ class TmdbChain(ChainBase):
         :param page:  页码
         """
         return cast(Optional[List[MediaInfo]], await self.async_run_module("async_tmdb_person_credits", person_id=person_id, page=page))
-
-    async def async_get_random_wallpager(self) -> Optional[str]:
-        """
-        获取随机壁纸（异步版本），缓存1个小时
-        """
-        infos = await self.async_tmdb_trending()
-        if infos:
-            while True:
-                info = random.choice(infos)
-                if info and info.backdrop_path:
-                    return info.backdrop_path
-        return None
-
-    async def async_get_trending_wallpapers(self, num: Optional[int] = 10) -> List[str]:
-        """
-        获取所有流行壁纸（异步版本）
-        """
-        infos = await self.async_tmdb_trending()
-        if infos:
-            return [info.backdrop_path for info in infos if info and info.backdrop_path][:num]
-        return []
 
     def cache_items(self) -> list[dict[str, Any]]:
         """

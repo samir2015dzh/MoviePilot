@@ -4005,11 +4005,6 @@
       "percent": 38.18,
       "statements": 55
     },
-    "app/modules/themoviedb/tmdbv3api/objs/trending.py": {
-      "covered_lines": 21,
-      "percent": 53.85,
-      "statements": 39
-    },
     "app/modules/themoviedb/tmdbv3api/objs/tv.py": {
       "covered_lines": 57,
       "percent": 46.34,
@@ -5303,9 +5298,9 @@
       "statements": 984
     },
     "modules": {
-      "covered_lines": 19723,
-      "percent": 58.1,
-      "statements": 33945
+      "covered_lines": 19702,
+      "percent": 58.11,
+      "statements": 33906
     },
     "monitor": {
       "covered_lines": 1241,
@@ -5351,8 +5346,8 @@
     "root": "app"
   },
   "total": {
-    "covered_lines": 115770,
+    "covered_lines": 115749,
     "percent": 77.0,
-    "statements": 150355
+    "statements": 150316
   }
 }

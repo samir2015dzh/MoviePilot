@@ -346,11 +346,6 @@
       "group": "cookiecloud",
       "source_file": "app/runtime/config.py"
     },
-    "CUSTOMIZE_WALLPAPER_API_URL": {
-      "description": "自定义壁纸api地址",
-      "group": "personalization",
-      "source_file": "app/runtime/config.py"
-    },
     "DATA_CLEANUP_AGENT_CHAT_DAYS": {
       "description": "Agent 会话历史保留天数，0为不清理",
       "group": "data_cleanup",
@@ -1126,11 +1121,6 @@
       "group": "security",
       "source_file": "app/runtime/config.py"
     },
-    "SECURITY_IMAGE_SUFFIXES": {
-      "description": "允许的图片文件后缀格式",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
     "SITEDATA_REFRESH_INTERVAL": {
       "description": "站点数据刷新间隔（小时）",
       "group": "sites",
@@ -1299,21 +1289,6 @@
     "VAPID_SUBJECT": {
       "description": "Web Push VAPID 联系主体（mailto: 或 https:// 地址），留空时默认使用超级管理员邮箱地址",
       "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
-    "WALLPAPER": {
-      "description": "登录页面壁纸来源：空字符串表示无壁纸，另支持 tmdb/bing/mediaserver/customize/static",
-      "group": "personalization",
-      "source_file": "app/runtime/config.py"
-    },
-    "WALLPAPER_IMAGE_URL": {
-      "description": "静态壁纸地址，可使用前端可访问的本地路径或 URL",
-      "group": "personalization",
-      "source_file": "app/runtime/config.py"
-    },
-    "WALLPAPER_ROTATION_INTERVAL": {
-      "description": "壁纸轮换间隔（秒），0 表示不轮换",
-      "group": "personalization",
       "source_file": "app/runtime/config.py"
     },
     "WRITE_TIMEOUT": {

@@ -852,57 +852,6 @@ class MediaServerChain(ChainBase):
             server=server,
         )
 
-    def get_latest_wallpapers(
-        self,
-        server: Optional[str] = None,
-        count: Optional[int] = 10,
-        remote: bool = True,
-        username: Optional[str] = None,
-        *,
-        query: Optional[MediaServerQueryOptions] = None,
-    ) -> List[str]:
-        """
-        获取最新最新入库条目海报作为壁纸，缓存1小时
-
-        :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        """
-        wallpapers = self.run_module(
-            "mediaserver_latest_images",
-            server=server,
-            count=count,
-            remote=remote,
-            username=username,
-            **({"query": query} if query is not None else {}),
-        )
-        signed_wallpapers: list[str] = []
-        for wallpaper in wallpapers or []:
-            signed = self._sign_image_url(wallpaper)
-            if signed:
-                signed_wallpapers.append(signed)
-        return signed_wallpapers
-
-    def get_latest_wallpaper(
-        self,
-        server: Optional[str] = None,
-        remote: bool = True,
-        username: Optional[str] = None,
-        *,
-        query: Optional[MediaServerQueryOptions] = None,
-    ) -> Optional[str]:
-        """
-        获取最新最新入库条目海报作为壁纸，缓存1小时
-
-        :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        """
-        wallpapers = self.get_latest_wallpapers(
-            server=server,
-            count=1,
-            remote=remote,
-            username=username,
-            **({"query": query} if query is not None else {}),
-        )
-        return wallpapers[0] if wallpapers else None
-
     def get_play_url(self, server: str, item_id: Union[str, int]) -> Optional[str]:
         """
         获取播放地址

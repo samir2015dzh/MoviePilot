@@ -311,7 +311,6 @@ class SchedulerRuntimeConfig:
     :param usage_statistic_share: 安装版本统计上报
     :param site_link: 通知中跳转站点管理页面的地址，未配置域名时可为 None
     :param auto_update_resource: 后台检查站点资源包，确认后由启动器在进程拉起前应用
-    :param wallpaper: 登录页面壁纸来源：空字符串表示无壁纸，另支持 tmdb/bing/mediaserver/customize/static
     :param cookiecloud_configured: CookieCloud 服务地址与凭据是否已具备同步条件
     """
 
@@ -334,7 +333,6 @@ class SchedulerRuntimeConfig:
     usage_statistic_share: bool
     site_link: str | None
     auto_update_resource: bool = True
-    wallpaper: str = ""
     cookiecloud_configured: bool = False
 
 
@@ -418,10 +416,6 @@ class ChainRuntimeConfig:
     :param movie_rename_format: 电影重命名格式
     :param television_rename_format: 电视剧文件的重命名模板
     :param tmdb_image_domain: TMDB图片地址
-    :param wallpaper: 登录页面壁纸来源：空字符串表示无壁纸，另支持 tmdb/bing/mediaserver/customize/static
-    :param wallpaper_image_url: 静态壁纸地址，可使用前端可访问的本地路径或 URL
-    :param customize_wallpaper_api_url: 自定义壁纸api地址
-    :param security_image_suffixes: 允许的图片文件后缀格式
     :param image_proxy_allowed_private_ranges: 图片代理允许访问的非公网 IP/CIDR
     :param cache_path: 运行缓存文件根目录
     :param global_image_cache_days: 全局图片缓存保留天数
@@ -502,10 +496,6 @@ class ChainRuntimeConfig:
     movie_rename_format: str = ""
     television_rename_format: str = ""
     tmdb_image_domain: str = "image.tmdb.org"
-    wallpaper: str = ""
-    wallpaper_image_url: Optional[str] = None
-    customize_wallpaper_api_url: Optional[str] = None
-    security_image_suffixes: tuple[str, ...] = ()
     image_proxy_allowed_private_ranges: tuple[str, ...] = ()
     cache_path: Path = Path(".")
     global_image_cache_days: int = 7

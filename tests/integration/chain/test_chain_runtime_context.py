@@ -338,41 +338,6 @@ def test_chain_composition_keeps_legacy_transfer_import_lazy(monkeypatch) -> Non
     execute.assert_called_once_with(source="downloads", target="library")
 
 
-def test_chain_composition_registers_lazy_wallpaper_providers(monkeypatch) -> None:
-    """
-    壁纸装配只登记 callable，不在启动阶段提前物化业务 Chain。
-    """
-    from app.schemas.mediaserver import MediaServerField, MediaServerQueryOptions
-    from app.startup.composition import chain as chain_composition
-
-    register = Mock()
-    tmdb_instance = Mock()
-    tmdb_instance.get_random_wallpager.return_value = "tmdb-one"
-    tmdb_instance.get_trending_wallpapers.return_value = ["tmdb-many"]
-    media_instance = Mock()
-    media_instance.get_latest_wallpaper.return_value = "media-one"
-    media_instance.get_latest_wallpapers.return_value = ["media-many"]
-    tmdb_chain = Mock(return_value=tmdb_instance)
-    media_chain = Mock(return_value=media_instance)
-    monkeypatch.setattr(chain_composition, "configure_wallpaper_providers", register)
-    monkeypatch.setattr(chain_composition, "TmdbChain", tmdb_chain)
-    monkeypatch.setattr(chain_composition, "MediaServerChain", media_chain)
-
-    chain_composition.configure_wallpaper_services()
-
-    tmdb_chain.assert_not_called()
-    media_chain.assert_not_called()
-    providers = register.call_args.kwargs
-    assert providers["tmdb_wallpaper"]() == "tmdb-one"
-    assert providers["tmdb_wallpapers"](3) == ["tmdb-many"]
-    assert providers["mediaserver_wallpaper"]() == "media-one"
-    assert providers["mediaserver_wallpapers"](4) == ["media-many"]
-    tmdb_instance.get_trending_wallpapers.assert_called_once_with(3)
-    query = MediaServerQueryOptions(fields={MediaServerField.IMAGES})
-    media_instance.get_latest_wallpaper.assert_called_once_with(query=query)
-    media_instance.get_latest_wallpapers.assert_called_once_with(count=4, query=query)
-
-
 def test_build_chain_runtime_context_wires_dependencies(monkeypatch) -> None:
     """
     构造器把运行时依赖、配置快照和系统端口原样装入 Chain 上下文。

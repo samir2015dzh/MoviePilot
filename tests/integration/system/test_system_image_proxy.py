@@ -676,10 +676,7 @@ def test_bangumi_image_proxy_domain_is_added_to_allowlist() -> None:
         }
 
 
-@pytest.mark.parametrize("key", [
-    "TMDB_IMAGE_DOMAIN", "BANGUMI_IMAGE_DOMAIN",
-    "WALLPAPER_IMAGE_URL", "CUSTOMIZE_WALLPAPER_API_URL",
-])
+@pytest.mark.parametrize("key", ["TMDB_IMAGE_DOMAIN", "BANGUMI_IMAGE_DOMAIN"])
 @pytest.mark.parametrize("enabled", [False, True])
 def test_custom_image_proxy_settings_are_live(
     configured_image_sites: AsyncMock, key: str, enabled: bool,
@@ -829,7 +826,7 @@ def test_fetch_image_with_mime_type_only_reads_cached_format_header():
         return_value="image/png",
     ) as get_mime_type:
         result = image_helper.fetch_image_with_mime_type(
-            "https://images.example/wallpaper.png"
+            "https://images.example/backdrop.png"
         )
 
     assert result == (content, "image/png")
@@ -862,12 +859,12 @@ def test_fetch_image_with_mime_type_validates_network_content_once():
         return_value="image/png",
     ) as get_mime_type:
         result = image_helper.fetch_image_with_mime_type(
-            "https://images.example/wallpaper.png"
+            "https://images.example/backdrop.png"
         )
 
     assert result == (content, "image/png")
     get_mime_type.assert_called_once_with(content)
-    assert transport.sync_calls[0][0] == "https://images.example/wallpaper.png"
+    assert transport.sync_calls[0][0] == "https://images.example/backdrop.png"
 
 
 def test_fetch_image_retries_transient_upstream_failure():
@@ -966,7 +963,7 @@ def test_async_fetch_image_with_mime_type_only_reads_cached_format_header():
     ) as get_mime_type:
         result = asyncio.run(
             image_helper.async_fetch_image_with_mime_type(
-                "https://images.example/wallpaper.png"
+                "https://images.example/backdrop.png"
             )
         )
 
@@ -1002,13 +999,13 @@ def test_async_fetch_image_with_mime_type_validates_network_content_once():
     ) as get_mime_type:
         result = asyncio.run(
             image_helper.async_fetch_image_with_mime_type(
-                "https://images.example/wallpaper.png"
+                "https://images.example/backdrop.png"
             )
         )
 
     assert result == (content, "image/png")
     get_mime_type.assert_called_once_with(content)
-    assert transport.async_calls[0][0] == "https://images.example/wallpaper.png"
+    assert transport.async_calls[0][0] == "https://images.example/backdrop.png"
 
 
 @pytest.mark.asyncio
@@ -1129,13 +1126,13 @@ def test_image_request_uses_internal_address_port_for_proxy_decision(monkeypatch
     )
 
     params = ImageHelper._get_request_params(
-        "https://images.example/wallpaper.png",
+        "https://images.example/backdrop.png",
         proxy=None,
         cookies=None,
     )
 
     assert params["proxies"] is None
-    assert internal_address.calls == ["https://images.example/wallpaper.png"]
+    assert internal_address.calls == ["https://images.example/backdrop.png"]
 
 
 def test_fetch_image_does_not_trust_active_url_suffix():
@@ -1155,7 +1152,7 @@ def test_fetch_image_does_not_trust_active_url_suffix():
     ), patch.object(system_endpoint, "ImageHelper", return_value=image_helper):
         response = asyncio.run(
             system_endpoint.fetch_image(
-                url="https://images.example/wallpaper.html",
+                url="https://images.example/backdrop.html",
                 allowed_domains={"images.example"},
             )
         )
@@ -1180,7 +1177,7 @@ def test_fetch_image_rejects_unverified_content():
     ), patch.object(system_endpoint, "ImageHelper", return_value=image_helper):
         response = asyncio.run(
             system_endpoint.fetch_image(
-                url="https://images.example/wallpaper.png",
+                url="https://images.example/backdrop.png",
                 allowed_domains={"images.example"},
             )
         )
@@ -1206,7 +1203,7 @@ def test_fetch_image_adds_nosniff_to_not_modified_response():
     ), patch.object(system_endpoint, "ImageHelper", return_value=image_helper):
         response = asyncio.run(
             system_endpoint.fetch_image(
-                url="https://images.example/wallpaper.jpg",
+                url="https://images.example/backdrop.jpg",
                 if_none_match=etag,
                 allowed_domains={"images.example"},
             )

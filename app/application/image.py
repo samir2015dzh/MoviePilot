@@ -1,18 +1,18 @@
 """
-图片安全代理、缓存、重定向与登录壁纸选择。
+图片安全代理、缓存与重定向。
 """
 
 import io
 import re
 import threading
-from collections.abc import Awaitable, Mapping, Sequence
+from collections.abc import Awaitable, Mapping
 from dataclasses import dataclass, field
 from email.message import Message
 from hashlib import sha256
 from http.cookiejar import CookieJar
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
-from typing import Any, Callable, List, Optional, Protocol, TypeVar, cast
+from typing import Any, Callable, Optional, Protocol, cast
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
 from PIL import Image
@@ -20,30 +20,9 @@ from PIL import Image
 from app.application.configuration import get_chain_runtime_config_snapshot
 from app.application.security.url import SecurityUtils
 from app.foundation.singleton import Singleton
-from app.runtime.cache import AsyncFileCache, FileCache, cached
+from app.runtime.cache import AsyncFileCache, FileCache
 from app.runtime.log import logger
 
-_WallpaperFunction = TypeVar("_WallpaperFunction", bound=Callable[..., object])
-
-
-def _cached_wallpaper(*, skip_empty: bool = False) -> Callable[[_WallpaperFunction], _WallpaperFunction]:
-    """
-    保留壁纸函数签名，按原规则使用单项进程内缓存。
-    """
-
-    def decorate(function: _WallpaperFunction) -> _WallpaperFunction:
-        """
-        以相同有效期缓存壁纸，空列表仍按调用方策略处理。
-        """
-        return cached(
-            maxsize=1, ttl=3600, skip_empty=skip_empty, local_only=True,
-        )(function)
-
-    return decorate
-
-
-WallpaperProvider = Callable[[], Optional[str]]
-WallpaperListProvider = Callable[[int], List[str]]
 _IMAGE_CACHE_PATH_PREFIX = "proxy_"
 _IMAGE_CACHE_HASH_LENGTH = 16
 # Cover Art Archive 重定向后可能落到暂时异常的归档节点，短暂失败时重新请求原始地址
@@ -189,18 +168,9 @@ class ImageResponsePort(Protocol):
         """
         ...
 
-    def json(self) -> Any:
-        """
-        返回响应 JSON 载荷。
-
-        :return: 响应正文解码后的 JSON 值
-        """
-        ...
-
-
 class ImageTransport(Protocol):
     """
-    图片与壁纸读取所需的同步、异步 GET 端口。
+    图片读取所需的同步、异步 GET 端口。
     """
 
     def get(
@@ -210,9 +180,9 @@ class ImageTransport(Protocol):
         options: Mapping[str, Any],
     ) -> Optional[ImageResponsePort]:
         """
-        同步读取远端图片或壁纸响应。
+        同步读取远端图片响应。
 
-        :param url: 当前请求的图片或壁纸接口 URL
+        :param url: 当前请求的图片 URL
         :param options: 请求头、超时、代理及重定向控制等客户端选项
         :return: 远端 HTTP 响应；未取得响应时为 None
         """
@@ -227,7 +197,7 @@ class ImageTransport(Protocol):
         """
         异步读取远端图片响应。
 
-        :param url: 当前请求的图片或壁纸接口 URL
+        :param url: 当前请求的图片 URL
         :param options: 请求头、超时、代理及重定向控制等客户端选项
         :return: 远端 HTTP 响应；未取得响应时为 None
         """
@@ -254,39 +224,19 @@ _image_transport: Optional[ImageTransport] = None
 _internal_address: Optional[InternalAddressPort] = None
 
 
-def _clear_wallpaper_caches() -> None:
-    """
-    清除依赖外部 provider 或 transport 的壁纸函数缓存。
-    """
-    for method_name in (
-        "get_tmdb_wallpaper",
-        "get_tmdb_wallpapers",
-        "get_bing_wallpaper",
-        "get_bing_wallpapers",
-        "get_mediaserver_wallpaper",
-        "get_mediaserver_wallpapers",
-        "get_customize_wallpaper",
-        "get_customize_wallpapers",
-    ):
-        cache_clear = getattr(getattr(WallpaperHelper, method_name), "cache_clear", None)
-        if callable(cache_clear):
-            cache_clear()
-
-
 def configure_image_ports(
     *,
     transport: ImageTransport,
     internal_address: InternalAddressPort,
 ) -> tuple[Optional[ImageTransport], Optional[InternalAddressPort]]:
     """
-    由启动组合根装配图片 I/O 端口，并清除旧实现产生的壁纸缓存。
+    由启动组合根装配图片 I/O 端口，并返回此前装配的端口。
     """
     global _image_transport, _internal_address
     with _image_port_lock:
         previous = (_image_transport, _internal_address)
         _image_transport = transport
         _internal_address = internal_address
-        _clear_wallpaper_caches()
     return previous
 
 
@@ -295,13 +245,12 @@ def reset_image_ports(
     internal_address: Optional[InternalAddressPort] = None,
 ) -> None:
     """
-    恢复指定图片端口；省略参数时回到未装配状态并清缓存。
+    恢复指定图片端口；省略参数时回到未装配状态。
     """
     global _image_transport, _internal_address
     with _image_port_lock:
         _image_transport = transport
         _internal_address = internal_address
-        _clear_wallpaper_caches()
 
 
 def _image_ports_snapshot() -> tuple[ImageTransport, InternalAddressPort]:
@@ -335,251 +284,6 @@ def _redirect_private_ranges() -> tuple[str, ...]:
     except RuntimeError:
         return ()
     return tuple(snapshot.image_proxy_allowed_private_ranges)
-
-
-def _empty_wallpaper_provider() -> Optional[str]:
-    """
-    在启动组合根尚未装配壁纸来源时返回空结果。
-    """
-    return None
-
-
-def _empty_wallpaper_list_provider(_count: int) -> List[str]:
-    """
-    在启动组合根尚未装配壁纸来源时返回空列表。
-    """
-    return []
-
-
-_tmdb_wallpaper_provider: WallpaperProvider = _empty_wallpaper_provider
-_tmdb_wallpaper_list_provider: WallpaperListProvider = (
-    _empty_wallpaper_list_provider
-)
-_mediaserver_wallpaper_provider: WallpaperProvider = _empty_wallpaper_provider
-_mediaserver_wallpaper_list_provider: WallpaperListProvider = (
-    _empty_wallpaper_list_provider
-)
-
-
-def configure_wallpaper_providers(
-    *,
-    tmdb_wallpaper: WallpaperProvider,
-    tmdb_wallpapers: WallpaperListProvider,
-    mediaserver_wallpaper: WallpaperProvider,
-    mediaserver_wallpapers: WallpaperListProvider,
-) -> None:
-    """
-    由启动组合根注入需要业务 Chain 才能提供的壁纸来源。
-    """
-    global _tmdb_wallpaper_provider
-    global _tmdb_wallpaper_list_provider
-    global _mediaserver_wallpaper_provider
-    global _mediaserver_wallpaper_list_provider
-    _tmdb_wallpaper_provider = tmdb_wallpaper
-    _tmdb_wallpaper_list_provider = tmdb_wallpapers
-    _mediaserver_wallpaper_provider = mediaserver_wallpaper
-    _mediaserver_wallpaper_list_provider = mediaserver_wallpapers
-    _clear_wallpaper_caches()
-
-
-def reset_wallpaper_providers() -> None:
-    """
-    恢复空壁纸来源并清除旧 lifespan 产生的壁纸缓存。
-    """
-    global _tmdb_wallpaper_provider
-    global _tmdb_wallpaper_list_provider
-    global _mediaserver_wallpaper_provider
-    global _mediaserver_wallpaper_list_provider
-    _tmdb_wallpaper_provider = _empty_wallpaper_provider
-    _tmdb_wallpaper_list_provider = _empty_wallpaper_list_provider
-    _mediaserver_wallpaper_provider = _empty_wallpaper_provider
-    _mediaserver_wallpaper_list_provider = _empty_wallpaper_list_provider
-    _clear_wallpaper_caches()
-
-
-class WallpaperHelper(metaclass=Singleton):
-    """
-    壁纸帮助类
-
-    壁纸缓存键不区分来源，启动装配与生命周期撤销时需要清空；每个方法只缓存一条地址，
-    因此固定使用进程内缓存（local_only），清空不触及 Redis，也不跨进程沿用旧来源的结果。
-    """
-
-    def clear_cache(self) -> None:
-        """
-        清除全部壁纸来源缓存，使壁纸配置变更即时生效。
-        """
-        _clear_wallpaper_caches()
-
-    def get_wallpaper(self) -> Optional[str]:
-        """
-        获取登录页面壁纸
-        """
-        wallpaper = get_chain_runtime_config_snapshot().wallpaper
-        if wallpaper == "bing":
-            return self.get_bing_wallpaper()
-        elif wallpaper == "mediaserver":
-            return self.get_mediaserver_wallpaper()
-        elif wallpaper == "customize":
-            return self.get_customize_wallpaper()
-        elif wallpaper == "static":
-            return self.get_static_wallpaper()
-        elif wallpaper == "tmdb":
-            return self.get_tmdb_wallpaper()
-        return ''
-
-    def get_wallpapers(self, num: int = 10) -> List[str]:
-        """
-        获取登录页面壁纸列表
-        """
-        wallpaper = get_chain_runtime_config_snapshot().wallpaper
-        if wallpaper == "bing":
-            return self.get_bing_wallpapers(num)
-        elif wallpaper == "mediaserver":
-            return self.get_mediaserver_wallpapers(num)
-        elif wallpaper == "customize":
-            return self.get_customize_wallpapers()
-        elif wallpaper == "static":
-            return self.get_static_wallpapers()
-        elif wallpaper == "tmdb":
-            return self.get_tmdb_wallpapers(num)
-        return []
-
-    def get_static_wallpaper(self) -> Optional[str]:
-        """
-        原样返回前端可访问的静态壁纸地址。
-        """
-        return get_chain_runtime_config_snapshot().wallpaper_image_url
-
-    def get_static_wallpapers(self) -> List[str]:
-        """
-        以单项列表返回静态壁纸，确保前端沿用统一的列表契约。
-        """
-        wallpaper = self.get_static_wallpaper()
-        return [wallpaper] if wallpaper else []
-
-    @_cached_wallpaper()
-    def get_tmdb_wallpaper(self) -> Optional[str]:
-        """
-        获取TMDB每日壁纸
-        """
-        return _tmdb_wallpaper_provider()
-
-    @_cached_wallpaper(skip_empty=True)
-    def get_tmdb_wallpapers(self, num: int = 10) -> List[str]:
-        """
-        获取7天的TMDB每日壁纸
-        """
-        return _tmdb_wallpaper_list_provider(num)
-
-    @_cached_wallpaper()
-    def get_bing_wallpaper(self) -> Optional[str]:
-        """
-        获取Bing每日壁纸
-        """
-        url = "https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1"
-        transport, _ = _image_ports_snapshot()
-        resp = transport.get(url, options={"timeout": 5})
-        if resp and resp.status_code == 200:
-            try:
-                result = resp.json()
-                if isinstance(result, dict):
-                    for image in result.get('images') or []:
-                        return f"https://cn.bing.com{image.get('url')}" if 'url' in image else ''
-            except Exception as err:
-                print(str(err))
-        return None
-
-    @_cached_wallpaper(skip_empty=True)
-    def get_bing_wallpapers(self, num: int = 7) -> List[str]:
-        """
-        获取7天的Bing每日壁纸
-        """
-        url = f"https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n={num}"
-        transport, _ = _image_ports_snapshot()
-        resp = transport.get(url, options={"timeout": 5})
-        if resp and resp.status_code == 200:
-            try:
-                result = resp.json()
-                if isinstance(result, dict):
-                    return [f"https://cn.bing.com{image.get('url')}" for image in result.get('images') or []]
-            except Exception as err:
-                print(str(err))
-        return []
-
-    @_cached_wallpaper()
-    def get_mediaserver_wallpaper(self) -> Optional[str]:
-        """
-        获取媒体服务器壁纸
-        """
-        return _mediaserver_wallpaper_provider()
-
-    @_cached_wallpaper(skip_empty=True)
-    def get_mediaserver_wallpapers(self, num: int = 10) -> List[str]:
-        """
-        获取媒体服务器壁纸列表
-        """
-        return _mediaserver_wallpaper_list_provider(num)
-
-    @_cached_wallpaper()
-    def get_customize_wallpaper(self) -> Optional[str]:
-        """
-        获取自定义壁纸api壁纸
-        """
-        wallpaper_list = self.get_customize_wallpapers()
-        if wallpaper_list:
-            return wallpaper_list[0]
-        return None
-
-    @_cached_wallpaper(skip_empty=True)
-    def get_customize_wallpapers(self) -> List[str]:
-        """
-        获取自定义壁纸api壁纸
-        """
-
-        def find_files_with_suffixes(obj: object, suffixes: Sequence[str]) -> List[str]:
-            """
-            递归查找对象中所有包含特定后缀的文件，返回匹配的字符串列表
-            支持输入：字典、列表、字符串
-            """
-            _result = []
-
-            if isinstance(obj, str):
-                if obj.endswith(tuple(suffixes)):
-                    _result.append(obj)
-
-            elif isinstance(obj, dict):
-                for value in obj.values():
-                    _result.extend(find_files_with_suffixes(value, suffixes))
-
-            elif isinstance(obj, list):
-                for item in obj:
-                    _result.extend(find_files_with_suffixes(item, suffixes))
-
-            return _result
-
-        config = get_chain_runtime_config_snapshot()
-        if config.customize_wallpaper_api_url:
-            wallpaper_list = []
-            transport, _ = _image_ports_snapshot()
-            resp = transport.get(
-                config.customize_wallpaper_api_url,
-                options={"timeout": 15},
-            )
-            if resp and resp.status_code == 200:
-                content_type = resp.headers.get('Content-Type')
-                if content_type and content_type.lower().startswith('image/'):
-                    wallpaper_list.append(config.customize_wallpaper_api_url)
-                else:
-                    try:
-                        result = resp.json()
-                        if isinstance(result, list) or isinstance(result, dict) or isinstance(result, str):
-                            wallpaper_list = find_files_with_suffixes(result, config.security_image_suffixes)
-                    except Exception as err:
-                        print(str(err))
-            return wallpaper_list
-        else:
-            return []
 
 
 class ImageHelper(metaclass=Singleton):

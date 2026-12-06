@@ -27,7 +27,7 @@ Plex 应区分属性与子节点，保留业务需要的 Media/Guid，且不能�
 其他服务只使用有证据的参数，减少不必要的图片、统计与详情请求；不把本地丢弃响应字段描述成服务端裁剪。
 服务端没有已确认字段选择协议时，其默认返回的基础负载仍可能包含额外属性，该限制应逐服务记录。
 
-验证必须覆盖：默认请求及结果兼容、显式投影的线上请求参数、递归/分页/补查透传、旧 provider 兼容，以及同步、查重、播放、首页和壁纸等调用方的实际字段需求。
+验证必须覆盖：默认请求及结果兼容、显式投影的线上请求参数、递归/分页/补查透传、旧 provider 兼容，以及同步、查重、播放和首页等调用方的实际字段需求。
 
 ## 调用示例
 
@@ -51,7 +51,6 @@ items = media_chain.items(server="main", library_id="movies", query=query)
 | 最新入库卡片 | 年份、图片、跳转链接及当前媒体服务器账号的观看状态 |
 | 继续观看卡片 | 年份、图片、跳转链接及用户进度 |
 | 媒体库卡片 | 路径、图片、数量及跳转链接 |
-| 壁纸 | 图片；不构造不用的播放链接和播放状态 |
 | Agent 原生查询 | 动作参数 `query` 显式选择；省略时保留原有完整结果 |
 
 主要入口与调用位置：
@@ -59,10 +58,9 @@ items = media_chain.items(server="main", library_id="movies", query=query)
 | 模块 | 调用用途 |
 | --- | --- |
 | [媒体服务器 API](../app/api/endpoints/mediaserver.py) | 播放入口、查重、最新、继续观看、库卡片 |
-| [媒体服务器链](../app/chain/mediaserver.py) | 统一读取门面、全量同步、分集同步及壁纸 |
+| [媒体服务器链](../app/chain/mediaserver.py) | 统一读取门面、全量同步及分集同步 |
 | [下载查重](../app/chain/download/existence.py)、[订阅查询](../app/chain/subscribe/query.py) | 入库判断、已有季集及跳转条目标识 |
 | [Servarr API](../app/api/servarr.py) | Radarr/Sonarr 兼容查询 |
-| [启动装配](../app/startup/composition/chain.py) | 向壁纸服务注入仅需图片的查询回调 |
 | [Agent 原生动作](../skills/mediaserver-operation/scripts/mp-mediaserver.py)、[工具 Schema](../app/agent/tools/impl/service.py) | 校验与透传查询内容，并从同一模型推导工具输入合同 |
 
 ## 已确认的协议映射与限制

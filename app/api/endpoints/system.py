@@ -139,10 +139,7 @@ async def _get_image_proxy_allowed_domains() -> set[str]:
     runtime_settings = get_runtime_settings()
     allowed_domains = set(runtime_settings.get("SECURITY_IMAGE_DOMAINS", []))
     allowed_domains.update(await site_image_domains.get(get_configured_site_query_service()))
-    image_keys = [
-        "TMDB_IMAGE_DOMAIN",
-        "WALLPAPER_IMAGE_URL", "CUSTOMIZE_WALLPAPER_API_URL",
-    ]
+    image_keys = ["TMDB_IMAGE_DOMAIN"]
     if runtime_settings.get("BANGUMI_PROXY_ENABLE"):
         image_keys.append("BANGUMI_IMAGE_DOMAIN")
     for key in image_keys:
@@ -462,7 +459,6 @@ def get_global_setting(token: str) -> _SchemaResponse[dict[str, Any]]:
             "BANGUMI_IMAGE_DOMAIN",
             "TMDB_IMAGE_DOMAIN",
             "GLOBAL_IMAGE_CACHE",
-            "WALLPAPER_ROTATION_INTERVAL",
         }
     )
     # 追加版本信息（用于版本检查）

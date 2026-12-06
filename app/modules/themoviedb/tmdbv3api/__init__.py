@@ -23,7 +23,6 @@ from .objs.provider import Provider
 from .objs.review import Review
 from .objs.search import Search
 from .objs.season import Season
-from .objs.trending import Trending
 from .objs.tv import TV
 from .tmdb import TMDb
 
@@ -50,6 +49,5 @@ __all__ = [
     "Search",
     "Season",
     "TMDb",
-    "Trending",
     "TV",
 ]

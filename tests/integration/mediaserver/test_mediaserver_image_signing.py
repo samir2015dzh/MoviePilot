@@ -1,5 +1,5 @@
 """
-验证媒体库、播放条目与壁纸图片地址在返回前签名。
+验证媒体库与播放条目图片地址在返回前签名。
 """
 
 from unittest.mock import Mock
@@ -52,15 +52,3 @@ def test_latest_signs_play_item_images() -> None:
     result = chain.latest(server="jellyfin")
 
     assert SecurityUtils.verify_signed_url(result[0].image) == image
-
-
-def test_latest_wallpapers_signs_urls() -> None:
-    """
-    媒体服务器壁纸 URL 返回前也需要加签。
-    """
-    wallpaper = "http://192.168.1.50:8096/Items/item/Images/Backdrop"
-    chain = _build_chain([wallpaper])
-
-    result = chain.get_latest_wallpapers()
-
-    assert SecurityUtils.verify_signed_url(result[0]) == wallpaper

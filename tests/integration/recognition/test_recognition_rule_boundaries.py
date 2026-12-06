@@ -14,7 +14,6 @@ from app.api.endpoints import media as media_endpoint
 from app.application import rules
 from app.application.classification.configuration import build_default_classification_policy
 from app.chain.scraping import ScrapingChain, ScrapingConfig
-from app.chain.tmdb import TmdbChain
 from app.domain.classification.evaluator import ClassificationEvaluator
 from app.domain.classification.facts import build_classification_facts
 from app.domain.classification.validation import ClassificationPolicyValidator
@@ -70,17 +69,6 @@ def test_episode_offset_stays_within_nearest_locator_span() -> None:
     prepared, applied = WordsMatcher().prepare(title, [r"(?i)S02E <> (?=[\W_]) >> EP-40"])
     assert prepared == "罗小黑战记 S02E2 2160p.WEB-DL.x264.AAC 2.0.mp4"
     assert applied == [r"(?i)S02E <> (?=[\W_]) >> EP-40"]
-
-
-def test_wallpaper_without_any_backdrop_is_bounded(monkeypatch) -> None:
-    """
-    全部候选缺少背景图时不再无限抽取同一批结果。
-    """
-    chain = object.__new__(TmdbChain)
-    info = MediaInfo(title="No artwork")
-    chain.tmdb_trending = lambda: [info]
-    monkeypatch.setattr("app.chain.tmdb.random.choice", Mock(side_effect=[info, AssertionError("重复抽取空背景图")]))
-    assert chain.get_random_wallpager() is None
 
 
 def _classification_policy(field, operator, value, *, aliases=None):

@@ -66,7 +66,7 @@ def test_image_transport_forwards_sync_request_options(monkeypatch) -> None:
     """
     同步图片适配器完整透传请求参数，并单独传递目标 URL。
     """
-    response = SimpleNamespace(status_code=200, content=b"image", headers={}, json=lambda: {"ok": True})
+    response = SimpleNamespace(status_code=200, content=b"image", headers={})
     request = MagicMock()
     request.get_res.return_value = response
     request_factory = MagicMock(return_value=request)
@@ -83,7 +83,6 @@ def test_image_transport_forwards_sync_request_options(monkeypatch) -> None:
     )
 
     assert result.status_code == 200 and result.content == b"image"
-    assert result.json() == {"ok": True}
     request_factory.assert_called_once_with(**options)
     request.get_res.assert_called_once_with(
         url="https://images.example/poster.jpg",
@@ -96,7 +95,7 @@ async def test_image_transport_forwards_async_request_options(monkeypatch) -> No
     """
     异步图片适配器完整透传请求参数，并单独传递目标 URL。
     """
-    response = SimpleNamespace(status_code=200, content=b"image", headers={}, json=lambda: {"ok": True})
+    response = SimpleNamespace(status_code=200, content=b"image", headers={})
     request = MagicMock()
     request.get_res = AsyncMock(return_value=response)
     request_factory = MagicMock(return_value=request)
@@ -113,7 +112,6 @@ async def test_image_transport_forwards_async_request_options(monkeypatch) -> No
     )
 
     assert result.status_code == 200 and result.content == b"image"
-    assert result.json() == {"ok": True}
     request_factory.assert_called_once_with(**options)
     request.get_res.assert_awaited_once_with(
         url="https://images.example/backdrop.webp",
@@ -128,15 +126,15 @@ def test_image_response_preserves_repeated_cookie_headers(response_kind) -> None
     """
     cookies = ["expired=old; Expires=Thu, 01 Jan 1970 00:00:00 GMT", "session=new; Path=/"]
     if response_kind == "httpx":
-        response = httpx2.Response(200, headers=[("Set-Cookie", value) for value in cookies], json={"ok": True})
+        response = httpx2.Response(200, headers=[("Set-Cookie", value) for value in cookies], content=b"image")
     else:
         response = SimpleNamespace(
             status_code=200, content=b"image", headers={"Set-Cookie": ", ".join(cookies)},
-            raw=SimpleNamespace(headers=SimpleNamespace(getlist=lambda _name: cookies)), json=lambda: {"ok": True},
+            raw=SimpleNamespace(headers=SimpleNamespace(getlist=lambda _name: cookies)),
         )
     result = network_composition._ImageTransportAdapter._adapt_response(response)
     assert result.set_cookie_headers == tuple(cookies)
-    assert result.json() == {"ok": True}
+    assert result.content == b"image"
 
 
 def test_internal_address_adapter_delegates_to_ip_utility(monkeypatch) -> None:

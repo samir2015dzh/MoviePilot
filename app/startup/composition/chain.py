@@ -22,10 +22,6 @@ from app.application.directory import (
     configure_directory_classification_resolver,
     reset_directory_classification_resolver,
 )
-from app.application.image import (
-    configure_wallpaper_providers,
-    reset_wallpaper_providers,
-)
 from app.application.module import ModuleRuntime, configure_module_runtime
 from app.application.server.lookup import MediaMappingLookup, configure_media_mapping_lookup
 from app.application.server.mapping import configure_media_mapping_port
@@ -37,13 +33,11 @@ from app.chain._recognition import (
     reset_recognition_share_port,
 )
 from app.chain.media import MediaChain
-from app.chain.mediaserver import MediaServerChain
 from app.chain.subscribe.notify import (
     SubscriptionSharePort,
     configure_subscription_share_port,
     reset_subscription_share_port,
 )
-from app.chain.tmdb import TmdbChain
 from app.chain.transfer.filter import (
     NetworkFilesystemPort,
     configure_network_filesystem_port,
@@ -70,7 +64,6 @@ from app.runtime.extensions.plugin.manager import PluginManager
 from app.runtime.stop import runtime_stop_state
 from app.schemas.common import JsonData
 from app.schemas.mapping import MediaMapping, MediaMappingMatchQuery
-from app.schemas.mediaserver import MediaServerField, MediaServerQueryOptions
 from app.schemas.types import MediaType
 from app.startup.composition.database import build_transactional_user_repository
 from app.startup.composition.runtime import RuntimeDependencies
@@ -152,23 +145,6 @@ def build_chain_runtime_context(
     )
 
 
-def configure_wallpaper_services() -> None:
-    """
-    把需要 Chain 编排的壁纸来源注入图片服务。
-    """
-    configure_wallpaper_providers(
-        tmdb_wallpaper=lambda: TmdbChain().get_random_wallpager(),
-        tmdb_wallpapers=lambda count: TmdbChain().get_trending_wallpapers(count),
-        mediaserver_wallpaper=lambda: MediaServerChain().get_latest_wallpaper(
-            query=MediaServerQueryOptions(fields=frozenset({MediaServerField.IMAGES})),
-        ),
-        mediaserver_wallpapers=lambda count: MediaServerChain().get_latest_wallpapers(
-            count=count,
-            query=MediaServerQueryOptions(fields=frozenset({MediaServerField.IMAGES})),
-        ),
-    )
-
-
 def configure_directory_classification_service(
     runtime: ClassificationRuntime,
 ) -> None:
@@ -215,11 +191,10 @@ def configure_module_runtime_provider() -> None:
 
 def reset_chain_services() -> None:
     """
-    按发布逆序撤销 Chain 无参上下文和壁纸来源。
+    按发布逆序撤销 Chain 无参上下文和目录分类解析器。
     """
     configure_chain_runtime_context_provider(None)
     reset_directory_classification_resolver()
-    reset_wallpaper_providers()
 
 
 class _RecognitionShareAdapter:

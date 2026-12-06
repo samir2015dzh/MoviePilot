@@ -6,7 +6,6 @@ import asyncio
 from typing import Awaitable, Callable, Optional
 
 from app.application.agenttask import AgentTaskRepository
-from app.application.image import WallpaperHelper
 from app.application.outbox import stop_outbox_recovery
 from app.application.scheduling import (
     get_scheduler,
@@ -78,8 +77,6 @@ def configure_scheduler_services() -> None:
             clear_cache=scheduler_chain.clear_cache,
             cleanup_data=scheduler_chain.cleanup,
             run_modules=scheduler_chain.scheduler_job,
-            get_wallpapers=WallpaperHelper().get_wallpapers,
-            clear_wallpaper_cache=WallpaperHelper().clear_cache,
             refresh_site_data=site_chain.refresh_userdatas,
             cache_subscribe_calendar=subscribe_chain.cache_calendar,
             put_message=scheduler_chain.messagehelper.put,

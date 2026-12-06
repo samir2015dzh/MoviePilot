@@ -295,7 +295,7 @@ sequenceDiagram
   一份 frozen `RuntimeDependencies`，Agent、Chain 与 HostRuntime 复用同一仓储、transfer execution
   ledger 和消息对象，导入阶段不启动数据库 worker 或消息队列；initializer 只保留顺序调用。
   `startup/composition/chain.py` 集中构造无参 Chain 兼容上下文及其持久化、事件、
-  Outbox、消息和模块分发依赖，并延迟绑定旧 Transfer command 与壁纸 Chain，避免组合根导入环。
+  Outbox、消息和模块分发依赖，并延迟绑定旧 Transfer command，避免组合根导入环。
   `startup/composition/security.py` 统一装配认证、用户查询、PassKey 与 Web 访问
   provider，并把持久化工厂交给 runtime owner 投影为 `AuthenticationRuntime`；
   `startup/composition/network.py` 统一装配网络应用端口；`startup/composition/agent.py` 构造并发布
@@ -839,12 +839,12 @@ flowchart LR
 
 | 指标 | 当前值 |
 |---|---:|
-| Python 模块 | 1144 |
-| 内部导入边 | 9,818 |
-| 非平凡 SCC | 1（28 个模块的 TMDB vendor 精确 containment） |
+| Python 模块 | 1143 |
+| 内部导入边 | 9,807 |
+| 非平凡 SCC | 1（27 个模块的 TMDB vendor 精确 containment） |
 | Application / Chain 具体 Adapter 直连 | 0 / 0 |
 | Direct egress | 52（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |
-| Module Contract V2 spec | 207（其中 193 个方法进入 `run_module` 观察面） |
+| Module Contract V2 spec | 204（其中 190 个方法进入 `run_module` 观察面） |
 | Event Contract | 48 |
 | Event producer / consumer | 69（67 静态、2 动态）/ 18（18 静态、0 动态） |
 | Model/Oper 自动事务与自建 Session | 0 |

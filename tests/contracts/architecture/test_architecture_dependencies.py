@@ -1203,7 +1203,7 @@ def test_runtime_composition_is_the_sole_host_and_domain_runtime_owner():
 
 def test_modules_initializer_delegates_chain_composition():
     """
-    Chain 上下文、壁纸与旧整理命令只由单词型 composition owner 装配。
+    Chain 上下文、目录分类解析与旧整理命令只由单词型 composition owner 装配。
     """
     initializer_source = (APP_ROOT / "startup" / "initializers" / "modules.py").read_text(encoding="utf-8")
     composition_path = APP_ROOT / "startup" / "composition" / "chain.py"
@@ -1216,7 +1216,7 @@ def test_modules_initializer_delegates_chain_composition():
     assert composition_path.is_file()
     assert not list(composition_path.parent.glob("chain_*.py"))
     assert "from app.startup.composition.chain import (" in initializer_source
-    assert initializer_source.index("configure_wallpaper_services()") < (
+    assert initializer_source.index("configure_directory_classification_service(") < (
         initializer_source.index("configure_chain_runtime_context(")
     )
     for retired_name in (
@@ -1230,7 +1230,7 @@ def test_modules_initializer_delegates_chain_composition():
         "TransactionalChainDurableEventWriter(SessionFactory)",
         "def execute_legacy_transfer_command(",
         "def build_chain_runtime_context(",
-        "def configure_wallpaper_services(",
+        "def configure_directory_classification_service(",
         "def configure_chain_runtime_context(",
     ):
         assert detail not in initializer_source
@@ -2161,7 +2161,7 @@ def test_complete_host_sccs_match_reviewed_policy() -> None:
     vendor = next(entry for entry in entries if entry["classification"] == "contained_vendor")
     assert vendor["id"] == "themoviedb-vendored-package"
     assert vendor["tracking"] == "replace-or-upgrade-vendored-package"
-    assert len(vendor["modules"]) == 28
+    assert len(vendor["modules"]) == 27
     assert all(member.startswith("app.modules.themoviedb") for member in vendor["modules"])
 
     unreviewed, stale = _scc_policy_violations(_build_module_graph(), entries)

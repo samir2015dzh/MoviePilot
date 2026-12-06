@@ -8,13 +8,13 @@ from app.modules._base.mediaserver import _MediaServerModuleBase
 from app.modules.emby.emby import Emby
 from app.runtime.log import logger
 from app.schemas.dashboard import Statistic as _SchemaStatistic
-from app.schemas.mediaserver import MediaServerField, MediaServerQueryOptions
 from app.schemas.mediaserver import MediaServerItem as _SchemaMediaServerItem
 from app.schemas.mediaserver import MediaServerLibrary as _SchemaMediaServerLibrary
 from app.schemas.mediaserver import MediaServerPlayItem as _SchemaMediaServerPlayItem
+from app.schemas.mediaserver import MediaServerQueryOptions
 from app.schemas.mediaserver import MediaServerSeasonInfo as _SchemaMediaServerSeasonInfo
 from app.schemas.mediaserver import WebhookEventInfo as _SchemaWebhookEventInfo
-from app.schemas.types import MediaServerType, MediaType, ModuleType
+from app.schemas.types import MediaServerType, ModuleType
 
 
 class EmbyModule(_MediaServerModuleBase[Emby]):
@@ -391,46 +391,3 @@ class EmbyModule(_MediaServerModuleBase[Emby]):
             **({"user_token": user_token} if user_token else {}),
             **({"remote_user_id": remote_user_id} if remote_user_id else {}),
         )
-
-    def mediaserver_latest_images(
-        self,
-        server: Optional[str] = None,
-        count: Optional[int] = 10,
-        username: Optional[str] = None,
-        remote: Optional[bool] = False,
-        *,
-        query: Optional[MediaServerQueryOptions] = None,
-    ) -> List[str]:
-        """
-        获取媒体服务器最新入库条目的图片。
-
-        :param server: 媒体服务器名称
-        :param count: 获取数量
-        :param username: 用户名
-        :param remote: True为外网链接, False为内网链接
-        :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        :return: 图片链接列表
-        """
-        if query is not None and not query.includes(MediaServerField.IMAGES):
-            return []
-        server_obj = self.get_instance(server)
-        if not server_obj:
-            return []
-
-        links = []
-        items = (
-            self.mediaserver_latest(
-                server=server, count=count, username=username, **MediaServerQueryOptions.as_kwargs(query)
-            )
-            or []
-        )
-        for item in items:
-            if item.type not in (MediaType.MOVIE.value, MediaType.TV.value):
-                continue
-            if item.BackdropImageTags:
-                image_url = server_obj.get_backdrop_url(
-                    item_id=str(item.id), image_tag=item.BackdropImageTags[0], remote=remote
-                )
-                if image_url:
-                    links.append(image_url)
-        return links

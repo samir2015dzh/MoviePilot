@@ -14,7 +14,7 @@ from app.runtime.log import logger
 from app.runtime.settings import get_runtime_setting
 from app.schemas.types import MediaType
 
-from .tmdbv3api import TV, Collection, Episode, Find, Movie, Person, Search, Season, TMDb, Trending
+from .tmdbv3api import TV, Collection, Episode, Find, Movie, Person, Search, Season, TMDb
 from .tmdbv3api.exceptions import TMDbConnectionError, TMDbException
 
 _MediaRecord = dict[str, Any]
@@ -113,7 +113,6 @@ class TmdbApi:
         self.tv = TV(language=language)
         self.season_obj = Season(language=language)
         self.episode_obj = Episode(language=language)
-        self.trending = Trending(language=language)
         self.person = Person(language=language)
         self.collection = Collection(language=language)
 
@@ -1512,43 +1511,6 @@ class TmdbApi:
             return {}
 
     @staticmethod
-    def _normalize_trending_infos(infos: Optional[List[_MediaRecord]]) -> List[_MediaRecord]:
-        """
-        过滤流行趋势中的人物等非媒体项，并统一电影、电视剧的媒体类型。
-        """
-        if not infos:
-            return []
-
-        ret_infos = []
-        for info in infos:
-            media_type = info.get("media_type")
-            if media_type == "movie":
-                info["media_type"] = MediaType.MOVIE
-            elif media_type == "tv":
-                info["media_type"] = MediaType.TV
-            elif media_type not in [MediaType.MOVIE, MediaType.TV]:
-                continue
-            ret_infos.append(info)
-        return ret_infos
-
-    def discover_trending(self, page: Optional[int] = 1) -> List[_MediaRecord]:
-        """
-        查询周趋势榜中的电影和电视剧。
-
-        :param page: 请求页码，从 1 开始
-        :return: 当前请求的结果列表；无结果或查询失败时为空列表
-        """
-        if not self.trending:
-            return []
-        try:
-            logger.debug(f"正在获取流行趋势：page={page} ...")
-            tmdbinfo = self.trending.all_week(page=page)
-            return self._normalize_trending_infos(tmdbinfo)
-        except Exception as e:
-            logger.error(str(e))
-            return []
-
-    @staticmethod
     def _build_include_image_language(original_language: Optional[str] = None) -> str:
         """
         构造 TMDB 图片接口 ISO-639-1 语言回退列表，优先当前语言，避免当前语言没有图片时返回空列表。
@@ -2230,23 +2192,6 @@ class TmdbApi:
             logger.error(str(e))
             return {}
 
-    async def async_discover_trending(self, page: Optional[int] = 1) -> List[_MediaRecord]:
-        """
-        查询周趋势榜中的电影和电视剧。
-
-        :param page: 请求页码，从 1 开始
-        :return: 当前请求的结果列表；无结果或查询失败时为空列表
-        """
-        if not self.trending:
-            return []
-        try:
-            logger.debug(f"正在获取流行趋势：page={page} ...")
-            tmdbinfo = await self.trending.async_all_week(page=page)
-            return self._normalize_trending_infos(tmdbinfo)
-        except Exception as e:
-            logger.error(str(e))
-            return []
-
     async def async_get_movie_images(
             self, tmdbid: int, original_language: Optional[str] = None
     ) -> _MediaRecord:
@@ -2509,7 +2454,6 @@ class TmdbApi:
             self.tv,
             self.season_obj,
             self.episode_obj,
-            self.trending,
             self.person,
             self.collection,
         ):

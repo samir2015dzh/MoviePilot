@@ -56,7 +56,6 @@ SECTION_GROUPS = {
     "CookieCloud配置": "cookiecloud",
     "整理配置": "transfer",
     "服务地址配置": "services",
-    "个性化": "personalization",
     "插件配置": "plugins",
     "技能配置": "skills",
     "Github & PIP": "dependencies",

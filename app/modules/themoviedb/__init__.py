@@ -1526,18 +1526,6 @@ class TheMovieDbModule(MediaAuxiliaryProviderMixin, _ModuleBase):
             return None
         return self.scraper.get_metadata_img(mediainfo=mediainfo, season=season, episode=episode)
 
-    def tmdb_trending(self, page: Optional[int] = 1) -> List[MediaInfo]:
-        """
-        查询周趋势榜并转换为标准媒体对象。
-
-        :param page: 请求页码，从 1 开始
-        :return: 当前请求的结果列表；无结果或查询失败时为空列表
-        """
-        trending = self.tmdb.discover_trending(page=page)
-        if trending:
-            return [MediaInfo(tmdb_info=info) for info in trending]
-        return []
-
     def tmdb_seasons(self, tmdbid: int) -> List[_SchemaTmdbSeason]:
         """
         根据TMDBID查询themoviedb所有季信息。
@@ -1936,18 +1924,6 @@ class TheMovieDbModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         results = self._merge_media_search_results(plan, movie_results, tv_results, multi_results)
         # 将搜索词中的季写入标题中
         return self._build_search_medias_result(meta, results)
-
-    async def async_tmdb_trending(self, page: Optional[int] = 1) -> List[MediaInfo]:
-        """
-        查询周趋势榜并转换为标准媒体对象。
-
-        :param page: 请求页码，从 1 开始
-        :return: 当前请求的结果列表；无结果或查询失败时为空列表
-        """
-        trending = await self.tmdb.async_discover_trending(page=page)
-        if trending:
-            return [MediaInfo(tmdb_info=info) for info in trending]
-        return []
 
     async def async_tmdb_collection(self, collection_id: int) -> Optional[List[MediaInfo]]:
         """

@@ -38,7 +38,6 @@
         "app.modules.themoviedb.tmdbv3api.objs.review",
         "app.modules.themoviedb.tmdbv3api.objs.search",
         "app.modules.themoviedb.tmdbv3api.objs.season",
-        "app.modules.themoviedb.tmdbv3api.objs.trending",
         "app.modules.themoviedb.tmdbv3api.objs.tv",
         "app.modules.themoviedb.tmdbv3api.tmdb"
       ],

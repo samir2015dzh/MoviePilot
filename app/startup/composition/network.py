@@ -223,12 +223,6 @@ class _ImageResponseAdapter:
         """
         return cast(Mapping[str, str], self.response.headers)
 
-    def json(self) -> Any:
-        """
-        保持壁纸 JSON 查询使用的原始解析能力。
-        """
-        return self.response.json()
-
 
 class _ImageTransportAdapter:
     """

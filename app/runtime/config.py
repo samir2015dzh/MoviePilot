@@ -572,12 +572,6 @@ class ConfigModel(BaseModel):
         description='共享媒体识别API地址，留空时默认拼接为 MP_SERVER_HOST + /recognize/share',
     )
 
-    # 个性化
-    WALLPAPER: str = Field(default="", description='登录页面壁纸来源：空字符串表示无壁纸，另支持 tmdb/bing/mediaserver/customize/static')
-    WALLPAPER_ROTATION_INTERVAL: int = Field(default=15, description='壁纸轮换间隔（秒），0 表示不轮换')
-    WALLPAPER_IMAGE_URL: Optional[str] = Field(default=None, description='静态壁纸地址，可使用前端可访问的本地路径或 URL')
-    CUSTOMIZE_WALLPAPER_API_URL: Optional[str] = Field(default=None, description='自定义壁纸api地址')
-
     # 插件配置
     PLUGIN_MARKET: str = Field(
         default="https://github.com/jxxghp/MoviePilot-Plugins",
@@ -667,8 +661,6 @@ class ConfigModel(BaseModel):
                 "upload.wikimedia.org",
             ], description='允许的图片缓存域名')
     IMAGE_PROXY_ALLOWED_PRIVATE_RANGES: list[str] = Field(default=[], description='图片代理允许访问的非公网 IP/CIDR，默认不放行任何非公网解析结果')
-    SECURITY_IMAGE_SUFFIXES: list[str] = Field(
-            default=[".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg", ".avif"], description='允许的图片文件后缀格式')
     PASSKEY_REQUIRE_UV: bool = Field(default=True, description='PassKey 是否强制用户验证（生物识别等）')
     PASSKEY_NATIVE_IOS_ORIGIN: str = Field(
         default='https://movie-pilot.org',

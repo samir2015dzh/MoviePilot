@@ -12,10 +12,10 @@ from app.runtime.log import logger
 from app.schemas.dashboard import Statistic as _SchemaStatistic
 from app.schemas.event import AuthCredentials, AuthInterceptCredentials
 from app.schemas.mediaserver import ExistMediaInfo as _SchemaExistMediaInfo
-from app.schemas.mediaserver import MediaServerField, MediaServerQueryOptions
 from app.schemas.mediaserver import MediaServerItem as _SchemaMediaServerItem
 from app.schemas.mediaserver import MediaServerLibrary as _SchemaMediaServerLibrary
 from app.schemas.mediaserver import MediaServerPlayItem as _SchemaMediaServerPlayItem
+from app.schemas.mediaserver import MediaServerQueryOptions
 from app.schemas.mediaserver import MediaServerSeasonInfo as _SchemaMediaServerSeasonInfo
 from app.schemas.mediaserver import WebhookEventInfo as _SchemaWebhookEventInfo
 from app.schemas.types import ChainEventType, MediaServerType, MediaType, ModuleType
@@ -466,52 +466,6 @@ class PlexModule(_MediaServerModuleBase[Plex]):
             **({"username": username} if username else {}),
             **({"user_token": user_token} if user_token else {}),
         )
-
-    def mediaserver_latest_images(
-        self,
-        server: Optional[str] = None,
-        count: Optional[int] = 20,
-        username: Optional[str] = None,
-        query: Optional[MediaServerQueryOptions] = None,
-        **kwargs: object,
-    ) -> List[str]:
-        """
-        为最新电影和电视剧查找可直接访问的外部背景图。
-
-        :param server: 服务器配置名称，空值使用默认实例
-        :param count: 最多检查的最新媒体数量，默认 20
-        :param username: 兼容统一接口的用户名，当前不参与用户筛选
-        :param kwargs: 兼容其他媒体服务器的额外参数，当前不使用
-        :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        :return: 外部图片 URL 列表；不回退含 Plex 访问令牌的本地图片，无可用图片时返回空列表
-        """
-        if query is not None and not query.includes(MediaServerField.IMAGES):
-            return []
-        server_obj = self.get_instance(server)
-        if not server_obj:
-            return []
-
-        links = []
-        items = (
-            self.mediaserver_latest(
-                server=server, count=count, username=username, **MediaServerQueryOptions.as_kwargs(query)
-            )
-            or []
-        )
-        for item in items:
-            if item.type not in (MediaType.MOVIE.value, MediaType.TV.value):
-                continue
-            if not item.id:
-                continue
-            link = server_obj.get_remote_image_by_id(
-                item_id=str(item.id),
-                image_type="Backdrop",
-                plex_url=False,
-                **MediaServerQueryOptions.as_kwargs(query),
-            )
-            if link:
-                links.append(link)
-        return links
 
     def mediaserver_play_url(self, server: str, item_id: Union[str, int]) -> Optional[str]:
         """

@@ -76,18 +76,6 @@ def _subscription_search_job_specs(
     )
 
 
-def _wallpaper_job_specs(
-    services: SchedulerServices,
-    wallpaper: str,
-) -> tuple[JobSpec, ...]:
-    """
-    仅在启用壁纸时返回壁纸缓存任务声明。
-    """
-    if not wallpaper:
-        return ()
-    return (JobSpec("random_wallpager", "壁纸缓存", services.get_wallpapers, "image"),)
-
-
 # APScheduler 未提供类型注解，基类在 mypy 中是 Any
 # 自主 Agent 任务只需独立的有限触发容量；协程执行仍由原主循环和句柄 owner 托管。
 _AGENT_SCHEDULER_WORKERS = 2
@@ -256,7 +244,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                 JobSpec("data_cleanup", "数据表清理", services.cleanup_data, "database"),
                 JobSpec("user_auth", "用户认证检查", self.user_auth, "security"),
                 JobSpec("scheduler_job", "公共定时服务", services.run_modules, "module"),
-                *_wallpaper_job_specs(services, config.wallpaper),
                 JobSpec("sitedata_refresh", "站点数据刷新", services.refresh_site_data, "site"),
                 JobSpec(
                     "plugin_market_refresh",
@@ -430,18 +417,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
             minutes=5,
             kwargs={"job_id": "transfer"},
         )
-
-        # 仅在启用壁纸时后台刷新壁纸缓存。
-        if config.wallpaper:
-            self._scheduler.add_job(
-                self.start,
-                "interval",
-                id="random_wallpager",
-                name="壁纸缓存",
-                minutes=30,
-                next_run_time=datetime.now(pytz.timezone(config.timezone)) + timedelta(seconds=1),
-                kwargs={"job_id": "random_wallpager"},
-            )
 
         # 公共定时服务
         self._scheduler.add_job(

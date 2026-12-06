@@ -77,7 +77,6 @@ from app.startup.composition.cache import get_cache_composition
 from app.startup.composition.chain import (
     configure_chain_runtime_context,
     configure_directory_classification_service,
-    configure_wallpaper_services,
     reset_chain_services,
 )
 from app.startup.composition.classification import compose_classification
@@ -794,8 +793,6 @@ async def _initialize_modules() -> HostRuntime:
     configure_scheduler_agent_tasks(agent_composition.tasks)
     # 托管资源只在这里装配声明与 adapter，具体资源仍由首个消费者显式激活。
     init_managed_resources()
-    # 应用服务不反向依赖 Chain，由启动组合层注入壁纸来源。
-    configure_wallpaper_services()
     # 目录选择和多级路径生成复用同一活动分类策略快照。
     configure_directory_classification_service(classification.runtime)
     # Chain 无参兼容入口由组合根明确提供依赖上下文；测试和新代码可直接注入替代上下文。

@@ -237,7 +237,6 @@ def build_scheduler_runtime_config(settings: Settings) -> SchedulerRuntimeConfig
         usage_statistic_share=settings.USAGE_STATISTIC_SHARE,
         site_link=settings.MP_DOMAIN("#/site"),
         auto_update_resource=settings.AUTO_UPDATE_RESOURCE,
-        wallpaper=settings.WALLPAPER,
     )
 
 
@@ -330,10 +329,6 @@ def build_chain_runtime_config(settings: Settings) -> ChainRuntimeConfig:
         movie_rename_format=settings.RENAME_FORMAT(MediaType.MOVIE),
         television_rename_format=settings.RENAME_FORMAT(MediaType.TV),
         tmdb_image_domain=settings.TMDB_IMAGE_DOMAIN,
-        wallpaper=settings.WALLPAPER,
-        wallpaper_image_url=settings.WALLPAPER_IMAGE_URL,
-        customize_wallpaper_api_url=settings.CUSTOMIZE_WALLPAPER_API_URL,
-        security_image_suffixes=tuple(settings.SECURITY_IMAGE_SUFFIXES),
         image_proxy_allowed_private_ranges=tuple(
             settings.IMAGE_PROXY_ALLOWED_PRIVATE_RANGES
         ),

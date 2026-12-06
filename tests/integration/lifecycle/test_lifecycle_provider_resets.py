@@ -38,11 +38,8 @@ from app.application.history import (
     reset_transfer_history_repository,
 )
 from app.application.image import (
-    WallpaperHelper,
     configure_image_ports,
-    configure_wallpaper_providers,
     reset_image_ports,
-    reset_wallpaper_providers,
 )
 from app.application.messaging import ingress as ingress_module
 from app.application.messaging.chat import (
@@ -654,48 +651,3 @@ def test_existing_chain_context_reset_contract() -> None:
             configure_chain_runtime_context_provider(None)
         else:
             configure_chain_runtime_context_provider(lambda: previous)
-
-
-def test_wallpaper_provider_reset_contract() -> None:
-    """
-    壁纸 reset 恢复空来源并清掉上一代 provider 的缓存结果。
-    """
-    previous = (
-        image_module._tmdb_wallpaper_provider,
-        image_module._tmdb_wallpaper_list_provider,
-        image_module._mediaserver_wallpaper_provider,
-        image_module._mediaserver_wallpaper_list_provider,
-    )
-    helper = WallpaperHelper()
-    try:
-        configure_wallpaper_providers(
-            tmdb_wallpaper=lambda: "first-tmdb",
-            tmdb_wallpapers=lambda _count: ["first-tmdb"],
-            mediaserver_wallpaper=lambda: "first-media",
-            mediaserver_wallpapers=lambda _count: ["first-media"],
-        )
-        assert helper.get_tmdb_wallpaper() == "first-tmdb"
-        assert helper.get_mediaserver_wallpaper() == "first-media"
-
-        reset_wallpaper_providers()
-        reset_wallpaper_providers()
-        assert helper.get_tmdb_wallpaper() is None
-        assert helper.get_tmdb_wallpapers() == []
-        assert helper.get_mediaserver_wallpaper() is None
-        assert helper.get_mediaserver_wallpapers() == []
-
-        configure_wallpaper_providers(
-            tmdb_wallpaper=lambda: "second-tmdb",
-            tmdb_wallpapers=lambda _count: ["second-tmdb"],
-            mediaserver_wallpaper=lambda: "second-media",
-            mediaserver_wallpapers=lambda _count: ["second-media"],
-        )
-        assert helper.get_tmdb_wallpaper() == "second-tmdb"
-        assert helper.get_mediaserver_wallpaper() == "second-media"
-    finally:
-        configure_wallpaper_providers(
-            tmdb_wallpaper=previous[0],
-            tmdb_wallpapers=previous[1],
-            mediaserver_wallpaper=previous[2],
-            mediaserver_wallpapers=previous[3],
-        )

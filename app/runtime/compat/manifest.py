@@ -638,10 +638,6 @@ MODULE_ALIASES: Dict[str, ModuleAlias] = {
         target="app.api.endpoints.message", replacement="app.api.endpoints.message",
         introduced="v3.0.0", owner="api",
     ),
-    "app.helper.wallpaper": ModuleAlias(
-        target="app.application.image", replacement="app.application.image",
-        introduced="v3.0.0", owner="application",
-    ),
     "app.helper.llm": ModuleAlias(
         target="app.agent.llm.helper",
         replacement="app.agent.llm.helper",
