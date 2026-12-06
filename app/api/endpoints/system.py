@@ -66,7 +66,6 @@ from app.domain.metainfo import MetaInfo
 from app.foundation.crypto import HashUtils
 from app.foundation.environment import is_free_threaded_runtime, is_gil_enabled
 from app.runtime.execution import run_in_threadpool_to_completion
-from app.runtime.localization import LocaleHelper
 from app.runtime.log import logger
 from app.runtime.progress import AsyncProgressHelper
 from app.runtime.stop import runtime_stop_state
@@ -719,7 +718,6 @@ async def get_progress(
     实时获取处理进度，返回格式为SSE
     """
     progress = AsyncProgressHelper(process_type)
-    locale = LocaleHelper.get_current_locale()
 
     async def event_generator() -> AsyncIterator[str]:
         """
@@ -729,7 +727,7 @@ async def get_progress(
             while not runtime_stop_state.is_system_stopped:
                 if await request.is_disconnected():
                     break
-                detail = await progress.get(locale=locale)
+                detail = await progress.get()
                 yield f"data: {json.dumps(detail)}\n\n"
                 await asyncio.sleep(0.5)
         except asyncio.CancelledError:

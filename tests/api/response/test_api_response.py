@@ -1,5 +1,5 @@
 """
-验证统一 API 响应、错误本地化、分页和动态插件路由。
+验证统一 API 响应、错误消息、分页和动态插件路由。
 """
 
 import asyncio
@@ -40,7 +40,6 @@ from app.factory import (
     persistence_unavailable_handler,
 )
 from app.runtime.config import settings
-from app.runtime.localization import LocaleHelper
 from app.schemas.common import JsonData
 from app.schemas.exception import (
     AgentChatPersistenceUnavailableError,
@@ -102,17 +101,6 @@ def api_app() -> FastAPI:
         localized_validation_exception_handler,
     )
     app.add_exception_handler(Exception, localized_unhandled_exception_handler)
-
-    @app.middleware("http")
-    async def locale_middleware(request, call_next):
-        """
-        在测试应用中模拟生产环境的请求语言上下文。
-        """
-        token = LocaleHelper.set_current_locale(LocaleHelper.get_locale_from_request(request))
-        try:
-            return await call_next(request)
-        finally:
-            LocaleHelper.reset_current_locale(token)
 
     @app.get("/items", response_model=list[Item])
     async def get_items() -> list[Item]:
@@ -436,23 +424,21 @@ async def test_explicit_none_and_stream_keep_native_protocol(api_app: FastAPI):
     assert stream_response.text == "data: ok\n\n"
 
 
-async def test_accept_language_localizes_success_and_http_error(api_app: FastAPI):
+async def test_accept_language_does_not_change_success_or_http_error(api_app: FastAPI):
     """
-    Accept-Language 应直接决定成功与 HTTP 错误响应的 message。
+    界面固定简体中文，Accept-Language 不改变成功与 HTTP 错误响应的 message。
     """
     async with make_client(api_app) as client:
         wrapped_response = await client.get("/wrapped", headers={"Accept-Language": "en-US"})
         error_response = await client.get("/error", headers={"Accept-Language": "en-US"})
-        zh_error_response = await client.get("/error", headers={"Accept-Language": "zh-CN"})
 
-    assert wrapped_response.json()["message"] == "Module does not support testing"
+    assert wrapped_response.json()["message"] == "模块不支持测试"
     assert error_response.status_code == 400
     assert error_response.json() == {
         "success": False,
-        "message": "Incorrect username or password",
+        "message": "用户名或密码错误",
         "data": None,
     }
-    assert zh_error_response.json()["message"] == "用户名或密码错误"
 
 
 async def test_database_worker_overload_is_retryable_service_unavailable(
@@ -565,15 +551,11 @@ async def test_validation_error_uses_unified_model(api_app: FastAPI):
             "/validated/not-an-integer",
             headers={"Accept-Language": "en-US"},
         )
-        zh_response = await client.get(
-            "/validated/not-an-integer",
-            headers={"Accept-Language": "zh-CN"},
-        )
 
     payload = response.json()
     assert response.status_code == 422
     assert payload["success"] is False
-    assert payload["message"] == "Request parameters are incorrect"
+    assert payload["message"] == "请求参数不正确"
     assert payload["data"] == [
         {
             "location": ["path", "item_id"],
@@ -581,12 +563,11 @@ async def test_validation_error_uses_unified_model(api_app: FastAPI):
             "error_type": "int_parsing",
         }
     ]
-    assert zh_response.json()["message"] == "请求参数不正确"
 
 
 async def test_unhandled_exception_uses_localized_unified_response(api_app: FastAPI):
     """
-    未捕获异常应返回本地化统一响应且不泄露内部错误。
+    未捕获异常应返回统一中文响应且不泄露内部错误。
     """
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(
@@ -603,7 +584,7 @@ async def test_unhandled_exception_uses_localized_unified_response(api_app: Fast
     assert response.status_code == 500
     assert response.json() == {
         "success": False,
-        "message": "Unknown error",
+        "message": "未知错误",
         "data": None,
     }
     assert "private failure detail" not in response.text
@@ -640,28 +621,6 @@ async def test_openapi_marker_keeps_oauth_payload_at_top_level(api_app: FastAPI)
     assert operation[RAW_RESPONSE_OPENAPI_KEY] is True
     validation_ref = operation["responses"]["422"]["content"]["application/json"]["schema"]["$ref"]
     assert validation_ref.endswith("/Response_list_ValidationIssue__")
-
-
-def test_response_localizes_zh_en_and_falls_back_to_source():
-    """
-    Response 应支持中英文上下文，未知文案按原文回退。
-    """
-    zh_token = LocaleHelper.set_current_locale("zh-CN")
-    try:
-        zh_response = Response[None](success=False, message="用户名或密码错误")
-    finally:
-        LocaleHelper.reset_current_locale(zh_token)
-
-    en_token = LocaleHelper.set_current_locale("en-US")
-    try:
-        en_response = Response[None](success=False, message="用户名或密码错误")
-        fallback_response = Response[None](success=False, message="未登记的新错误文案")
-    finally:
-        LocaleHelper.reset_current_locale(en_token)
-
-    assert zh_response.message == "用户名或密码错误"
-    assert en_response.message == "Incorrect username or password"
-    assert fallback_response.message == "未登记的新错误文案"
 
 
 def test_response_defaults_are_serialized_despite_required_openapi_fields():

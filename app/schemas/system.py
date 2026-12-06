@@ -304,8 +304,8 @@ class SystemModuleInfo(BaseModel):
 
     id: str = Field(description="记录标识")
     name: str = Field(description="显示名称")
-    name_i18n: str = Field(description="多语言名称")
-    name_key: str = Field(description="显示名称的本地化键")
+    name_i18n: str = Field(description="界面显示名称")
+    name_key: str = Field(description="显示名称的界面文本键")
 
 
 class SystemModuleListData(BaseModel):
@@ -323,10 +323,10 @@ class SystemModuleSettingInfo(BaseModel):
 
     id: str = Field(description="记录标识")
     name: str = Field(description="显示名称")
-    name_i18n: str = Field(description="多语言名称")
-    name_key: str = Field(description="显示名称的本地化键")
-    description_i18n: str = Field(description="按语言组织的描述文本")
-    description_key: str = Field(description="描述文本的本地化键")
+    name_i18n: str = Field(description="界面显示名称")
+    name_key: str = Field(description="显示名称的界面文本键")
+    description_i18n: str = Field(description="界面显示的职责说明")
+    description_key: str = Field(description="职责说明的界面文本键")
     enabled: bool = Field(description="是否启用")
 
 
@@ -345,10 +345,10 @@ class SystemModuleCatalogInfo(BaseModel):
 
     id: str = Field(description="记录标识")
     name: str = Field(description="显示名称")
-    name_i18n: str = Field(description="多语言名称")
-    name_key: str = Field(description="显示名称的本地化键")
-    description_i18n: str = Field(description="按语言组织的描述文本")
-    description_key: str = Field(description="描述文本的本地化键")
+    name_i18n: str = Field(description="界面显示名称")
+    name_key: str = Field(description="显示名称的界面文本键")
+    description_i18n: str = Field(description="界面显示的职责说明")
+    description_key: str = Field(description="职责说明的界面文本键")
     type: str = Field(description="类型标识")
     subtype: str = Field(description="模块能力的子类型")
     option_value: Optional[str] = Field(default=None, description="前端选项使用的实际值")

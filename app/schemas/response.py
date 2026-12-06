@@ -7,8 +7,6 @@ from typing import Any, Generic, Optional, TypeVar
 from pydantic import BaseModel, ConfigDict, field_validator
 from pydantic import Field as _Field
 
-from app.runtime.localization import LocaleHelper
-
 DataT = TypeVar("DataT")
 
 
@@ -28,9 +26,9 @@ class Response(BaseModel, Generic[DataT]):
 
     @field_validator("message", mode="before")
     @classmethod
-    def localize_message(cls, value: Any) -> str:
+    def sanitize_message(cls, value: Any) -> str:
         """
-        先移除内部实现术语，再按当前请求语言本地化消息文本。
+        移除消息文本中的内部实现术语。
         """
         if value is None:
             return ""
@@ -39,12 +37,7 @@ class Response(BaseModel, Generic[DataT]):
             return ""
         from app.runtime.errors import public_error_message
 
-        message = public_error_message(raw_message)
-        if not message:
-            return ""
-        return LocaleHelper.translate_text(
-            message, locale=LocaleHelper.get_current_locale()
-        )
+        return public_error_message(raw_message) or ""
 
 
 class ValidationIssue(BaseModel):

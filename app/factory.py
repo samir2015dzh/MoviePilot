@@ -4,9 +4,9 @@
 
 import json
 from collections.abc import Mapping
-from typing import Any, Awaitable, Callable, cast
+from typing import Any, cast
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -31,7 +31,6 @@ from app.application.plugin.routes import configure_plugin_routes
 from app.application.plugin.runtime import get_plugin_manager
 from app.application.security.token import create_access_token, decode_access_token
 from app.runtime.correlation import get_correlation_id
-from app.runtime.localization import LocaleHelper
 from app.runtime.log import configure_correlation_id_provider, logger
 from app.runtime.loop import main_loop_registry
 from app.runtime.observability import configure_observation
@@ -64,16 +63,6 @@ def _get_http_exception_message(detail: Any) -> str:
         return json.dumps(detail, ensure_ascii=False)
     except TypeError:
         return str(detail)
-
-
-def _localize_exception_message(request: Request, message: str) -> str:
-    """
-    直接按异常所属请求的语言翻译消息，避免中间件上下文已被恢复。
-    """
-    return LocaleHelper.translate_text(
-        message,
-        locale=LocaleHelper.get_locale_from_request(request),
-    )
 
 
 def _is_mcp_jsonrpc_request(request: Request) -> bool:
@@ -226,10 +215,7 @@ async def localized_http_exception_handler(
     """
     from app.runtime.errors import public_error_message
 
-    message = _localize_exception_message(
-        request,
-        public_error_message(_get_http_exception_message(exc.detail)),
-    )
+    message = public_error_message(_get_http_exception_message(exc.detail))
     native_ai_protocol = _get_native_ai_protocol(request)
     if native_ai_protocol:
         return _native_ai_error_response(
@@ -303,7 +289,7 @@ async def localized_validation_exception_handler(
         status_code=422,
         content=ApiResponse[list[ValidationIssue]](
             success=False,
-            message=_localize_exception_message(request, "请求参数不正确"),
+            message="请求参数不正确",
             data=errors,
         ).model_dump(mode="json"),
     )
@@ -346,7 +332,7 @@ async def localized_unhandled_exception_handler(
         status_code=500,
         content=ApiResponse[None](
             success=False,
-            message=_localize_exception_message(request, message),
+            message=message,
         ).model_dump(mode="json"),
     )
 
@@ -414,22 +400,6 @@ def create_app() -> FastAPI:
     _app.add_middleware(CorrelationIdMiddleware)
     _app.add_middleware(ExecutionPriorityMiddleware)
     _app.add_middleware(HttpMetricsMiddleware)
-
-    @_app.middleware("http")
-    async def locale_context_middleware(
-            request: Request,
-            call_next: Callable[[Request], Awaitable[Response]],
-    ) -> Response:
-        """
-        为每个请求设置后端多语言上下文。
-        """
-        token = LocaleHelper.set_current_locale(
-            LocaleHelper.get_locale_from_request(request)
-        )
-        try:
-            return await call_next(request)
-        finally:
-            LocaleHelper.reset_current_locale(token)
 
     # HTTP 适配器只持有令牌编解码端口，具体实现由组合根在创建应用时连接。
     configure_token_codec(create_access_token, decode_access_token)

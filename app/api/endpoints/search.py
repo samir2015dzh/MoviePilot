@@ -21,7 +21,6 @@ from app.application.search.state import SearchStateService
 from app.application.security.url import SecurityUtils
 from app.chain.search.facade import SearchChain
 from app.domain.context import Context
-from app.runtime.localization import LocaleHelper
 from app.runtime.log import logger
 from app.schemas.context import Context as _SchemaContext
 from app.schemas.context import SubtitleInfo as _SchemaSubtitleInfo
@@ -136,22 +135,11 @@ async def _resolve_media_search_params(
     return params, ""
 
 
-def _sse_event(data: dict[str, Any], locale: Optional[str] = None) -> str:
+def _sse_event(data: dict[str, Any]) -> str:
     """
     转换为SSE事件
     """
-    payload = data
-    message = payload.get("message")
-    text = payload.get("text")
-    if isinstance(message, str) or isinstance(text, str):
-        payload = data.copy()
-        if isinstance(message, str):
-            payload["message_i18n"] = LocaleHelper.translate_text(
-                message, locale=locale
-            )
-        if isinstance(text, str):
-            payload["text_i18n"] = LocaleHelper.translate_text(text, locale=locale)
-    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+    return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
 def _serialize_signed_subtitle_result(subtitle: Any) -> dict[str, Any]:
@@ -328,7 +316,6 @@ async def _stream_search_events(
     """
     输出搜索 SSE 事件，并记录连接生命周期与传输规模。
     """
-    locale = LocaleHelper.get_locale_from_request(request)
     search_id = uuid4().hex[:12]
     request_path = getattr(getattr(request, "url", None), "path", "unknown")
     started_at = time.monotonic()
@@ -361,7 +348,7 @@ async def _stream_search_events(
                 and event.get("items")
             ):
                 event = {key: value for key, value in event.items() if key != "items"}
-            payload = _sse_event(event, locale=locale)
+            payload = _sse_event(event)
             event_count += 1
             transmitted_bytes += len(payload.encode("utf-8"))
             if event.get("type") == "done":
@@ -383,7 +370,6 @@ async def _stream_search_events(
                 "success": False,
                 "message": "搜索失败，请稍后重试",
             },
-            locale=locale,
         )
         event_count += 1
         transmitted_bytes += len(payload.encode("utf-8"))

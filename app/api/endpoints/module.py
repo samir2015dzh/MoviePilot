@@ -38,7 +38,7 @@ _MODULE_DESCRIPTION_FALLBACKS = {
 
 def _module_description(module_id: str, name: str, module_type: str) -> str:
     """
-    读取模块的本地化职责说明，并为新增模块按类型提供可读兜底。
+    读取模块的界面职责说明，并为新增模块按类型提供可读兜底。
     """
     fallback = _MODULE_DESCRIPTION_FALLBACKS.get(module_type, f"{name} 模块。")
     return LocaleHelper.translate(

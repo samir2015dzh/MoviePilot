@@ -957,22 +957,3 @@ def test_registration_migration_preserves_old_rows_and_unique_source(tmp_path):
         }
         assert len(connection.execute(select(table)).all()) == 2
     engine.dispose()
-
-
-@pytest.mark.parametrize("locale", ["en-US", "zh-TW"])
-def test_registration_errors_have_translations(locale):
-    """
-    登记的权限外错误也提供英文和繁体中文，不能向调用方泄漏存储原始异常。
-    """
-    from app.runtime.localization import LocaleHelper
-
-    for message in (
-        "该源地址已有内部整理或失败历史，不能覆盖",
-        "该源地址的历史不属于可重复的外部登记",
-        "该源地址已有不同目标或媒体声明的历史，不能覆盖",
-        "无法确认存储文件状态，请检查存储后重试",
-        "外部登记只接受普通文件，不接受符号链接或目录",
-        "移动登记要求源文件已经不存在",
-        "当前仅支持核验本地存储的原生硬链接",
-    ):
-        assert LocaleHelper.translate_text(message, locale=locale) != message

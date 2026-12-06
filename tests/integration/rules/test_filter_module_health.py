@@ -62,21 +62,6 @@ def test_moduletest_endpoint_reports_filter_module_available() -> None:
     assert response.message == "模块无需探测"
 
 
-def test_moduletest_endpoint_localizes_no_probing_message() -> None:
-    """
-    英文请求下健康检查接口应返回翻译后的无需探测说明。
-    """
-    from app.runtime.localization import LocaleHelper
-
-    token = LocaleHelper.set_current_locale("en-US")
-    try:
-        response = system_endpoint.moduletest("FilterModule", _="token")
-    finally:
-        LocaleHelper.reset_current_locale(token)
-    assert response.success is True
-    assert response.message == "Module does not require probing"
-
-
 def test_not_running_module_keeps_old_contract() -> None:
     """
     未运行的模块仍保持旧合同，返回 (False, "")。

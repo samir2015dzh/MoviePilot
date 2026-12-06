@@ -201,7 +201,6 @@ SCHEMA_EXPORTS = {
     'LimitException': ('app.schemas.exception', 'LimitException'),
     'List': ('app.schemas.transfer', 'List'),
     'Literal': ('app.schemas.mcp', 'Literal'),
-    'LocaleHelper': ('app.schemas.response', 'LocaleHelper'),
     'MCP_JSONRPC_REQUEST_SCHEMA': ('app.schemas.mcp', 'MCP_JSONRPC_REQUEST_SCHEMA'),
     'ManageRequest': ('app.schemas.common', 'ManageRequest'),
     'ManualTransferHistoryInfo': ('app.schemas.transfer', 'ManualTransferHistoryInfo'),
@@ -628,7 +627,6 @@ SCHEMA_CONFLICTS = {
     'JsonData': ['app.schemas.agent', 'app.schemas.category', 'app.schemas.common', 'app.schemas.context', 'app.schemas.dashboard', 'app.schemas.event', 'app.schemas.history', 'app.schemas.mediaserver', 'app.schemas.message', 'app.schemas.mfa', 'app.schemas.plugin', 'app.schemas.search', 'app.schemas.openai', 'app.schemas.servcookie', 'app.schemas.site', 'app.schemas.subscribe', 'app.schemas.transfer', 'app.schemas.user', 'app.schemas.mcp'],
     'List': ['app.schemas.context', 'app.schemas.event', 'app.schemas.history', 'app.schemas.mediaserver', 'app.schemas.message', 'app.schemas.monitoring', 'app.schemas.plugin', 'app.schemas.openai', 'app.schemas.subscribe', 'app.schemas.transfer'],
     'Literal': ['app.schemas.agent', 'app.schemas.category', 'app.schemas.download', 'app.schemas.history', 'app.schemas.mediaserver', 'app.schemas.mfa', 'app.schemas.plugin', 'app.schemas.search', 'app.schemas.servcookie', 'app.schemas.subscribe', 'app.schemas.system', 'app.schemas.transfer', 'app.schemas.mcp'],
-    'LocaleHelper': ['app.schemas.dashboard', 'app.schemas.response'],
     'MediaInfo': ['app.schemas.context', 'app.schemas.system', 'app.schemas.transfer'],
     'MediaSource': ['app.schemas.cache', 'app.schemas.context', 'app.schemas.event', 'app.schemas.history', 'app.schemas.mediaserver', 'app.schemas.subscribe', 'app.schemas.transfer'],
     'MediaType': ['app.schemas.event', 'app.schemas.mediaserver', 'app.schemas.subscribe'],
@@ -649,5 +647,5 @@ SCHEMA_CONFLICTS = {
     'dataclass': ['app.schemas.notification', 'app.schemas.system'],
     'datetime': ['app.schemas.agent', 'app.schemas.category', 'app.schemas.monitoring'],
     'field_validator': ['app.schemas.category', 'app.schemas.event', 'app.schemas.message', 'app.schemas.plugin', 'app.schemas.response', 'app.schemas.subscribe', 'app.schemas.system'],
-    'model_validator': ['app.schemas.category', 'app.schemas.context', 'app.schemas.dashboard', 'app.schemas.event', 'app.schemas.mediaserver', 'app.schemas.subscribe', 'app.schemas.transfer'],
+    'model_validator': ['app.schemas.category', 'app.schemas.context', 'app.schemas.event', 'app.schemas.mediaserver', 'app.schemas.subscribe', 'app.schemas.transfer'],
 }

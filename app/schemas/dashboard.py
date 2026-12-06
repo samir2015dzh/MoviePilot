@@ -4,9 +4,8 @@
 
 from typing import Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
-from app.runtime.localization import LocaleHelper
 from app.schemas.common import JsonData
 
 
@@ -77,37 +76,17 @@ class ScheduleProgress(BaseModel):
     """
     id: Optional[str] = Field(default=None, description="记录标识")
     name: Optional[str] = Field(default=None, description="名称")
-    name_i18n: Optional[str] = Field(default=None, description="多语言名称")
     provider: Optional[str] = Field(default=None, description="提供者")
-    provider_i18n: Optional[str] = Field(default=None, description="多语言提供者")
     execution_group: str = Field(default="default", description="调度执行组：agent为自主Agent独立线程池，default为普通后台任务；交互轮次使用另外保留的容量")
     enable: Optional[bool] = Field(default=False, description="是否正在执行")
     value: Optional[float] = Field(default=0.0, description="当前完成百分比")
     text: Optional[str] = Field(default=None, description="当前进度文本")
-    text_i18n: Optional[str] = Field(default=None, description="多语言进度文本")
     status: Optional[str] = Field(default=None, description="执行状态：waiting 等待、running 运行中、success 成功、failed 失败")
     success: Optional[bool] = Field(default=None, description="最近一次执行是否成功")
     started_at: Optional[str] = Field(default=None, description="最近一次开始时间")
     finished_at: Optional[str] = Field(default=None, description="最近一次结束时间")
     error: Optional[str] = Field(default=None, description="最近一次错误信息")
-    error_i18n: Optional[str] = Field(default=None, description="多语言错误信息")
     data: Optional[dict[str, JsonData]] = Field(default_factory=dict, description="扩展数据")
-
-    @model_validator(mode="after")
-    def fill_i18n_fields(self) -> "ScheduleProgress":
-        """
-        自动补充后台服务进度的多语言展示字段。
-        """
-        locale = LocaleHelper.get_current_locale()
-        if self.name and self.name_i18n is None:
-            self.name_i18n = LocaleHelper.translate_text(self.name, locale=locale)
-        if self.provider and self.provider_i18n is None:
-            self.provider_i18n = LocaleHelper.translate_text(self.provider, locale=locale)
-        if self.text and self.text_i18n is None:
-            self.text_i18n = LocaleHelper.translate_text(self.text, locale=locale)
-        if self.error and self.error_i18n is None:
-            self.error_i18n = LocaleHelper.translate_text(self.error, locale=locale)
-        return self
 
 
 class ScheduleInfo(BaseModel):
@@ -116,37 +95,14 @@ class ScheduleInfo(BaseModel):
     """
     id: Optional[str] = Field(default=None, description="记录标识")
     name: Optional[str] = Field(default=None, description="名称")
-    name_i18n: Optional[str] = Field(default=None, description="多语言名称")
     provider: Optional[str] = Field(default=None, description="提供者")
-    provider_i18n: Optional[str] = Field(default=None, description="多语言提供者")
     execution_group: str = Field(default="default", description="调度执行组")
     status: Optional[str] = Field(default=None, description="调度器提供的服务运行状态展示文本，与最近一次执行结果分开")
-    status_i18n: Optional[str] = Field(default=None, description="多语言状态")
     next_run: Optional[str] = Field(default=None, description="下次执行时间")
-    next_run_i18n: Optional[str] = Field(default=None, description="多语言下次执行时间")
     progress: Optional[float] = Field(default=0.0, description="当前完成百分比")
     progress_text: Optional[str] = Field(default=None, description="进度文本")
-    progress_text_i18n: Optional[str] = Field(default=None, description="多语言进度文本")
     progress_enable: Optional[bool] = Field(default=False, description="是否正在更新进度")
     progress_detail: Optional[ScheduleProgress] = Field(default=None, description="进度详情")
-
-    @model_validator(mode="after")
-    def fill_i18n_fields(self) -> "ScheduleInfo":
-        """
-        自动补充后台服务列表的多语言展示字段。
-        """
-        locale = LocaleHelper.get_current_locale()
-        if self.name and self.name_i18n is None:
-            self.name_i18n = LocaleHelper.translate_text(self.name, locale=locale)
-        if self.provider and self.provider_i18n is None:
-            self.provider_i18n = LocaleHelper.translate_text(self.provider, locale=locale)
-        if self.status and self.status_i18n is None:
-            self.status_i18n = LocaleHelper.translate_text(self.status, locale=locale)
-        if self.next_run and self.next_run_i18n is None:
-            self.next_run_i18n = LocaleHelper.translate_text(self.next_run, locale=locale)
-        if self.progress_text and self.progress_text_i18n is None:
-            self.progress_text_i18n = LocaleHelper.translate_text(self.progress_text, locale=locale)
-        return self
 
 
 class DashboardSystemInfo(BaseModel):

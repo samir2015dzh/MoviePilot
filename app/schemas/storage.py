@@ -64,6 +64,6 @@ class StorageCatalogOption(BaseModel):
 
     type: str = Field(description="存储类型标识")
     name: str = Field(description="存储原始显示名称")
-    name_i18n: str = Field(description="按请求语言返回的显示名称")
+    name_i18n: str = Field(description="界面显示名称")
     icon: str = Field(description="Vuetify 存储图标")
     remote: bool = Field(description="是否为远程存储")
