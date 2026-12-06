@@ -12,12 +12,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.application.plugin.declaration import PluginDeclaredMetadata
 from app.application.plugin.identity import (
-    PluginBindingBasis,
     PluginIdentity,
-    PluginPayloadSourceType,
-    TrustedPluginSourceType,
 )
 from app.application.plugin.transaction import (
     PluginInstallationConflictError,
@@ -39,42 +35,6 @@ AtomicMembershipUpdater = Callable[
     ],
     PluginInstallationRecord,
 ]
-
-
-def _identity_from_model(model: IdentityModel) -> PluginIdentity:
-    """
-    把同一 Session 读出的身份模型还原为应用记录。
-    """
-    return PluginIdentity(
-        plugin_id=model.plugin_id,
-        normalized_plugin_id=model.normalized_plugin_id,
-        trusted_source_type=TrustedPluginSourceType(model.trusted_source_type),
-        trusted_source_key=model.trusted_source_key,
-        binding_basis=PluginBindingBasis(model.binding_basis),
-        payload_source_type=PluginPayloadSourceType(model.payload_source_type),
-        payload_source_key=model.payload_source_key,
-        declared_version=model.declared_version,
-        package_generation=model.package_generation,
-        declared_metadata=(
-            PluginDeclaredMetadata.from_storage(model.declared_metadata)
-            if model.declared_metadata is not None
-            else None
-        ),
-        payload_receipt=model.payload_receipt,
-        revision=model.revision,
-        created_at=datetime.fromisoformat(model.created_at),
-        updated_at=datetime.fromisoformat(model.updated_at),
-        bound_at=(
-            datetime.fromisoformat(model.bound_at)
-            if model.bound_at
-            else None
-        ),
-        payload_applied_at=(
-            datetime.fromisoformat(model.payload_applied_at)
-            if model.payload_applied_at
-            else None
-        ),
-    )
 
 
 def _identity_model_values(identity: PluginIdentity) -> dict[str, object]:

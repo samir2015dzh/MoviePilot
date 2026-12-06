@@ -24,7 +24,6 @@ from app.chain.base import ChainBase
 from app.chain.media import MediaChain
 from app.domain import site as site_rules
 from app.domain.context import Context, MediaInfo, TorrentInfo
-from app.domain.meta.metabase import MetaBase
 from app.domain.metainfo import MetaInfo
 from app.foundation.url import UrlUtils
 from app.runtime.cache import cache_mutation
@@ -139,92 +138,12 @@ class TorrentsChain(ChainBase):
             allow_title_match=allow_title_match,
         )
 
-    @classmethod
-    def _context_matches_subscribe(
-        cls, context: Context, subscribe: SubscriptionSnapshot
-    ) -> bool:
-        """
-        严格身份匹配：候选自身识别出的媒体 ID 命中订阅，且季信息不排除订阅季。
-        """
-        return CandidateIndex.strict_matches(context, subscribe)
-
-    @classmethod
-    def _context_title_matches_subscribe(
-        cls, context: Context, subscribe: SubscriptionSnapshot
-    ) -> bool:
-        """
-        标题兜底只服务诊断：仅允许身份缺失候选按标题命中，显式冲突 ID 不兜底。
-        """
-        return CandidateIndex.title_matches(context, subscribe)
-
-    @staticmethod
-    def _mark_title_match_candidate(
-        context: Context, subscribe: SubscriptionSnapshot
-    ) -> None:
-        """
-        标记标题兜底候选，避免下游把目标媒体回填误认为候选自身识别结果。
-        """
-        CandidateIndex.mark_title_candidate(context, subscribe)
-
-    @classmethod
-    def _context_media_type_matches(
-        cls, context: Context, subscribe: SubscriptionSnapshot
-    ) -> bool:
-        """
-        类型已知且冲突时拒绝；缺失类型不作为缓存候选过滤条件。
-        """
-        return CandidateIndex.media_type_matches(context, subscribe)
-
-    @classmethod
-    def _context_season_matches_subscribe(
-        cls, context: Context, subscribe: SubscriptionSnapshot
-    ) -> bool:
-        """
-        资源季信息只要明确排除订阅季就拒绝；跨季覆盖目标季留给插件诊断。
-        """
-        return CandidateIndex.season_matches(context, subscribe)
-
-    @classmethod
-    def _context_meta_seasons(cls, meta_info: Optional[MetaBase]) -> set[int]:
-        """
-        提取标题解析出的显式季范围；多季包以该范围为准。
-        """
-        return CandidateIndex.meta_seasons(meta_info)
-
-    @staticmethod
-    def _context_has_media_identity(context: Context) -> bool:
-        """
-        判断候选是否已经带有明确媒体 ID。
-        """
-        return bool(CandidateIndex.context_identities(context))
-
-    @staticmethod
-    def _context_media_identities(context: Context) -> set[tuple[str, str]]:
-        """
-        提取候选媒体信息与标题标签中的通用媒体身份。
-        """
-        return CandidateIndex.context_identities(context)
-
-    @staticmethod
-    def _normalize_int(value: object) -> Optional[int]:
-        """
-        将季号等动态字段转为 int，无法解析时视为缺失。
-        """
-        return CandidateIndex.normalize_int(value)
-
     @staticmethod
     def _normalize_media_type(value: object) -> Optional[str]:
         """
         统一 MediaType 枚举与字符串形态。
         """
         return CandidateIndex.normalize_media_type(value)
-
-    @staticmethod
-    def _normalize_title(value: object) -> str:
-        """
-        归一标题用于低置信标题兜底匹配。
-        """
-        return CandidateIndex.normalize_title(value)
 
     def clear_torrents(self) -> None:
         """

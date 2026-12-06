@@ -42,11 +42,6 @@ def _filter_third_party_startup_warnings() -> None:
         category=DeprecationWarning,
         module=r"google\.genai\.types",
     )
-    warnings.filterwarnings(
-        "ignore",
-        message=r'"\\&" is an invalid escape sequence\..*',
-        category=SyntaxWarning,
-    )
 
 
 _configure_free_threaded_windows_native_dependencies()

@@ -67,7 +67,6 @@ def configure_scheduler_services() -> None:
             cleanup_data=scheduler_chain.cleanup,
             run_modules=scheduler_chain.scheduler_job,
             refresh_site_data=site_chain.refresh_userdatas,
-            cache_subscribe_calendar=subscribe_chain.cache_calendar,
             put_message=scheduler_chain.messagehelper.put,
             post_message=scheduler_chain.post_message,
         )
@@ -111,14 +110,6 @@ def stop_scheduler() -> Optional[Awaitable[None]]:
         reset_scheduler_bindings()
 
     return stop_and_reset()
-
-
-def restart_scheduler() -> None:
-    """
-    重启定时器
-    """
-    configure_scheduler_runtime()
-    Scheduler().init()
 
 
 def init_plugin_scheduler() -> None:

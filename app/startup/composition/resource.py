@@ -80,16 +80,6 @@ def configure_site_resource_versions(
     configure_resource_version_provider(version_provider)
 
 
-def install_site_resources(
-    version_provider: Callable[[], tuple[str, str]],
-) -> bool:
-    """
-    兼容旧调用方，仅装配版本读取器并禁止启动阶段直接安装资源。
-    """
-    configure_site_resource_versions(version_provider)
-    return False
-
-
 def reset_site_resource_composition() -> None:
     """
     撤销当前 lifespan 的资源版本读取器。

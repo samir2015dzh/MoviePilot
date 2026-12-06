@@ -124,15 +124,6 @@ def configure_plugin_install_gateway(
     _async_plugin_install_gateway = async_install
 
 
-def reset_plugin_install_gateway() -> None:
-    """
-    恢复未装配状态，供隔离测试清理进程级安装入口。
-    """
-    global _plugin_install_gateway, _async_plugin_install_gateway
-    _plugin_install_gateway = _unconfigured_plugin_install_gateway
-    _async_plugin_install_gateway = _unconfigured_async_plugin_install_gateway
-
-
 @observe_compat_facade("PluginHelper")
 class PluginHelper(metaclass=WeakSingleton):
     """

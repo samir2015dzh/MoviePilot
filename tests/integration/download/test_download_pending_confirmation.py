@@ -38,8 +38,6 @@ from app.db.session import SessionFactory
 from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.metainfo import MetaInfo
 from app.modules.qbittorrent import QbittorrentModule
-from app.modules.rtorrent import RtorrentModule
-from app.modules.transmission import TransmissionModule
 from app.schemas.download import (
     DOWNLOAD_TASK_ALREADY_EXISTS,
     PendingDownloadCheckResult,
@@ -193,16 +191,15 @@ def test_qbittorrent_download_recognizes_silently_deduplicated_existing_task_aft
     server.delete_torrents_tag.assert_called_once_with(None, "tmp-tag-88")
 
 
-@pytest.mark.parametrize("module_cls", [QbittorrentModule, RtorrentModule, TransmissionModule])
-def test_confirm_pending_download_distinguishes_query_error_not_found_and_confirmed(module_cls):
+def test_confirm_pending_download_distinguishes_query_error_not_found_and_confirmed():
     """
-    三个内置下载器核对待确认哈希时必须严格区分查询出错、暂未出现和已确认落地。
+    qBittorrent 核对待确认哈希时必须严格区分查询出错、暂未出现和已确认落地。
     """
     _content, expected_hash = _build_torrent_bytes("Inception.2010.mkv")
     server = MagicMock()
     server.get_content_layout.return_value = "Original"
     server.is_force_resume.return_value = False
-    module = _build_downloader_module(module_cls, server)
+    module = _build_downloader_module(QbittorrentModule, server)
 
     # 1. 下载器查询报错 -> QUERY_ERROR
     server.get_torrents.return_value = ([], True)
@@ -217,21 +214,10 @@ def test_confirm_pending_download_distinguishes_query_error_not_found_and_confir
     assert missing_res.status is PendingDownloadCheckStatus.NOT_FOUND
 
     # 3. 任务延迟出现在下载器 -> CONFIRMED
-    if module_cls is QbittorrentModule:
-        server.get_torrents.side_effect = lambda *_a, **_kw: (
-            [{"hash": expected_hash, "state": "downloading", "tags": "MOVIEPILOT"}],
-            False,
-        )
-    elif module_cls is RtorrentModule:
-        server.get_torrents.side_effect = lambda *_a, **_kw: (
-            [{"hash": expected_hash.upper(), "state": 1, "is_active": 1, "tags": "MOVIEPILOT"}],
-            False,
-        )
-    else:
-        server.get_torrents.side_effect = lambda *_a, **_kw: (
-            [SimpleNamespace(hashString=expected_hash, status="downloading", error=0, labels=["MOVIEPILOT"])],
-            False,
-        )
+    server.get_torrents.side_effect = lambda *_a, **_kw: (
+        [{"hash": expected_hash, "state": "downloading", "tags": "MOVIEPILOT"}],
+        False,
+    )
     confirmed_res = module.confirm_pending_download(hashes=[expected_hash], downloader="qb")
     assert confirmed_res is not None
     assert confirmed_res.status is PendingDownloadCheckStatus.CONFIRMED

@@ -236,10 +236,3 @@ def get_plugin_identity_migration() -> PluginIdentityMigrationService:
     if not _IDENTITY_MIGRATION_SERVICE:
         raise RuntimeError("插件来源身份迁移服务尚未完成初始化")
     return _IDENTITY_MIGRATION_SERVICE[0]
-
-
-def reset_plugin_identity_migration() -> None:
-    """
-    清除当前 lifespan 的迁移服务，供测试和停机复位。
-    """
-    _IDENTITY_MIGRATION_SERVICE.clear()

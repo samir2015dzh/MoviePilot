@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, call
 
 import pytest
 
@@ -323,7 +323,7 @@ def test_downloader_ambiguous_instance_error_lists_reusable_names(
     first = _downloader_config()
     first.name = "main"
     first.default = False
-    second = _downloader_config("transmission")
+    second = _downloader_config()
     second.name = "backup"
     second.default = False
     monkeypatch.setattr(downloader_module, "_load_configs", lambda: [first, second])
@@ -391,12 +391,12 @@ def test_downloader_rejects_provider_incompatible_action(
     monkeypatch,
 ) -> None:
     """
-    provider 未声明的 action 必须在连接前拒绝。
+    已删除的下载器类型（如 Transmission）在连接前拒绝任何 action。
     """
     monkeypatch.setattr(
         downloader_module,
         "_load_configs",
-        lambda: [_downloader_config("rtorrent")],
+        lambda: [_downloader_config("transmission")],
     )
 
     with pytest.raises(ValueError, match="不支持 action"):
@@ -418,7 +418,6 @@ def test_downloader_queue_move_uses_fixed_provider_sdk_methods(
 
     assert downloader_module._queue_move(
         client,
-        "qbittorrent",
         {"task_ids": ["a", "b"], "position": "up"},
     )
     qbc.torrents_increase_priority.assert_called_once_with(torrent_hashes=["a", "b"])
@@ -434,15 +433,16 @@ def test_downloader_file_selection_uses_normalized_provider_methods(
 
     assert downloader_module._set_file_selection(
         client,
-        "transmission",
         {
             "task_id": "hash",
             "wanted_file_ids": [1, 2],
             "unwanted_file_ids": [3],
         },
     )
-    client.set_files.assert_called_once_with("hash", [1, 2])
-    client.set_unwanted_files.assert_called_once_with("hash", [3])
+    assert client.set_files.call_args_list == [
+        call(torrent_hash="hash", file_ids=[1, 2], priority=1),
+        call(torrent_hash="hash", file_ids=[3], priority=0),
+    ]
 
 
 def test_provider_projection_removes_nested_authentication_fields(

@@ -154,12 +154,3 @@ def allows_full_season(
     if context.allowed_episodes is None:
         return True
     return len(seasons) == 1 and bool(required_episodes) and allows_full_pack(required_episodes, context)
-
-
-def get_movie_download_key(context: Context) -> str:
-    """
-    获取电影下载去重键，确保失败候选不会阻断后续同名资源尝试。
-    """
-    if context.media_info is None:
-        return ""
-    return str(context.media_info.title_year)

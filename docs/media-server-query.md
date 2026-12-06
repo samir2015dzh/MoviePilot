@@ -43,7 +43,7 @@ items = media_chain.items(server="main", library_id="movies", query=query)
 | 同步库目录 | 路径及进度需要的数量；先应用同步库范围，再统计；复用目录已有数量 |
 | 同步条目 | 所属库、原始标题、年份、来源身份和路径；不请求播放状态和图片 |
 | 同步分集、订阅已入库分集 | 条目 ID 与季集号等基础信息；身份校验另保留必要来源字段 |
-| 下载、订阅与 Servarr 查重 | 来源身份与年份 |
+| 下载与订阅查重 | 来源身份与年份 |
 | 最新入库卡片 | 年份、图片及同名媒体服务器用户的观看状态 |
 | 继续观看卡片 | 年份、图片及用户进度 |
 | 媒体库卡片 | 路径、图片及数量 |
@@ -56,7 +56,6 @@ items = media_chain.items(server="main", library_id="movies", query=query)
 | [媒体服务器 API](../app/api/endpoints/mediaserver.py) | 查重、已入库分集、最新、继续观看、库卡片 |
 | [媒体服务器链](../app/chain/mediaserver.py) | 统一读取门面、全量同步及分集同步 |
 | [下载查重](../app/chain/download/existence.py)、[订阅查询](../app/chain/subscribe/query.py) | 入库判断、已有季集及分集条目标识 |
-| [Servarr API](../app/api/servarr.py) | Radarr/Sonarr 兼容查询 |
 | [Agent 原生动作](../skills/mediaserver-operation/scripts/mp-mediaserver.py)、[工具 Schema](../app/agent/tools/impl/service.py) | 校验与透传查询内容，并从同一模型推导工具输入合同 |
 
 ## 已确认的协议映射与限制

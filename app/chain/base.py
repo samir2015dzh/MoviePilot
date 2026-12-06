@@ -510,15 +510,6 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
             raise_exception=raise_exception,
         ))
 
-    def tvdb_info(self, tvdbid: int) -> Optional[dict[str, Any]]:
-        """
-        获取TVDB信息
-
-        :param tvdbid: TVDB 电视剧标识
-        :return: TVDB信息
-        """
-        return cast(Optional[dict[str, Any]], self.run_module("tvdb_info", tvdbid=tvdbid))
-
     def tvdb_slug(self, tvdbid: int) -> Optional[str]:
         """
         获取TVDB剧集 slug（别名），用于构建 TheTvDb 直达链接。
@@ -1164,8 +1155,7 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
 
         下载链在同一季包上追加文件时，"读取任务状态 → 追加选择 → 写下载历史"整段持有同一把锁；
         这里让 MP 进程内其他改动同一任务的入口（暂停/开始、改标签、改属性、删除、写已整理标签）与之
-        串行：例如用户刚点了暂停，订阅不会凭暂停前读到的"运行中"往任务里追加文件并记成已下载；
-        Transmission 只能整体覆盖标签，两个流程交错写标签时后写的会覆盖先写的。锁可重入，
+        串行：例如用户刚点了暂停，订阅不会凭暂停前读到的"运行中"往任务里追加文件并记成已下载。锁可重入，
         已持有锁的流程（例如整理链移动模式删除）再调用这些方法不会死锁。
 
         :param hashs: 种子 hash 或 hash 列表

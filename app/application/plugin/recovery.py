@@ -246,10 +246,3 @@ def get_plugin_installation_recovery() -> PluginInstallationRecoveryService:
     if not _RECOVERY_SERVICE:
         raise RuntimeError("插件安装恢复服务尚未完成初始化")
     return _RECOVERY_SERVICE[0]
-
-
-def reset_plugin_installation_recovery() -> None:
-    """
-    清除当前 lifespan 的恢复服务。
-    """
-    _RECOVERY_SERVICE.clear()

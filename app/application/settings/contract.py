@@ -483,7 +483,6 @@ _RESTART_REQUIRED_GROUPS = {
     "application",
     "authentication",
     "cache",
-    "cloud_storage",
     "database",
     "database_backup",
     "dependencies",

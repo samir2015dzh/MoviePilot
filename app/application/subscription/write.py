@@ -6,8 +6,7 @@
 外部副作用在业务提交后执行，失败不会撤销已经提交的订阅。
 """
 
-from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from typing import Optional, Protocol, Tuple, cast
 from uuid import uuid4
@@ -23,7 +22,6 @@ from app.application.subscription.contract import (
     SubscriptionPatch,
     SubscriptionStagingPort,
     SubscriptionWritePort,
-    SubscriptionWriteResult,
     subscription_added_event_key,
     subscription_added_notification_key,
 )
@@ -214,121 +212,6 @@ class AsyncCreateSubscriptionCommand:
         return staged.subscribe_id, staged.message
 
 
-@dataclass(frozen=True, slots=True)
-class SubscriptionCreateRequest:
-    """
-    批量新增中的一条订阅写入请求。
-
-    :param identity: 用于查重与绑定来源的完整媒体身份
-    :param payload: 经过字段白名单约束的订阅写入值
-    :param username: 订阅所属的本地用户名；None 表示未绑定用户
-    :param notification: 提交后通知所需的稳定字段；None 表示不附加通知意图
-    :param after_commit: 事务提交后执行的兼容回调；None 表示无附加回调
-    :param occurrence_id: 本次创建事实的唯一标识，默认自动生成，用于事件幂等键
-    """
-
-    identity: SubscriptionIdentity
-    payload: SubscriptionPatch
-    username: Optional[str] = None
-    notification: Mapping[str, JsonData] | None = None
-    after_commit: Optional[AsyncAfterCommitEffect] = None
-    occurrence_id: str = field(default_factory=lambda: uuid4().hex)
-
-
-SubscriptionBatchAfterCommitEffect = Callable[
-    [int, SubscriptionCreateRequest],
-    Awaitable[None],
-]
-
-
-class SubscriptionBatchWritePort(Protocol):
-    """
-    Servarr 等批量入口使用的原子异步订阅写端口。
-    """
-
-    async def async_add(
-        self,
-        requests: Sequence[SubscriptionCreateRequest],
-    ) -> tuple[SubscriptionWriteResult, ...]:
-        """
-        在一个事务内新增全部订阅并返回逐条结果。
-
-        :param requests: 同一事务内依次新增的订阅请求，结果顺序与输入一致
-        :return: 逐条新增或查重结果；事务内任一步骤失败时整体回滚
-        """
-        ...
-
-
-class SubscriptionBatchWriteError(RuntimeError):
-    """
-    批量中的任一订阅无法落库时触发整批回滚。
-    """
-
-
-class AsyncCreateSubscriptionBatchCommand:
-    """
-    在一个异步 UoW 内暂存多条订阅及各自持久投递意图。
-    """
-
-    def __init__(
-        self,
-        repository: SubscriptionStagingPort,
-        unit_of_work: AsyncUnitOfWork,
-        outbox: AsyncSubscriptionOutboxStager,
-    ) -> None:
-        """
-        注入共享 Session 的暂存端口、事务所有者和 outbox。
-        """
-        self._repository = repository
-        self._unit_of_work = unit_of_work
-        self._outbox = outbox
-
-    async def execute(
-        self,
-        requests: Sequence[SubscriptionCreateRequest],
-        after_commit: Optional[SubscriptionBatchAfterCommitEffect] = None,
-    ) -> tuple[SubscriptionWriteResult, ...]:
-        """
-        全部暂存成功后提交一次，失败则回滚且不执行外部副作用。
-        """
-        if not requests:
-            return ()
-        staged_results: list[SubscriptionWriteResult] = []
-        created_requests: list[tuple[SubscriptionCreateRequest, SubscriptionWriteResult]] = []
-        now = datetime.now(timezone.utc)
-        try:
-            for request in requests:
-                staged = await self._repository.async_stage_add(
-                    request.identity,
-                    request.payload,
-                    request.username,
-                )
-                if not staged.subscribe_id:
-                    raise SubscriptionBatchWriteError(staged.message)
-                staged_results.append(staged)
-                if not staged.created:
-                    continue
-                created_requests.append((request, staged))
-                for intent in _subscribe_added_intents(
-                    staged.subscribe_id,
-                    request.payload.to_payload(),
-                    request.username,
-                    request.notification,
-                    occurrence_id=request.occurrence_id,
-                ):
-                    await self._outbox.stage(intent, now)
-            if created_requests:
-                await self._unit_of_work.commit()
-        except Exception:
-            await self._unit_of_work.rollback()
-            raise
-
-        if after_commit:
-            for request, staged in created_requests:
-                await after_commit(staged.subscribe_id, request)
-        return tuple(staged_results)
-
-
 def _subscribe_added_intents(
     subscribe_id: int,
     payload: Mapping[str, JsonData],
@@ -441,30 +324,6 @@ def _translate(
     return identity, SubscriptionPatch(payload), username if isinstance(username, str) else None
 
 
-def build_subscription_create_request(
-    mediainfo: MediaInfo,
-    notification: Mapping[str, JsonData] | None = None,
-    after_commit: Optional[AsyncAfterCommitEffect] = None,
-    occurrence_id: Optional[str] = None,
-    **kwargs: JsonData,
-) -> Optional[SubscriptionCreateRequest]:
-    """
-    把统一订阅字段映射冻结为一条可参与原子批量写入的请求。
-    """
-    translated = _translate(mediainfo, kwargs)
-    if translated is None:
-        return None
-    identity, payload, username = translated
-    return SubscriptionCreateRequest(
-        identity=identity,
-        payload=payload,
-        username=username,
-        notification=notification,
-        after_commit=after_commit,
-        occurrence_id=occurrence_id or uuid4().hex,
-    )
-
-
 def add_subscribe(
     mediainfo: MediaInfo,
     subscribe_oper: SubscriptionWritePort,
@@ -547,17 +406,12 @@ async def async_add_subscribe(
 
 __all__ = [
     "AfterCommitEffect",
-    "AsyncCreateSubscriptionBatchCommand",
     "AsyncCreateSubscriptionCommand",
     "AsyncAfterCommitEffect",
     "AsyncUnitOfWork",
     "CreateSubscriptionCommand",
     "INCOMPLETE_IDENTITY",
-    "SubscriptionBatchWriteError",
-    "SubscriptionBatchWritePort",
-    "SubscriptionCreateRequest",
     "UnitOfWork",
     "add_subscribe",
     "async_add_subscribe",
-    "build_subscription_create_request",
 ]

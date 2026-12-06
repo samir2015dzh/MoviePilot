@@ -41,12 +41,8 @@ NETWORK_SDK_ROOTS = (
     "langchain_google_genai",
     "langchain_openai",
     "openai",
-    "oss2",
     "qbittorrentapi",
     "redis",
-    "smbclient",
-    "smbprotocol",
-    "transmission_rpc",
 )
 # 这些底层协议入口不依赖传输库根匹配，按完整操作路径单独治理。
 PROTOCOL_OPERATIONS = {
@@ -200,7 +196,6 @@ def _returns_network_capability(target: str, kind: str, operation: str) -> bool:
     return (
         name[:1].isupper()
         or name in {"client", "connect", "register_session", "resource"}
-        or target in {"smbclient"}
     )
 
 

@@ -7,7 +7,6 @@ import os
 import shutil
 import sys
 import sysconfig
-import warnings
 from importlib import import_module
 
 if os.name == "nt":
@@ -31,12 +30,10 @@ NATIVE_MODULES = (
     ("asyncpg", "asyncpg"),
     ("bcrypt", "bcrypt._bcrypt"),
     ("brotli", "brotli"),
-    ("crcmod", "crcmod.crcmod"),
     ("cryptography", "cryptography.hazmat.bindings._rust"),
     ("greenlet", "greenlet._greenlet"),
     ("lxml", "lxml.etree"),
     ("orjson", "orjson"),
-    ("oss2", "oss2"),
     ("pillow", "PIL._imaging"),
     ("pillow-avif-plugin", "pillow_avif"),
     ("pydantic-core", "pydantic_core._pydantic_core"),
@@ -60,11 +57,6 @@ def _verify_native_profile(*, free_threaded: bool) -> None:
     """
     验证 ABI 敏感依赖提供预期的原生能力。
     """
-    warnings.filterwarnings(
-        "ignore",
-        message=r'"\\&" is an invalid escape sequence\..*',
-        category=SyntaxWarning,
-    )
     imported = {}
     profile_modules = (
         (("psycopg", "psycopg"),)
@@ -76,8 +68,6 @@ def _verify_native_profile(*, free_threaded: bool) -> None:
         if free_threaded and sys._is_gil_enabled():
             raise RuntimeError(f"原生依赖 {name} 启用了 GIL")
 
-    if not imported["crcmod"]._usingExtension:
-        raise RuntimeError("crcmod 原生实现不可用")
     if free_threaded and imported["psycopg"].pq.__impl__ != "c":
         raise RuntimeError("psycopg C 实现不可用")
 

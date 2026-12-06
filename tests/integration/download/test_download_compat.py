@@ -119,7 +119,7 @@ def test_download_file_deleted_removes_task_without_deleting_files() -> None:
     """
     hash_string = "download-hash"
     torrent = DownloaderTorrent(
-        downloader="tr",
+        downloader="qb-2",
         hash=hash_string,
         title="Demo.Release",
     )
@@ -136,7 +136,7 @@ def test_download_file_deleted_removes_task_without_deleting_files() -> None:
     chain.remove_torrents.assert_called_once_with(
         hashs=[hash_string],
         delete_file=False,
-        downloader="tr",
+        downloader="qb-2",
     )
     chain.eventmanager.send_event.assert_called_once_with(
         EventType.DownloadDeleted,
@@ -151,7 +151,7 @@ def test_download_file_deleted_removes_task_from_each_matching_downloader() -> N
     hash_string = "download-hash"
     torrents = [
         DownloaderTorrent(downloader="qb", hash=hash_string),
-        DownloaderTorrent(downloader="tr", hash=hash_string),
+        DownloaderTorrent(downloader="qb-2", hash=hash_string),
     ]
     chain = DownloadChain.__new__(DownloadChain)
     chain.list_torrents = MagicMock(return_value=torrents)
@@ -164,7 +164,7 @@ def test_download_file_deleted_removes_task_from_each_matching_downloader() -> N
 
     assert chain.remove_torrents.call_args_list == [
         call(hashs=[hash_string], delete_file=False, downloader="qb"),
-        call(hashs=[hash_string], delete_file=False, downloader="tr"),
+        call(hashs=[hash_string], delete_file=False, downloader="qb-2"),
     ]
     chain.eventmanager.send_event.assert_called_once_with(
         EventType.DownloadDeleted,

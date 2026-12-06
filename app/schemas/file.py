@@ -53,7 +53,7 @@ class FileURI(BaseModel):
         """
         解析文件 URI 为存储引用和路径，不把实例 ID 或插件类型当成本地路径。
 
-        :param uri: 文件 URI，如 /media/movie、u115:/media/movie 或 Windows 盘符路径 Z:/media
+        :param uri: 文件 URI，如 /media/movie、my-nas:/media/movie 或 Windows 盘符路径 Z:/media
         :return: FileURI 对象
         """
         storage, path = cls.split_uri(uri)

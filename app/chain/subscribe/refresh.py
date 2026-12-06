@@ -16,7 +16,6 @@ from app.application.subscription.contract import (
     SubscriptionCompletionConflictError,
     SubscriptionSnapshot,
     build_subscribe_meta,
-    resolve_subscribe_media_type,
     subscribe_media_key,
     subscribe_media_keys,
 )
@@ -28,7 +27,6 @@ from app.chain.media import MediaChain
 from app.chain.subscribe.identity import subscribe_recognize_kwargs
 from app.chain.subscribe.metadata import SubscribeMetadataOwner
 from app.chain.subscribe.poll import SubscriptionRefreshPoll
-from app.chain.tmdb import TmdbChain
 from app.chain.torrents import TorrentsChain
 from app.domain.context import (
     MediaInfo,
@@ -273,77 +271,6 @@ class SubscribeRefreshOwner(SubscribeMetadataOwner):
             reconcile_completion=True,
             mtype=mtype,
         )
-
-    async def cache_calendar(
-        self,
-        progress_callback: Optional[Callable[..., None]] = None,
-    ) -> None:
-        """
-        预缓存订阅日历，实际上就是查询一遍所有订阅的媒体信息
-        前端请示是异常的，所以需要使用异步缓存方法
-
-        :param progress_callback: 定时服务进度更新回调
-        """
-        logger.info("开始预缓存订阅日历 ...")
-        subscribes = await self.subscription_repository.async_list()
-        total_num = len(subscribes)
-        if progress_callback:
-            progress_callback(
-                value=0,
-                text=f"开始预缓存订阅日历，共 {total_num} 个订阅 ...",
-                data={"total": total_num, "finished": 0},
-            )
-        for index, subscribe in enumerate(subscribes, start=1):
-            if runtime_stop_state.is_system_stopped:
-                break
-            if progress_callback:
-                progress_callback(
-                    value=(index - 1) / total_num * 100 if total_num else 100,
-                    text=f"正在预缓存订阅日历（{index}/{total_num}）{subscribe.name} ...",
-                    data={
-                        "total": total_num,
-                        "finished": index - 1,
-                        "current": subscribe.id,
-                    },
-                )
-            mtype = resolve_subscribe_media_type(subscribe.type)
-            if mtype is None:
-                logger.warning(
-                    f"跳过无效订阅记录：id={subscribe.id}，标题={subscribe.name or '<空>'}，"
-                    f"类型={subscribe.type or '<空>'}"
-                )
-                continue
-            # 先按订阅的主媒体身份预热对应数据源，再对 TMDB 额外预热分集接口。
-            mediainfo = await MediaChain().async_recognize_media(
-                mtype=mtype,
-                **subscribe_recognize_kwargs(subscribe),
-                episode_group=subscribe.episode_group,
-                cache=False,
-            )
-            if not mediainfo:
-                logger.warn(
-                    f"未识别到媒体信息，标题：{subscribe.name}，"
-                    f"媒体源：{subscribe.media_source}，媒体ID：{subscribe.media_id}"
-                )
-                continue
-            if mtype == MediaType.TV and mediainfo.media_source == MediaSource.TMDB and mediainfo.tmdb_id:
-                episodes = await TmdbChain().async_tmdb_episodes(
-                    tmdbid=mediainfo.tmdb_id, season=subscribe.season, episode_group=subscribe.episode_group
-                )
-                if not episodes:
-                    logger.warn(
-                        f"未识别到季集信息，标题：{subscribe.name}，tmdbid：{mediainfo.tmdb_id}，季：{subscribe.season}"
-                    )
-                    continue
-            if progress_callback:
-                progress_callback(
-                    value=index / total_num * 100 if total_num else 100,
-                    text=f"订阅日历（{index}/{total_num}）预缓存完成",
-                    data={"total": total_num, "finished": index},
-                )
-        logger.info("订阅日历预缓存完成")
-        if progress_callback:
-            progress_callback(value=100, text="订阅日历预缓存完成")
 
     def resolve_subscribe_missing(
         self,

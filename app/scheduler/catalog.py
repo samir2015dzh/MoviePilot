@@ -249,7 +249,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                     "plugin",
                     kwargs={"force": True},
                 ),
-                JobSpec("subscribe_calendar_cache", "订阅日历缓存", services.cache_subscribe_calendar, "subscription"),
                 JobSpec("full_gc", "主动内存回收", self.full_gc, "runtime"),
                 JobSpec("usage_report", "安装版本统计上报", MoviePilotServerHelper.report_usage, "server"),
                 *(
@@ -467,17 +466,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                 next_run_time=datetime.now(pytz.timezone(config.timezone)) + timedelta(minutes=1),
                 kwargs={"job_id": "system_update_check"},
             )
-
-        # 订阅日历缓存
-        self._scheduler.add_job(
-            self.start,
-            "interval",
-            id="subscribe_calendar_cache",
-            name="订阅日历缓存",
-            hours=6,
-            next_run_time=datetime.now(pytz.timezone(config.timezone)) + timedelta(minutes=2),
-            kwargs={"job_id": "subscribe_calendar_cache"},
-        )
 
         # 主动内存回收
         if config.memory_gc_interval:

@@ -116,7 +116,7 @@ def test_derived_task_keeps_outer_plugin_identity_after_configuration_reorder(mo
         assert task.planning_input.options["cleanup_dest_fileitem"]["storage"] == "nas-home"
         assert task.storage_aliases == (("nas-home", "smb") if storage == "smb" else ("nas-backup",))
         assert task.storage_snapshot.get_id("smb") == "nas-home"
-        assert task.planning_input.get_storage_type("nas-backup") == "smb"
+        assert StorageSnapshot.from_payload(task.planning_input.options["_storage_identity"]).get_type("nas-backup") == "smb"
         assert task.planning_input.options["_storage_identity"] == task.storage_snapshot.to_payload()
     assert StorageSnapshot.capture().get_id("smb") == "nas-backup"
 
@@ -137,8 +137,9 @@ def test_new_durable_input_restores_identity_without_rebinding_or_changing_finge
     assert recovered.storage_aliases == ("nas-home", "smb")
     assert restored.fingerprint == original.fingerprint
     assert restored.to_payload() == original.to_payload()
-    assert restored.get_storage_type("nas-backup") == "smb"
-    assert restored.get_storage_type("unknown") == "unknown"
+    restored_snapshot = StorageSnapshot.from_payload(restored.options["_storage_identity"])
+    assert restored_snapshot.get_type("nas-backup") == "smb"
+    assert restored_snapshot.get_type("unknown") == "unknown"
 
 
 @pytest.mark.parametrize("storage_type", ["115网盘Plus", "Alist V3", "_custom", "-custom", "x" * 49])
@@ -219,9 +220,9 @@ def test_invalid_frozen_identity_is_rejected_before_planning(payload):
 
 @pytest.mark.parametrize("version", [1, 2, 3])
 @pytest.mark.parametrize("with_identity", [False, True])
-def test_native_move_uses_frozen_kind_without_changing_legacy_serialization(version, with_identity):
+def test_checkpoint_roundtrip_keeps_legacy_serialization(version, with_identity):
     """
-    原生搬运同时要求新版检查点和冻结 SMB 类型，旧类型字面值继续有效。
+    各版本检查点往返序列化保持原形状，未冻结身份时不补写身份快照。
     """
     options = {"_storage_identity": _snapshot().to_payload()} if with_identity else {}
     planning_input = TransferPlanningInput(source_fileitem={"storage": "nas-home", "path": "/movie.mkv"}, options=options)
@@ -229,9 +230,6 @@ def test_native_move_uses_frozen_kind_without_changing_legacy_serialization(vers
         root_target_path="/library", final_target_path="/library/movie.mkv", resolved_transfer_type="move",
         items=(), skip_reason="fixture", schema_version=version)
     before = checkpoint.to_payload()
-    assert checkpoint.allows_native_move("nas-home") is (version == 3 and with_identity)
-    assert checkpoint.allows_native_move("smb") is (version == 3)
-    assert checkpoint.allows_native_move("u115") is False
     assert TransferPlanCheckpoint.from_payload(before).to_payload() == before
     if not with_identity:
         assert "_storage_identity" not in before["planning_input"]["options"]

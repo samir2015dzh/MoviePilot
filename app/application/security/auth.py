@@ -101,18 +101,6 @@ class AuthTicketStore(metaclass=Singleton):
             self._tickets.pop(key, None)
 
 
-def create_plugin_auth_ticket(user_id: int, provider_id: str, metadata: Optional[dict[str, Any]] = None) -> str:
-    """
-    为插件认证成功的用户创建一次性登录票据。
-
-    :param user_id: 本地用户 ID
-    :param provider_id: 认证提供方 ID
-    :param metadata: 插件侧附加信息
-    :return: 一次性票据字符串
-    """
-    return AuthTicketStore().create(user_id=user_id, provider_id=provider_id, metadata=metadata)
-
-
 def consume_plugin_auth_ticket(ticket: str) -> Optional[dict[str, Any]]:
     """
     消费插件认证登录票据。

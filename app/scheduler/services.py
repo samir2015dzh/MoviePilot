@@ -26,7 +26,6 @@ class SchedulerServices:
     :param cleanup_data: 清理保留期外数据的任务入口
     :param run_modules: 执行模块定时任务的入口
     :param refresh_site_data: 刷新站点资料的任务入口
-    :param cache_subscribe_calendar: 缓存订阅日历的任务入口
     :param put_message: 将消息放入异步队列的任务入口
     :param post_message: 发送指定消息的任务入口
     """
@@ -42,6 +41,5 @@ class SchedulerServices:
     cleanup_data: JobCallable
     run_modules: JobCallable
     refresh_site_data: JobCallable
-    cache_subscribe_calendar: JobCallable
     put_message: JobCallable
     post_message: Callable[[Message], Any]

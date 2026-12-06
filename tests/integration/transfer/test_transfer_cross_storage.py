@@ -12,10 +12,8 @@ from app.application.storage import StorageHelper
 from app.application.transfer.execution import (
     TransferExecutionConflictError,
     TransferExecutionState,
-    TransferOperationObservationState,
 )
 from app.application.transfer.workflow import TransferPlanCheckpoint, TransferPlanItem, TransferPlanningInput
-from app.modules.filemanager.storages.local import LocalStorage
 from app.modules.filemanager.transhandler import TransHandler
 from app.schemas.exception import StorageQueryError
 from app.schemas.file import FileItem
@@ -25,13 +23,13 @@ from tests.support.transfer.overwrite import repository_factory as repository_fa
 
 
 @pytest.fixture
-def u115_instances(monkeypatch):
+def nas_instances(monkeypatch):
     """
     提供两个同类型账号，由真实身份解析器限定旧类型别名只能指向首实例。
 
     :param monkeypatch: 隔离存储配置读取，不访问真实账号或数据库配置
     """
-    storages = [StorageConf(id="cloud-primary", type="u115"), StorageConf(id="cloud-secondary", type="u115")]
+    storages = [StorageConf(id="cloud-primary", type="nas"), StorageConf(id="cloud-secondary", type="nas")]
     monkeypatch.setattr(StorageHelper, "get_storagies", staticmethod(lambda: storages))
 
 
@@ -213,32 +211,19 @@ def test_cross_account_links_are_rejected_without_storage_side_effects(remote_pa
     target_oper.get_folder.assert_not_called()
 
 
-def test_u115_instance_copy_observation_keeps_intermediate_result_unknown():
-    """
-    115 新 ID 的盘内复制仍可能留下原名副本，最终路径不存在不能判定未执行。
-    """
-    item = FileItem(storage="drive-secondary", path="/incoming/source.mkv", type="file", size=12)
-    source = SimpleNamespace(schema="u115", get_item_strict=lambda _path: item)
-    target = SimpleNamespace(schema="u115", get_item_strict=lambda _path: None)
-    observation = TransHandler._TransHandler__observe_transfer_operation(fileitem=item,
-        target_storage="drive-secondary", source_oper=source, target_oper=target,
-        target_file=Path("/library/renamed.mkv"), transfer_type="copy")
-    assert observation.state == TransferOperationObservationState.UNKNOWN
-
-
-@pytest.mark.usefixtures("u115_instances")
+@pytest.mark.usefixtures("nas_instances")
 @pytest.mark.parametrize(("expected_storage", "current_storage", "current_path", "conflict"), [
-    ("u115", "cloud-primary", "/same.mkv", False),
-    ("cloud-primary", "u115", "/same.mkv", False),
+    ("nas", "cloud-primary", "/same.mkv", False),
+    ("cloud-primary", "nas", "/same.mkv", False),
     ("cloud-secondary", "cloud-secondary", "/same.mkv", False),
     ("plugin-drive", "plugin-drive", "/same.mkv", False),
-    ("u115", "cloud-primary", None, False),
+    ("nas", "cloud-primary", None, False),
     ("cloud-primary", "cloud-secondary", "/same.mkv", True),
-    ("u115", "cloud-secondary", "/same.mkv", True),
-    ("cloud-secondary", "u115", "/same.mkv", True),
-    ("u115", "unknown-drive", "/same.mkv", True),
-    ("u115", "cloud-primary", "/other.mkv", True),
-    ("cloud-primary", "u115", "/other.mkv", True),
+    ("nas", "cloud-secondary", "/same.mkv", True),
+    ("cloud-secondary", "nas", "/same.mkv", True),
+    ("nas", "unknown-drive", "/same.mkv", True),
+    ("nas", "cloud-primary", "/other.mkv", True),
+    ("cloud-primary", "nas", "/other.mkv", True),
 ])
 def test_cleanup_storage_identity_resolves_only_matching_account_aliases(
     expected_storage, current_storage, current_path, conflict,
@@ -262,61 +247,51 @@ def test_cleanup_storage_identity_resolves_only_matching_account_aliases(
         TransHandler._TransHandler__assert_storage_identity(expected, current)
 
 
-@pytest.mark.usefixtures("u115_instances")
-@pytest.mark.parametrize("durable", [False, True])
-@pytest.mark.parametrize(("target_storage", "receipt_storage", "queried_storage"), [
-    ("cloud-secondary", "cloud-secondary", "cloud-secondary"),
-    ("cloud-primary", "u115", "cloud-primary"),
-    ("cloud-primary", "cloud-primary", "u115"),
-])
-def test_local_move_to_u115_instance_restores_old_rounded_receipt_before_strict_delete(
-    tmp_path, repository_factory, durable, target_storage, receipt_storage, queried_storage,
-):
+@pytest.mark.parametrize("transfer_type", ["copy", "move"])
+@pytest.mark.parametrize("outcome", ["uploaded", "upload_failed", "folder_missing"])
+def test_local_to_remote_upload_reports_each_outcome(tmp_path, transfer_type, outcome):
     """
-    新 115 实例继续恢复旧秒传回执的舍入大小，严格核验真实目标后才删除本地源。
-
-    兼容首实例别名与精确 ID；重建持久执行器后复用原回执，不重复上传或删源。
-
-    :param tmp_path: 保存独立源文件的临时目录
-    :param repository_factory: 为冻结计划创建独立 SQLite 步骤账本
-    :param durable: 是否使用持久步骤并在成功后重建执行器
-    :param target_storage: 冻结计划选择的目标实例
-    :param receipt_storage: 上传回执保留的原存储引用
-    :param queried_storage: 删除源文件前严格查询返回的存储引用
+    本地到插件远端存储经上传落地；移动只在上传成功后删除源文件，失败时说明原因且保留源文件。
     """
-    path = tmp_path / "source.mkv"
-    path.write_bytes(b"x" * 1025)
-    local = object.__new__(LocalStorage)
-    source = local.get_item_strict(path)
-    destination = Path("/library/renamed.mkv")
-    target = FileItem(storage=queried_storage, path=destination.as_posix(), type="file",
-                      size=1025, fileid="uploaded-file")
-    receipt = target.model_copy(update={"storage": receipt_storage, "size": 1024})
-    state = []
-    remote = SimpleNamespace(schema="u115",
-        get_folder=lambda folder: FileItem(storage=target_storage, path=folder.as_posix(), type="dir"),
-        upload=lambda *_args: state.append("uploaded") or receipt,
-        get_item_strict=lambda _path: target if state else None)
+    source_file = tmp_path / "movie.mkv"
+    source_file.write_bytes(b"video")
+    source = FileItem(storage="local", path=source_file.as_posix(), name="movie.mkv", type="file", size=5)
+    uploaded = FileItem(storage="nas-backup", path="/library/movie.mkv", name="movie.mkv", type="file")
+    folder = FileItem(storage="nas-backup", path="/library/", name="library", type="dir")
+    source_oper = Mock()
+    target_oper = Mock()
+    target_oper.get_folder.return_value = None if outcome == "folder_missing" else folder
+    target_oper.upload.return_value = uploaded if outcome == "uploaded" else None
 
-    def delete(fileitem):
-        """
-        确认适配器已经上传后才真正移除本地冻结文件。
-        """
-        assert state == ["uploaded"] and fileitem.path == path.as_posix()
-        path.unlink()
-        state.append("deleted")
-        return True
+    item, error = TransHandler._TransHandler__transfer_command(
+        fileitem=source, target_storage="nas-backup", source_oper=source_oper,
+        target_oper=target_oper, target_file=Path("/library/movie.mkv"), transfer_type=transfer_type,
+    )
 
-    source_oper = SimpleNamespace(get_item_strict=local.get_item_strict, delete=delete)
-    checkpoint = _checkpoint(source, destination, "move", target_storage=target_storage)
-    frozen_checkpoint = checkpoint.to_payload()
-    repository = repository_factory(checkpoint) if durable else None
-    for _ in range(2 if durable else 1):
-        item, error = TransHandler._TransHandler__execute_transfer_with_steps(
-            step_runner=_durable_runner(repository, checkpoint) if durable else None,
-            source_fileitem=source.model_dump(mode="json"), target_storage=target_storage, source_oper=source_oper,
-            target_oper=remote, target_file=destination, transfer_type="move")
-        assert item.storage == receipt_storage and item.size == 1025 and error == ""
-    assert receipt.storage == receipt_storage and receipt.size == 1024
-    assert checkpoint.to_payload() == frozen_checkpoint
-    assert not path.exists() and state == ["uploaded", "deleted"]
+    if outcome == "uploaded":
+        assert (item, error) == (uploaded, "")
+        target_oper.upload.assert_called_once_with(folder, source_file, "movie.mkv")
+    else:
+        assert item is None
+        assert ("上传 nas-backup 失败" if outcome == "upload_failed" else "目录获取失败") in error
+    if transfer_type == "move" and outcome == "uploaded":
+        source_oper.delete.assert_called_once_with(source)
+    else:
+        source_oper.delete.assert_not_called()
+
+
+def test_local_to_remote_upload_rejects_missing_source(tmp_path):
+    """
+    本地源文件已不存在时不访问远端存储。
+    """
+    source = FileItem(storage="local", path=(tmp_path / "gone.mkv").as_posix(), name="gone.mkv", type="file")
+    target_oper = Mock()
+
+    item, error = TransHandler._TransHandler__transfer_command(
+        fileitem=source, target_storage="nas-backup", source_oper=Mock(),
+        target_oper=target_oper, target_file=Path("/library/gone.mkv"), transfer_type="copy",
+    )
+
+    assert item is None
+    assert "不存在" in error
+    target_oper.get_folder.assert_not_called()

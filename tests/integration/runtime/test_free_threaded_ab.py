@@ -49,10 +49,7 @@ def valid_preflight(variant: str) -> dict:
         "installed_packages": ["moviepilot-rust==0.3.0"],
         "installed_packages_sha256": "package-hash",
         "native_distributions": [],
-        "uv_pip_check": {
-            "returncode": 1,
-            "stderr": "The package `oss2` requires `crcmod>=1.7`, but it's not installed",
-        },
+        "uv_pip_check": {"returncode": 0, "stderr": ""},
         "uv_project_sync_check": {"returncode": 0},
     }
     if variant == "v3":
@@ -66,17 +63,13 @@ def valid_preflight(variant: str) -> dict:
                 "packages": {
                     "bcrypt": "4.3.0",
                     "brotli": "1.2.0",
-                    "crcmod": None,
-                    "crcmod-plus": "2.3.1",
                     "lxml": "6.1.2",
                     "orjson": "3.12.0",
                     "psycopg": None,
                     "psycopg2-binary": "2.9.12",
                     "zhconv-rs": None,
                 },
-                "native": {
-                    "crcmod_extension": True,
-                },
+                "native": {},
                 "imports": {
                     "moviepilot-rust": {"imported": True, "gil_after": True},
                     "psycopg2-binary": {"imported": True, "gil_after": True},
@@ -94,16 +87,13 @@ def valid_preflight(variant: str) -> dict:
                 "packages": {
                     "bcrypt": "5.0.0",
                     "brotli": "1.2.0",
-                    "crcmod": None,
                     "lxml": "7.0.0b1",
                     "orjson": "3.12.0",
-                    "crcmod-plus": "2.3.1",
                     "psycopg": "3.3.4",
                     "psycopg2-binary": None,
                     "zhconv-rs": None,
                 },
                 "native": {
-                    "crcmod_extension": True,
                     "psycopg_impl": "c",
                 },
                 "imports": {
@@ -116,13 +106,11 @@ def valid_preflight(variant: str) -> dict:
         "asyncpg",
         "bcrypt",
         "brotli",
-        "crcmod-plus",
         "cryptography",
         "greenlet",
         "lxml",
         "moviepilot-rust",
         "orjson",
-        "oss2",
         "pillow",
         "pillow-avif-plugin",
         "pydantic-core",

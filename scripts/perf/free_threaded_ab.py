@@ -51,13 +51,11 @@ COMMON_PREFLIGHT_IMPORTS = frozenset({
     "asyncpg",
     "bcrypt",
     "brotli",
-    "crcmod-plus",
     "cryptography",
     "greenlet",
     "lxml",
     "moviepilot-rust",
     "orjson",
-    "oss2",
     "pillow",
     "pillow-avif-plugin",
     "pydantic-core",
@@ -394,12 +392,8 @@ probe("cryptography", "cryptography.hazmat.bindings._rust")
 probe("greenlet", "greenlet._greenlet")
 probe("asyncpg", "asyncpg")
 probe("brotli", "brotli")
-probe("oss2", "oss2")
 
-crcmod = probe("crcmod-plus", "crcmod.crcmod")
-native = {
-    "crcmod_extension": bool(crcmod and crcmod._usingExtension),
-}
+native = {}
 if sysconfig.get_config_var("Py_GIL_DISABLED") == 1:
     psycopg = probe("psycopg", "psycopg")
     native.update({
@@ -452,8 +446,6 @@ print(json.dumps({
         "brotli": version("brotli"),
         "lxml": version("lxml"),
         "orjson": version("orjson"),
-        "crcmod": version("crcmod"),
-        "crcmod-plus": version("crcmod-plus"),
         "psycopg": version("psycopg"),
         "psycopg2-binary": version("psycopg2-binary"),
         "zhconv-rs": version("zhconv-rs"),
@@ -901,10 +893,7 @@ def validate_preflight(variant: str, payload: dict[str, Any]) -> list[str]:
         for line in str(pip_check.get("stderr") or "").splitlines()
         if line.strip().startswith("The package `")
     ]
-    allowed_pip_check_errors = [
-        "The package `oss2` requires `crcmod>=1.7`, but it's not installed"
-    ]
-    if pip_check_errors and pip_check_errors != allowed_pip_check_errors:
+    if pip_check_errors:
         errors.append("uv pip check 出现未声明的包元数据不兼容")
     if not pip_check_errors and pip_check.get("returncode") != 0:
         errors.append("uv pip check 未通过且未返回可识别的不兼容项")
@@ -933,16 +922,12 @@ def validate_preflight(variant: str, payload: dict[str, Any]) -> list[str]:
             errors.append("标准镜像必须使用 lxml 6.1.2")
         if packages.get("bcrypt") != "4.3.0":
             errors.append("标准镜像必须使用 bcrypt 4.3.0")
-        if packages.get("crcmod-plus") != "2.3.1" or packages.get("crcmod") is not None:
-            errors.append("标准镜像必须使用 crcmod-plus 2.3.1")
         if packages.get("zhconv-rs") is not None:
             errors.append("标准镜像不得保留 zhconv-rs")
         if packages.get("psycopg2-binary") is None:
             errors.append("标准镜像必须保留 psycopg2-binary")
         if packages.get("psycopg") is not None:
             errors.append("标准镜像不得混入 psycopg profile")
-        if not native.get("crcmod_extension"):
-            errors.append("标准镜像必须使用 crcmod-plus 原生实现")
     else:
         expected = {
             "gil_disabled": True,
@@ -958,7 +943,6 @@ def validate_preflight(variant: str, payload: dict[str, Any]) -> list[str]:
             "bcrypt": "5.0.0",
             "lxml": "7.0.0b1",
             "orjson": "3.12.0",
-            "crcmod-plus": "2.3.1",
             "psycopg": "3.3.4",
         }
         for package, version in required_versions.items():
@@ -967,11 +951,10 @@ def validate_preflight(variant: str, payload: dict[str, Any]) -> list[str]:
         if (
             packages.get("zhconv-rs") is not None
             or packages.get("psycopg2-binary") is not None
-            or packages.get("crcmod") is not None
         ):
             errors.append("free-threaded 镜像不得混入标准原生依赖 profile")
-        if native.get("psycopg_impl") != "c" or not native.get("crcmod_extension"):
-            errors.append("free-threaded 镜像必须使用 psycopg C 与 crcmod 原生实现")
+        if native.get("psycopg_impl") != "c":
+            errors.append("free-threaded 镜像必须使用 psycopg C 实现")
         gil_enabling_imports = sorted(
             name
             for name, result in imports.items()

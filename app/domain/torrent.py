@@ -366,7 +366,6 @@ class ExistingTaskDecision:
     :param detail: 拒绝时面向用户的细节与处理建议
     :param enable: 需要从不下载改为下载的文件索引
     :param required: 受理后必须处于选中状态的全部目标文件索引（含本次追加的），写入后据此回读确认
-    :param pending: 目标中是否仍有未下载完成的文件；为 True 时 rTorrent 需要刷新优先级
     :param resume: 受理时是否需要恢复已暂停的任务；只在用户手动指定种子时为 True
     """
 
@@ -375,7 +374,6 @@ class ExistingTaskDecision:
     detail: str = ""
     enable: tuple[int, ...] = ()
     required: tuple[int, ...] = ()
-    pending: bool = False
     resume: bool = False
 
 
@@ -491,12 +489,12 @@ def _decide_pending_task(
     if snapshot.state is ExistingTaskState.RUNNING:
         return ExistingTaskDecision(
             action=DownloadTaskAction.APPENDED if enable else DownloadTaskAction.REUSED,
-            enable=enable, required=required, pending=True,
+            enable=enable, required=required,
         )
     if snapshot.state is ExistingTaskState.PAUSED and user_specified:
         return ExistingTaskDecision(
             action=DownloadTaskAction.APPENDED if enable else DownloadTaskAction.RESUMED,
-            enable=enable, required=required, pending=True, resume=True,
+            enable=enable, required=required, resume=True,
         )
     if snapshot.state is ExistingTaskState.PAUSED:
         return _reject(

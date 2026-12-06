@@ -1,10 +1,10 @@
 """
 下载器模块业务样板基类。
 
-沉淀三个内置下载器模块（qbittorrent/transmission/rtorrent）逐字复制的样板：
+沉淀内置下载器模块（目前只有 qbittorrent）共用的样板：
 连接测试、定时重连、种子信息读取与查询状态归一，以及同一 hash 已存在时的统一核验流程
-（``_accept_existing_task``）。差异化逻辑（任务添加、原始状态映射、任务列表构建，以及核验流程
-依赖的文件、状态、标签读写接口）仍留在各模块。
+（``_accept_existing_task``）。下载器相关逻辑（任务添加、原始状态映射、任务列表构建，以及核验流程
+依赖的文件、状态、标签读写接口）留在具体模块。
 """
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
@@ -167,7 +167,7 @@ class _DownloaderModuleBase(_ModuleBase, _DownloaderBase[DownloaderServiceT]):
             self, server: DownloaderServiceT, torrent_hash: str, decision: torrent_rules.ExistingTaskDecision,
     ) -> Optional[str]:
         """
-        按受理决策追加选择文件、刷新优先级，需要时恢复任务，每一步都确认。
+        按受理决策追加选择文件，需要时恢复任务，每一步都确认。
 
         先追加再恢复：恢复后才追加的话，任务会先按旧的选择跑一会儿，追加失败时还要再决定是否暂停回去。
         失败时不回滚已写入的文件，也不把已恢复的任务暂停回去：下一次请求会重新读取实时状态，只补做仍未完成的部分。
@@ -181,8 +181,6 @@ class _DownloaderModuleBase(_ModuleBase, _DownloaderBase[DownloaderServiceT]):
             if decision.enable:
                 return "追加选择目标文件未确认，请在下载器核实，未记录成功"
             return "目标文件未确认处于选中状态（可能刚在下载器中被取消选择），未记录成功"
-        if decision.pending and not self._refresh_existing_priorities(server, torrent_hash):
-            return "文件优先级刷新未确认，请在下载器核实，未记录成功"
         if decision.resume and not self._resume_existing_task(server, torrent_hash):
             return "按手动指定恢复已暂停的任务未确认，请在下载器核实，未记录成功"
         return None
@@ -194,7 +192,7 @@ class _DownloaderModuleBase(_ModuleBase, _DownloaderBase[DownloaderServiceT]):
         """
         按需追加选择文件，然后重新读取文件列表，确认本次需要的全部目标文件都处于选中状态。
 
-        下载器接口返回成功只代表请求已发出（rTorrent 还会逐个文件写入），必须回读实际状态。回读时核对的是
+        下载器接口返回成功只代表请求已发出，必须回读实际状态。回读时核对的是
         全部目标文件，而不只是本次追加的；没有追加（原样复用）时同样回读一次：决策读取快照之后，别人可能在
         下载器里取消了其中之前已选中的文件，不核对就会把那一集记成已下载。代价是每次受理多一次文件列表查询。
 
@@ -221,8 +219,7 @@ class _DownloaderModuleBase(_ModuleBase, _DownloaderBase[DownloaderServiceT]):
           回读确认全部都在；
         - 改动前重新读取标签，不用受理前读到的：期间整理回调可能已经写入了"已整理"；
         - 改动后再读一次确认：下载器接口返回成功只代表请求已发出，不代表标签真的改好了；
-        - 任一次读取失败都按未确认处理，也不在读不到时写标签（Transmission 只能整体覆盖标签，
-          把读取失败当成"没有标签"写回会清掉 PT 站等其他标签）。
+        - 任一次读取失败都按未确认处理，也不在读不到时写标签。
 
         :param server: 当前下载器客户端
         :param torrent_hash: 已有任务的 hash
@@ -232,7 +229,7 @@ class _DownloaderModuleBase(_ModuleBase, _DownloaderBase[DownloaderServiceT]):
         if current is None:
             return '已受理本次目标，但读取任务标签失败，无法确认"已整理"与系统种子标签，追加的文件下载完成后可能不会自动整理，请在下载器核实'
         if TRANSFERRED_TAG in current:
-            if not self._remove_task_tags(server, torrent_hash, [TRANSFERRED_TAG], current):
+            if not self._remove_task_tags(server, torrent_hash, [TRANSFERRED_TAG]):
                 return '已受理本次目标，但移除"已整理"标签失败，追加的文件下载完成后可能不会自动整理，请在下载器核实'
             current = self._task_tags(server, torrent_hash)
             if current is None or TRANSFERRED_TAG in current:
@@ -243,7 +240,7 @@ class _DownloaderModuleBase(_ModuleBase, _DownloaderBase[DownloaderServiceT]):
         if not missing:
             return None
         logger.info(f"给种子 {torrent_hash} 打上标签：{'、'.join(missing)}")
-        if self._add_task_tags(server, torrent_hash, missing, current):
+        if self._add_task_tags(server, torrent_hash, missing):
             refreshed = self._task_tags(server, torrent_hash)
             if refreshed is not None and set(required).issubset(refreshed):
                 return None
@@ -285,9 +282,8 @@ class _DownloaderModuleBase(_ModuleBase, _DownloaderBase[DownloaderServiceT]):
         下载器整理轮询的逐文件准入：只选中了部分文件的已完成任务，附上下载器报告尚未下载完成的文件。
 
         "已完成"指选中的文件已下完，但整理链会递归扫描整个任务目录：取消选择前已下了一部分的文件，以及与选中文件
-        共用分块、被 rTorrent / Transmission 写入了部分数据的相邻文件，都留在磁盘上，不过滤就会被当成正常剧集整理入库。
-        选中大小小于总大小才需要逐文件确认（多一次文件列表查询）。rTorrent 的选中大小是已完成字节数的近似值（含未选中
-        文件里已完成的分块），达到总大小意味着全部分块都已完成，所有文件都是完整的，同样无需确认。
+        共用分块、被写入了部分数据的相邻文件，都留在磁盘上，不过滤就会被当成正常剧集整理入库。
+        选中大小小于总大小才需要逐文件确认（多一次文件列表查询）。
         读不到文件状态、或文件路径对应不到任务内容路径时本轮不交给整理，下一轮再试，宁可晚整理，也不整理残缺文件。
 
         :param server: 当前下载器客户端
@@ -321,9 +317,8 @@ class _DownloaderModuleBase(_ModuleBase, _DownloaderBase[DownloaderServiceT]):
         """
         把下载器文件列表中的文件名换算为相对任务内容路径（映射后即整理根目录）的路径。
 
-        三个下载器的文件名都相对保存目录：qBittorrent、Transmission 的多文件任务带顶层目录名；rTorrent 多文件任务的
-        保存目录（``d.directory``）本身就是任务目录，文件名不带顶层目录。按"保存目录 + 文件名"拼出完整路径再求相对
-        内容路径，各自的命名差异都能对上，整理链据此逐级精确比较，不靠文件名后缀猜测。
+        qBittorrent 的文件名相对保存目录，多文件任务按内容布局可能带顶层目录名。按"保存目录 + 文件名"拼出完整路径再求
+        相对内容路径，不同布局都能对上，整理链据此逐级精确比较，不靠文件名后缀猜测。
         必须用下载器返回的原始路径计算：路径映射可以分别作用于保存目录和内容路径（例如只把季包目录映射到远程存储），
         映射后的两者不一定还有共同前缀；相对路径与映射无关，整理链把它接到映射后的整理根目录上即可。
 
@@ -529,19 +524,6 @@ class _DownloaderModuleBase(_ModuleBase, _DownloaderBase[DownloaderServiceT]):
         """
         raise NotImplementedError
 
-    def _refresh_existing_priorities(self, server: DownloaderServiceT, torrent_hash: str) -> bool:
-        """
-        让已写入的文件优先级生效；默认无需额外动作。
-
-        rTorrent 写入文件优先级后必须调用 ``d.update_priorities`` 才会生效，且中途失败的写入
-        在重试时读回来已是"选中"，因此只要目标仍有未完成文件就需要再刷新一次，由其模块覆盖。
-
-        :param server: 当前下载器客户端
-        :param torrent_hash: 已有任务的 hash
-        :return: 刷新请求完成或无需刷新时返回 True
-        """
-        return True
-
     def _resume_existing_task(self, server: DownloaderServiceT, torrent_hash: str) -> bool:
         """
         恢复已暂停的已有任务，由各下载器模块实现；只在用户手动指定种子时调用。
@@ -576,30 +558,24 @@ class _DownloaderModuleBase(_ModuleBase, _DownloaderBase[DownloaderServiceT]):
         """
         raise NotImplementedError
 
-    def _add_task_tags(
-            self, server: DownloaderServiceT, torrent_hash: str, tags: List[str], current: List[str],
-    ) -> bool:
+    def _add_task_tags(self, server: DownloaderServiceT, torrent_hash: str, tags: List[str]) -> bool:
         """
         给任务追加标签并保留其他标签，由各下载器模块实现。
 
         :param server: 当前下载器客户端
         :param torrent_hash: 任务 hash
         :param tags: 需要追加的标签
-        :param current: 调用方刚读取到的全部标签；只能整体覆盖标签的下载器（Transmission）据此计算新值
         :return: 请求完成时返回 True
         """
         raise NotImplementedError
 
-    def _remove_task_tags(
-            self, server: DownloaderServiceT, torrent_hash: str, tags: List[str], current: List[str],
-    ) -> bool:
+    def _remove_task_tags(self, server: DownloaderServiceT, torrent_hash: str, tags: List[str]) -> bool:
         """
         从任务上移除指定标签并保留其他标签，由各下载器模块实现。
 
         :param server: 当前下载器客户端
         :param torrent_hash: 任务 hash
         :param tags: 需要移除的标签
-        :param current: 调用方刚读取到的全部标签；只能整体覆盖标签的下载器（Transmission）据此计算新值
         :return: 请求完成时返回 True
         """
         raise NotImplementedError

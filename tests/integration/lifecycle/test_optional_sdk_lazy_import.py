@@ -1,5 +1,5 @@
 """
-可选 SDK 的按需导入合同：存储发现与 API 路由加载不得把 115、SMB、Passkey 的 SDK 带入常驻内存。
+可选 SDK 的按需导入合同：存储发现与 API 路由加载不得把 Passkey 的 SDK 带入常驻内存。
 """
 
 from __future__ import annotations
@@ -8,8 +8,8 @@ import json
 import subprocess
 import sys
 
-# 各 SDK 连同依赖的顶层包；oss2 会牵入阿里云 SDK
-_OPTIONAL_SDKS = ("oss2", "aliyunsdkcore", "aliyunsdkkms", "smbclient", "smbprotocol", "spnego", "webauthn")
+# 可选 SDK 的顶层包
+_OPTIONAL_SDKS = ("webauthn",)
 
 
 def _run_isolated(script: str) -> dict:
@@ -53,4 +53,4 @@ print(json.dumps({{"loaded": loaded, "schemas": sorted(s.schema.value for s in s
 
     assert result["loaded"] == []
     # 按需导入不影响存储发现
-    assert {"smb", "u115"} <= set(result["schemas"])
+    assert result["schemas"] == ["local"]

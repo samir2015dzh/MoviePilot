@@ -81,7 +81,7 @@ def test_user_specified_torrent_resumes_paused_task(target_selected, action, ena
     assert decision.rejection is None
     assert decision.action is action
     assert decision.enable == enable and decision.required == (1,)
-    assert decision.resume is True and decision.pending is True
+    assert decision.resume is True
 
 
 @pytest.mark.parametrize("user_specified", [False, True])
@@ -94,7 +94,7 @@ def test_paused_task_with_complete_target_is_reused_without_resuming(user_specif
     decision = _decide(snapshot, episodes={1}, user_specified=user_specified)
 
     assert decision.action is DownloadTaskAction.REUSED
-    assert decision.required == (0,) and decision.pending is False and decision.resume is False
+    assert decision.required == (0,) and decision.resume is False
 
 
 def test_running_task_is_never_resumed():
@@ -120,7 +120,6 @@ def test_running_task_appends_and_requires_all_targets():
     assert decision.action is DownloadTaskAction.APPENDED
     assert decision.enable == (1,)
     assert decision.required == (0, 1)
-    assert decision.pending is True
 
 
 def test_confirmed_selection_note_round_trip_and_legacy_notes():

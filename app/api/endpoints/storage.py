@@ -47,12 +47,6 @@ router = ResponseAPIRouter()
 
 _STORAGE_CATALOG_META = {
     StorageSchema.Local.value: ("本地", "mdi-folder-multiple-outline", False),
-    StorageSchema.Alipan.value: ("阿里云盘", "mdi-cloud-outline", True),
-    StorageSchema.U115.value: ("115网盘", "mdi-cloud-outline", True),
-    StorageSchema.Rclone.value: ("RClone", "mdi-server-network-outline", True),
-    StorageSchema.Alist.value: ("OpenList", "mdi-server-network-outline", True),
-    StorageSchema.AlistGo.value: ("AList", "mdi-server-network-outline", True),
-    StorageSchema.SMB.value: ("SMB网络共享", "mdi-folder-network-outline", True),
 }
 
 
@@ -195,10 +189,10 @@ def storage_catalog(
     ]
 
 
-@router.post("/manage", summary="网盘存储统一管理", response_model=_SchemaResponse[Dict[str, Any]])
+@router.post("/manage", summary="存储统一管理", response_model=_SchemaResponse[Dict[str, Any]])
 def manage(request: _SchemaManageRequest, _: ApiPrincipal = Depends(get_current_active_superuser)) -> Any:
     """
-    网盘存储统一管理入口
+    存储统一管理入口
 
     端点层不定义任何存储特定的名称与参数，
     存储标识、管理动作与表单参数由前端上送并原样透传给存储模块

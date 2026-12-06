@@ -3,19 +3,13 @@
 """
 
 from abc import ABCMeta, abstractmethod
-from collections.abc import Iterator
-from contextlib import contextmanager
-from contextvars import ContextVar
-from functools import wraps
 from pathlib import Path, PurePosixPath
-from threading import RLock
-from typing import Any, Callable, ClassVar, Concatenate, Dict, List, Optional, ParamSpec, Tuple, TypeVar, Union, cast
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Tuple, Union
 
 from tqdm import tqdm
 
 from app.application.storage import StorageHelper
 from app.foundation.crypto import HashUtils
-from app.modules.filemanager.storages.session import StorageSession, get_storage_session
 from app.runtime.log import logger
 from app.runtime.progress import ProgressHelper
 from app.schemas.exception import StorageQueryError
@@ -71,15 +65,7 @@ class StorageBase(metaclass=ABCMeta):
         """
         返回本客户端绑定的实例引用；旧插件无参数构造时保留类型别名。
         """
-        scope = getattr(self, "_storage_reference", None)
-        return (scope.get() if scope is not None else None) or self._storage_id or self.schema.value
-
-    @property
-    def bound_storage_id(self) -> str:
-        """
-        返回客户端最近实际读取配置的身份，供 owner 只回收被删除账号的资源。
-        """
-        return getattr(self, "_bound_storage_id", None) or self._storage_id or self.schema.value
+        return self._storage_id or self.schema.value
 
     @property
     def snapshot_check_folder_modtime(self) -> bool:
@@ -107,85 +93,11 @@ class StorageBase(metaclass=ABCMeta):
         """
         self._storage_id = storage_id
         self.storagehelper = StorageHelper()
-        self._storage_reference: ContextVar[Optional[str]] = ContextVar("storage_reference", default=None)
-        self._configuration_lock = RLock()
-        self._bound_storage_id = self.storagehelper.get_storage_id(self.storage)
-        self._configuration_session: Optional[StorageSession] = None
-        self._authorization: Optional[tuple[StorageSession, int, bool]] = None
-
-    @contextmanager
-    def _configuration_scope(self) -> Iterator[StorageSession]:
-        """
-        冻结一次凭据操作的账号，并协调别名和精确 ID 的并发刷新或重置。
-
-        兼容未调用父构造、但自行实现配置读取的历史子类；绑定只作用于当前执行上下文。
-
-        :yields: 本次账号共享的可重入锁与授权代次
-        """
-        lock = getattr(self, "_configuration_lock", None)
-        if lock is None:
-            lock = self._configuration_lock = RLock()
-        with lock:
-            helper = getattr(self, "storagehelper", None) or StorageHelper()
-            reference = helper.get_storage_id(self.storage)
-            session = get_storage_session(reference)
-            self._configuration_session = session
-            scope = getattr(self, "_storage_reference", None)
-            if scope is None:
-                scope = self._storage_reference = ContextVar("storage_reference", default=None)
-            with session.lock:
-                token = scope.set(reference)
-                try:
-                    yield session
-                finally:
-                    scope.reset(token)
-
-    def close(self) -> bool | None:
-        """
-        提供存储资源释放钩子，默认没有资源需要清理。
-
-        :return: 默认 None；实现返回 False 时表示资源尚未释放完成，调用方须保留实例
-        """
-        session = getattr(self, "_configuration_session", None)
-        if session is not None and session.storage_id == self.bound_storage_id:
-            session.invalidate_authorization()
-        self._authorization = None
-        return None
 
     @abstractmethod
     def init_storage(self) -> None:
         """
         按当前配置初始化具体存储的连接或客户端。
-        """
-        pass
-
-    def generate_qrcode(self, *args: Any, **kwargs: Any) -> Optional[Tuple[dict[str, object], str]]:
-        """
-        提供存储二维码登录扩展入口。
-
-        :param args: 由具体存储定义的登录位置参数
-        :param kwargs: 由具体存储定义的登录关键字参数
-        :return: 二维码数据及说明的二元组；基类默认返回 None
-        """
-        pass
-
-    def generate_auth_url(self, *args: Any, **kwargs: Any) -> Optional[Tuple[dict[str, object], str]]:
-        """
-        提供存储 OAuth2 授权地址扩展入口。
-
-        :param args: 由具体存储定义的授权位置参数
-        :param kwargs: 由具体存储定义的授权关键字参数
-        :return: 授权数据与说明的二元组；基类返回空数据和不支持说明
-        """
-        return {}, "此存储不支持 OAuth2 授权"
-
-    def check_login(self, *args: Any, **kwargs: Any) -> Optional[Tuple[dict[str, Any], str]]:
-        """
-        提供存储登录状态查询扩展入口。
-
-        :param args: 由具体存储定义的登录位置参数
-        :param kwargs: 由具体存储定义的登录关键字参数
-        :return: 具体存储定义的登录结果字典；基类默认返回 None
         """
         pass
 
@@ -195,10 +107,7 @@ class StorageBase(metaclass=ABCMeta):
 
         :return: 存储配置对象；未配置时返回 None
         """
-        conf = self.storagehelper.get_storage(self.storage)
-        if conf is not None:
-            self._bound_storage_id = conf.id or self.storage
-        return conf
+        return self.storagehelper.get_storage(self.storage)
 
     def get_conf(self) -> dict[str, Any]:
         """
@@ -215,9 +124,8 @@ class StorageBase(metaclass=ABCMeta):
 
         :param conf: 当前存储的新配置字典
         """
-        with self._configuration_scope():
-            self.storagehelper.set_storage(self.storage, conf)
-            self.init_storage()
+        self.storagehelper.set_storage(self.storage, conf)
+        self.init_storage()
 
     def support_transtype(self) -> dict[str, str]:
         """
@@ -240,42 +148,8 @@ class StorageBase(metaclass=ABCMeta):
         """
         清除当前存储配置并重新初始化实例。
         """
-        with self._configuration_scope() as session:
-            session.invalidate_authorization()
-            self.storagehelper.reset_storage(self.storage)
-            self.init_storage()
-
-    @staticmethod
-    def _safe_download_name(name: Optional[str]) -> Optional[str]:
-        """
-        提取可安全落盘的文件名。
-        """
-        if not name:
-            return None
-
-        safe_name = PurePosixPath(str(name).replace("\\", "/")).name
-        if safe_name in ("", ".", ".."):
-            return None
-        return safe_name
-
-    def _build_download_path(
-        self, fileitem: _SchemaFileItem, path: Path
-    ) -> Optional[Path]:
-        """
-        构造本地下载路径，避免远端文件名携带目录片段时越过目标目录。
-        """
-        safe_name = self._safe_download_name(fileitem.name)
-        if not safe_name:
-            logger.error(f"【存储】下载文件名无效：{fileitem.name}")
-            return None
-
-        local_path = path / safe_name
-        try:
-            local_path.resolve().relative_to(path.resolve())
-        except ValueError:
-            logger.error(f"【存储】下载路径越界：{fileitem.name} -> {local_path}")
-            return None
-        return local_path
+        self.storagehelper.reset_storage(self.storage)
+        self.init_storage()
 
     @abstractmethod
     def check(self) -> bool:
@@ -368,19 +242,6 @@ class StorageBase(metaclass=ABCMeta):
         """
         pass
 
-    def supports_rename_move(self, source_path: Path, target_path: Path) -> bool:
-        """
-        判断两个存储内路径能否通过原生改名移动而不复制文件数据。
-
-        适配器只有确认两条路径位于同一原生改名范围时才返回 True；默认不启用该优化。
-
-        :param source_path: 存储内的源文件路径
-        :param target_path: 存储内的目标文件路径
-        :return: 能确认由原生改名完成移动时为 True
-        """
-        del source_path, target_path
-        return False
-
     @abstractmethod
     def rename(self, fileitem: _SchemaFileItem, name: str) -> bool:
         """
@@ -402,26 +263,6 @@ class StorageBase(metaclass=ABCMeta):
         :return: 本地可读路径；实现失败时可返回 None，本地存储可直接返回源路径
         """
         pass
-
-    def get_stream_url(self, fileitem: _SchemaFileItem) -> Optional[Tuple[str, dict[str, str]]]:
-        """
-        返回支持 HTTP Range 渐进流式播放的远端文件直链与可选上游请求头。
-
-        :param fileitem: 远端文件项
-        :return: ``(url, headers)`` 二元组；存储不支持 HTTP 直链流式读取时返回 None
-        """
-        _ = fileitem
-        return None
-
-    def open_file_stream(self, fileitem: _SchemaFileItem) -> Optional[Tuple[Any, int]]:
-        """
-        以可随机定位的二进制只读流打开远端文件（例如 SMB），用于按需分块 Range 传输。
-
-        :param fileitem: 远端文件项
-        :return: ``(seekable_binary_stream, file_size)`` 二元组；不支持时返回 None
-        """
-        _ = fileitem
-        return None
 
     @abstractmethod
     def upload(self, fileitem: _SchemaFileItem, path: Path,
@@ -731,55 +572,3 @@ class StorageBase(metaclass=ABCMeta):
             return None
 
         return files_info
-
-
-_Storage = TypeVar("_Storage", bound=StorageBase)
-_AuthParams = ParamSpec("_AuthParams")
-_AuthResult = Tuple[dict[str, Any], str]
-
-
-def storage_authorization(
-    *, begin: bool = False,
-) -> Callable[[Callable[Concatenate[_Storage, _AuthParams], _AuthResult]],
-              Callable[Concatenate[_Storage, _AuthParams], _AuthResult]]:
-    """
-    把设备授权绑定到开始时的账号，拒绝改序、删除或重置后的迟到结果。
-
-    :param begin: 开始新授权时使同一账号的旧授权失效，轮询保持原账号和代次
-    :return: 保留原方法签名的授权包装器；失效时返回原契约的失败二元组
-    """
-    def decorate(
-        function: Callable[Concatenate[_Storage, _AuthParams], _AuthResult],
-    ) -> Callable[Concatenate[_Storage, _AuthParams], _AuthResult]:
-        """
-        只适配返回授权数据和错误文本的公开设备授权方法。
-        """
-        @wraps(function)
-        def invoke(self: _Storage, *args: _AuthParams.args, **kwargs: _AuthParams.kwargs) -> _AuthResult:
-            """
-            在账号锁内验证并执行授权，配置写入始终使用捕获的稳定身份。
-            """
-            with self._configuration_scope() as session:
-                if begin:
-                    session.invalidate_authorization()
-                    self.init_storage()
-                    self._authorization = (
-                        session, session.authorization_revision,
-                        self.get_config() is not None or self._storage_id is not None,
-                    )
-                else:
-                    captured = getattr(self, "_authorization", None)
-                    if captured is not None and (
-                        captured[0] is not session
-                        or captured[1] != session.authorization_revision
-                        or (captured[2] and self.get_config() is None)
-                    ):
-                        self._authorization = None
-                        self.init_storage()
-                        return {}, "授权状态已失效，请重新生成"
-                return function(self, *args, **kwargs)
-
-        # Concatenate 把首参视为仅位置；包装器仍接受历史 unbound 方法的 self 关键字调用。
-        return cast(Callable[Concatenate[_Storage, _AuthParams], _AuthResult], invoke)
-
-    return decorate

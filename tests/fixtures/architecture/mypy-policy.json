@@ -19,7 +19,7 @@
     "mypy-click.*,fastapi.*": {
       "follow_imports": "silent"
     },
-    "mypy-lxml.*,Pinyin2Hanzi.*,anitopy.*,apscheduler.*,cloakbrowser.*,cn2an.*,moviepilot_rust.*,oss2.*,pillow_avif.*,pyquery.*,pystray.*,smbclient.*,smbprotocol.*,telegramify_markdown.*,torrentool.*": {
+    "mypy-lxml.*,Pinyin2Hanzi.*,anitopy.*,apscheduler.*,cloakbrowser.*,cn2an.*,moviepilot_rust.*,pillow_avif.*,pyquery.*,pystray.*,telegramify_markdown.*,torrentool.*": {
       "ignore_missing_imports": "True"
     },
     "mypy-pydantic.*,pydantic_settings.*,typing_extensions.*,uvicorn.*,pytest.*,_pytest.*": {

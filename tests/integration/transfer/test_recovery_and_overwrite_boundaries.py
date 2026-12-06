@@ -4,7 +4,6 @@
 
 import os
 import time
-from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,17 +11,15 @@ from unittest.mock import Mock
 
 import pytest
 
-from app.adapters.network.http import RequestUtils
 from app.api.endpoints.transferhistory import restore_manual_transfer_history_batch
 from app.application.transfer.execution import TransferExecutionConflictError, TransferExecutionState
 from app.application.transfer.history import success_fields
-from app.application.transfer.models import TransferPlanCheckpoint, TransferPlanItem, TransferPlanningInput
+from app.application.transfer.models import TransferPlanItem, TransferPlanningInput
 from app.chain.scraping import ScrapingChain
 from app.chain.transfer.execution import _TransferManualReviewRequired
 from app.domain.context import MediaInfo
 from app.domain.meta.metavideo import MetaVideo
 from app.modules.filemanager.module import FileManagerModule
-from app.modules.filemanager.storages.alist import Alist
 from app.modules.filemanager.storages.local import LocalStorage
 from app.modules.filemanager.transhandler import TransHandler
 from app.schemas.file import FileItem
@@ -153,12 +150,11 @@ def test_recovery_retains_all_copies_after_same_size_mutation(tmp_path, monkeypa
     assert backup.read_bytes() == b"old-version"
 
 
-@pytest.mark.parametrize("storage", ["u115", "alipan", "alist"])
-def test_cloud_cleanup_identity_allows_timestamp_changes(storage):
+def test_cloud_cleanup_identity_allows_timestamp_changes():
     """
     云端大小与稳定 ID 相同时保留上传后时间戳变化的兼容合同。
     """
-    expected = FileItem(storage=storage, path="/file", type="file", size=10, fileid="id", modify_time=1.0)
+    expected = FileItem(storage="nas", path="/file", type="file", size=10, fileid="id", modify_time=1.0)
     TransHandler._TransHandler__assert_file_identity(expected, expected.model_copy(update={"modify_time": 5.0}))
 
 
@@ -179,65 +175,6 @@ def test_local_cleanup_rejects_mutation_with_restored_mtime(tmp_path):
     assert expected.change_time_ns != current.change_time_ns
     with pytest.raises(TransferExecutionConflictError, match="状态时间已变化"):
         TransHandler._TransHandler__assert_file_identity(expected, current)
-
-
-@pytest.mark.parametrize("failure", ["exception", "detail_size_only"])
-def test_openlist_truncated_move_never_deletes_remote_source(tmp_path, monkeypatch, repository_factory, failure):
-    """
-    真实下载与持久步骤执行器遇到截断流时保留远端原件，不发布本地损坏文件。
-    """
-    source = object.__new__(Alist)
-    target = object.__new__(LocalStorage)
-    remote = FileItem(storage="alist", path="/download/Movie.mkv", name="Movie.mkv",
-                      basename="Movie", extension="mkv", type="file",
-                      size=None if failure == "detail_size_only" else 100, modify_time=1.0)
-    payload = remote.model_dump(mode="json")
-    destination = tmp_path / "Movie.mkv"
-    checkpoint = TransferPlanCheckpoint(
-        planning_input=TransferPlanningInput(source_fileitem=payload), target_storage="local",
-        root_target_path=str(tmp_path), final_target_path=str(destination), resolved_transfer_type="move",
-        overwrite_mode="never", items=(TransferPlanItem(sequence=0, source_fileitem=payload,
-                                                        target_storage="local", target_path=str(destination)),),
-    )
-    repository = repository_factory(checkpoint)
-    response = Mock(status_code=200)
-    response.json.return_value = {"code": 200, "data": {
-        "raw_url": "https://cdn.invalid/file", "sign": "", "size": 100,
-    }}
-    stream = Mock(headers={} if failure == "detail_size_only" else {"Content-Length": "100"})
-
-    def chunks(**_kwargs):
-        """
-        在远端下载传输边界回放部分写入后的连接中断。
-        """
-        yield b"PART"
-        if failure == "exception":
-            raise ConnectionError("interrupted")
-
-    @contextmanager
-    def download_stream(*_args, **_kwargs):
-        """
-        保留真实下载代码，只替换 HTTP 响应。
-        """
-        yield stream
-
-    stream.iter_content = chunks
-    monkeypatch.setattr(source, "get_conf", lambda: {"url": "https://openlist.invalid", "token": "secret"})
-    monkeypatch.setattr(RequestUtils, "post_res", lambda *_args, **_kwargs: response)
-    monkeypatch.setattr(RequestUtils, "get_stream", download_stream)
-    deleted = Mock(return_value=True)
-    monkeypatch.setattr(source, "delete", deleted)
-    handler = TransHandler()
-    monkeypatch.setattr(handler, "_TransHandler__intercept_transfer", lambda **_kwargs: (True, ""))
-    with pytest.raises(RuntimeError, match="下载"):
-        handler.execute_transfer_plan(
-            checkpoint, meta=MetaVideo("Movie.2026.mkv"), mediainfo=MediaInfo(type=MediaType.MOVIE, title="Movie"),
-            source_oper=source, target_oper=target, step_runner=_durable_runner(repository, checkpoint),
-        )
-    deleted.assert_not_called()
-    assert not destination.exists()
-    assert not list(tmp_path.glob(".mp-download-*"))
-    assert all(step.kind != "delete_move_source" for step in repository.get_snapshot(task_id="safe-overwrite").steps)
 
 
 def test_local_timestamp_json_roundtrip_keeps_nanosecond_precision():

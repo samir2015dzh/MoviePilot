@@ -604,13 +604,6 @@ def _sanitize_text(value: str, *, truncated_input: bool = False, max_chars: int 
     return f"{sanitized}<truncated>" if truncated else sanitized
 
 
-def sanitize_archived_text(value: str) -> str:
-    """
-    供独立消息库 worker 脱敏完整文本；检索返回上限不能成为原始证据丢失边界。
-    """
-    return _sanitize_text(value, max_chars=None)
-
-
 def stable_type_name(value: Any) -> str:
     """
     绕过自定义 metaclass 协议，返回仅用于诊断的稳定类型名。

@@ -49,10 +49,6 @@
         "name": "Redis缓存",
         "description": "保存缓存、队列和跨进程运行状态，支撑任务调度与实时进度。"
       },
-      "RtorrentModule": {
-        "name": "Rtorrent",
-        "description": "下载器适配器：连接 rTorrent 并创建、暂停和管理下载任务。"
-      },
       "SubtitleModule": {
         "name": "站点字幕",
         "description": "从站点搜索和下载字幕，并参与媒体整理流程。"
@@ -68,10 +64,6 @@
       "TheTvDbModule": {
         "name": "TheTvDb",
         "description": "电视剧识别和辅助信息使用的 TheTvDb 数据源。"
-      },
-      "TransmissionModule": {
-        "name": "Transmission",
-        "description": "下载器适配器：连接 Transmission 并创建、暂停和管理下载任务。"
       },
       "WechatModule": {
         "name": "企业微信",

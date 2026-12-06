@@ -16,16 +16,6 @@
       "group": "storage",
       "source_file": "app/runtime/config.py"
     },
-    "ALIPAN_APP_ID": {
-      "description": "阿里云盘开放平台应用标识",
-      "group": "cloud_storage",
-      "source_file": "app/runtime/config.py"
-    },
-    "ALIPAN_SNAPSHOT_CHECK_FOLDER_MODTIME": {
-      "description": "对阿里云盘进行快照对比时，是否检查文件夹的修改时间（默认关闭，因为阿里云盘目录时间不随子文件变更而更新）",
-      "group": "storage",
-      "source_file": "app/runtime/config.py"
-    },
     "ALLOWED_HOSTS": {
       "description": "允许的跨域来源；为 \"*\" 时浏览器跨域请求不携带凭据，需要跨域带 Cookie 请列出显式来源",
       "group": "authentication",
@@ -661,11 +651,6 @@
       "group": "sites",
       "source_file": "app/runtime/config.py"
     },
-    "OPENLIST_SNAPSHOT_CHECK_FOLDER_MODTIME": {
-      "description": "对OpenList进行快照对比时，是否检查文件夹的修改时间",
-      "group": "storage",
-      "source_file": "app/runtime/config.py"
-    },
     "PACKAGE_CACHE_DAYS": {
       "description": "pip/uv 包下载缓存保留天数",
       "group": "cache",
@@ -734,11 +719,6 @@
     "PROXY_HOST": {
       "description": "网络代理服务器地址",
       "group": "network",
-      "source_file": "app/runtime/config.py"
-    },
-    "RCLONE_SNAPSHOT_CHECK_FOLDER_MODTIME": {
-      "description": "对rclone进行快照对比时，是否检查文件夹的修改时间",
-      "group": "storage",
       "source_file": "app/runtime/config.py"
     },
     "RECOGNIZE_PLUGIN_FIRST": {
@@ -989,16 +969,6 @@
     "TZ": {
       "description": "时区",
       "group": "application",
-      "source_file": "app/runtime/config.py"
-    },
-    "U115_APP_ID": {
-      "description": "115 云盘开放平台应用标识",
-      "group": "cloud_storage",
-      "source_file": "app/runtime/config.py"
-    },
-    "U115_AUTH_SERVER": {
-      "description": "115 OAuth2 Server 地址",
-      "group": "cloud_storage",
       "source_file": "app/runtime/config.py"
     },
     "USAGE_STATISTIC_SHARE": {

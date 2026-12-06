@@ -458,15 +458,6 @@ class SecurityUtils:
         )
 
     @staticmethod
-    async def _is_global_hostname_async(hostname: str) -> bool:
-        """
-        判断主机名解析结果是否全部为公网地址（异步版本）。语义与 `_is_global_hostname` 一致。
-        """
-        return SecurityUtils._addresses_all_global(
-            await SecurityUtils._hostname_addresses_async(hostname)
-        )
-
-    @staticmethod
     def _parse_ip_networks(ranges: Optional[Iterable[str]]) -> List[_IPNetwork]:
         """
         解析用户配置的 IP/CIDR 网段。
@@ -527,21 +518,6 @@ class SecurityUtils:
             return None
         return SecurityUtils._match_private_addresses(
             SecurityUtils._hostname_addresses(hostname), networks
-        )
-
-    @staticmethod
-    async def _is_allowed_private_hostname_async(
-        hostname: str,
-        allowed_private_ranges: Optional[Iterable[str]],
-    ) -> Optional[tuple[List[_IPAddress], List[_IPNetwork]]]:
-        """
-        `_is_allowed_private_hostname` 的异步版本，语义保持一致。
-        """
-        networks = SecurityUtils._parse_ip_networks(allowed_private_ranges)
-        if not networks:
-            return None
-        return SecurityUtils._match_private_addresses(
-            await SecurityUtils._hostname_addresses_async(hostname), networks
         )
 
     @staticmethod
