@@ -95,6 +95,12 @@ class FakeCleanupRepository:
         """
         return self._delete("transferhistory")
 
+    def delete_transfer_ai_queue_orphans(self, db, limit: int) -> int:
+        """
+        模拟孤立 AI 队列条目删除。
+        """
+        return self._delete("transferaiqueue")
+
     def delete_download_failures(self, db, cutoff: str, limit: int) -> int:
         """
         模拟下载失败记录删除。
@@ -112,24 +118,6 @@ class FakeCleanupRepository:
         模拟无归属订阅活动删除。
         """
         return self._delete("subscribeactivity_orphans")
-
-    def delete_agent_chats(self, db, cutoff: str, limit: int) -> int:
-        """
-        模拟 Agent 会话删除。
-        """
-        return self._delete("agentchat")
-
-    def delete_agent_invocations(self, db, cutoff: str, limit: int) -> int:
-        """
-        模拟无会话已确认写工具回执的历史清理。
-        """
-        return self._delete("agentinvocation")
-
-    def delete_agent_task_runs(self, db, cutoff: str, limit: int) -> int:
-        """
-        模拟 Agent 运行历史删除。
-        """
-        return self._delete("agenttaskrun")
 
     def delete_subscription_search_tasks(self, db, cutoff: str, limit: int) -> int:
         """
@@ -168,8 +156,6 @@ def _policy(**overrides) -> CleanupPolicy:
         "transfer_history_days": 1,
         "download_failure_days": 1,
         "subscribe_history_days": 1,
-        "agent_chat_days": 1,
-        "agent_task_run_days": 1,
         "outbox_completed_days": 1,
         "outbox_dead_days": 1,
     }
@@ -205,12 +191,10 @@ def test_cleanup_service_owns_batching_report_and_progress() -> None:
         "downloadfiles",
         "siteuserdata",
         "transferhistory",
+        "transferaiqueue",
         "downloadfailure",
         "subscribehistory",
         "subscribeactivity_orphans",
-        "agentchat",
-        "agentinvocation",
-        "agenttaskrun",
         "subscriptionsearchtask",
         "subscriptionsearchbatch",
         "outbox_completed",
