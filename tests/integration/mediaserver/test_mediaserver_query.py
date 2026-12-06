@@ -2,7 +2,6 @@
 验证媒体查询投影确实作用于远端请求，并保持旧调用与递归查询的兼容行为。
 """
 
-from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
@@ -438,117 +437,23 @@ def test_latest_emby_season_scope_and_projection():
     assert emby_latest_watch_state({"Type": "Series", "UserData": None}) == (None, None)
 
 
-def test_latest_emby_uses_bound_account_without_admin_fallback(emby_client):
+def test_latest_emby_matches_local_username_with_configured_api_key(emby_client):
     """
-    绑定令牌的用户 ID 和鉴权同时应用到列表；绑定失效时不能读回管理员的观看状态。
+    最新入库按本地同名用户读取观看状态，始终使用配置的 API 密钥，不发起令牌身份探测。
 
     :param emby_client: 两种客户端及受控传输
     """
     client, transport = emby_client
     row = {**_movie(), "Type": "Series", "UserData": {"Played": False, "UnplayedItemCount": 8}}
-    transport.get_res.side_effect = [
-        _response({"Id": "bound-user"}),
-        _response([row]),
-    ]
-    client.get_user = Mock(side_effect=AssertionError("不能按本地同名账号替代绑定账号"))
+    transport.get_res.return_value = _response([row])
+    client.get_user = Mock(return_value="matched-user")
     query = MediaServerQueryOptions(fields={MediaServerField.USER_STATE})
 
-    items = client.get_latest(username="local-user", user_token="bound-token", query=query)
+    items = client.get_latest(username="local-user", query=query)
 
     assert items[0].unplayed_count == 8
+    client.get_user.assert_called_once_with("local-user")
     calls = transport.get_res.call_args_list
-    assert calls[0].args[0].endswith("Users/Me")
-    assert "/Users/bound-user/Items" in calls[1].args[0]
-    assert calls[1].args[1]["api_key"] == "bound-token"
-    transport.get_res.reset_mock(side_effect=True)
-    transport.get_res.return_value = Mock(status_code=401)
-    assert client.get_latest(username="local-user", user_token="invalid-token", query=query) is None
-    assert transport.get_res.call_count == 1
-
-
-@pytest.mark.parametrize("me_status", [404, 405, 500])
-def test_latest_bound_account_supports_servers_without_users_me(emby_client, me_status):
-    """
-    旧 Emby 不支持 Me 时精确匹配已绑定的远端用户名，仍以绑定令牌查询列表。
-
-    :param emby_client: 两种客户端及受控传输
-    :param me_status: 服务端不支持 Me 路径时返回的状态码
-    """
-    client, transport = emby_client
-    row = {**_movie(), "Type": "Series", "UserData": {"Played": False, "UnplayedItemCount": 8}}
-    responses = [
-        Mock(status_code=me_status),
-        _response([{"Id": "admin", "Name": "admin"}, {"Id": "bound-user", "Name": "remote-user"}]),
-        _response([row]),
-    ]
-    transport.get_res.side_effect = responses
-    client.get_user = Mock(side_effect=AssertionError("不能回退配置账号或管理员"))
-
-    items = client.get_latest(username="remote-user", user_token="bound-token")
-
-    assert items[0].unplayed_count == 8
-    calls = transport.get_res.call_args_list
-    assert calls[1].args[0].endswith("/Users")
-    assert calls[1].kwargs["params"] == {"api_key": "bound-token"}
-    assert "/Users/bound-user/Items" in calls[2].args[0]
-    assert calls[2].args[1]["api_key"] == "bound-token"
-    responses[0].close.assert_called_once()
-    responses[1].close.assert_called_once()
-
-
-@pytest.mark.parametrize("users", [None, {}, [], [{"Id": "admin", "Name": "admin"}],
-                                   [{"Id": True, "Name": "remote-user"}],
-                                   [{"Id": "one", "Name": "remote-user"},
-                                    {"Id": "two", "Name": "remote-user"}]])
-def test_latest_bound_name_lookup_never_substitutes_another_user(emby_client, users):
-    """
-    绑定用户无法唯一确认时停止查询，不能从其他用户或管理员补全观看状态。
-
-    :param emby_client: 两种客户端及受控传输
-    :param users: 用户列表的缺失、非法或身份不唯一响应
-    """
-    client, transport = emby_client
-    transport.get_res.side_effect = [Mock(status_code=500), _response(users)]
-    client.get_user = Mock(side_effect=AssertionError("不能回退配置账号或管理员"))
-
-    assert client.get_latest(username="remote-user", user_token="bound-token") is None
-    assert transport.get_res.call_count == 2
-
-
-@pytest.mark.parametrize("remote_username", ["remote-user", None])
-@pytest.mark.parametrize("page", [None, 1])
-def test_latest_endpoint_uses_bound_remote_identity(monkeypatch, remote_username, page):
-    """
-    端点把绑定的远端用户名传给查询，不把 MoviePilot 同名账号当成绑定身份。
-
-    :param monkeypatch: 当前案例的模块替身管理器
-    :param remote_username: 已绑定远端用户名或旧记录中的缺失值
-    :param page: 不分页或显式第一页查询
-    """
-    from app.api.endpoints import mediaserver
-
-    credential = SimpleNamespace(token="bound-token", remote_username=remote_username)
-    lookup = Mock(return_value=credential)
-    chain = Mock()
-    chain.latest.return_value = []
-    monkeypatch.setattr(mediaserver, "get_user_mediaserver_credential", lookup)
-    monkeypatch.setattr(mediaserver, "MediaServerChain", Mock(return_value=chain))
-
-    assert mediaserver.latest(server="home", page=page, userinfo=SimpleNamespace(username="local-user")) == []
-    lookup.assert_called_once_with("local-user", "home")
-    assert chain.latest.call_args.kwargs["username"] == remote_username
-    assert chain.latest.call_args.kwargs["user_token"] == "bound-token"
-
-
-def test_latest_optional_user_token_keeps_legacy_provider_compatible():
-    """
-    旧模块不支持用户令牌时仅剔除新增可选参数，不能因升级 latest 调度而报错。
-    """
-    def legacy(server, count, username):
-        """
-        模拟保留原签名的第三方 provider。
-        """
-        return server, count, username
-
-    options = {"server": "home", "count": 20, "username": "alice", "user_token": "bound-token"}
-    assert legacy(**compatible_module_kwargs("mediaserver_latest", legacy, options)) == ("home", 20, "alice")
+    assert len(calls) == 1
+    assert "/Users/matched-user/Items/Latest" in calls[0].args[0]
+    assert calls[0].args[1]["api_key"] == "synthetic-api-key"

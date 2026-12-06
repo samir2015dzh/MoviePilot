@@ -195,86 +195,6 @@ def emby_latest_watch_state(
     )
 
 
-def _emby_bound_named_user_id(
-    request: "RequestUtils", host: str, token: str, username: str,
-) -> Optional[str]:
-    """
-    用绑定令牌精确匹配其已认证用户名，兼容不支持 Me 的 Emby 服务端。
-
-    优先查询 ``Users``；仅当 Emby 对普通非管理员令牌返回 403 时回退 ``Users/Public``，
-    始终仅使用绑定令牌且要求用户名唯一精确匹配。
-
-    :param request: 已携带绑定账号鉴权的受控 HTTP 工具
-    :param host: 已配置的媒体服务器根地址
-    :param token: 绑定账号的访问令牌，不能替换成配置 API 密钥
-    :param username: 绑定时认证成功并持久化的远端用户名
-    :return: 唯一匹配的有效用户 ID；缺失、重名或非法响应保持 None
-    """
-    for idx, path in enumerate(("Users", "Users/Public")):
-        response = None
-        try:
-            response = request.get_res(f"{host}{path}", params={"api_key": token})
-            if response is None:
-                return None
-            if response.status_code == 403 and idx == 0:
-                continue
-            if response.status_code != 200:
-                return None
-            users = response.json()
-            if not isinstance(users, list):
-                return None
-            matches = [user for user in users if isinstance(user, Mapping) and user.get("Name") == username]
-            value = matches[0].get("Id") if len(matches) == 1 else None
-            return str(value) if isinstance(value, (str, int)) and not isinstance(value, bool) and value else None
-        finally:
-            if response is not None:
-                response.close()
-    return None
-
-
-def emby_bound_user_id(
-    request: "RequestUtils",
-    host: str,
-    token: str,
-    *,
-    username: Optional[str] = None,
-    user_id: Optional[str] = None,
-) -> Optional[str]:
-    """
-    解析已绑定令牌对应的实际媒体服务器用户标识，失败时禁止借用管理员身份。
-
-    优先直接复用绑定时随 ``AuthenticateByName`` 持久化的 ``user_id``，避免对不支持
-    ``Users/Me`` 的 Emby 实例发起多余探测；仅对缺少 ``user_id`` 的历史绑定回退到
-    ``Users/Me`` 及受控用户名精确匹配。
-
-    :param request: 当前客户端的受控 HTTP 工具
-    :param host: 已配置的媒体服务器根地址
-    :param token: 当前 MoviePilot 用户绑定的媒体服务器令牌
-    :param username: 绑定时认证的远端用户名，仅在服务端不支持 Me 时精确匹配
-    :param user_id: 绑定时持久化保存的远端用户标识
-    :return: 令牌所属用户 ID；请求失败或数据无效时为 None
-    """
-    clean_user_id = str(user_id).strip() if isinstance(user_id, (str, int)) and not isinstance(user_id, bool) else ""
-    if clean_user_id:
-        return clean_user_id
-    response = None
-    try:
-        response = request.get_res(f"{host}Users/Me", params={"api_key": token})
-        if response is not None and response.status_code in {400, 404, 405, 500} and username:
-            return _emby_bound_named_user_id(request, host, token, username)
-        if response is None or response.status_code != 200:
-            return None
-        data = response.json()
-    except Exception as error:
-        logger.warning(f"读取绑定的媒体服务器用户失败：{type(error).__name__}")
-        return None
-    finally:
-        if response is not None:
-            response.close()
-    value = data.get("Id") if isinstance(data, Mapping) else None
-    return str(value) if isinstance(value, (str, int)) and not isinstance(value, bool) and value else None
-
-
 class _MediaServerModuleBase(_ModuleBase, _MediaServerBase[TService]):
     """
     媒体服务器模块业务样板基类。
@@ -331,22 +251,11 @@ class _MediaServerModuleBase(_ModuleBase, _MediaServerBase[TService]):
                 )
                 if intercept_data.cancel:
                     continue
-            auth_with_id = getattr(server, "authenticate_with_identity", None)
-            remote_user_id: Optional[str] = None
-            if callable(auth_with_id):
-                auth_result = auth_with_id(credentials.username, credentials.password or "")
-                if isinstance(auth_result, tuple):
-                    token, remote_user_id = auth_result
-                else:
-                    token = auth_result
-            else:
-                token = cast(Any, server).authenticate(credentials.username, credentials.password)
+            token = cast(Any, server).authenticate(credentials.username, credentials.password or "")
             if token:
                 credentials.channel = channel_name
                 credentials.service = name
                 credentials.token = token
-                if remote_user_id:
-                    credentials.remote_user_id = str(remote_user_id)
                 return credentials
         return None
 

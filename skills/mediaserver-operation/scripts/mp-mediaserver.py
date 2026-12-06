@@ -214,11 +214,6 @@ ACTIONS: dict[str, ActionSpec] = {
         arguments=(LIMIT, ArgumentSpec("username", "string", "按该用户名读取。"), QUERY),
     ),
     "playback.sessions": ActionSpec("读取正在进行的播放会话。", "safe_read"),
-    "playback.url": ActionSpec(
-        "生成单个条目的服务播放链接。",
-        "safe_read",
-        arguments=(ArgumentSpec("item_id", "string", ITEM_ID.description, required=True),),
-    ),
     "library.scan": ActionSpec("触发媒体库扫描。", "external_side_effect"),
     "metadata.refresh": ActionSpec(
         "刷新匹配条目的服务端元数据。",
@@ -573,8 +568,6 @@ def _dispatch(client: Any, action: str, arguments: Mapping[str, Any]) -> Any:
         return _activity(client, action, arguments)
     if action == "playback.sessions":
         return _playback_sessions(client)
-    if action == "playback.url":
-        return client.get_play_url(str(_require(arguments, "item_id")))
     if action == "library.scan":
         return client.refresh_root_library()
     if action == "metadata.refresh":

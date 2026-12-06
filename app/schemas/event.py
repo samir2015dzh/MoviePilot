@@ -582,7 +582,6 @@ class AuthCredentials(ChainEventData):
     token: Optional[str] = Field(default=None, description="认证令牌")
     channel: Optional[str] = Field(default=None, description="认证渠道")
     service: Optional[str] = Field(default=None, description="服务名称")
-    remote_user_id: Optional[str] = Field(default=None, description="外部服务侧对应的用户标识")
 
     @model_validator(mode="before")
     @classmethod

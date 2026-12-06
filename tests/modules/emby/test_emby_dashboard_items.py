@@ -1,13 +1,10 @@
 """
-验证 Emby 服务标识发现及仪表盘播放链接。
+验证 Emby 服务标识发现及仪表盘条目只返回展示数据、不返回跳转链接。
 """
 
-from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock, patch
 
-from app import schemas
-from app.api.endpoints.mediaserver import play_item
 from app.modules.emby.emby import Emby
 
 
@@ -45,7 +42,7 @@ def _build_client() -> Emby:
 
 def test_get_server_id_falls_back_to_emby_prefixed_system_info() -> None:
     """
-    兼容 Emby 反代只暴露 /emby/System/Info 的场景，避免生成 serverId=None。
+    兼容 Emby 反代只暴露 /emby/System/Info 的场景，避免生成 serverId 为空。
     """
     client = _build_client()
     client.serverid = None
@@ -63,21 +60,9 @@ def test_get_server_id_falls_back_to_emby_prefixed_system_info() -> None:
     assert request_utils_cls.return_value.get_res.call_args_list[1].args[0] == "http://emby.local/emby/System/Info"
 
 
-def test_get_play_url_omits_missing_server_id() -> None:
-    """
-    serverId 为空时不应把 None 字符串拼入播放链接。
-    """
-    client = _build_client()
-    client.serverid = None
-
-    play_url = client.get_play_url("item-id")
-
-    assert play_url == "http://emby.local/web/index.html#!/item?id=item-id&context=home"
-
-
 def test_get_latest_returns_item_and_server_ids() -> None:
     """
-    最近入库条目需要显式返回 Emby item_id 和 server_id 供前端纠偏链接。
+    最近入库条目返回 Emby item_id 和 server_id 作为展示标识，不再携带跳转链接。
     """
     client = _build_client()
     client.get_user_library_folders = Mock(return_value=[])
@@ -100,13 +85,12 @@ def test_get_latest_returns_item_and_server_ids() -> None:
     assert items[0].id == "emby-item-id"
     assert items[0].item_id == "emby-item-id"
     assert items[0].server_id == "item-server-id"
-    assert "id=emby-item-id" in items[0].link
-    assert "serverId=item-server-id" in items[0].link
+    assert "link" not in items[0].model_dump()
 
 
 def test_get_librarys_returns_item_and_server_ids() -> None:
     """
-    媒体库卡片需要返回 Emby parentId 和 server_id 供前端生成 App 跳转。
+    媒体库卡片返回 Emby 媒体库标识和 server_id，不再携带跳转链接。
     """
     client = _build_client()
 
@@ -130,31 +114,4 @@ def test_get_librarys_returns_item_and_server_ids() -> None:
     assert items[0].id == "library-id"
     assert items[0].item_id == "library-id"
     assert items[0].server_id == "library-server-id"
-    assert "parentId=library-id" in items[0].link
-    assert "serverId=library-server-id" in items[0].link
-
-
-def test_play_item_returns_server_type() -> None:
-    """
-    播放地址接口需要返回 server_type，供前端跳转时选择正确媒体服务器类型。
-    """
-    item = schemas.MediaServerItem(server="emby", item_id="emby-item-id", server_id="server-id")
-
-    with (
-        patch(
-            "app.api.endpoints.mediaserver.get_mediaserver_configs",
-            return_value=[SimpleNamespace(name="Emby")],
-        ),
-        patch("app.api.endpoints.mediaserver.MediaServerChain") as chain_cls,
-    ):
-        chain = chain_cls.return_value
-        chain.iteminfo.return_value = item
-        chain.get_play_url.return_value = "http://emby.local/web/index.html#!/item?id=emby-item-id"
-
-        response = play_item("emby-item-id")
-
-    assert response.success
-    assert response.data["url"] == "http://emby.local/web/index.html#!/item?id=emby-item-id"
-    assert response.data["item_id"] == "emby-item-id"
-    assert response.data["server_id"] == "server-id"
-    assert response.data["server_type"] == "emby"
+    assert "link" not in items[0].model_dump()

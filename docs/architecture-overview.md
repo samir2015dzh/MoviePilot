@@ -808,12 +808,12 @@ flowchart LR
 
 | 指标 | 当前值 |
 |---|---:|
-| Python 模块 | 936 |
-| 内部导入边 | 7,959 |
+| Python 模块 | 935 |
+| 内部导入边 | 7,944 |
 | 非平凡 SCC | 1（27 个模块的 TMDB vendor 精确 containment） |
 | Application / Chain 具体 Adapter 直连 | 0 / 0 |
 | Direct egress | 30（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |
-| Module Contract V2 spec | 182（其中 164 个方法进入 `run_module` 观察面） |
+| Module Contract V2 spec | 181（其中 163 个方法进入 `run_module` 观察面） |
 | Event Contract | 46 |
 | Event producer / consumer | 66（64 静态、2 动态）/ 16（16 静态、0 动态） |
 | Model/Oper 自动事务与自建 Session | 0 |

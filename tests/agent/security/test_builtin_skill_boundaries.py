@@ -122,7 +122,7 @@ def test_modified_builtin_skills_have_incremented_versions() -> None:
         "create-moviepilot-plugin": "11",
         "publish-moviepilot-plugin": "7",
         "downloader-operation": "3",
-        "mediaserver-operation": "7",
+        "mediaserver-operation": "8",
     }
 
     for skill_name, expected_version in expected_versions.items():

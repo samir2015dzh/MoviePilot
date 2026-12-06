@@ -35,9 +35,6 @@ _SECRET_SETTING_NAMES = frozenset(
     {
         # CookieCloud 的用户 key 没有类型后缀，但与密码共同构成端到端加密凭据。
         "cookiecloud_key",
-        # 媒体服务器用户播放令牌是内部加密凭据，默认查询应整体脱敏。
-        "media_server_user_credentials",
-        "mediaserver_user_credentials",
         # 中心知识的源地址与独立令牌整体受保护，Agent 不能通过设置读取凭据。
         "ai_agent_knowledge",
         # 整理事件 Webhook 地址常把接收方令牌嵌在路径或查询中，查询与日志一律脱敏。

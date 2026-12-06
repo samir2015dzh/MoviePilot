@@ -214,14 +214,6 @@ _METHOD_CONTRACTS = {
         required_parameters=("server", "item_id"),
         optional_parameters=("query",),
     ),
-    "mediaserver_play_url": ModuleMethodContract(
-        family="media-server",
-        input_contract="MediaServerPlayRequest",
-        result_contract="str | None",
-        result_shape=ModuleResultShape.STRING,
-        aggregation=ModuleResultAggregation.FIRST_NON_EMPTY,
-        required_parameters=("server", "item_id"),
-    ),
     "mediaserver_tv_episodes": ModuleMethodContract(
         family="media-server",
         input_contract="MediaServerEpisodesRequest",
@@ -260,7 +252,7 @@ _METHOD_CONTRACTS = {
         result_shape=ModuleResultShape.LIST,
         aggregation=ModuleResultAggregation.ORDERED_LIST_MERGE,
         required_parameters=("server", "count", "username"),
-        optional_parameters=("query", "user_token", "remote_user_id"),
+        optional_parameters=("query",),
     ),
     "mediaserver_librarys": ModuleMethodContract(
         family="media-server",
@@ -269,7 +261,7 @@ _METHOD_CONTRACTS = {
         result_shape=ModuleResultShape.LIST,
         aggregation=ModuleResultAggregation.ORDERED_LIST_MERGE,
         required_parameters=("server", "username", "hidden"),
-        optional_parameters=("query", "user_token", "remote_user_id"),
+        optional_parameters=("query",),
     ),
     "mediaserver_playing": ModuleMethodContract(
         family="media-server",
@@ -278,7 +270,7 @@ _METHOD_CONTRACTS = {
         result_shape=ModuleResultShape.LIST,
         aggregation=ModuleResultAggregation.ORDERED_LIST_MERGE,
         required_parameters=("server", "count", "username"),
-        optional_parameters=("query", "user_token", "remote_user_id"),
+        optional_parameters=("query",),
     ),
     "mediaserver_season_episode_ids": ModuleMethodContract(
         family="media-server",
@@ -1404,7 +1396,6 @@ _OBSERVED_HOST_METHODS = (
     "mediaserver_items_count",
     "mediaserver_latest",
     "mediaserver_librarys",
-    "mediaserver_play_url",
     "mediaserver_playing",
     "mediaserver_season_episode_ids",
     "mediaserver_tv_episodes",
