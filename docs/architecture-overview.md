@@ -35,7 +35,7 @@ flowchart LR
     subgraph 外部服务["外部生态"]
         Site["PT 站点 / 索引器"]
         DL["下载器<br/>qBittorrent / Transmission ..."]
-        MS["媒体服务器<br/>Emby / Plex / Jellyfin ..."]
+        MS["媒体服务器<br/>Emby"]
         Meta["元数据源<br/>TMDB / Douban / Bangumi ..."]
         LLM["LLM 提供商"]
     end
@@ -345,7 +345,7 @@ flowchart LR
     MM["ModuleManager<br/>（发现 + 注册 + 生命周期）"]
     MM -->|扫描 app/modules/* 一级子包| M1["qbittorrent"]
     MM --> M2["transmission"]
-    MM --> M3["emby / plex / jellyfin"]
+    MM --> M3["emby"]
     MM --> M4["telegram / wechat / wechatclawbot"]
     MM --> M5["themoviedb / douban / bangumi ..."]
     MM --> M6["indexer / subtitle / filter ..."]
@@ -411,8 +411,8 @@ collector 只接受 canonical `eventmanager`、`EventManager()` 及其有限别�
 `register`/`add_event_listener`；当前宿主有 18 个静态注册点，没有动态注册。
 `app/plugins/**` 插件副本不进入宿主事实。
 
-生产者与消费者共用 `scripts/architecture/event_facts.py` 这一份逐调用事实源。当前宿主有 69 个
-生产调用，其中 67 个静态解析为 67 个事件引用，`Command.send_plugin_event` 的插件事件类型和
+生产者与消费者共用 `scripts/architecture/event_facts.py` 这一份逐调用事实源。当前宿主有 68 个
+生产调用，其中 66 个静态解析为 66 个事件引用，`Command.send_plugin_event` 的插件事件类型和
 `dispatch_event_handler` 的持久事件恢复类型保持动态；后者只接受 `DURABLE_EVENT_TOPICS`
 登记的事件。18 个消费注册中 18 个静态、0 个动态。生成的
 `runtime-contract-baseline.json` 保存 line-free 事实、数量和枚举索引；人工维护的
@@ -839,14 +839,14 @@ flowchart LR
 
 | 指标 | 当前值 |
 |---|---:|
-| Python 模块 | 1115 |
-| 内部导入边 | 9,496 |
+| Python 模块 | 1095 |
+| 内部导入边 | 9,293 |
 | 非平凡 SCC | 1（27 个模块的 TMDB vendor 精确 containment） |
 | Application / Chain 具体 Adapter 直连 | 0 / 0 |
-| Direct egress | 47（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |
-| Module Contract V2 spec | 195（其中 181 个方法进入 `run_module` 观察面） |
+| Direct egress | 43（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |
+| Module Contract V2 spec | 194（其中 180 个方法进入 `run_module` 观察面） |
 | Event Contract | 48 |
-| Event producer / consumer | 69（67 静态、2 动态）/ 18（18 静态、0 动态） |
+| Event producer / consumer | 68（66 静态、2 动态）/ 18（18 静态、0 动态） |
 | Model/Oper 自动事务与自建 Session | 0 |
 | 组合根外 `SystemConfigOper()` | 0 |
 

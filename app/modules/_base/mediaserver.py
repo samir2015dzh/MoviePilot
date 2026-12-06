@@ -153,7 +153,7 @@ def emby_episode_numbers(item: Mapping[str, Any]) -> range:
 
 def emby_query_params(query: Optional[MediaServerQueryOptions]) -> dict[str, str]:
     """
-    把显式投影翻译为 Emby/Jellyfin 已公开的列表查询控制参数。
+    把显式投影翻译为 Emby 已公开的列表查询控制参数。
 
     名称、类型由服务端默认返回；年份必须通过 Fields 显式请求，避免精简查询丢失匹配和同步依据。
     Fields 只追加当前投影所需的字段。
@@ -306,8 +306,6 @@ class _MediaServerModuleBase(_ModuleBase, _MediaServerBase[TService]):
 
     # 媒体库标识（用于 ExistMediaInfo.server_type，如 "emby"），子类覆写
     _server_type_value: str = ""
-    # 仅已实现查询投影的适配器向原生客户端透传新参数。
-    _query_options_supported: bool = False
 
     def mediaserver_stream_url(
         self,
@@ -856,8 +854,6 @@ class _MediaServerModuleBase(_ModuleBase, _MediaServerBase[TService]):
         :raises MediaServerQueryError: 剧集查询失败且 raise_on_query_failure 为 True，
             且没有服务器确认媒体存在时
         """
-        if not self._query_options_supported:
-            query = None
         servers: Iterable[tuple[Optional[str], Optional[TService]]]
         if server:
             servers = [(server, self.get_instance(server))]

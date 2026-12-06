@@ -37,18 +37,6 @@
         "name": "站点索引",
         "description": "负责站点索引和资源搜索，向下载流程输出站点资源。"
       },
-      "JellyfinModule": {
-        "name": "Jellyfin",
-        "description": "媒体服务器适配器：同步 Jellyfin 媒体库并执行刷新、播放等操作。"
-      },
-      "VyoModule": {
-        "name": "Vyo",
-        "description": "媒体服务器适配器：连接 Vyo（Muvyo 内置媒体服务）并同步媒体库信息。"
-      },
-      "PlexModule": {
-        "name": "Plex",
-        "description": "媒体服务器适配器：同步 Plex 媒体库并执行刷新、播放等操作。"
-      },
       "PostgreSQLModule": {
         "name": "PostgreSQL",
         "description": "保存系统配置、媒体、订阅和任务等应用持久化数据。"
@@ -85,14 +73,6 @@
         "name": "Transmission",
         "description": "下载器适配器：连接 Transmission 并创建、暂停和管理下载任务。"
       },
-      "TrimeMediaModule": {
-        "name": "飞牛影视",
-        "description": "媒体服务器适配器：连接飞牛影视并同步媒体库信息。"
-      },
-      "UgreenModule": {
-        "name": "绿联影视",
-        "description": "媒体服务器适配器：连接绿联影视并同步媒体库信息。"
-      },
       "WechatModule": {
         "name": "企业微信",
         "description": "将系统事件和任务结果发送到企业微信机器人。"
@@ -100,10 +80,6 @@
       "WechatClawBotModule": {
         "name": "微信 ClawBot",
         "description": "将系统事件和任务结果发送到微信 ClawBot。"
-      },
-      "ZSpaceModule": {
-        "name": "极影视",
-        "description": "媒体服务器适配器：连接极影视并同步媒体库信息。"
       }
     }
   }

@@ -11,13 +11,10 @@ import pytest
 
 from app.modules import _MessageBase
 from app.modules.filter import FilterModule
-from app.modules.plex import PlexModule
 from app.modules.telegram.botapi import TelegramBotApi
 from app.modules.telegram.module import TelegramModule
 from app.modules.telegram.telegram import Telegram
 from app.modules.themoviedb import TheMovieDbModule
-from app.modules.trimemedia.module import TrimeMediaModule
-from app.modules.ugreen.module import UgreenModule
 from app.modules.wechat import WechatModule
 from app.modules.wechat.wechatbot import WeChatBot
 from app.modules.wechatclawbot import WechatClawBotModule
@@ -153,35 +150,23 @@ def test_filter_reload_uses_shared_module_lifecycle_lock():
 
 
 @pytest.mark.parametrize(
-    ("module_type", "stop_method", "requires_authentication"),
-    [
-        (TelegramModule, "stop", False),
-        (WechatModule, "stop", False),
-        (WechatClawBotModule, "stop", False),
-        (PlexModule, "close", False),
-        (TrimeMediaModule, "disconnect", True),
-        (UgreenModule, "disconnect", True),
-    ],
+    "module_type",
+    [TelegramModule, WechatModule, WechatClawBotModule],
 )
-def test_module_stop_isolates_each_service_instance(
-    module_type, stop_method, requires_authentication
-):
+def test_module_stop_isolates_each_service_instance(module_type):
     """
     单个服务停止失败时必须继续关闭同模块的其余实例。
     """
     module = module_type()
     failed_client = Mock()
     healthy_client = Mock()
-    getattr(failed_client, stop_method).side_effect = RuntimeError("stop failed")
-    if requires_authentication:
-        failed_client.is_authenticated.return_value = True
-        healthy_client.is_authenticated.return_value = True
+    failed_client.stop.side_effect = RuntimeError("stop failed")
     module._instances = {"failed": failed_client, "healthy": healthy_client}
 
     module.stop()
 
-    getattr(failed_client, stop_method).assert_called_once_with()
-    getattr(healthy_client, stop_method).assert_called_once_with()
+    failed_client.stop.assert_called_once_with()
+    healthy_client.stop.assert_called_once_with()
 
 
 def _polling_telegram_client(bot, handler=None):

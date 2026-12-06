@@ -70,11 +70,6 @@
 | Module | Directory |
 |---|---|
 | Emby | `app/modules/emby/` |
-| Jellyfin | `app/modules/jellyfin/` |
-| Plex | `app/modules/plex/` |
-| TrimMedia | `app/modules/trimemedia/` |
-| Zspace | `app/modules/zspace/` |
-| Ugreen | `app/modules/ugreen/` |
 
 ### Message Channels
 | Module | Directory |

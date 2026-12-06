@@ -42,7 +42,6 @@ FROZEN_EGRESS_EDGES_BY_REASON = {
         ("app.agent.tools.impl.search_web", "ddgs"),
         ("app.modules.filemanager.storages.smb", "smbclient"),
         ("app.modules.filemanager.storages.u115", "oss2"),
-        ("app.modules.plex.plex", "plexapi"),
         ("app.modules.qbittorrent.qbittorrent", "qbittorrentapi"),
         ("app.modules.transmission.transmission", "transmission_rpc"),
     },
@@ -70,10 +69,7 @@ FROZEN_EGRESS_EDGES_BY_REASON = {
         ("app.adapters.external.plugin.client", "requests"),
         ("app.modules.emby.emby", "requests"),
         ("app.modules.filemanager.storages.smb", "smbprotocol"),
-        ("app.modules.jellyfin.jellyfin", "requests"),
-        ("app.modules.plex.plex", "requests"),
         ("app.modules.rtorrent.rtorrent", "http.client"),
-        ("app.modules.zspace.zspace", "requests"),
     },
     "test_network_guard": {
         ("app.testing.network", "socket.getaddrinfo"),
@@ -125,13 +121,6 @@ FROZEN_EGRESS_FINGERPRINT_BY_EDGE = {
     ("app.modules.filemanager.storages.smb", "smbclient"): "f23c19df77c5107e5cff06837e7fb0f5995eb6d6f80ceb6fd37f64b18efbbf53",
     ("app.modules.filemanager.storages.smb", "smbprotocol"): "f1c9ba18714734a3287d273ecacc9777fdd1d8f5918e95b5003e3a84a518ed6f",
     ("app.modules.filemanager.storages.u115", "oss2"): "f7b89c8ae6dad2603f0a9e0caaa159769aef5b3581d7e728f62445b979366eae",
-    ("app.modules.jellyfin.jellyfin", "requests"): "5c46d09ca9a4bcc0bae21ca5d554ef09baa3f901c562b27c5f5ee1439c7746b5",
-    # 补充现有 SDK 返回类型导入；未增加客户端或请求路径。
-    # 搜索媒体库条目及按库筛选时仍只经由已持有的 Plex SDK；自用版删除音乐查询后绑定收窄为视频类型。
-    # 最新入库为绑定账号创建独立 SDK 客户端；仍只连接该媒体服务器，不修改共享客户端。
-    # 媒体库查询复用同一账号隔离策略，新调用仅在 Plex._browse_client 内使用既有 SDK。
-    ("app.modules.plex.plex", "plexapi"): "f6849ff7aa40b3f9efd6e3d91f7d476ebf44d7320761c81f9261518f235959e1",
-    ("app.modules.plex.plex", "requests"): "e49c0856fd6c99a3409850898aac7e6e3fa611d4e91546634c178fbfd244e8da",
     ("app.modules.qbittorrent.qbittorrent", "qbittorrentapi"): "b2f5a27f0c54cf95ed42fe99848fd6c9c0641caca8bc4ff8006a411cb427066d",
     ("app.modules.rtorrent.rtorrent", "http.client"): "6adc93b3bc479dfe81197554c7977930a60abc51714f14ef29298eb40730aaf7",
     ("app.modules.rtorrent.rtorrent", "socket.create_connection"): "878114d6b1bda091bd3b3d8aa819831d84381682feba78267592d2593295af90",
@@ -142,7 +131,6 @@ FROZEN_EGRESS_FINGERPRINT_BY_EDGE = {
     ("app.modules.transmission.transmission", "transmission_rpc"): "43c697821ba063624f01a2c75f77f0ec9fe08a8e72a7ec991845c83c805bbc2b",
     ("app.modules.wechat.wechatbot", "websocket"): "1bae78270eadce0571e2caaa111a5c0a9065ba2da97ebb26b8a5b76d3ed5eef6",
     ("app.startup.composition.network", "websocket"): "09e1909ac750fe40b145dde8fee52eedf84aaf2123f6a1bc38109252c89d6000",
-    ("app.modules.zspace.zspace", "requests"): "9df3fd27b9696d45a72e7c8f67b5a9ad79a7371d1fe690bbaa17485bd1960d51",
     ("app.testing.network", "socket.getaddrinfo"): "ebf33718b54c81e1f575401da4a0bef5aa0e1ddc284e201f557897feeca71c6d",
 }
 

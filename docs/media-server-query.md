@@ -1,6 +1,6 @@
 # 媒体服务器查询内容契约
 
-本次实现范围为 Emby、Jellyfin、Plex。极空间、飞牛、绿联和 Vyo 按用户要求暂不修改。
+适用于宿主唯一的媒体服务器 Emby。
 调用方通过 `MediaServerQueryOptions` 的 `fields` 选择需要的内容，服务适配器负责翻译为已确认的服务端参数。
 `query=None` 或 `fields=None` 保留每个接口原有的请求和默认返回内容；显式空集合只请求完成该操作必要的基础信息。
 条目 ID、类型、展示名称以及完成查询、权限校验、身份匹配所必需的字段不因裁剪丢失。
@@ -20,11 +20,10 @@
 链和模块使用同一个可选 `query` 参数。它是模块契约显式登记的兼容参数，旧插件 provider 没有声明时由既有调度兼容机制省略；不得吞掉其它未知参数。
 同一查询的递归、分页和补查必须保留选项，缓存必须区分不同投影，避免精简结果污染默认结果。
 
-Emby/Jellyfin 的 `Fields` 是追加字段；关闭图片和用户数据必须分别使用服务端开关。
+Emby 的 `Fields` 是追加字段；关闭图片和用户数据必须分别使用服务端开关。
 最新入库使用绑定令牌确认用户；旧 Emby 不支持 `Users/Me` 时，用同一令牌查询用户列表并精确匹配绑定时认证的远端用户名。
 远端用户名缺失、无法唯一匹配或鉴权失败时不能回退到配置账号、同名 MoviePilot 账号或管理员。
-Plex 应区分属性与子节点，保留业务需要的 Media/Guid，且不能混淆旧 API 与 API 1.0+ 的 includeFields 语义。
-其他服务只使用有证据的参数，减少不必要的图片、统计与详情请求；不把本地丢弃响应字段描述成服务端裁剪。
+只使用有证据的参数，减少不必要的图片、统计与详情请求；不把本地丢弃响应字段描述成服务端裁剪。
 服务端没有已确认字段选择协议时，其默认返回的基础负载仍可能包含额外属性，该限制应逐服务记录。
 
 验证必须覆盖：默认请求及结果兼容、显式投影的线上请求参数、递归/分页/补查透传、旧 provider 兼容，以及同步、查重、播放和首页等调用方的实际字段需求。
@@ -67,35 +66,32 @@ items = media_chain.items(server="main", library_id="movies", query=query)
 
 `GET /api/v1/mediaserver/latest` 的条目新增可空 `item_type`、`played` 与 `unplayed_count`。
 `item_type` 保留服务器原生条目类型（如 Movie、Series、Season、Episode），独立于原有中文 `type`。
-Emby/Jellyfin 使用当前查询用户的 `UserData.Played` 和 `UnplayedItemCount`；Plex 使用原始响应中的
-`viewCount` 或剧/季的 `leafCount - viewedLeafCount`，不使用 SDK 对缺失字段补出的默认值。
+Emby 使用当前查询用户的 `UserData.Played` 和 `UnplayedItemCount`。
 未看集数只表示 Series/Season 已入库但未观看的集数，不表示未入库或未播出的缺集。
 电影不返回集数；不支持该数据、缺失字段或无效计数均保留 `null`，不能解释为已看完。
 
 最新入库优先使用当前 MoviePilot 账号绑定的媒体服务器凭据，没有绑定时沿用现有同名用户及配置账号选择。
-绑定凭据无效时返回查询失败，不回退管理员账号。Plex 通过独立客户端读取绑定账号数据，不切换共享连接的身份。
+绑定凭据无效时返回查询失败，不回退管理员账号。
 `user_token` 与 `query` 一样是最新入库模块的显式兼容参数，旧 provider 没有声明时由调度器省略。
 观看状态随最新入库请求重新读取，不进入入库库存缓存；客户端应按实例、服务器和条目隔离并在刷新后替换。
 
 媒体库浏览 `/mediaserver/browse`、条目详情及季列表 `/mediaserver/seasons` 共用的卡片模型同样包含可空的
-`unplayed_count`。Emby 系读取该次查询用户在该条目上的真实未看集数；单季不借用整剧数字，
+`unplayed_count`。Emby 读取该次查询用户在该条目上的真实未看集数；单季不借用整剧数字，
 也不从 `child_count`、播放进度或已入库标记推算。未提供或不支持该计数时保持未知，刷新时重新读取。
 
 | 服务 | 远端或附加请求控制 |
 | --- | --- |
-| Emby/Jellyfin | 按所需组追加 Fields，独立控制 EnableImages/EnableUserData；精简详情改为列表按 Ids 查询；递归保留投影；全量目录枚举每页最多请求 200 条 |
-| Plex | 使用 excludeFields/excludeElements，避免 includeFields 的跨版本语义变化；按需保留 Media 与 Guid，禁止缺失字段触发详情重载；库目录可跳过封面候选与统计 |
-| 极空间、飞牛、绿联、Vyo | 按用户要求暂不修改适配器；模块调度保留旧签名兼容，Agent 原生动作暂不接受 query |
+| Emby | 按所需组追加 Fields，独立控制 EnableImages/EnableUserData；精简详情改为列表按 Ids 查询；递归保留投影；全量目录枚举每页最多请求 200 条 |
 
-上述限制意味着部分服务仍可能在基础响应中返回调用方未使用的属性；完整厂商 schema 和具体版本的能力验证仍需服务端证据。用户请求的投影不会削弱媒体身份匹配、同步范围或失败保护。
+上述限制意味着服务端仍可能在基础响应中返回调用方未使用的属性；完整厂商 schema 和具体版本的能力验证仍需服务端证据。用户请求的投影不会削弱媒体身份匹配、同步范围或失败保护。
 
-Emby/Jellyfin 的 `get_items` 在 `limit=None` 或 `-1` 时内部分页读完整个目录，子目录也使用同样的分页策略。
-显式指定 `limit` 仍只请求当前目录的一页，Folder 与 Jellyfin BoxSet 继续展开为成员。
+Emby 的 `get_items` 在 `limit=None` 或 `-1` 时内部分页读完整个目录，子目录也使用同样的分页策略。
+显式指定 `limit` 仍只请求当前目录的一页，Folder 继续展开为成员，BoxSet 按现有规则过滤。
 翻页使用服务端原始条目数量及可选的 `TotalRecordCount`，不能以过滤后剩余的电影或剧集数量判断结束。
 每页消费后释放原始列表，HTTP 响应在开始处理条目前关闭并释放；任意页失败仍中止同步，保留尚未枚举的旧缓存。
 
 ## 手动已播放标记
 
-App 通过 `POST /api/v1/mediaserver/played` 修改当前绑定账号的条目状态，Emby/Jellyfin 使用绑定用户的 PlayedItems POST/DELETE，Plex 使用个人令牌的 scrobble/unscrobble。未绑定、鉴权失败或未确认写入时禁止更新本地展示；不能用进度上报模拟手动标记。成功后重新查询分集与父级未看计数，不把未知计数补零。
+App 通过 `POST /api/v1/mediaserver/played` 修改当前绑定账号的条目状态，使用绑定用户的 PlayedItems POST/DELETE。未绑定、鉴权失败或未确认写入时禁止更新本地展示；不能用进度上报模拟手动标记。成功后重新查询分集与父级未看计数，不把未知计数补零。
 
-已绑定用户的浏览、筛选、详情、季与分集查询，以及继续观看 `/mediaserver/playing` 和媒体库列表 `/mediaserver/library` 同样严格传递绑定令牌与绑定时从 `AuthenticateByName` 捕获的 `remote_user_id`（优先直接复用 `remote_user_id`，不再对不支持 `Users/Me` 的 Emby 发起额外探测；仅历史缺少 `remote_user_id` 的记录兼容回退 `Users/Me` 及 `Users` / `Users/Public` 精确用户名匹配）；绑定失效时拒绝查询，不能显示配置账号或管理员的数据；未绑定时回退为按 MoviePilot 用户名匹配，匹配不到再回退配置账号/管理员。Emby/Jellyfin 账号绑定允许无密码用户提交空密码；Plex 账号密码模式仍要求密码或使用个人 `X-Plex-Token`，并在既有 SDK 出口内为绑定令牌建立独立客户端，查询失败不使用管理员 SDK 对象且不覆盖共享媒体库缓存。
+已绑定用户的浏览、筛选、详情、季与分集查询，以及继续观看 `/mediaserver/playing` 和媒体库列表 `/mediaserver/library` 同样严格传递绑定令牌与绑定时从 `AuthenticateByName` 捕获的 `remote_user_id`（优先直接复用 `remote_user_id`，不再对不支持 `Users/Me` 的 Emby 发起额外探测；仅历史缺少 `remote_user_id` 的记录兼容回退 `Users/Me` 及 `Users` / `Users/Public` 精确用户名匹配）；绑定失效时拒绝查询，不能显示配置账号或管理员的数据；未绑定时回退为按 MoviePilot 用户名匹配，匹配不到再回退配置账号/管理员。Emby 账号绑定允许无密码用户提交空密码。

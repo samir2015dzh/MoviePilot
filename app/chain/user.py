@@ -223,7 +223,7 @@ class UserChain(ChainBase):
     @staticmethod
     def _capture_auxiliary_mediaserver_token(username: str, credentials: AuthCredentials) -> None:
         """
-        当用户通过 Emby、Jellyfin 或 Plex 完成辅助登录时，自动加密留存其媒体服务器令牌，
+        当用户通过 Emby 完成辅助登录时，自动加密留存其媒体服务器令牌，
         以便原生播放时无需二次绑定即可直接上报实时会话。
 
         :param username: 已确认通过认证的 MoviePilot 用户名

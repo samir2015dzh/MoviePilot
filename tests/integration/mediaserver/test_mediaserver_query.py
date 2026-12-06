@@ -4,10 +4,8 @@
 
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
-from xml.etree.ElementTree import fromstring
 
 import pytest
-from plexapi.library import MovieSection
 from pydantic import ValidationError
 
 from app.application.mediaserver import MEDIA_SERVER_EXISTENCE_QUERY, MediaServerSyncItem
@@ -15,14 +13,9 @@ from app.chain.mediaserver import _SYNC_QUERY
 from app.modules._base.mediaserver import emby_latest_watch_state, emby_query_params
 from app.modules.emby import EmbyModule
 from app.modules.emby.emby import Emby
-from app.modules.jellyfin import JellyfinModule
-from app.modules.jellyfin.jellyfin import Jellyfin
-from app.modules.plex import PlexModule
-from app.modules.plex.plex import Plex
-from app.modules.zspace import ZSpaceModule
 from app.runtime.extensions.module.contracts import compatible_module_kwargs
 from app.schemas.mediaserver import MediaServerField, MediaServerQueryOptions
-from app.schemas.types import MediaSource, MediaType
+from app.schemas.types import MediaSource
 
 
 def test_default_query_keeps_all_fields_when_operation_adds_requirements():
@@ -67,16 +60,14 @@ def test_query_rejects_unknown_content_groups_and_options(payload):
         MediaServerQueryOptions.model_validate(payload)
 
 
-@pytest.fixture(params=[Emby, Jellyfin], ids=["emby", "jellyfin"])
-def emby_client(request):
+@pytest.fixture
+def emby_client():
     """
-    构造不登录服务器的客户端与受控传输。
+    构造不登录服务器的 Emby 客户端与受控传输。
 
-    :param request: 当前客户端类型的 pytest 参数
     :yields: 客户端及其 HTTP 传输替身
     """
-    client_type = request.param
-    client = client_type.__new__(client_type)
+    client = Emby.__new__(Emby)
     client._host = "http://mediaserver.invalid/"
     client._apikey = "synthetic-api-key"
     client._playhost = None
@@ -84,7 +75,7 @@ def emby_client(request):
     client.user = "user"
     client.serverid = "server"
     client.get_user_library_folders = Mock(return_value=[])
-    with patch(f"{client_type.__module__}.RequestUtils") as transport:
+    with patch("app.modules.emby.emby.RequestUtils") as transport:
         yield client, transport.return_value
 
 
@@ -144,7 +135,7 @@ def test_emby_projection_explicitly_requests_year(query, expected_fields):
 @pytest.fixture
 def year_projected_client(emby_client):
     """
-    模拟只有请求 ProductionYear 才返回年份的 Emby/Jellyfin 服务器。
+    模拟只有请求 ProductionYear 才返回年份的 Emby 服务器。
 
     :param emby_client: 无网络客户端及传输替身
     :return: 客户端及按请求字段裁剪年份的传输替身
@@ -299,8 +290,7 @@ def test_library_projection_avoids_unused_count_requests(emby_client):
     :param emby_client: 无网络客户端及传输替身
     """
     client, _ = emby_client
-    lookup = "_Emby__get_emby_librarys" if isinstance(client, Emby) else "_Jellyfin__get_jellyfin_librarys"
-    setattr(client, lookup, Mock(return_value=[{"Id": "library", "Name": "电影库", "CollectionType": "movies"}]))
+    setattr(client, "_Emby__get_emby_librarys", Mock(return_value=[{"Id": "library", "Name": "电影库", "CollectionType": "movies"}]))
     client.get_items_count = Mock(side_effect=AssertionError("不应查询媒体数量"))
 
     libraries = client.get_librarys(query=MediaServerQueryOptions(fields=set()))
@@ -388,46 +378,12 @@ def test_query_optional_argument_preserves_old_provider_signature():
     assert "unknown" in compatible_module_kwargs("mediaserver_items", provider, {**kwargs, "unknown": True})
 
 
-@pytest.mark.parametrize("fields", [set(), {MediaServerField.IDENTITY, MediaServerField.PATH}])
-def test_plex_projection_reaches_real_sdk_without_metadata_reload(fields):
-    """
-    真实 SDK 解析精简 XML 时只发送一次列表请求，且不恢复被裁掉的内容。
-    """
-    server = Mock()
-    server.query.return_value = fromstring(
-        '<MediaContainer size="1" totalSize="1" librarySectionID="1">'
-        '<Video type="movie" key="/library/metadata/1" ratingKey="1" title="Demo">'
-        '<Media><Part file="/cloud/Demo.mkv"/></Media><Guid id="tmdb://123"/>'
-        "</Video></MediaContainer>"
-    )
-    section = MovieSection(server, fromstring('<Directory key="1" type="movie" title="Movies"/>'))
-    server.library.sectionByID.return_value = section
-    client = Plex.__new__(Plex)
-    client._plex = server
-
-    items = list(client.get_items("1", query=MediaServerQueryOptions(fields=fields)))
-
-    server.query.assert_called_once()
-    request = server.query.call_args
-    expected_guids = int(MediaServerField.IDENTITY in fields)
-    assert f"includeGuids={expected_guids}" in request.args[0]
-    assert request.kwargs["params"]["skipRefresh"] == 1
-    assert "thumb" in request.kwargs["params"]["excludeFields"].split(",")
-    excluded = request.kwargs["params"]["excludeElements"].split(",")
-    assert ("Media" not in excluded) == (MediaServerField.PATH in fields)
-    assert ("Guid" not in excluded) == (MediaServerField.IDENTITY in fields)
-    assert items[0].path == ("/cloud/Demo.mkv" if fields else None)
-    assert items[0].media_id == ("123" if fields else None)
-    assert items[0].user_state is None
-
-
-@pytest.mark.parametrize("module_type", [EmbyModule, JellyfinModule, PlexModule])
 @pytest.mark.parametrize("query", [None, MediaServerQueryOptions(), MediaServerQueryOptions(fields=set())])
-def test_module_forwards_projection_and_preserves_legacy_calls(module_type, query):
+def test_module_forwards_projection_and_preserves_legacy_calls(query):
     """
     模块包装按原样转发选项，未传选项时保留旧客户端的位置参数与关键字。
     """
-    module = object.__new__(module_type)
+    module = object.__new__(EmbyModule)
     client = Mock()
     module.get_instance = Mock(return_value=client)
 
@@ -435,24 +391,6 @@ def test_module_forwards_projection_and_preserves_legacy_calls(module_type, quer
 
     client.get_items.assert_called_once_with("library", 10, 20, **({"query": query} if query is not None else {}))
     assert result is client.get_items.return_value
-
-
-def test_skipped_provider_inherited_existence_does_not_receive_projection():
-    """
-    暂未改造的适配器使用共享基类查重时仍按旧客户端签名调用。
-    """
-    module = object.__new__(ZSpaceModule)
-    client = Mock()
-    client.get_movies.return_value = [SimpleNamespace(item_id="movie")]
-    module.get_instance = Mock(return_value=client)
-    media = SimpleNamespace(
-        type=MediaType.MOVIE, title="Demo", year=2026, media_source=MediaSource.TMDB, media_id="123"
-    )
-
-    result = module.media_exists(media, server="main", query=MediaServerQueryOptions(fields=set()))
-
-    assert result.itemid == "movie"
-    client.get_movies.assert_called_once_with(title="Demo", year=2026, media_source=MediaSource.TMDB, media_id="123")
 
 
 @pytest.mark.parametrize(
@@ -467,7 +405,7 @@ def test_skipped_provider_inherited_existence_does_not_receive_projection():
         ("Movie", {"Played": True, "UnplayedItemCount": 3}, (True, None)),
     ],
 )
-def test_latest_emby_family_preserves_real_user_counts(emby_client, item_type, user_data, expected):
+def test_latest_emby_preserves_real_user_counts(emby_client, item_type, user_data, expected):
     """
     实际最新入库查询读取用户状态，不把入库、浏览次数或缺失计数当成看完。
 
@@ -478,7 +416,7 @@ def test_latest_emby_family_preserves_real_user_counts(emby_client, item_type, u
     """
     client, transport = emby_client
     row = {**_movie(), "Type": item_type, "UserData": user_data}
-    transport.get_res.return_value = _response([row] if isinstance(client, Emby) else {"Items": [row]})
+    transport.get_res.return_value = _response([row])
     query = MediaServerQueryOptions(fields={MediaServerField.USER_STATE})
 
     items = client.get_latest(20, query=query)
@@ -500,7 +438,7 @@ def test_latest_emby_season_scope_and_projection():
     assert emby_latest_watch_state({"Type": "Series", "UserData": None}) == (None, None)
 
 
-def test_latest_emby_family_uses_bound_account_without_admin_fallback(emby_client):
+def test_latest_emby_uses_bound_account_without_admin_fallback(emby_client):
     """
     绑定令牌的用户 ID 和鉴权同时应用到列表；绑定失效时不能读回管理员的观看状态。
 
@@ -510,7 +448,7 @@ def test_latest_emby_family_uses_bound_account_without_admin_fallback(emby_clien
     row = {**_movie(), "Type": "Series", "UserData": {"Played": False, "UnplayedItemCount": 8}}
     transport.get_res.side_effect = [
         _response({"Id": "bound-user"}),
-        _response([row] if isinstance(client, Emby) else {"Items": [row]}),
+        _response([row]),
     ]
     client.get_user = Mock(side_effect=AssertionError("不能按本地同名账号替代绑定账号"))
     query = MediaServerQueryOptions(fields={MediaServerField.USER_STATE})
@@ -541,7 +479,7 @@ def test_latest_bound_account_supports_servers_without_users_me(emby_client, me_
     responses = [
         Mock(status_code=me_status),
         _response([{"Id": "admin", "Name": "admin"}, {"Id": "bound-user", "Name": "remote-user"}]),
-        _response([row] if isinstance(client, Emby) else {"Items": [row]}),
+        _response([row]),
     ]
     transport.get_res.side_effect = responses
     client.get_user = Mock(side_effect=AssertionError("不能回退配置账号或管理员"))
@@ -600,52 +538,6 @@ def test_latest_endpoint_uses_bound_remote_identity(monkeypatch, remote_username
     lookup.assert_called_once_with("local-user", "home")
     assert chain.latest.call_args.kwargs["username"] == remote_username
     assert chain.latest.call_args.kwargs["user_token"] == "bound-token"
-
-
-@pytest.mark.parametrize(
-    "item_type,attributes,expected",
-    [
-        ("show", {"leafCount": "12", "viewedLeafCount": "4"}, (False, 8)),
-        ("season", {"leafCount": "6", "viewedLeafCount": "3"}, (False, 3)),
-        ("season", {"leafCount": "6", "viewedLeafCount": "6"}, (True, 0)),
-        ("show", {"leafCount": "0", "viewedLeafCount": "0"}, (None, 0)),
-        ("show", {"leafCount": "12"}, (None, None)),
-        ("show", {}, (None, None)),
-        ("show", {"leafCount": "5", "viewedLeafCount": "8"}, (None, None)),
-        ("show", {"leafCount": "bad", "viewedLeafCount": "0"}, (None, None)),
-        ("movie", {"viewCount": "1"}, (True, None)),
-        ("movie", {}, (None, None)),
-    ],
-)
-def test_plex_latest_counts_use_exact_item_scope(item_type, attributes, expected):
-    """
-    Plex 从同一用户响应的原始集数计算未看数，不能读取 SDK 自动补零后的默认值。
-
-    :param item_type: Plex 原始条目类型
-    :param attributes: 服务端实际返回的属性
-    :param expected: 预期观看状态与未看集数
-    """
-    item = SimpleNamespace(TYPE=item_type, _data=SimpleNamespace(attrib=attributes))
-    query = MediaServerQueryOptions(fields={MediaServerField.USER_STATE})
-    assert Plex._latest_watch_state(item, query) == expected
-    assert Plex._latest_watch_state(item, MediaServerQueryOptions(fields=set())) == (None, None)
-
-
-def test_plex_latest_queries_with_bound_token_without_changing_shared_client():
-    """
-    最新入库使用绑定用户的独立客户端，不能污染其他用户共用的实例令牌。
-    """
-    client = Plex.__new__(Plex)
-    client._plex = Mock()
-    original = client._plex
-    client._host, client._token, client._timeout = "https://plex.invalid/", "default-token", 10
-    client.get_librarys = Mock(return_value=[])
-    with patch("app.modules.plex.plex.PlexServer") as server_type:
-        server_type.return_value.fetchItems.return_value = []
-        assert client.get_latest(20, user_token="bound-token") == []
-    server_type.assert_called_once_with("https://plex.invalid/", "bound-token", timeout=10)
-    assert client._plex is original
-    original.fetchItems.assert_not_called()
 
 
 def test_latest_optional_user_token_keeps_legacy_provider_compatible():

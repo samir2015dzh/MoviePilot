@@ -1,5 +1,5 @@
 """
-Emby / Jellyfin 媒体库同步的分页、内存释放及失败保护回归。
+Emby 媒体库同步的分页、内存释放及失败保护回归。
 """
 
 import weakref
@@ -11,12 +11,8 @@ from requests import Response
 
 from app.chain.mediaserver import _SYNC_QUERY, MediaServerChain
 from app.modules.emby.emby import Emby
-from app.modules.jellyfin.jellyfin import Jellyfin
 
-_REQUEST_TARGETS = {
-    Emby: "app.modules.emby.emby.RequestUtils",
-    Jellyfin: "app.modules.jellyfin.jellyfin.RequestUtils",
-}
+_REQUEST_TARGET = "app.modules.emby.emby.RequestUtils"
 
 
 class _ItemPage(list):
@@ -47,11 +43,11 @@ def _movie(index):
     return {"Id": str(index), "Type": "Movie", "Name": f"电影 {index}"}
 
 
-def _client(client_class: type):
+def _client():
     """
-    构造跳过远端初始化的媒体服务器客户端。
+    构造跳过远端初始化的 Emby 客户端。
     """
-    instance = client_class.__new__(client_class)
+    instance = Emby.__new__(Emby)
     instance._host = "http://mediaserver.local/"
     instance._apikey = "api-key"
     instance._playhost = None
@@ -60,53 +56,49 @@ def _client(client_class: type):
     return instance
 
 
-@pytest.mark.parametrize("client_class", [Emby, Jellyfin])
 @pytest.mark.parametrize("response", [None, Mock(status_code=500)])
-def test_get_items_raises_when_library_read_fails(client_class: type, response):
+def test_get_items_raises_when_library_read_fails(response):
     """
     列表请求失败必须中止同步，不能产出空结果让同步链删除该服务器的旧缓存。
     """
-    client = _client(client_class)
-    with patch(_REQUEST_TARGETS[client_class]) as request:
+    client = _client()
+    with patch(_REQUEST_TARGET) as request:
         request.return_value.get_res.return_value = response
         with pytest.raises(ConnectionError):
             list(client.get_items("movies"))
 
 
-@pytest.mark.parametrize("client_class", [Emby, Jellyfin])
-def test_get_items_raises_when_nested_folder_read_fails(client_class: type):
+def test_get_items_raises_when_nested_folder_read_fails():
     """
     子文件夹读取失败同样中止同步，避免只同步到部分条目。
     """
-    client = _client(client_class)
+    client = _client()
     folder = Mock(status_code=200)
     folder.json.return_value = {"Items": [{"Id": "folder-1", "Type": "Folder"}]}
-    with patch(_REQUEST_TARGETS[client_class]) as request:
+    with patch(_REQUEST_TARGET) as request:
         request.return_value.get_res.side_effect = [folder, TimeoutError("read timeout")]
         with pytest.raises(TimeoutError, match="read timeout"):
             list(client.get_items("movies"))
 
 
-@pytest.mark.parametrize("client_class", [Emby, Jellyfin])
-def test_get_items_raises_when_server_is_not_connected(client_class: type):
+def test_get_items_raises_when_server_is_not_connected():
     """
     未连接的服务器不得被同步为空媒体库。
     """
-    client = _client(client_class)
+    client = _client()
     client._apikey = None
 
     with pytest.raises(ConnectionError):
         list(client.get_items("movies"))
 
 
-@pytest.mark.parametrize("client_class", [Emby, Jellyfin])
 @pytest.mark.parametrize("limit", [None, -1])
 @pytest.mark.parametrize("total", [451, 2001])
-def test_unlimited_items_are_lazy_and_release_consumed_pages(client_class, limit, total):
+def test_unlimited_items_are_lazy_and_release_consumed_pages(limit, total):
     """
     全量同步必须逐页读取，下一次请求前释放上一页及其原始响应字节。
     """
-    client = _client(client_class)
+    client = _client()
     response_refs = []
     page_refs = []
 
@@ -124,7 +116,7 @@ def test_unlimited_items_are_lazy_and_release_consumed_pages(client_class, limit
         page_refs.append(weakref.ref(page))
         return response
 
-    with patch(_REQUEST_TARGETS[client_class]) as request:
+    with patch(_REQUEST_TARGET) as request:
         request.return_value.get_res.side_effect = fetch
         items = client.get_items("movies", start_index=7, limit=limit)
         assert request.return_value.get_res.call_count == 0
@@ -140,12 +132,11 @@ def test_unlimited_items_are_lazy_and_release_consumed_pages(client_class, limit
     assert all(reference() is None for reference in page_refs)
 
 
-@pytest.mark.parametrize("client_class", [Emby, Jellyfin])
-def test_filtered_page_without_total_does_not_end_enumeration(client_class):
+def test_filtered_page_without_total_does_not_end_enumeration():
     """
     无总数响应按原始页长度前进，整页都是不可同步视频时仍读取后续电影。
     """
-    client = _client(client_class)
+    client = _client()
 
     def fetch(_url, params):
         """
@@ -157,18 +148,17 @@ def test_filtered_page_without_total_does_not_end_enumeration(client_class):
         assert params["StartIndex"] == params["Limit"]
         return _response([_movie("last")])
 
-    with patch(_REQUEST_TARGETS[client_class]) as request:
+    with patch(_REQUEST_TARGET) as request:
         request.return_value.get_res.side_effect = fetch
         assert [item.item_id for item in client.get_items("movies")] == ["last"]
         assert request.return_value.get_res.call_count == 2
 
 
-@pytest.mark.parametrize("client_class", [Emby, Jellyfin])
-def test_explicit_page_keeps_nested_folder_pagination_and_projection(client_class):
+def test_explicit_page_keeps_nested_folder_pagination_and_projection():
     """
     显式分页只约束本层原始条目，子目录仍分页读全并保留查询投影。
     """
-    client = _client(client_class)
+    client = _client()
 
     def fetch(_url, params):
         """
@@ -190,7 +180,7 @@ def test_explicit_page_keeps_nested_folder_pagination_and_projection(client_clas
             {"Id": "series", "Type": "Series", "Name": "剧集"},
         ], params["Limit"] + 1)
 
-    with patch(_REQUEST_TARGETS[client_class]) as request:
+    with patch(_REQUEST_TARGET) as request:
         request.return_value.get_res.side_effect = fetch
         items = list(client.get_items("movies", start_index=7, limit=1, query=_SYNC_QUERY))
         assert request.return_value.get_res.call_count == 3
@@ -199,12 +189,11 @@ def test_explicit_page_keeps_nested_folder_pagination_and_projection(client_clas
     assert [item.item_type for item in items[-2:]] == ["Movie", "Series"]
 
 
-@pytest.mark.parametrize("client_class", [Emby, Jellyfin])
-def test_total_count_allows_server_to_return_smaller_pages(client_class):
+def test_total_count_allows_server_to_return_smaller_pages():
     """
     服务端实际页长小于请求上限时，依据原始总数继续读取，不漏掉后续条目。
     """
-    client = _client(client_class)
+    client = _client()
 
     def fetch(_url, params):
         """
@@ -213,23 +202,22 @@ def test_total_count_allows_server_to_return_smaller_pages(client_class):
         assert params["StartIndex"] in {0, 2}
         return _response([_movie(index) for index in range(params["StartIndex"], params["StartIndex"] + 2)], 4)
 
-    with patch(_REQUEST_TARGETS[client_class]) as request:
+    with patch(_REQUEST_TARGET) as request:
         request.return_value.get_res.side_effect = fetch
         assert [item.item_id for item in client.get_items("movies")] == ["0", "1", "2", "3"]
         assert request.return_value.get_res.call_count == 2
 
 
-@pytest.mark.parametrize("client_class", [Emby, Jellyfin])
 @pytest.mark.parametrize("failure", [None, TimeoutError("read timeout"), ValueError("invalid JSON")])
-def test_later_page_failure_preserves_stale_cache(client_class, failure):
+def test_later_page_failure_preserves_stale_cache(failure):
     """
     首个条目写入后发生分页错误，真实同步链必须中止且不得清理未枚举的旧数据。
     """
-    client = _client(client_class)
+    client = _client()
     chain = MediaServerChain.__new__(MediaServerChain)
     chain.items = lambda **kwargs: client.get_items(kwargs["library_id"], query=kwargs["query"])
     repository = Mock()
-    with patch(_REQUEST_TARGETS[client_class]) as request:
+    with patch(_REQUEST_TARGET) as request:
         request.return_value.get_res.side_effect = [_response([_movie("new")], 2), failure]
         with pytest.raises((ConnectionError, TimeoutError, ValueError)):
             chain._sync_server_libraries(
@@ -241,29 +229,27 @@ def test_later_page_failure_preserves_stale_cache(client_class, failure):
     repository.delete_stale.assert_not_called()
 
 
-@pytest.mark.parametrize("client_class", [Emby, Jellyfin])
 @pytest.mark.parametrize("status", [200, 503])
-def test_page_response_is_closed_when_reading_fails(client_class, status):
+def test_page_response_is_closed_when_reading_fails(status):
     """
     HTTP 错误和 JSON 解码失败都关闭响应，异常仍沿既有同步路径上抛。
     """
-    client = _client(client_class)
+    client = _client()
     response = Mock(status_code=status)
     response.json.side_effect = ValueError("invalid JSON")
-    with patch(_REQUEST_TARGETS[client_class]) as request:
+    with patch(_REQUEST_TARGET) as request:
         request.return_value.get_res.return_value = response
         with pytest.raises(ValueError if status == 200 else ConnectionError):
             list(client.get_items("movies"))
     response.close.assert_called_once()
 
 
-@pytest.mark.parametrize("client_class", [Emby, Jellyfin])
-def test_explicit_page_does_not_fill_filtered_results(client_class):
+def test_explicit_page_does_not_fill_filtered_results():
     """
     显式页长表示服务端原始条目数量，不能为了补齐过滤后的结果而额外翻页。
     """
-    client = _client(client_class)
-    with patch(_REQUEST_TARGETS[client_class]) as request:
+    client = _client()
+    with patch(_REQUEST_TARGET) as request:
         request.return_value.get_res.return_value = _response([
             {"Id": "video", "Type": "Video"}, _movie("movie"),
         ], 10)
@@ -274,29 +260,27 @@ def test_explicit_page_does_not_fill_filtered_results(client_class):
         assert params["Limit"] == 2
 
 
-@pytest.mark.parametrize("client_class", [Emby, Jellyfin])
 @pytest.mark.parametrize("total", [None, 0])
-def test_empty_page_finishes_enumeration(client_class, total):
+def test_empty_page_finishes_enumeration(total):
     """
     空目录在有无总数时都只读取一页，避免无数据时反复请求。
     """
-    client = _client(client_class)
-    with patch(_REQUEST_TARGETS[client_class]) as request:
+    client = _client()
+    with patch(_REQUEST_TARGET) as request:
         request.return_value.get_res.return_value = _response([], total)
         assert list(client.get_items("movies")) == []
         request.return_value.get_res.assert_called_once()
 
 
-@pytest.mark.parametrize("client_class", [Emby, Jellyfin])
-def test_boxset_expansion_keeps_server_specific_behavior(client_class):
+def test_boxset_is_filtered_without_expansion():
     """
-    分页不改变服务差异：Jellyfin 展开合集，Emby 仍按现有规则过滤合集。
+    分页不改变合集规则：Emby 按现有规则过滤合集，不展开其中的条目。
     """
-    client = _client(client_class)
-    with patch(_REQUEST_TARGETS[client_class]) as request:
+    client = _client()
+    with patch(_REQUEST_TARGET) as request:
         request.return_value.get_res.side_effect = [
             _response([{"Id": "boxset", "Type": "BoxSet"}]), _response([_movie("movie")]),
         ]
         identifiers = [item.item_id for item in client.get_items("movies")]
-        assert identifiers == (["movie"] if client_class is Jellyfin else [])
-        assert request.return_value.get_res.call_count == (2 if client_class is Jellyfin else 1)
+        assert identifiers == []
+        assert request.return_value.get_res.call_count == 1

@@ -75,9 +75,6 @@ BASELINE_ASSESSED_MODULES = frozenset(
         "filter",
         "imdb",
         "indexer",
-        "jellyfin",
-        "vyo",
-        "plex",
         "postgresql",
         "qbittorrent",
         "redis",
@@ -87,11 +84,8 @@ BASELINE_ASSESSED_MODULES = frozenset(
         "themoviedb",
         "thetvdb",
         "transmission",
-        "trimemedia",
-        "ugreen",
         "wechat",
         "wechatclawbot",
-        "zspace",
     }
 )
 

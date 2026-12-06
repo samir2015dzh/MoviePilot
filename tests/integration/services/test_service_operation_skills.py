@@ -473,24 +473,22 @@ def test_mediaserver_capabilities_are_provider_specific(
     monkeypatch,
 ) -> None:
     """
-    能力发现应隐藏配置并过滤 provider 不支持的动作。
+    能力发现应隐藏配置；Emby 实例返回全部动作，其他类型的实例没有可用动作。
     """
-    monkeypatch.setattr(
-        mediaserver_module,
-        "_load_configs",
-        lambda: [_mediaserver_config("mediavault")],
-    )
+    configs = [_mediaserver_config()]
+    monkeypatch.setattr(mediaserver_module, "_load_configs", lambda: configs)
 
     result = mediaserver_module.list_capabilities("living-room")
     action_names = {item["action"] for item in result["actions"]}
 
-    assert "items.list" in action_names
-    assert "activity.backdrops" in action_names
-    assert "server.users.count" in action_names
-    assert "playback.sessions" not in action_names
-    assert "metadata.refresh" not in action_names
+    assert result["provider"] == "emby"
+    assert action_names == set(mediaserver_module.ACTIONS)
+    assert {item["action"]: item["providers"] for item in result["actions"]}["playback.sessions"] == ["emby"]
     assert "private.invalid" not in str(result)
     assert '"secret"' not in json.dumps(result, ensure_ascii=False)
+
+    configs[:] = [_mediaserver_config("jellyfin")]
+    assert mediaserver_module.list_capabilities("living-room")["actions"] == []
 
 
 def test_mediaserver_capability_exposes_nested_refresh_contract(
@@ -552,7 +550,7 @@ def test_mediaserver_ambiguous_instance_error_lists_reusable_names(
     """
     first = _mediaserver_config()
     first.name = "living-room"
-    second = _mediaserver_config("plex")
+    second = _mediaserver_config()
     second.name = "study"
     monkeypatch.setattr(mediaserver_module, "_load_configs", lambda: [first, second])
 
@@ -645,7 +643,6 @@ def test_mediaserver_native_search_and_episode_coverage_use_public_methods(
 
     movies = mediaserver_module._dispatch(
         client,
-        "emby",
         "items.movies.search",
         {"title": "Movie", "year": "2024"},
     )
@@ -762,24 +759,19 @@ def test_mediaserver_invalid_query_fails_before_config_load(mediaserver_module, 
     select.assert_not_called()
 
 
-@pytest.mark.parametrize("provider", ["zspace", "trimemedia", "ugreen", "mediavault"])
-def test_mediaserver_skipped_query_fails_before_connection(mediaserver_module, monkeypatch, provider):
+@pytest.mark.parametrize("provider", ["jellyfin", "plex", "ugreen"])
+def test_mediaserver_non_emby_instance_fails_before_connection(mediaserver_module, monkeypatch, provider):
     """
-    尚未改造的服务明确拒绝新参数，并保留原客户端实现。
+    非 Emby 类型的实例（如迁移前遗留或插件提供的配置）在连接前即被拒绝。
     """
+    with pytest.raises(ValueError, match=f"暂不支持媒体服务器类型: {provider}"):
+        mediaserver_module._build_client(_mediaserver_config(provider))
     build = MagicMock()
     monkeypatch.setattr(mediaserver_module, "_select_config", lambda _name: _mediaserver_config(provider))
     monkeypatch.setattr(mediaserver_module, "_build_client", build)
 
-    with pytest.raises(ValueError):
-        mediaserver_module.call_action(
-            None,
-            "items.list",
-            {
-                "parent": "movies",
-                "query": {"fields": []},
-            },
-        )
+    with pytest.raises(ValueError, match=f"{provider} 不支持 action: items.list"):
+        mediaserver_module.call_action(None, "items.list", {"parent": "movies"})
 
     build.assert_not_called()
 

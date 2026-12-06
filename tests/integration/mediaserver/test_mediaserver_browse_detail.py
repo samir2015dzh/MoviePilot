@@ -25,16 +25,6 @@ from app.modules._base.embybrowse import (
     emby_stream_url,
     emby_subtitle_url,
 )
-from app.modules._base.plexbrowse import (
-    plex_browse_items,
-    plex_filter_options,
-    plex_item_detail,
-    plex_report_progress,
-    plex_season_episodes,
-    plex_seasons,
-    plex_set_played,
-    plex_subtitle_url,
-)
 from app.schemas.mediaserver import (
     MediaServerBrowseItem,
     MediaServerBrowsePage,
@@ -64,7 +54,6 @@ def _emby_config(http_mock: Mock) -> EmbyBrowseConfig:
         api_key="test-key",
         user_id="user-1",
         server_type="emby",
-        api_prefix="emby/",
         play_host="http://emby.test/",
         server_id="srv-1",
         request_factory=lambda: http_mock,
@@ -72,7 +61,6 @@ def _emby_config(http_mock: Mock) -> EmbyBrowseConfig:
     )
 
 
-@pytest.mark.parametrize("server_type,api_prefix", [("emby", "emby/"), ("jellyfin", ""), ("zspace", "emby/"), ("ugreen", "")])
 @pytest.mark.parametrize(
     "item_type,user_data,expected",
     [
@@ -89,12 +77,10 @@ def _emby_config(http_mock: Mock) -> EmbyBrowseConfig:
         ("Episode", {"Played": False, "UnplayedItemCount": 8}, (False, None)),
     ],
 )
-def test_emby_browse_watch_state(server_type, api_prefix, item_type, user_data, expected) -> None:
+def test_emby_browse_watch_state(item_type, user_data, expected) -> None:
     """
     浏览响应保留当前条目的真实观看状态，非法值未知且不能用子条目总数补齐。
 
-    :param server_type: 共用浏览映射的媒体服务器类型
-    :param api_prefix: 对应服务的接口前缀
     :param item_type: 海报对应的条目范围
     :param user_data: 服务端原样提供的用户状态
     :param expected: 预期的看完标记与未看集数
@@ -102,7 +88,7 @@ def test_emby_browse_watch_state(server_type, api_prefix, item_type, user_data, 
     http = Mock()
     cfg = EmbyBrowseConfig(
         host="http://media.test/", api_key="test-key", user_id="viewer-1",
-        server_type=server_type, api_prefix=api_prefix, request_factory=lambda: http,
+        server_type="emby", request_factory=lambda: http,
     )
     http.get_res.return_value = _mock_response({"Items": [{
         "Id": "item-1", "Name": "测试条目", "Type": item_type, "ChildCount": 99, "UserData": user_data,
@@ -116,7 +102,7 @@ def test_emby_browse_watch_state(server_type, api_prefix, item_type, user_data, 
     assert item.model_dump()["unplayed_count"] == expected[1]
     assert http.get_res.call_count == 1
     url, params = http.get_res.call_args.args
-    assert url == f"http://media.test/{api_prefix}Users/viewer-1/Items"
+    assert url == "http://media.test/emby/Users/viewer-1/Items"
     assert params["EnableUserData"] == "true"
 
 
@@ -300,20 +286,11 @@ def test_emby_browse_filters_detail_seasons_episodes_and_subtitles() -> None:
     assert emby_report_progress(cfg, "ep-1", 120_000, media_source_id="src-4k", state="paused") is True
     assert http.post_res.call_args.kwargs["json"]["PlaybackPositionTicks"] == 1_200_000_000
 
-    session_cfg = EmbyBrowseConfig(
-        host=cfg.host,
-        api_key="user-access-token",
-        user_id=cfg.user_id,
-        server_type=cfg.server_type,
-        api_prefix=cfg.api_prefix,
-        play_host=cfg.play_host,
-        server_id=cfg.server_id,
-        request_factory=lambda: http,
-        is_user_token=True,
-    )
     http.post_res.reset_mock()
     http.post_res.return_value = Mock(status_code=204)
-    assert emby_report_progress(session_cfg, "ep-1", 120_000, media_source_id="src-4k", state="paused") is True
+    assert emby_report_progress(
+        cfg, "ep-1", 120_000, media_source_id="src-4k", state="paused", user_token="user-access-token",
+    ) is True
     assert http.post_res.call_args.kwargs["json"]["PositionTicks"] == 1_200_000_000
 
     # 8. Emby API Key 兜底：当 POST .../UserData 返回 404/405 时自动回退到 PlaystateService PlayingItems
@@ -332,87 +309,6 @@ def test_emby_browse_filters_detail_seasons_episodes_and_subtitles() -> None:
     assert emby_report_progress(cfg, "ep-1", 240_000, media_source_id="src-4k", state="stopped") is True
     assert "/PlayingItems/ep-1" in http.delete_res.call_args.kwargs["url"]
     assert http.delete_res.call_args.kwargs["params"]["PositionTicks"] == 2_400_000_000
-
-
-def test_plex_browse_detail_seasons_episodes_and_progress() -> None:
-    """验证 Plex 浏览、筛选、详情轨道解析、三层剧集、字幕流及进度回传。"""
-    audio_stream = SimpleNamespace(streamType=2, index=1, codec="ac3", languageCode="eng", displayTitle="English 5.1", channels=6, default=True)
-    ext_sub_stream = SimpleNamespace(streamType=3, id=901, index=2, codec="srt", languageCode="zho", displayTitle="中文", key="/library/streams/901")
-    part = SimpleNamespace(id=55, container="mkv", size=123456, duration=3600000, streams=[audio_stream, ext_sub_stream])
-    media = SimpleNamespace(videoResolution="4k", container="mkv", bitrate=10000, duration=3600000, parts=[part])
-    movie = SimpleNamespace(
-        ratingKey=101,
-        key="/library/metadata/101",
-        type="movie",
-        title="黑客帝国",
-        originalTitle="The Matrix",
-        year=1999,
-        summary="经典科幻",
-        rating=8.7,
-        duration=3600000,
-        viewOffset=600000,
-        isPlayed=False,
-        thumb="/library/metadata/101/thumb",
-        art="/library/metadata/101/art",
-        genres=[SimpleNamespace(tag="科幻")],
-        roles=[SimpleNamespace(id=1, tag="基努·里维斯", role="Neo", thumb="/thumb/1")],
-        directors=[SimpleNamespace(tag="沃卓斯基")],
-        guids=[SimpleNamespace(id="tmdb://603"), SimpleNamespace(id="imdb://tt0133093")],
-        ratings=[
-            SimpleNamespace(image="imdb://image.rating", value=8.7),
-            SimpleNamespace(image="rottentomatoes://image.rating.ripe", value=8.3),
-            SimpleNamespace(image="themoviedb://image.rating", value=8.2),
-        ],
-        media=[media],
-        chapters=[SimpleNamespace(start=0, title="片头"), SimpleNamespace(start=60000, title="正片")],
-        reload=Mock(),
-        updateTimeline=Mock(),
-    )
-    season_obj = SimpleNamespace(
-        ratingKey=201, key="/library/metadata/201", type="season", title="第 1 季", index=1, parentRatingKey=200, parentTitle="测试剧", childCount=8
-    )
-    ep_obj = SimpleNamespace(
-        ratingKey=202, key="/library/metadata/202", type="episode", title="试播集", index=1, parentIndex=1, parentRatingKey=201, grandparentRatingKey=200, grandparentTitle="测试剧"
-    )
-    season_obj.episodes = Mock(return_value=[ep_obj])
-    show_obj = SimpleNamespace(seasons=Mock(return_value=[season_obj]), season=Mock(return_value=season_obj))
-
-    section = SimpleNamespace(
-        TYPE="movie",
-        totalSize=1,
-        search=Mock(return_value=[movie]),
-        listFilterChoices=Mock(side_effect=lambda kind: [SimpleNamespace(title="科幻")] if kind == "genre" else [SimpleNamespace(title="1999")]),
-    )
-    plex = SimpleNamespace(
-        library=SimpleNamespace(sectionByID=Mock(return_value=section), sections=Mock(return_value=[section])),
-        fetchItem=Mock(side_effect=lambda key: movie if str(key) == "101" else (season_obj if str(key) == "201" else show_obj)),
-    )
-
-    page = plex_browse_items(plex, "http://plex.test", "tok", library_id="1", genre="科幻", year=1999)
-    assert page is not None and len(page.items) == 1
-    assert page.items[0].item_id == "101"
-
-    filters = plex_filter_options(plex, library_id="1")
-    assert filters.genres == ["科幻"] and filters.years == [1999]
-
-    detail = plex_item_detail(plex, "http://plex.test", "tok", "101")
-    assert [(c.start_ms, c.title, c.image_url) for c in detail.chapters] == [(0, "片头", None), (60000, "正片", None)]
-    movie.reload.assert_called_once_with(includeChapters=1)
-    assert detail is not None
-    assert detail.tmdb_id == "603"
-    assert detail.critic_rating == 83.0
-    assert [(r.source, r.value, r.scale) for r in detail.ratings] == [
-        ("imdb", 8.7, "ten"),
-        ("rottentomatoes", 83.0, "percent"),
-        ("tmdb", 8.2, "ten"),
-    ]
-    assert detail.media_sources[0].streams[1].subtitle_id == "ms:plex:901.srt"
-    assert plex_subtitle_url("http://plex.test", "tok", "ms:plex:901.srt") == "http://plex.test/library/streams/901?X-Plex-Token=tok"
-
-    assert plex_seasons(plex, "http://plex.test", "tok", "200")[0].season_number == 1
-    assert plex_season_episodes(plex, "http://plex.test", "tok", "200", season_id="201")[0].subtitle == "S01E01"
-    assert plex_report_progress(plex, "101", 600000, state="paused") is True
-    movie.updateTimeline.assert_called_once()
 
 
 def test_chain_signs_browse_and_detail_images(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -519,8 +415,8 @@ def test_mediaserver_browse_detail_and_server_subtitle_endpoints(monkeypatch: py
         assert manifest["subtitles"][0]["subtitle_id"] == "ms:src-1:3.srt"
 
 
-def test_emby_and_plex_boxset_collections() -> None:
-    """验证 Emby 与 Plex 合集（BoxSet / Collection）列表浏览及按 parent_id 下钻合集子作品。"""
+def test_emby_boxset_collections() -> None:
+    """验证 Emby 合集（BoxSet）列表浏览及按 parent_id 下钻合集子作品。"""
     captured_params: list[dict[str, Any]] = []
 
     def fake_get_res(_url: str, params: dict[str, Any]) -> Any:
@@ -566,151 +462,31 @@ def test_emby_and_plex_boxset_collections() -> None:
     assert children_page.items[0].item_id == "m-1"
     assert captured_params[1]["Recursive"] == "false"
 
-    plex_movie = SimpleNamespace(
-        ratingKey="501",
-        type="movie",
-        title="指环王：护戒使者",
-        year=2001,
-        thumb="/t/501",
-    )
-    plex_collection = SimpleNamespace(
-        ratingKey="900",
-        type="collection",
-        title="指环王合集",
-        childCount=3,
-        thumb="/t/900",
-        items=Mock(return_value=[plex_movie]),
-    )
-    plex = SimpleNamespace(
-        fetchItem=Mock(return_value=plex_collection),
-        library=SimpleNamespace(sections=Mock(return_value=[])),
-    )
-    plex_children = plex_browse_items(plex, "http://plex.test", "tok", parent_id="900")
-    assert plex_children is not None and len(plex_children.items) == 1
-    assert plex_children.items[0].item_id == "501"
-
-
-def test_vyo_browse_detail_seasons_episodes_and_search() -> None:
-    """
-    验证 Vyo 媒体服务器浏览、筛选、详情、季集展开与库内搜索转换行为。
-    """
-    from app.modules.vyo.vyo import Vyo
-    from app.schemas.types import MediaType
-
-    vyo = Vyo.__new__(Vyo)
-    vyo._host = "http://vyo.test"
-    vyo._apikey = "secret"
-    fake_api = SimpleNamespace(
-        is_configured=Mock(return_value=True),
-        image_url=lambda item_id, kind: f"http://vyo.test/img/{item_id}/{kind}",
-        play_url=lambda item_id: f"http://vyo.test/play/{item_id}",
-        request=Mock(),
-    )
-    vyo._api = fake_api
-
-    movie_row = {
-        "id": "v-1",
-        "title": "沙丘",
-        "kind": "Movie",
-        "year": 2021,
-        "has_backdrop": True,
-        "duration_ticks": 9_300_000_000,
-        "user_data": {"played": False, "position_ticks": 3_000_000_000},
-        "tmdb_id": 438631,
-        "parent_id": "lib-1",
-        "metadata_info": {
-            "original_title": "Dune",
-            "overview": "沙漠星球史诗",
-            "rating": 8.0,
-            "genres": ["科幻"],
-            "external_ids": {"imdb_id": "tt1160419", "tvdb_id": "999"},
-        },
-        "sources": [{"id": "src-1", "path": "/media/dune.mkv", "size": 1024}],
-    }
-    season_row = {"id": "vs-1", "title": "第 1 季", "kind": "Season", "season": 1}
-    episode_row = {
-        "id": "ve-1",
-        "title": "第 1 集",
-        "kind": "Episode",
-        "season": 1,
-        "episode": 1,
-        "series_id": "v-show",
-        "series_name": "测试剧",
-        "season_id": "vs-1",
-    }
-
-    def fake_request(path: str, **_kwargs: Any) -> Any:
-        """
-        按接口路径返回模拟的 Vyo 响应。
-        """
-        if path == "/items/v-1":
-            return SimpleNamespace(success=True, data=movie_row)
-        return SimpleNamespace(success=False, data=None)
-
-    fake_api.request.side_effect = fake_request
-
-    vyo._Vyo__query_items = Mock(
-        side_effect=[
-            {"items": [movie_row], "total": 2},
-            {"items": [season_row]},
-            {"items": [episode_row]},
-        ]
-    )
-    vyo._Vyo__find_season_id = Mock(return_value="vs-1")
-    vyo._Vyo__search_rows = Mock(return_value=[movie_row])
-    vyo._Vyo__format_item_info = Mock(
-        return_value=SimpleNamespace(item_id="v-1", title="沙丘", year=2021, item_type="Movie")
-    )
-    vyo.get_play_url = Mock(return_value="http://vyo.test/play/v-1")
-
-    page = vyo.browse_items(library_id="lib-1", item_type="movie", sort_by="rating", limit=10)
-    assert page is not None and page.has_more is True and page.items[0].title == "沙丘"
-
-    opts = vyo.get_filter_options(library_id="lib-1")
-    assert "Movie" in opts.item_types
-
-    detail = vyo.get_item_detail("v-1")
-    assert detail is not None and detail.can_play is True and detail.tmdb_id == "438631"
-    assert len(detail.media_sources) == 1 and detail.media_sources[0].name == "dune.mkv"
-
-    seasons = vyo.get_seasons("v-show")
-    assert seasons is not None and seasons[0].season_number == 1
-
-    episodes = vyo.get_season_episodes("v-show", season=1)
-    assert episodes is not None and episodes[0].subtitle == "S01E01"
-
-    search_results = vyo.search_library("沙丘", [MediaType.MOVIE.value, MediaType.TV.value], 5)
-    assert len(search_results) == 1 and search_results[0].item_id == "v-1"
-
 
 def test_module_wrappers_chain_and_webhook_schema_contracts(monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    验证 Plex、TrimeMedia 模块封装、MediaServerChain 调度及 WebhookEventInfo 身份迁移。
+    验证 Emby 模块封装、MediaServerChain 调度及 WebhookEventInfo 身份迁移。
     """
-    from app.modules.plex import PlexModule
-    from app.modules.trimemedia.module import TrimeMediaModule
+    from app.modules.emby import EmbyModule
     from app.schemas.mediaserver import MediaServerPlayItem, WebhookEventInfo
     from app.schemas.types import MediaSource, MediaType
 
-    # PlexModule / Plex 按库搜索与流媒体源透传
-    plex_play = MediaServerPlayItem(id="10", item_id="10", title="电影A", type=MediaType.MOVIE.value)
-    plex_service = SimpleNamespace(
-        search_library_items=Mock(return_value=[plex_play]),
-        get_stream_url=Mock(return_value="http://plex.test/part/1"),
+    # EmbyModule 按库定向搜索与流媒体源透传
+    play_item = MediaServerPlayItem(id="10", item_id="10", title="电影A", type=MediaType.MOVIE.value)
+    service = SimpleNamespace(
+        search_library=Mock(return_value=[play_item]),
+        get_stream_url=Mock(return_value="http://emby.test/Videos/10/stream"),
     )
-    plex_mod = PlexModule()
-    monkeypatch.setattr(plex_mod, "get_instance", lambda name=None: plex_service if name == "plex" else None)
-    monkeypatch.setattr(plex_mod, "get_instances", lambda: {"plex": plex_service})
-    assert plex_mod.mediaserver_search("电", [MediaType.MOVIE.value], 5, server="plex", library_id="2")[0].server == "plex"
-    assert plex_mod.mediaserver_stream_url("plex", "10", "series") is None
-    assert plex_mod.mediaserver_stream_url("plex", "10", "movie", media_source_id="p1") == "http://plex.test/part/1"
-
-    # TrimeMediaModule 定向实例搜索
-    trime_service = SimpleNamespace(search_library=Mock(return_value=[plex_play]))
-    trime_mod = TrimeMediaModule()
-    monkeypatch.setattr(trime_mod, "get_instance", lambda name=None: trime_service if name == "fn" else None)
-    monkeypatch.setattr(trime_mod, "get_instances", lambda: {"fn": trime_service})
-    assert trime_mod.mediaserver_search("电", [MediaType.MOVIE.value], 5, server="fn", library_id="3")[0].server == "fn"
+    emby_mod = EmbyModule()
+    monkeypatch.setattr(emby_mod, "get_instance", lambda name=None: service if name == "emby" else None)
+    monkeypatch.setattr(emby_mod, "get_instances", lambda: {"emby": service})
+    assert emby_mod.mediaserver_search("电", [MediaType.MOVIE.value], 5, server="emby", library_id="2")[0].server == "emby"
+    service.search_library.assert_called_once_with("电", [MediaType.MOVIE.value], 5, library_id="2")
+    assert emby_mod.mediaserver_search("电", [MediaType.MOVIE.value], 5, server="missing") == []
+    assert emby_mod.mediaserver_stream_url("emby", "10", "movie", media_source_id="s1") == (
+        "http://emby.test/Videos/10/stream"
+    )
+    service.get_stream_url.assert_called_once_with("10", media_source_id="s1", play_session_id=None, user_token=None)
 
     # MediaServerChain 新增调度与 WebhookEventInfo 兼容身份验证
     chain = MediaServerChain()
@@ -846,15 +622,12 @@ def test_chapters_normalize_untrusted_times_without_fabricating_sections() -> No
     assert MediaServerChapter.from_entries([]) == []
 
 
-@pytest.mark.parametrize("server_type,prefix", [("emby", "emby/"), ("jellyfin", "")])
 @pytest.mark.parametrize("played", [True, False])
-def test_explicit_played_uses_bound_identity_and_correct_http_verb(monkeypatch, server_type, prefix, played):
+def test_explicit_played_uses_bound_identity_and_correct_http_verb(monkeypatch, played):
     """
     标记和取消必须使用同一绑定身份及对应 HTTP 动词，不能伪造会话进度。
 
     :param monkeypatch: 受控替身管理器
-    :param server_type: 媒体服务器协议
-    :param prefix: 对应协议的 API 前缀
     :param played: 目标已播放状态
     """
     from app.modules._base import embybrowse
@@ -870,14 +643,14 @@ def test_explicit_played_uses_bound_identity_and_correct_http_verb(monkeypatch, 
 
     assert emby_set_played(
         "http://media.test/", "episode-1", played=played,
-        user_token="bound-token", username="remote-user", server_type=server_type,
+        user_token="bound-token", username="remote-user",
     ) is True
     assert "bound-token" in factory.call_args.kwargs["headers"]["Authorization"]
     http.get_res.assert_called_once_with("http://media.test/Users/Me", params={"api_key": "bound-token"})
     writer = http.post_res if played else http.delete_res
     other = http.delete_res if played else http.post_res
     writer.assert_called_once_with(
-        f"http://media.test/{prefix}Users/bound-user/PlayedItems/episode-1",
+        "http://media.test/emby/Users/bound-user/PlayedItems/episode-1",
         params={"api_key": "bound-token"}, allow_redirects=False,
     )
     other.assert_not_called()
@@ -901,33 +674,6 @@ def test_explicit_played_identity_failure_never_writes(monkeypatch, status):
     assert emby_set_played("http://media.test/", "ep", played=True, user_token="bound") is False
     http.post_res.assert_not_called()
     http.delete_res.assert_not_called()
-
-
-@pytest.mark.parametrize("played", [True, False])
-@pytest.mark.parametrize("status", [200, 204, 401, 403, 500])
-def test_explicit_plex_played_receipt_and_personal_token(monkeypatch, played, status):
-    """
-    Plex 标记与取消使用个人令牌，并保留服务器拒绝写入的结果。
-
-    :param monkeypatch: 受控替身管理器
-    :param played: 目标已播放状态
-    :param status: Plex 写入回执状态码
-    """
-    from app.modules._base import plexbrowse
-
-    http = Mock()
-    receipt = _mock_response(None, status)
-    http.get_res.return_value = receipt
-    factory = Mock(return_value=http)
-    monkeypatch.setattr(plexbrowse, "RequestUtils", factory)
-    assert plex_set_played("http://plex.test/", "personal-token", "42", played=played) is (status in {200, 204})
-    factory.assert_called_once_with(headers={"X-Plex-Token": "personal-token"}, timeout=15)
-    action = "scrobble" if played else "unscrobble"
-    http.get_res.assert_called_once_with(
-        f"http://plex.test/:/{action}",
-        params={"identifier": "com.plexapp.plugins.library", "key": "42"}, allow_redirects=False,
-    )
-    receipt.close.assert_called_once()
 
 
 @pytest.mark.parametrize("played", [True, False])
@@ -979,22 +725,17 @@ def test_played_request_rejects_ambiguous_or_injected_identity(patch):
         MediaServerPlayedRequest.model_validate({"server": "home", "item_id": "ep", "played": False, **patch})
 
 
-@pytest.mark.parametrize("client_type", ["emby", "jellyfin"])
 @pytest.mark.parametrize("identity_status", [200, 401])
-def test_bound_browse_configuration_never_uses_admin_identity(monkeypatch, client_type, identity_status):
+def test_bound_browse_configuration_never_uses_admin_identity(monkeypatch, identity_status):
     """
     浏览使用绑定令牌确认用户，认证失败不能改用配置账号或管理员。
 
     :param monkeypatch: 受控替身管理器
-    :param client_type: Emby 或 Jellyfin 客户端
     :param identity_status: 绑定身份查询结果
     """
-    from importlib import import_module
+    from app.modules.emby import emby as module
 
-    module = import_module(f"app.modules.{client_type}.{client_type}")
-    client = getattr(module, "Emby" if client_type == "emby" else "Jellyfin").__new__(
-        getattr(module, "Emby" if client_type == "emby" else "Jellyfin")
-    )
+    client = module.Emby.__new__(module.Emby)
     client._host = "http://media.test/"
     client._apikey = "admin-token"
     client._playhost = None
@@ -1037,25 +778,6 @@ def test_browse_options_preserve_bound_identity_or_refuse_invalid_binding(monkey
             "username": "remote-user", "user_token": "personal-token",
         }
     lookup.assert_called_once_with("local-user", "home", include_invalid=True)
-
-
-def test_plex_bound_browse_failure_does_not_reuse_admin_client(monkeypatch):
-    """
-    Plex 绑定账号认证失败时不使用已有管理员 SDK 客户端。
-
-    :param monkeypatch: 受控替身管理器
-    """
-    from app.modules.plex import plex
-
-    client = plex.Plex.__new__(plex.Plex)
-    client._host = "http://plex.test/"
-    client._timeout = 10
-    client._plex = Mock()
-    factory = Mock(side_effect=RuntimeError("synthetic rejected"))
-    monkeypatch.setattr(plex, "PlexServer", factory)
-    assert client._browse_client("bound-token") is None
-    factory.assert_called_once_with("http://plex.test/", "bound-token", timeout=10)
-    assert client._browse_client(None) is client._plex
 
 
 @pytest.mark.parametrize("confirmed", [True, False, None])
@@ -1106,40 +828,6 @@ def test_chain_queries_forward_bound_identity_without_changing_legacy_calls(monk
         assert dispatch.call_args.kwargs["user_token"] == user_token
     else:
         assert "user_token" not in dispatch.call_args.kwargs
-
-
-@pytest.mark.parametrize("host,token,item_id", [("", "bound", "42"), ("http://plex.test", "", "42"), ("http://plex.test", "bound", "")])
-def test_plex_played_rejects_missing_identity_before_transport(monkeypatch, host, token, item_id):
-    """
-    Plex 写入缺少服务、个人令牌或条目标识时不发起网络请求。
-
-    :param monkeypatch: 受控替身管理器
-    :param host: 配置服务器地址
-    :param token: 个人令牌
-    :param item_id: 条目标识
-    """
-    from app.modules._base import plexbrowse
-
-    factory = Mock()
-    monkeypatch.setattr(plexbrowse, "RequestUtils", factory)
-    assert plex_set_played(host, token, item_id, played=True) is False
-    factory.assert_not_called()
-
-
-@pytest.mark.parametrize("raises", [False, True])
-def test_plex_played_transport_failure_has_no_success_receipt(monkeypatch, raises):
-    """
-    网络异常及空响应均保留失败，不能把无回执操作当作已播放成功。
-
-    :param monkeypatch: 受控替身管理器
-    :param raises: 传输是否抛出异常
-    """
-    from app.modules._base import plexbrowse
-
-    http = Mock()
-    http.get_res = Mock(side_effect=RuntimeError("synthetic failure")) if raises else Mock(return_value=None)
-    monkeypatch.setattr(plexbrowse, "RequestUtils", Mock(return_value=http))
-    assert plex_set_played("http://plex.test", "bound", "42", played=False) is False
 
 
 def test_chapters_keep_image_index_internal_only():

@@ -148,8 +148,6 @@ RETIRED_CANONICAL_FILES = (
 HOST_MODULE_PACKAGE_EXPORTS = {
     "filemanager": {"FileManagerModule"},
     "telegram": {"TelegramModule"},
-    "trimemedia": {"TrimeMediaModule"},
-    "ugreen": {"UgreenModule"},
 }
 PLUGIN_COMPONENT_ROOTS = (
     "app/adapters/external/plugin",

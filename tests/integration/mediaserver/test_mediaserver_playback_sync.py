@@ -1,10 +1,9 @@
 """
-验证原生播放器与媒体服务器（Emby / Jellyfin / Plex / 极影视 / 绿联）
+验证原生播放器与 Emby 媒体服务器
 实时播放会话、进度同步兜底、同源流头透传、凭据加密绑定与辅助认证自动捕获。
 """
 
 from contextlib import nullcontext
-from types import SimpleNamespace
 from typing import Any, Callable, Generator, Optional
 from unittest.mock import Mock
 from urllib.parse import parse_qs, urlsplit
@@ -25,11 +24,6 @@ from app.modules._base.embybrowse import (
     emby_report_progress_detail,
     emby_stream_url,
 )
-from app.modules._base.plexbrowse import (
-    plex_prepare_playback_session,
-    plex_report_progress_detail,
-)
-from app.modules.plex.plex import Plex
 from app.schemas.event import AuthCredentials
 from app.schemas.mediaserver import MediaServerItem
 from app.schemas.system import MediaServerConf
@@ -79,7 +73,7 @@ def _mock_http_response(status_code: int = 200, payload: Optional[dict[str, Any]
 
 
 def test_emby_session_mode_lifecycle_self_heal_and_401_fallback() -> None:
-    """验证 Emby/Jellyfin 用户令牌模式：PlaybackInfo、起播自愈、进度、停止及 401 降级 UserData。"""
+    """验证 Emby 用户令牌模式：PlaybackInfo、起播自愈、进度、停止及 401 降级 UserData。"""
     calls: list[tuple[str, str, dict[str, Any]]] = []
     responses: list[Mock] = [
         _mock_http_response(200, {"PlaySessionId": "emby-official-sid", "MediaSources": [{"Id": "src-4k"}]}),
@@ -103,9 +97,7 @@ def test_emby_session_mode_lifecycle_self_heal_and_401_fallback() -> None:
         api_key="admin-api-key",
         user_id="user-1",
         server_type="emby",
-        api_prefix="emby/",
         request_factory=_make_client,
-        is_user_token=False,
     )
 
     session = emby_prepare_playback_session(
@@ -189,7 +181,6 @@ def test_emby_session_mode_lifecycle_self_heal_and_401_fallback() -> None:
         api_key="admin-api-key",
         user_id="user-1",
         server_type="emby",
-        api_prefix="emby/",
         request_factory=_fallback_client,
     )
     res_401 = emby_report_progress_detail(
@@ -208,99 +199,6 @@ def test_emby_session_mode_lifecycle_self_heal_and_401_fallback() -> None:
     assert res_401["needs_account_bind"] is True
     assert res_401["userdata_written"] is True
     assert fallback_calls[1][0].endswith("/emby/Users/user-1/PlayedItems/item-1")
-
-
-def test_jellyfin_userdata_fallback_handles_10_9_404() -> None:
-    """验证 API Key 兜底模式兼容 Jellyfin 10.9+ 优先新路径并在旧版 404 时回退到 Users/{uid}/Items/{id}/UserData。"""
-    urls: list[str] = []
-    responses = [
-        _mock_http_response(404),  # UserItems/{id}/UserData -> 404 (older Jellyfin)
-        _mock_http_response(200),  # Users/{uid}/Items/{id}/UserData -> 200
-    ]
-
-    http = Mock()
-
-    def _post(url: str, **kwargs: Any) -> Mock:
-        urls.append(url)
-        _ = kwargs
-        return responses.pop(0)
-
-    http.post_res.side_effect = _post
-    cfg = EmbyBrowseConfig(
-        host="http://jf.local/",
-        api_key="jf-api-key",
-        user_id="jf-uid",
-        server_type="jellyfin",
-        api_prefix="",
-        request_factory=lambda: http,
-        is_user_token=False,
-    )
-    result = emby_report_progress_detail(
-        cfg,
-        "ep-99",
-        180_000,
-        duration_ms=2_400_000,
-        state="paused",
-        allow_userdata_write=True,
-    )
-    assert result["reported"] is True
-    assert result["mode"] == "userdata"
-    assert result["needs_account_bind"] is True
-    assert urls[0].endswith("/UserItems/ep-99/UserData")
-    assert urls[1].endswith("/Users/jf-uid/Items/ep-99/UserData")
-
-
-def test_plex_direct_timeline_and_scrobble_without_fetch_item() -> None:
-    """验证 Plex 直调 /:/timeline 隔离会话头并在 >=90% 停止时补发 /:/scrobble。"""
-    captured: list[tuple[str, dict[str, Any], dict[str, str]]] = []
-
-    def _factory(headers: dict[str, str]) -> Any:
-        http = Mock()
-
-        def _get(url: str, params: Optional[dict[str, Any]] = None) -> Mock:
-            captured.append((url, dict(params or {}), dict(headers)))
-            return _mock_http_response(200)
-
-        http.get_res.side_effect = _get
-        return http
-
-    session = plex_prepare_playback_session(
-        "plex-user-tok",
-        media_source_id="55",
-        client_id="client-plex-1",
-        device_name="Pixel 9",
-        platform="Android",
-        app_version="2.0.3",
-    )
-    assert session["sync_mode"] == "session"
-    assert session["stream_headers"]["X-Plex-Client-Identifier"] == "client-plex-1"
-    assert session["stream_headers"]["X-Plex-Session-Identifier"] == session["play_session_id"]
-
-    res = plex_report_progress_detail(
-        "http://plex.local:32400/",
-        "plex-user-tok",
-        "/library/metadata/101",
-        3_300_000,
-        duration_ms=3_600_000,
-        state="stopped",
-        play_session_id=session["play_session_id"],
-        client_id="client-plex-1",
-        device_name="Pixel 9",
-        platform="Android",
-        app_version="2.0.3",
-        playback_time_ms=120_000,
-        request_factory=_factory,
-    )
-    assert res["reported"] is True
-    assert res["mode"] == "session"
-    assert res["scrobbled"] is True
-    assert len(captured) == 2
-    assert captured[0][0] == "http://plex.local:32400/:/timeline"
-    assert captured[0][1]["ratingKey"] == "101"
-    assert captured[0][1]["key"] == "/library/metadata/101"
-    assert captured[0][1]["playbackTime"] == 120_000
-    assert captured[0][2]["X-Plex-Session-Identifier"] == session["play_session_id"]
-    assert captured[1][0] == "http://plex.local:32400/:/scrobble"
 
 
 def test_upstream_stream_strips_extra_headers_on_cross_origin_redirect(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -594,7 +492,7 @@ def test_failed_stop_progress_is_sent_again(
         {"reported": False, "mode": "session"},
         {"reported": True, "mode": "session"},
     ]
-    configs = [MediaServerConf(name="播放服务器", type="plex", enabled=True)]
+    configs = [MediaServerConf(name="播放服务器", type="emby", enabled=True)]
     monkeypatch.setattr(mediaserver_endpoint, "get_mediaserver_configs", lambda: configs)
     monkeypatch.setattr(mediaserver_endpoint, "MediaServerChain", lambda: chain)
 
@@ -639,19 +537,19 @@ def test_account_binding_endpoints_and_auxiliary_auth_capture(
     """验证账号绑定 REST 接口、密文落库不泄密、以及辅助登录自动留存用户令牌。"""
     configs = [
         MediaServerConf(name="客厅 Emby", type="emby", enabled=True, config={"host": "http://emby.local"}),
-        MediaServerConf(name="主 Plex", type="plex", enabled=True, config={"host": "http://plex.local"}),
+        MediaServerConf(name="旧 Jellyfin", type="jellyfin", enabled=True, config={"host": "http://jf.local"}),
     ]
     chain = Mock()
     chain.authenticate_user.side_effect = lambda server, **kwargs: (
         AuthCredentials(
-            grant_type="token" if kwargs.get("token") else "password",
-            username=kwargs.get("username") or "plex_user",
+            grant_type="password",
+            username=kwargs.get("username"),
             password=kwargs.get("password"),
             mfa_code=None,
             code=None,
-            token=kwargs.get("token") or "emby-secret-user-token",
+            token="emby-secret-user-token",
             service=server,
-            channel="Emby" if server == "客厅 Emby" else "Plex",
+            channel="Emby",
         )
     )
     chain.find_item.return_value = ("客厅 Emby", MediaServerItem(item_id="m-1", title="测试片", item_type="Movie"))
@@ -683,12 +581,13 @@ def test_account_binding_endpoints_and_auxiliary_auth_capture(
     app.dependency_overrides[api_verify_token] = lambda: TokenPayload(sub=7, username="alice")
 
     with TestClient(app) as client:
-        # 1. 初始状态：Emby 为 userdata/unbound，Plex 为 session/unbound
+        # 1. 初始状态：Emby 为 userdata/unbound，非 Emby 服务器不支持绑定与进度同步
         initial = client.get("/api/v1/mediaserver/account-bindings").json()["data"]
         by_name = {entry["server"]: entry for entry in initial}
         assert by_name["客厅 Emby"]["sync_mode"] == "userdata"
         assert by_name["客厅 Emby"]["status"] == "unbound"
-        assert by_name["主 Plex"]["sync_mode"] == "session"
+        assert by_name["旧 Jellyfin"]["sync_mode"] == "none"
+        assert by_name["旧 Jellyfin"]["status"] == "unsupported"
 
         # 2. 绑定 Emby 账号：密码不落库，令牌加密落库且响应中绝不回显令牌
         bind_resp = client.post(
@@ -720,14 +619,12 @@ def test_account_binding_endpoints_and_auxiliary_auth_capture(
         assert "wrong-password" not in bad_bind.text
         chain.authenticate_user.side_effect = orig_side_effect
 
-        # 3. 绑定 Plex 支持直接提交 token
-        plex_bind = client.post(
+        # 3. 非 Emby 服务器拒绝绑定
+        other_bind = client.post(
             "/api/v1/mediaserver/account-bindings",
-            json={"server": "主 Plex", "token": "plex-direct-token-xyz"},
+            json={"server": "旧 Jellyfin", "username": "alice", "password": "secret"},
         )
-        assert plex_bind.status_code == 200
-        assert plex_bind.json()["data"]["bound"] is True
-        assert "plex-direct-token-xyz" not in plex_bind.text
+        assert other_bind.status_code == 400
 
         # 4. stream-info 应返回 play_session_id、server_type、progress_sync_mode 并拼入 content_url
         manifest_resp = client.get(
@@ -789,35 +686,6 @@ def test_account_binding_endpoints_and_auxiliary_auth_capture(
     assert captured_cred is not None
     assert captured_cred.token == "aux-emby-tok-999"
     assert captured_cred.source == "auxiliary_auth"
-
-
-def test_plex_verify_user_token_and_managed_user_resolution(monkeypatch: pytest.MonkeyPatch) -> None:
-    """验证 Plex 直接令牌校验以及 Plex Home 托管用户令牌自动解析。"""
-    plex_client = object.__new__(Plex)
-    plex_client._host = "http://plex.local:32400/"
-    plex_client._token = "owner-tok"
-    plex_client._timeout = 10
-    plex_client._managed_user_tokens = {}
-    plex_client._plex = SimpleNamespace(machineIdentifier="machine-1")
-
-    shared_xml = (
-        '<MediaContainer><SharedServer username="family_kid" '
-        'title="Family Kid" accessToken="managed-user-token" /></MediaContainer>'
-    )
-    fake_http = Mock()
-    fake_http.get_res.side_effect = [
-        SimpleNamespace(status_code=200, text=shared_xml, json=lambda: {}),
-        _mock_http_response(200),
-        _mock_http_response(200, {"MyPlex": {"username": "plex_2fa_user"}}),
-    ]
-    monkeypatch.setattr("app.modules.plex.plex.RequestUtils", lambda **_kwargs: fake_http)
-
-    resolved_token, is_explicit = plex_client._resolve_user_token(username="family_kid")
-    assert resolved_token == "managed-user-token"
-    assert is_explicit is False
-
-    # 验证直接令牌校验
-    assert plex_client.verify_user_token("tok-2fa") == "plex_2fa_user"
 
 
 def test_build_client_playback_routes_security_and_classification() -> None:
@@ -882,24 +750,6 @@ def test_build_client_playback_routes_security_and_classification() -> None:
     assert lan.headers["X-Emby-Authorization"] == 'MediaBrowser Client="MoviePilot"'
     assert wan.url.startswith("https://emby.example.com/emby/Videos/1/stream?")
 
-    # 4. Plex Docker 内网 host 自动过滤，仅下发外网直连 + 代理；X-Plex-Token 剥离出 URL
-    plex_routes = playback_app.build_client_playback_routes(
-        content_url="https://mp.example.com/api/v1/mediaserver/stream?itemid=42",
-        server_type="plex",
-        server_config={
-            "host": "http://plex:32400",
-            "play_host": "https://plex.example.com",
-        },
-        upstream_stream_url="http://plex:32400/library/parts/99/file.mkv?X-Plex-Token=plex-user-tok",
-        user_token="plex-user-tok",
-        upstream_headers={"X-Plex-Client-Identifier": "cid-1"},
-    )
-    assert [r.kind for r in plex_routes] == ["server_wan", "mp_proxy"]
-    assert plex_routes[0].url == "https://plex.example.com/library/parts/99/file.mkv"
-    assert plex_routes[0].probe_url == "https://plex.example.com/identity"
-    assert plex_routes[0].headers["X-Plex-Token"] == "plex-user-tok"
-    assert plex_routes[0].headers["X-Plex-Client-Identifier"] == "cid-1"
-
 
 def test_mediaserver_chain_playback_and_auth_methods(monkeypatch: pytest.MonkeyPatch) -> None:
     """验证 MediaServerChain 的播放会话申请、结构化进度上报与单次用户认证封装。"""
@@ -925,8 +775,6 @@ def test_mediaserver_chain_playback_and_auth_methods(monkeypatch: pytest.MonkeyP
             return True if kwargs["item_id"] == "legacy-ok" else False
         if method == "user_authenticate":
             creds = kwargs["credentials"]
-            if creds.grant_type == "token" and creds.token == "plex-tok":
-                return AuthCredentials(grant_type="token", username="alice", token="plex-tok")
             if creds.grant_type == "password" and creds.password == "secret":
                 return AuthCredentials(grant_type="token", username="alice", token="emby-tok")
             return None
@@ -959,13 +807,11 @@ def test_mediaserver_chain_playback_and_auth_methods(monkeypatch: pytest.MonkeyP
     # report_progress 布尔包装
     assert chain.report_progress("Emby", "dict-item", 12000) is True
 
-    # authenticate_user：token / password / failure
-    tok_res = chain.authenticate_user("Plex", username="alice", token="plex-tok")
-    assert tok_res is not None and tok_res.token == "plex-tok"
+    # authenticate_user：password / failure
     pwd_res = chain.authenticate_user("Emby", username="alice", password="secret")
     assert pwd_res is not None and pwd_res.token == "emby-tok"
     assert chain.authenticate_user("Emby", username="alice", password="wrong") is None
-    assert len(calls) >= 8
+    assert len(calls) >= 7
 
 
 def test_user_mediaserver_credential_persists_across_backend_restarts(

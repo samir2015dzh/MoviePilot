@@ -95,7 +95,7 @@ Do not raise `HTTPException` in chain or module code. Chains and modules return 
 | Endpoint | Translate `None` or failure result into a `Response(success=False, ...)` or `HTTPException` |
 
 媒体库存在性查询使用严格口径时，模块通过 `MediaServerQueryError` 传播无法确认的查询结果，
-订阅入口跳过本轮并保留缺集进度。Emby/Jellyfin 的标题和分集查询仅将 HTTP 200 且
+订阅入口跳过本轮并保留缺集进度。Emby 的标题和分集查询仅将 HTTP 200 且
 `Items` 为有效条目列表的空结果视为“未找到”；超时、非 200、无效响应及无法确认的条目身份
 必须保留失败状态。多服务器查询中任一服务器失败时，不能用其他服务器的部分集数推断缺失。
 
@@ -200,11 +200,6 @@ When calling TMDB, TheTVDB, Douban, or Bangumi via the module layer:
 Webhook payloads arrive at `app/api/endpoints/webhook.py` and are dispatched via `eventmanager.send_event(EventType.WebhookMessage, ...)`. Processing logic lives in the chain layer (`app/chain/webhook.py`).
 
 Do not add webhook-specific business logic directly in the endpoint. The endpoint parses the payload and fires the event; the chain handles the response.
-
-Jellyfin 的条目删除后无法通过播放接口反查路径。适配器优先使用 webhook 的 `Path`；
-非删除事件查到的路径会按服务器和条目 ID 缓存在进程内（最多 10000 条、有效期 30 天），
-删除事件消费缓存，不请求已删除条目的路径或图片。重启、过期或从未观察过的条目仍可能
-没有路径，此时告警并保留 `item_path=None`，消费方不得据此推断同片其他副本。
 
 插件兼容接口 `TransferHistoryOper.get_by` 及底层 `TransferHistory.list_by` 对电影和
 未指定类型的查询要求非空 `dest`，空路径默认返回空列表。确实需要按身份或标题年份查询

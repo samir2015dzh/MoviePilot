@@ -11,12 +11,6 @@
   "app/modules/emby/__init__.py": {
     "F401": 1
   },
-  "app/modules/jellyfin/__init__.py": {
-    "F401": 1
-  },
-  "app/modules/zspace/__init__.py": {
-    "F401": 4
-  },
   "app/runtime/cache.py": {
     "E731": 2
   },

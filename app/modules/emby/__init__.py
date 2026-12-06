@@ -24,7 +24,6 @@ class EmbyModule(_MediaServerModuleBase[Emby]):
 
     # 媒体库标识（ExistMediaInfo.server_type）
     _server_type_value = "emby"
-    _query_options_supported = True
 
     def init_module(self) -> None:
         """

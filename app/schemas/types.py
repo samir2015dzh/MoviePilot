@@ -441,8 +441,6 @@ class SystemConfigKey(Enum):
     ScrapingSwitchs = "ScrapingSwitchs"
     # 插件安装统计
     PluginInstallReport = "PluginInstallReport"
-    # 绿联影视登录会话缓存
-    UgreenSessionCache = "UgreenSessionCache"
     # 共享媒体识别成功次数
     MediaRecognizeShareCount = "MediaRecognizeShareCount"
     # 多媒体自动分类策略及其有界历史
@@ -661,18 +659,6 @@ class MediaServerType(Enum):
 
     # Emby 媒体服务器
     Emby = "Emby"
-    # 极影视
-    ZSpace = "ZSpace"
-    # Jellyfin 媒体服务器
-    Jellyfin = "Jellyfin"
-    # Plex 媒体服务器
-    Plex = "Plex"
-    # 飞牛影视
-    TrimeMedia = "TrimeMedia"
-    # 绿联影视
-    Ugreen = "Ugreen"
-    # Vyo 媒体服务
-    Vyo = "Vyo"
 
 
 # 识别器类型

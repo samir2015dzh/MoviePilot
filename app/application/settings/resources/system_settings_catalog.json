@@ -1443,11 +1443,6 @@
       "enum_name": "TransferExcludeWords",
       "source_file": "app/schemas/types.py"
     },
-    "UgreenSessionCache": {
-      "description": "绿联影视登录会话缓存",
-      "enum_name": "UgreenSessionCache",
-      "source_file": "app/schemas/types.py"
-    },
     "UserFilterRuleGroups": {
       "description": "用户规则组",
       "enum_name": "UserFilterRuleGroups",

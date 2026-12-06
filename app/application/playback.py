@@ -39,13 +39,11 @@ _SESSION_TTL_SECONDS = 12 * 60 * 60
 # API Key UserData 兜底写入播放中进度的最小间隔秒数
 USERDATA_FALLBACK_THROTTLE_SECONDS = 30.0
 # 支持用户单独绑定个人令牌的媒体服务器类型
-BINDABLE_MEDIA_SERVER_TYPES = frozenset({"emby", "jellyfin", "plex"})
+BINDABLE_MEDIA_SERVER_TYPES = frozenset({"emby"})
 # 支持在用户绑定个人令牌后向客户端签发直连路由的媒体服务器类型
-DIRECT_PLAY_SERVER_TYPES = frozenset({"emby", "jellyfin", "plex"})
-# 内置已完成用户态登录的 Emby 兼容服务器类型
-BUILTIN_USER_SESSION_TYPES = frozenset({"zspace"})
+DIRECT_PLAY_SERVER_TYPES = frozenset({"emby"})
 # 客户端直连 URL 中必须剔除的凭据查询参数名（凭据统一走同源 Header）
-_CREDENTIAL_QUERY_KEYS = frozenset({"api_key", "apikey", "x-emby-token", "x-mediabrowser-token", "x-plex-token"})
+_CREDENTIAL_QUERY_KEYS = frozenset({"api_key", "apikey", "x-emby-token", "x-mediabrowser-token"})
 # 仅容器或宿主机本机可达、手机/平板客户端绝无法直连的主机名
 _UNREACHABLE_CLIENT_HOSTS = frozenset({"localhost", "host.docker.internal", "gateway.docker.internal"})
 # Docker 默认桥接网段（通常仅容器间互通）
@@ -336,49 +334,20 @@ def delete_user_mediaserver_credential(username: str, server: str) -> bool:
     )
 
 
-def _is_ugreen_media_service_config(config: Optional[Mapping[str, Any]]) -> bool:
-    """
-    判断绿联影视配置是否运行在 Emby 兼容媒体库服务模式（9443 端口或显式 media_service）。
-
-    :param config: 媒体服务器原始配置字典
-    :return: 运行于媒体库服务模式时返回 True
-    """
-    if not isinstance(config, Mapping):
-        return False
-    mode = str(config.get("mode") or "").strip().casefold()
-    if mode in {"media_service", "media-server", "media_server", "emby"}:
-        return True
-    if mode in {"internal", "ugreen"}:
-        return False
-    host = str(config.get("host") or "").strip()
-    if not host:
-        return False
-    parsed = urlsplit(host if "://" in host else f"http://{host}")
-    return parsed.port == 9443
-
-
 def resolve_server_sync_mode(
     server_type: Optional[str],
     credential: Optional[MediaServerUserCredential],
-    config: Optional[Mapping[str, Any]] = None,
 ) -> MediaServerSyncMode:
     """
-    结合服务器类型、配置模式与当前用户凭据计算生效的进度同步模式。
+    结合服务器类型与当前用户凭据计算生效的进度同步模式。
 
     :param server_type: 媒体服务器类型标识
     :param credential: 当前用户的有效媒体服务器凭据，未绑定或已失效时为 None
-    :param config: 可选媒体服务器配置字典，用于识别绿联模式
-    :return: session 实时会话、userdata 仅进度同步或 none
+    :return: Emby 绑定有效个人令牌时为 session 实时会话，否则为 userdata 仅进度同步；其他类型为 none
     """
     normalized = str(server_type or "").strip().casefold()
-    if normalized in {"emby", "jellyfin"}:
+    if normalized == "emby":
         return "session" if (credential and not credential.invalid and credential.token) else "userdata"
-    if normalized == "plex":
-        return "session"
-    if normalized in BUILTIN_USER_SESSION_TYPES:
-        return "session"
-    if normalized == "ugreen":
-        return "session" if _is_ugreen_media_service_config(config) else "none"
     return "none"
 
 
@@ -401,21 +370,18 @@ def list_user_mediaserver_bindings(
         server_type = conf.type.strip().casefold()
         raw_cred = get_user_mediaserver_credential(username, server_name, include_invalid=True)
         valid_cred = raw_cred if (raw_cred and not raw_cred.invalid and raw_cred.token) else None
-        sync_mode = resolve_server_sync_mode(server_type, valid_cred, conf.config)
+        sync_mode = resolve_server_sync_mode(server_type, valid_cred)
         supports_binding = server_type in BINDABLE_MEDIA_SERVER_TYPES
 
         status: MediaServerBindingStatus
-        if supports_binding:
-            if valid_cred is not None:
-                status = "bound"
-            elif raw_cred is not None and raw_cred.invalid:
-                status = "invalid"
-            else:
-                status = "unbound"
-        elif sync_mode == "session":
-            status = "builtin"
-        else:
+        if not supports_binding:
             status = "unsupported"
+        elif valid_cred is not None:
+            status = "bound"
+        elif raw_cred is not None and raw_cred.invalid:
+            status = "invalid"
+        else:
+            status = "unbound"
 
         bindings.append(
             MediaServerAccountBinding(
@@ -538,17 +504,12 @@ def _build_direct_probe_url(server_type: str, target_base: str) -> Optional[str]
     """
     为指定类型的媒体服务器构造无需鉴权的毫秒级连通性探测端点。
 
-    :param server_type: 媒体服务器类型（emby / jellyfin / plex）
+    :param server_type: 媒体服务器类型
     :param target_base: 规整后的目标根地址（不含尾斜杠）
-    :return: 探测 URL
+    :return: Emby 的探测 URL；其他类型为 None
     """
-    base = target_base.rstrip("/")
     if server_type == "emby":
-        return f"{base}/emby/System/Ping"
-    if server_type == "jellyfin":
-        return f"{base}/System/Ping"
-    if server_type == "plex":
-        return f"{base}/identity"
+        return f"{target_base.rstrip('/')}/emby/System/Ping"
     return None
 
 
@@ -560,9 +521,9 @@ def _build_direct_auth_headers(
     """
     组装客户端直连媒体服务器所需的用户级同源请求头（绝不使用管理员 API Key）。
 
-    :param server_type: 媒体服务器类型（emby / jellyfin / plex）
+    :param server_type: 媒体服务器类型
     :param user_token: 当前用户绑定的个人访问令牌
-    :param upstream_headers: 可选会话级附加头（如 `X-Emby-Authorization` / `X-Plex-*`）
+    :param upstream_headers: 可选会话级附加头（如 `X-Emby-Authorization`）
     :return: 仅限发往媒体服务器同源主机的请求头字典
     """
     headers: dict[str, str] = {}
@@ -570,12 +531,8 @@ def _build_direct_auth_headers(
         for key, value in upstream_headers.items():
             if key and value:
                 headers[str(key)] = str(value)
-    if server_type in {"emby", "jellyfin"}:
+    if server_type == "emby":
         headers["X-Emby-Token"] = user_token
-        if server_type == "jellyfin" and "Authorization" not in headers and "X-Emby-Authorization" in headers:
-            headers["Authorization"] = headers["X-Emby-Authorization"]
-    elif server_type == "plex":
-        headers["X-Plex-Token"] = user_token
     return headers
 
 

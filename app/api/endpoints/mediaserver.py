@@ -248,7 +248,7 @@ def _prepare_manifest_playback_session(
     conf = _find_mediaserver_config(server_name)
     server_type = (conf.type or "").strip().casefold() if conf and conf.type else None
     cred = get_user_mediaserver_credential(userinfo.username, server_name)
-    sync_mode = resolve_server_sync_mode(server_type, cred, conf.config if conf else None)
+    sync_mode = resolve_server_sync_mode(server_type, cred)
     client_ctx = _extract_client_playback_context(request)
     session_info = MediaServerChain().prepare_playback_session(
         server=server_name,
@@ -1697,7 +1697,7 @@ def report_progress(
         play_method=payload.play_method,
     )
     if should_skip:
-        sync_mode = resolve_server_sync_mode(server_type, valid_cred, conf.config if conf else None)
+        sync_mode = resolve_server_sync_mode(server_type, valid_cred)
         report_mode = _coerce_progress_report_mode("unsupported" if sync_mode == "none" else sync_mode)
         return _SchemaResponse(
             success=True,
@@ -1786,7 +1786,7 @@ def bind_account(
     userinfo: _SchemaTokenPayload = Depends(verify_token),
 ) -> _SchemaResponse[_SchemaMediaServerAccountBinding]:
     """
-    一次性验证用户提供的媒体服务器账号密码或 Plex 访问令牌，并加密持久化用户级令牌。
+    一次性验证用户提供的媒体服务器账号密码，并加密持久化用户级令牌。
 
     :param payload: 媒体服务器绑定请求体（密码仅用于本次换取令牌，绝不落库）
     :param userinfo: 已验证的访问令牌
@@ -1803,27 +1803,14 @@ def bind_account(
     if server_type not in BINDABLE_MEDIA_SERVER_TYPES:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="当前媒体服务器无需单独绑定账号")
 
-    clean_token = (payload.token or "").strip()
     clean_username = (payload.username or "").strip()
-    clean_password = payload.password or ""
-    if clean_token:
-        if server_type != "plex":
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="仅 Plex 支持直接提交访问令牌绑定")
-        auth_result = MediaServerChain().authenticate_user(
-            server=payload.server,
-            username=clean_username or userinfo.username,
-            token=clean_token,
-        )
-    else:
-        if not clean_username:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="请填写媒体服务器用户名")
-        if server_type == "plex" and not clean_password:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="请填写媒体服务器用户名和密码")
-        auth_result = MediaServerChain().authenticate_user(
-            server=payload.server,
-            username=clean_username,
-            password=clean_password,
-        )
+    if not clean_username:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="请填写媒体服务器用户名")
+    auth_result = MediaServerChain().authenticate_user(
+        server=payload.server,
+        username=clean_username,
+        password=payload.password or "",
+    )
     if not auth_result or not auth_result.token:
         # MoviePilot 会话本身有效，此处为远端媒体服务器凭据校验失败，返回 400 避免前端/App 误判登录失效退出
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="媒体服务器账号验证失败，请核对凭据后重试")

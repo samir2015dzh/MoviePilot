@@ -495,7 +495,7 @@ V3 本地运行要求 Python 3.14+，优先使用项目 `.venv` 和锁定依赖�
 为了避免对大版本能力产生误解，以下功能不属于当前 V3 核心范围：
 
 - 内置电影或电视剧播放器。
-- 替代 qBittorrent、Transmission、Emby、Jellyfin 或 Plex。
+- 替代 qBittorrent、Transmission 或 Emby。
 - 自动保证所有历史私有插件无需适配。
 - 在没有备份的情况下保证 V3 数据无损回退到 V2。
 - 仅通过升级前端解决后端、资源包或数据库问题。

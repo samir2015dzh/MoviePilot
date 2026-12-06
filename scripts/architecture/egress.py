@@ -42,7 +42,6 @@ NETWORK_SDK_ROOTS = (
     "langchain_openai",
     "openai",
     "oss2",
-    "plexapi",
     "qbittorrentapi",
     "redis",
     "smbclient",

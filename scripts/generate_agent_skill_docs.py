@@ -18,7 +18,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 # 与对应 SKILL.md 同步维护，重新生成不能回退用户同步所需的版本。
-MOVIEPILOT_API_SKILL_VERSION = "88"
+MOVIEPILOT_API_SKILL_VERSION = "89"
 DATABASE_OPERATION_SKILL_VERSION = "24"
 
 
@@ -427,7 +427,7 @@ _OPERATION_PURPOSE_NOTES: dict[str, str] = {
 _OPERATION_FIELD_NOTES: dict[str, list[str]] = {
     "library.latest": [
         "- Items expose nullable `item_type`, `played`, and `unplayed_count` for the querying "
-        "account. Emby/Jellyfin/Plex Series/Season counts mean existing unwatched episodes, "
+        "account. Emby Series/Season counts mean existing unwatched episodes, "
         "never missing episodes. Movies have no episode count. Unsupported or absent state "
         "stays unknown; do not infer watched state from library membership or default null "
         "counts to zero. Bound-credential failures do not fall back to an administrator. "

@@ -115,7 +115,7 @@ All new code must follow these conventions. Consistent naming is how the codebas
 | 消息内容与收发用 message | 消息是被传输的内容，如发送体 `Message`、接收体 `IncomingMessage`、分类 `MessageType` |
 | 渠道 × 消息的交叉概念按主导方判断 | 按渠道控制消息开关的 `NotificationSwitch` 属渠道能力；消息历史清理 `MessageClearScope` 属消息 |
 | 历史旧名不在源码保留 | `Notification`、`MessageChannel`、`NotificationType`、`CommingMessage` 等旧名仅登记在 `app/runtime/compat/manifest.py` 的 `SYMBOL_ALIASES`，新代码一律使用规范名 |
-| 持久化值与外部协议冻结 | 枚举值、`SystemConfigKey` 配置值、DB 表名、API 路径、外部平台字段（如 Jellyfin 的 `NotificationType`）不随命名统一变更 |
+| 持久化值与外部协议冻结 | 枚举值、`SystemConfigKey` 配置值、DB 表名、API 路径、外部平台字段（如 Emby 的 `ProviderIds`）不随命名统一变更 |
 
 ---
 

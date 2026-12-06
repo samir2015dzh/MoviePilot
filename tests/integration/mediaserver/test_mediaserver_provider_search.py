@@ -3,28 +3,22 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-import pytest
-
 from app.chain.mediaserver import MediaServerChain
-from app.modules.ugreen.module import UgreenModule
-from app.modules.vyo.module import VyoModule
-from app.modules.vyo.vyo import Vyo, _SearchInterrupted
-from app.modules.zspace import ZSpaceModule
+from app.modules.emby import EmbyModule
 from app.schemas.dashboard import Statistic
 from app.schemas.mediaserver import MediaServerPlayItem, MediaServerQueryOptions
 from app.schemas.types import MediaType
 
 
-@pytest.mark.parametrize("module_class", [UgreenModule, VyoModule, ZSpaceModule])
-def test_provider_modules_tag_search_results_with_config_name(module_class, monkeypatch):
-    """各媒体服务模块将实例搜索结果标记为对应的配置名称。"""
-    module = object.__new__(module_class)
+def test_emby_module_tags_search_results_with_config_name(monkeypatch):
+    """Emby 模块将实例搜索结果标记为对应的配置名称。"""
+    module = object.__new__(EmbyModule)
     first_item = MediaServerPlayItem(item_id="first", type=MediaType.TV.value)
     second_item = MediaServerPlayItem(item_id="second", type=MediaType.MOVIE.value)
     first_server = Mock(search_library=Mock(return_value=[first_item]))
     second_server = Mock(search_library=Mock(return_value=[second_item]))
     monkeypatch.setattr(
-        module_class,
+        EmbyModule,
         "get_instances",
         lambda _self: {"Server A": first_server, "Server B": second_server},
     )
@@ -35,8 +29,8 @@ def test_provider_modules_tag_search_results_with_config_name(module_class, monk
         ("Server A", "first"),
         ("Server B", "second"),
     ]
-    first_server.search_library.assert_called_once_with("keyword", [MediaType.TV.value], 12)
-    second_server.search_library.assert_called_once_with("keyword", [MediaType.TV.value], 12)
+    first_server.search_library.assert_called_once_with("keyword", [MediaType.TV.value], 12, library_id=None)
+    second_server.search_library.assert_called_once_with("keyword", [MediaType.TV.value], 12, library_id=None)
 
 
 def test_find_item_skips_stale_ids_and_finds_matching_enabled_server(monkeypatch):
@@ -161,84 +155,6 @@ def test_search_library_signs_deduplicates_and_limits_results(monkeypatch):
         types=[MediaType.MOVIE.value, MediaType.TV.value],
         limit=2,
     )
-
-
-def test_vyo_library_search_filters_items_and_maps_playable_results(monkeypatch):
-    """Vyo 仅返回有效剧集，并将年份、海报地址和限制映射到统一模型。"""
-    client = Vyo.__new__(Vyo)
-    client._api = Mock()
-    client._api.image_url.side_effect = lambda item_id, _kind: f"https://images.test/{item_id}"
-    monkeypatch.setattr(client, "is_configured", lambda: True)
-    rows = ["missing", "missing-id", "missing-title", "movie", "series-year", "series-no-year"]
-    monkeypatch.setattr(client, "_Vyo__search_rows", Mock(return_value=rows))
-    monkeypatch.setattr(
-        client,
-        "_Vyo__format_item_info",
-        Mock(
-            side_effect=[
-                None,
-                SimpleNamespace(item_id=None, title="No ID", item_type="Series", year=2020),
-                SimpleNamespace(item_id="no-title", title="", item_type="Series", year=2020),
-                SimpleNamespace(item_id="movie", title="Movie", item_type="Movie", year=2020),
-                SimpleNamespace(item_id="series-1", title="Series 1", item_type="Series", year=2024),
-                SimpleNamespace(item_id="series-2", title="Series 2", item_type="Series", year=None),
-            ]
-        ),
-    )
-
-    results = client.search_library("  Series  ", [MediaType.TV.value], 2)
-
-    assert [(item.item_id, item.title, item.subtitle, item.year) for item in results] == [
-        ("series-1", "Series 1", "2024", 2024),
-        ("series-2", "Series 2", None, None),
-    ]
-    assert [item.image for item in results] == [
-        "https://images.test/series-1",
-        "https://images.test/series-2",
-    ]
-    client._Vyo__search_rows.assert_called_once_with(keyword="Series", kinds="Series")
-
-
-def test_vyo_library_search_returns_empty_for_unsupported_or_unavailable_queries(monkeypatch):
-    """不支持的类型、空关键字、未配置客户端和搜索失败都返回空列表。"""
-    client = Vyo.__new__(Vyo)
-    client._api = Mock()
-    configured = Mock(side_effect=[False, True])
-    rows = Mock(return_value=None)
-    monkeypatch.setattr(client, "is_configured", configured)
-    monkeypatch.setattr(client, "_Vyo__search_rows", rows)
-
-    assert client.search_library("Series", [MediaType.COLLECTION.value], 5) == []
-    assert client.search_library("  ", [MediaType.TV.value], 5) == []
-    assert client.search_library("Series", [MediaType.TV.value], 5) == []
-    assert client.search_library("Series", [MediaType.TV.value], 5) == []
-
-    assert configured.call_count == 2
-    rows.assert_called_once_with(keyword="Series", kinds="Series")
-
-
-def test_vyo_library_search_discards_partial_results_after_page_failure(monkeypatch):
-    """Vyo 后续页中断时不把不完整的搜索结果交给播放器。"""
-    client = Vyo.__new__(Vyo)
-    client._api = Mock()
-    client._api.image_url.return_value = "https://images.test/series-1"
-    monkeypatch.setattr(client, "is_configured", lambda: True)
-
-    def interrupted_rows():
-        """生成一条结果后模拟后续页请求失败。"""
-        yield "first"
-        raise _SearchInterrupted
-
-    monkeypatch.setattr(client, "_Vyo__search_rows", lambda **_kwargs: interrupted_rows())
-    monkeypatch.setattr(
-        client,
-        "_Vyo__format_item_info",
-        lambda _row: SimpleNamespace(
-            item_id="series-1", title="Series 1", item_type="Series", year=2024
-        ),
-    )
-
-    assert client.search_library("Series", [MediaType.TV.value], 5) == []
 
 
 def test_search_library_forwards_server_and_library_scope(monkeypatch):

@@ -12,7 +12,7 @@ from typing import Any, Dict, Generator, List, Optional, Tuple, Union
 from requests import Response
 
 from app.adapters.network.http import RequestUtils
-from app.application.mediaserver import MediaServerIdentityHelper, format_emby_family_item
+from app.application.mediaserver import MediaServerIdentityHelper, format_emby_item
 from app.foundation.url import UrlUtils
 from app.modules._base.embybrowse import (
     EmbyBrowseConfig,
@@ -227,7 +227,7 @@ class Emby:
         if user_token:
             if not self._host:
                 return None, None, None
-            headers = emby_build_auth_headers(user_token, server_type="emby")
+            headers = emby_build_auth_headers(user_token)
             request = RequestUtils(headers=headers, timeout=15)
             user = emby_bound_user_id(
                 request, self._host, user_token, username=username, user_id=remote_user_id,
@@ -647,7 +647,7 @@ class Emby:
         if user_token:
             if not self._host:
                 return None
-            headers = emby_build_auth_headers(user_token, server_type="emby")
+            headers = emby_build_auth_headers(user_token)
             bound_user_id = emby_bound_user_id(
                 RequestUtils(headers=headers, timeout=15),
                 self._host,
@@ -659,7 +659,7 @@ class Emby:
                 return None
             return EmbyBrowseConfig(
                 host=self._host, api_key=user_token, user_id=bound_user_id, server_type="emby",
-                api_prefix="emby/", play_host=self._playhost,
+                play_host=self._playhost,
                 request_factory=lambda: RequestUtils(headers=headers, timeout=15),
                 play_url_builder=self.get_play_url,
             )
@@ -673,12 +673,9 @@ class Emby:
             api_key=self._apikey,
             user_id=str(user_id or ""),
             server_type="emby",
-            api_prefix="emby/",
             play_host=self._playhost,
             server_id=getattr(self, "serverid", None),
             request_factory=lambda: RequestUtils(timeout=15),
-            include_api_key_param=True,
-            image_api_key=True,
             play_url_builder=self.get_play_url,
         )
 
@@ -857,7 +854,7 @@ class Emby:
         """
         return emby_set_played(
             self._host or "", item_id, played=played, user_token=user_token,
-            username=username, remote_user_id=remote_user_id, server_type="emby",
+            username=username, remote_user_id=remote_user_id,
         )
 
     def report_progress(
@@ -1227,13 +1224,9 @@ class Emby:
     @staticmethod
     def __format_item_info(item: dict[str, Any]) -> Optional[_SchemaMediaServerItem]:
         """
-        通过统一 Emby 系转换契约生成条目，并保留 Emby 的服务器 ID。
+        通过统一 Emby 转换契约生成条目，并保留 Emby 的服务器 ID。
         """
-        return format_emby_family_item(
-            item,
-            server="emby",
-            include_server_id=True,
-        )
+        return format_emby_item(item, server="emby")
 
     def get_iteminfo(
         self, itemid: str, *, query: Optional[MediaServerQueryOptions] = None
@@ -1321,7 +1314,7 @@ class Emby:
             "api_key": effective_key,
         }
         request = (
-            RequestUtils(headers=emby_build_auth_headers(user_token, server_type="emby"), timeout=15)
+            RequestUtils(headers=emby_build_auth_headers(user_token), timeout=15)
             if user_token
             else RequestUtils()
         )

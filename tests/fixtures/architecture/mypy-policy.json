@@ -736,16 +736,6 @@
       "reason": "spider-projection"
     },
     {
-      "path": "app/modules/ugreen/ugreen.py",
-      "owner": "Ugreen.__resolve_scan_type",
-      "codes": [
-        "arg-type"
-      ],
-      "fingerprint": "c3a418491a2a1ec84cc8d579e4c354c1565adb1361e977b1536e18e4215fc877",
-      "statement": "parsed = int(value)",
-      "reason": "legacy-config-int"
-    },
-    {
       "path": "app/runtime/cache.py",
       "owner": "AsyncCacheBackend.clear",
       "codes": [

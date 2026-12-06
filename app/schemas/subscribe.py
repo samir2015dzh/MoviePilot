@@ -305,7 +305,7 @@ class SubscribeLibraryFileInfo(BaseModel):
     storage: Optional[str] = Field(default="local", description="存储")
     file_path: Optional[str] = Field(default=None, description="文件路径")
     server: Optional[str] = Field(default=None, description="媒体服务器名称")
-    server_type: Optional[str] = Field(default=None, description="媒体服务器类型：emby、jellyfin、plex 等")
+    server_type: Optional[str] = Field(default=None, description="媒体服务器类型，例如 emby")
     itemid: Optional[str] = Field(default=None, description="媒体服务器条目 ID")
 
 

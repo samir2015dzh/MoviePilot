@@ -251,7 +251,6 @@ class TestNettestSecurity:
             url=image_url,
             proxy=None,
             use_cache=False,
-            cookies=None,
             redirect_validator=redirect_validator,
         )
         assert callable(redirect_validator)
@@ -708,7 +707,6 @@ class TestNettestSecurity:
             url="https://img1.doubanio.com/poster.webp",
             proxy=None,
             use_cache=False,
-            cookies=None,
             redirect_validator=redirect_validator,
         )
 

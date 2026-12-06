@@ -157,13 +157,11 @@ with patch.object(SomeModule, "fetch", new=AsyncMock(return_value=FAKE)):
 
 ### 媒体库查询失败与订阅缺集
 
-`tests/integration/mediaserver/test_mediaserver_existence_failure.py` 连接真实 Emby/Jellyfin 客户端、模块调度器、
+`tests/integration/mediaserver/test_mediaserver_existence_failure.py` 连接真实 Emby 客户端、模块调度器、
 缺集计算和订阅进度入口，仅替换 HTTP 与持久化出口。测试覆盖标题搜索、缓存回查、详情及
 分集接口的无响应、HTTP 错误和无效条目结构，以及空库、服务恢复和多服务器部分失败。
 失败时不写缺集进度、不完成订阅；媒体库恢复后按实际已有季集重新计算，保留订阅下载事实。
-`tests/modules/trimemedia/test_trimemedia_coverage.py` 验证飞牛严格电视剧查询首次失败后等待 0.5 秒重试一次，
-重试仍失败时继续抛出查询异常；普通未找到不触发重试。上述离线测试不代表真实媒体服务器
-或报告者 Docker 实例验收。
+上述离线测试不代表真实媒体服务器或报告者 Docker 实例验收。
 
 ### 详情页按需查找 TMDB 链接
 

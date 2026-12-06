@@ -76,7 +76,7 @@ def test_contract_v2_freezes_every_observed_host_method() -> None:
     """
     contracts = list_explicit_module_contracts()
 
-    assert len(contracts) >= 195
+    assert len(contracts) >= 194
     host_internal_methods = {"plan_transfer", "execute_transfer_plan", "restore_search_torrent", "link_file",
                              "test_site", "parse_torrent_download_response", "get_site_domain", "torrent_resource_identity",
                              "is_expiring_download_url", "is_torrent_download_confirmation", "parse_torrent_download_confirmation",
@@ -242,7 +242,6 @@ def test_media_server_contracts_distinguish_streams_lists_and_scalar_routes() ->
     }
     scalar_methods = {
         "media_exists",
-        "mediaserver_image_cookies",
         "mediaserver_items_count",
         "mediaserver_season_episode_ids",
     }

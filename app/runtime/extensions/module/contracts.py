@@ -393,13 +393,6 @@ _METHOD_CONTRACTS = {
         aggregation=ModuleResultAggregation.ORDERED_LIST_MERGE,
         required_parameters=("server",),
     ),
-    "mediaserver_image_cookies": ModuleMethodContract(
-        family="media-server",
-        input_contract="MediaServerImageCookiesRequest",
-        result_contract="str | dict | None",
-        aggregation=ModuleResultAggregation.FIRST_NON_EMPTY,
-        required_parameters=("server", "image_url"),
-    ),
     "mediaserver_items_count": ModuleMethodContract(
         family="media-server",
         input_contract="MediaServerItemsCountRequest",
@@ -1562,7 +1555,6 @@ _OBSERVED_HOST_METHODS = (
     "media_exists",
     "media_files",
     "media_statistic",
-    "mediaserver_image_cookies",
     "mediaserver_iteminfo",
     "mediaserver_items",
     "mediaserver_items_count",

@@ -12,15 +12,12 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from plexapi.video import Movie
 
 from app.adapters import mediastream
 from app.api.endpoints import mediaserver
 from app.application.storage import StorageHelper
 from app.chain.storage import StorageChain
 from app.modules.emby.emby import Emby
-from app.modules.jellyfin.jellyfin import Jellyfin
-from app.modules.plex.plex import Plex
 from app.runtime.extensions.module.dispatcher import ModuleInvocationDispatcher
 from app.schemas.file import FileItem
 from app.schemas.mediaserver import MediaServerItem
@@ -364,46 +361,26 @@ def test_explicit_local_ticket_never_queries_media_server(monkeypatch: pytest.Mo
     chain.get_stream_url.assert_not_called()
 
 
-@pytest.mark.parametrize("client_class,prefix", [(Emby, "/emby"), (Jellyfin, "")])
-def test_emby_family_uses_actual_source_id_for_static_stream(
-    monkeypatch: pytest.MonkeyPatch, client_class, prefix: str
-) -> None:
+def test_emby_uses_actual_source_id_for_static_stream(monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    Emby 与 Jellyfin 原始流使用实际媒体源 ID 和静态流参数，不构造网页播放地址。
+    Emby 原始流使用实际媒体源 ID 和静态流参数，不构造网页播放地址。
     """
-    service = client_class.__new__(client_class)
+    service = Emby.__new__(Emby)
     service._host = "http://media.test/"
     service._apikey = "synthetic-key"
     service.user = "test-user"
     response = Mock(status_code=200)
     response.json.return_value = {"MediaSources": [{"Id": "actual-source-9"}]}
     request = Mock(get_res=Mock(return_value=response))
-    monkeypatch.setattr(f"{client_class.__module__}.RequestUtils", Mock(return_value=request))
+    monkeypatch.setattr("app.modules.emby.emby.RequestUtils", Mock(return_value=request))
     url = service.get_stream_url("item-1")
-    assert urlsplit(url).path == f"{prefix}/Videos/item-1/stream"
+    assert urlsplit(url).path == "/emby/Videos/item-1/stream"
     query = parse_qs(urlsplit(url).query)
     assert query["static"] == ["true"]
     assert query["MediaSourceId"] == ["actual-source-9"]
     assert len(query["PlaySessionId"][0]) == 32
     assert query["api_key"] == ["synthetic-key"]
     assert request.get_res.call_args.args[0].endswith("/Items/item-1/PlaybackInfo")
-
-
-def test_plex_uses_original_part_url_instead_of_web_or_transcoding_page() -> None:
-    """
-    Plex 读取唯一媒体文件部分的原始地址，不使用跳转页或转码链路。
-    """
-    service = Plex.__new__(Plex)
-    service._host = "http://media.test/"
-    service._token = "synthetic"
-    item = Mock(spec=Movie)
-    item.iterParts.return_value = [SimpleNamespace(key="/library/parts/17/file.mkv")]
-    service._plex = Mock()
-    service._plex.fetchItem.return_value = item
-    assert service.get_stream_url("/library/metadata/9") == (
-        "http://media.test/library/parts/17/file.mkv?X-Plex-Token=synthetic"
-    )
-    service._plex.fetchItem.assert_called_once_with("/library/metadata/9")
 
 
 def test_emby_strm_item_exposes_direct_strm_url_without_server_key(

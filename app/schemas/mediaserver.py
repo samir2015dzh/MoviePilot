@@ -106,7 +106,7 @@ class ExistMediaInfo(BaseModel):
     seasons: Optional[Dict[int, List[int]]] = Field(default_factory=dict, description="季")
     server_type: Optional[str] = Field(
         default=None,
-        description="媒体服务器类型：plex、jellyfin、emby、zspace、trimemedia、ugreen",
+        description="媒体服务器类型：emby",
     )
     server: Optional[str] = Field(default=None, description="媒体服务器名称")
     itemid: Optional[Union[str, int]] = Field(default=None, description="媒体ID")
@@ -167,7 +167,7 @@ class MediaServerPlayedRequest(BaseModel):
     """
 
     server: str = Field(..., min_length=1, description="目标媒体服务器配置名")
-    item_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$", description="Emby/Jellyfin/Plex 媒体条目标识，只接受字母、数字、下划线和连字符")
+    item_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$", description="Emby 媒体条目标识，只接受字母、数字、下划线和连字符")
     played: bool = Field(..., strict=True, description="True 标记已播放，False 取消已播放")
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -189,7 +189,6 @@ class MediaServerLibrary(BaseModel):
     image: Optional[str] = Field(default=None, description="封面图")
     image_list: Optional[List[str]] = Field(default=None, description="封面图列表")
     link: Optional[str] = Field(default=None, description="跳转链接")
-    use_cookies: Optional[bool] = Field(default=None, description="飞牛的图片需要Cookies")
 
 
 class MediaServerItemUserState(BaseModel):
@@ -250,7 +249,7 @@ class MediaServerSubtitleTrack(BaseModel):
 
 MediaServerSyncMode = Literal["session", "userdata", "none"]
 MediaServerProgressReportMode = Literal["session", "userdata", "unsupported"]
-MediaServerBindingStatus = Literal["bound", "invalid", "unbound", "builtin", "unsupported"]
+MediaServerBindingStatus = Literal["bound", "invalid", "unbound", "unsupported"]
 MediaServerPlaybackRouteKind = Literal["strm_direct", "server_lan", "server_wan", "mp_proxy"]
 MediaServerProgressEventName = Literal[
     "Start",
@@ -347,7 +346,7 @@ class MediaServerStreamInfo(BaseModel):
 
     item_id: str = Field(description="已解析的媒体服务器条目标识")
     server: Optional[str] = Field(default=None, description="媒体服务器配置名称；单文件票据省略")
-    server_type: Optional[str] = Field(default=None, description="媒体服务器类型标识，例如 emby、jellyfin、plex")
+    server_type: Optional[str] = Field(default=None, description="媒体服务器类型标识，例如 emby")
     title: str = Field(description="媒体标题")
     content_url: str = Field(description="当前 MoviePilot 实例的媒体流地址")
     strm_url: Optional[str] = Field(
@@ -482,7 +481,6 @@ class MediaServerBrowseItem(BaseModel):
     )
     played_percentage: Optional[float] = Field(default=None, description="观看进度百分比（0 至 100）")
     resume_position_ms: Optional[int] = Field(default=None, description="续播位置（毫秒）")
-    use_cookies: Optional[bool] = Field(default=None, description="图片代理访问是否需要携带服务端 Cookie")
 
 
 class MediaServerBrowsePage(BaseModel):
@@ -552,7 +550,7 @@ class MediaServerProgressReportRequest(BaseModel):
     )
     event_name: Optional[MediaServerProgressEventName] = Field(
         default=None,
-        description="细分播放事件名称，用于驱动 Emby 与 Jellyfin 的实时会话更新",
+        description="细分播放事件名称，用于驱动 Emby 的实时会话更新",
     )
     play_session_id: Optional[str] = Field(default=None, description="本次播放会话唯一标识")
     client_id: Optional[str] = Field(default=None, description="客户端匿名安装设备标识，用于区分并发播放设备")
@@ -600,14 +598,14 @@ class MediaServerAccountBinding(BaseModel):
     """
 
     server: str = Field(description="媒体服务器配置名称")
-    server_type: str = Field(description="媒体服务器类型标识，例如 emby、jellyfin、plex")
+    server_type: str = Field(description="媒体服务器类型标识，例如 emby")
     sync_mode: MediaServerSyncMode = Field(
         description="当前生效的同步模式：session 实时会话、userdata 仅进度同步或 none",
     )
     supports_binding: bool = Field(description="是否支持为当前用户单独绑定媒体服务器账号令牌")
     bound: bool = Field(description="当前用户是否已存在有效的绑定凭据")
     status: MediaServerBindingStatus = Field(
-        description="绑定状态：bound 已绑定、invalid 凭据失效、unbound 未绑定、builtin 内置用户态、unsupported 暂不支持",
+        description="绑定状态：bound 已绑定、invalid 凭据失效、unbound 未绑定、unsupported 暂不支持",
     )
     remote_username: Optional[str] = Field(default=None, description="已绑定的媒体服务器侧用户名")
     source: Optional[Literal["manual", "auxiliary_auth"]] = Field(
@@ -625,7 +623,6 @@ class MediaServerAccountBindRequest(BaseModel):
     server: str = Field(min_length=1, max_length=120, description="目标媒体服务器配置名称")
     username: Optional[str] = Field(default=None, max_length=200, description="媒体服务器登录用户名或邮箱")
     password: Optional[str] = Field(default=None, max_length=200, description="媒体服务器登录密码，仅用于一次性验证换取令牌")
-    token: Optional[str] = Field(default=None, max_length=512, description="可选直接访问令牌（主要用于 Plex 用户令牌绑定）")
 
 
 class MediaServerFileStreamTicketRequest(BaseModel):
@@ -755,5 +752,4 @@ class MediaServerPlayItem(BaseModel):
     link: Optional[str] = Field(default=None, description="链接")
     percent: Optional[float] = Field(default=None, description="播放进度百分比")
     BackdropImageTags: Optional[List[str]] = Field(default_factory=list, description="背景图的服务端图片标签")
-    server_type: Optional[str] = Field(default=None, description="媒体服务器类型：emby、jellyfin、plex 等")
-    use_cookies: Optional[bool] = Field(default=None, description="飞牛的图片需要Cookies")
+    server_type: Optional[str] = Field(default=None, description="媒体服务器类型，例如 emby")

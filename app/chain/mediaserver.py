@@ -709,35 +709,22 @@ class MediaServerChain(ChainBase):
         *,
         username: Optional[str] = None,
         password: Optional[str] = None,
-        token: Optional[str] = None,
     ) -> Optional[AuthCredentials]:
         """
-        对指定媒体服务器实例执行一次用户账号或令牌认证，仅用于换取个人访问令牌。
+        对指定媒体服务器实例执行一次用户账号密码认证，仅用于换取个人访问令牌。
 
         :param server: 目标媒体服务器配置名称
         :param username: 媒体服务器登录用户名或邮箱
         :param password: 媒体服务器登录密码
-        :param token: 可选直接访问令牌（如 Plex 2FA 账号令牌）
         :return: 认证成功时的凭据对象；认证失败或服务不可用时返回 None
         """
-        clean_token = (token or "").strip()
-        if clean_token:
-            creds = AuthCredentials(
-                grant_type="token",
-                username=username,
-                password=None,
-                mfa_code=None,
-                code=None,
-                token=clean_token,
-            )
-        else:
-            creds = AuthCredentials(
-                grant_type="password",
-                username=username,
-                password=password,
-                mfa_code=None,
-                code=None,
-            )
+        creds = AuthCredentials(
+            grant_type="password",
+            username=username,
+            password=password,
+            mfa_code=None,
+            code=None,
+        )
         result = self.run_module("user_authenticate", credentials=creds, service_name=server)
         if isinstance(result, AuthCredentials) and result.token:
             return result
@@ -917,16 +904,6 @@ class MediaServerChain(ChainBase):
             **({"query": query} if query is not None else {}),
         )
         return cast(Dict[int, str], result or {})
-
-    def get_image_cookies(
-        self, server: Optional[str], image_url: str
-    ) -> Optional[str | dict[str, Any]]:
-        """
-        获取图片的Cookies
-        """
-        return cast(str | dict[str, Any] | None, self.run_module(
-            "mediaserver_image_cookies", server=server, image_url=image_url
-        ))
 
     def _prepare_sync_contexts(
         self,

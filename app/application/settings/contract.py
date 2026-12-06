@@ -486,9 +486,6 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
     SystemConfigKey.PluginInstallReport: _internal_contract(
         "telemetry", Optional[dict[str, JsonData]]
     ),
-    SystemConfigKey.UgreenSessionCache: _internal_contract(
-        "media_servers", Optional[dict[str, JsonData]], sensitive=True
-    ),
     SystemConfigKey.MediaRecognizeShareCount: _internal_contract(
         "telemetry", Optional[int]
     ),

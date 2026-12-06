@@ -82,7 +82,6 @@ AGENT_TOOL_CATALOG_PREFIXES = (
     "app.agent.tools.impl",
 )
 MODULE_PREFIXES = (
-    "plexapi",
     "app.agent",
     "app.agent.tools",
     "app.modules",

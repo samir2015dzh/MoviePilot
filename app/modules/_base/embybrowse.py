@@ -1,5 +1,5 @@
 """
-Emby 系媒体服务器（Emby / Jellyfin / 极影视 / 绿联媒体库服务）共用的浏览、详情、三层剧集与播放辅助。
+Emby 媒体服务器的浏览、详情、三层剧集与播放辅助。
 """
 
 from __future__ import annotations
@@ -79,34 +79,26 @@ _ITEM_TYPE_MAP = {
 @dataclass(frozen=True)
 class EmbyBrowseConfig:
     """
-    封装 Emby 系客户端的协议差异配置，供共用浏览与详情函数调用。
+    封装 Emby 客户端的协议差异配置，供共用浏览与详情函数调用。
 
     :param host: 服务端根地址（以 `/` 结尾）
     :param api_key: API 密钥或访问令牌
     :param user_id: 当前查询的用户标识
-    :param server_type: 媒体服务器类型标识（如 emby、jellyfin、zspace、ugreen）
-    :param api_prefix: 接口路径前缀，Emby/ZSpace 为 `"emby/"`，Jellyfin/Ugreen 为 `""`
+    :param server_type: 媒体服务器类型标识，写入统一条目模型并用于日志
     :param play_host: 可选外网播放地址
     :param server_id: 可选服务器标识
     :param request_factory: 构造带鉴权请求头的 `RequestUtils` 工厂函数
-    :param include_api_key_param: 是否在查询参数中附加 `api_key`
-    :param image_api_key: 是否在图片 URL 中附加 `api_key` 参数
     :param play_url_builder: 可选自定义网页播放地址构造器
-    :param is_user_token: 当前 `api_key` 本身是否为已登录的用户级访问令牌（如极影视、绿联媒体库服务）
     """
 
     host: str
     api_key: str
     user_id: str
     server_type: str
-    api_prefix: str = "emby/"
     play_host: Optional[str] = None
     server_id: Optional[str] = None
     request_factory: Callable[[], RequestUtils] = RequestUtils
-    include_api_key_param: bool = True
-    image_api_key: bool = True
     play_url_builder: Optional[Callable[[str], Optional[str]]] = None
-    is_user_token: bool = False
 
 
 # 完播判定阈值：播放进度达到 90% 时自动触发已看标记
@@ -121,17 +113,15 @@ def emby_build_auth_headers(
     client_id: Optional[str] = None,
     device_name: Optional[str] = None,
     app_version: Optional[str] = None,
-    server_type: str = "emby",
 ) -> dict[str, str]:
     """
-    构造 Emby 与 Jellyfin 标准客户端认证头，用于声明设备身份与绑定用户会话。
+    构造 Emby 标准客户端认证头，用于声明设备身份与绑定用户会话。
 
     :param token: 用户级访问令牌或服务端令牌
     :param client_id: 客户端稳定匿名设备标识
     :param device_name: 客户端设备展示名
     :param app_version: 客户端版本号
-    :param server_type: 媒体服务器类型标识
-    :return: 包含标准 `Authorization`（及 Emby 兼容 `X-Emby-Authorization`）的请求头字典
+    :return: 包含标准 `Authorization` 与 `X-Emby-Authorization` 的请求头字典
     """
     safe_device = sanitize_client_header_value(device_name, "MoviePilot")
     safe_device_id = sanitize_client_header_value(client_id, "moviepilot-client")
@@ -144,15 +134,12 @@ def emby_build_auth_headers(
         f'Version="{safe_version}", '
         f'Token="{safe_token}"'
     )
-    headers = {"Authorization": header_value}
-    if server_type != "jellyfin":
-        headers["X-Emby-Authorization"] = header_value
-    return headers
+    return {"Authorization": header_value, "X-Emby-Authorization": header_value}
 
 
 def emby_set_played(
     host: str, item_id: str, *, played: bool, user_token: str,
-    username: Optional[str] = None, remote_user_id: Optional[str] = None, server_type: str = "emby",
+    username: Optional[str] = None, remote_user_id: Optional[str] = None,
 ) -> bool:
     """
     用绑定令牌写入单条媒体的已播放状态，不使用配置用户或播放事件兜底。
@@ -163,21 +150,19 @@ def emby_set_played(
     :param user_token: 当前 MoviePilot 用户绑定的远端令牌
     :param username: 绑定时认证的远端用户名，用于旧 Emby 身份查询兼容
     :param remote_user_id: 可选已持久化的远端用户标识，优先免除 Users/Me 探测
-    :param server_type: emby 或 jellyfin，决定已播放接口路径
     :return: 服务端明确确认写入时为 True，鉴权或协议失败时为 False
     """
     if not host or not item_id or not user_token:
         return False
     request = RequestUtils(
-        headers=emby_build_auth_headers(user_token, server_type=server_type), timeout=15,
+        headers=emby_build_auth_headers(user_token), timeout=15,
     )
     user_id = emby_bound_user_id(
         request, host, user_token, username=username, user_id=remote_user_id,
     )
     if not user_id:
         return False
-    prefix = "" if server_type == "jellyfin" else "emby/"
-    path = f"{prefix}Users/{quote(user_id, safe='')}/PlayedItems/{quote(item_id, safe='')}"
+    path = f"emby/Users/{quote(user_id, safe='')}/PlayedItems/{quote(item_id, safe='')}"
     params = {"api_key": user_token}
     response = None
     try:
@@ -204,11 +189,11 @@ def emby_prepare_playback_session(
     app_version: Optional[str] = None,
 ) -> dict[str, Any]:
     """
-    在起播前向 Emby 系服务器申请官方 `PlaySessionId` 并生成同源流会话头。
+    在起播前向 Emby 服务器申请官方 `PlaySessionId` 并生成同源流会话头。
 
     仅在具备用户级访问令牌时调用 `PlaybackInfo` 申请官方会话；否则返回兜底会话标识与 `userdata` 同步模式。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param item_id: 媒体条目标识
     :param media_source_id: 可选指定的多版本媒体源标识
     :param user_token: 可选当前用户绑定的访问令牌
@@ -218,7 +203,7 @@ def emby_prepare_playback_session(
     :param app_version: 客户端版本号
     :return: 包含 `play_session_id`、`media_source_id`、`stream_headers` 与 `sync_mode` 的字典
     """
-    effective_token = (user_token or "").strip() or (cfg.api_key if cfg.is_user_token else "")
+    effective_token = (user_token or "").strip()
     fallback_session = uuid4().hex
     if not effective_token or not cfg.host or not item_id:
         return {
@@ -233,12 +218,11 @@ def emby_prepare_playback_session(
         client_id=client_id,
         device_name=device_name or platform,
         app_version=app_version,
-        server_type=cfg.server_type,
     )
     play_session_id = fallback_session
     resolved_source_id = media_source_id
     params: dict[str, Any] = {"UserId": cfg.user_id} if cfg.user_id else {}
-    url = f"{cfg.host}{cfg.api_prefix}Items/{quote(str(item_id), safe='')}/PlaybackInfo"
+    url = f"{cfg.host}emby/Items/{quote(str(item_id), safe='')}/PlaybackInfo"
     try:
         res = cfg.request_factory().post_res(
             url=url,
@@ -281,14 +265,14 @@ def _ticks_to_ms(value: Any) -> Optional[int]:
 
 def _api_params(cfg: EmbyBrowseConfig, extra: Optional[Mapping[str, Any]] = None) -> dict[str, Any]:
     """
-    组装 Emby 系请求参数并按配置附加 `api_key`。
+    组装 Emby 请求参数并按配置附加 `api_key`。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param extra: 业务查询参数
     :return: 过滤空值后的查询字典
     """
     params: dict[str, Any] = {}
-    if cfg.include_api_key_param and cfg.api_key:
+    if cfg.api_key:
         params["api_key"] = cfg.api_key
     for key, val in (extra or {}).items():
         if val is not None and val != "":
@@ -304,9 +288,9 @@ def _image_url(
     max_width: Optional[int] = None,
 ) -> Optional[str]:
     """
-    构造 Emby 系条目的图片内网地址（后续由 Chain 层统一签名）。
+    构造 Emby 条目的图片内网地址（后续由 Chain 层统一签名）。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param item_id: 条目或演职员标识
     :param image_type: 图片类型，例如 Primary、Backdrop、Thumb
     :param tag: 可选图片版本标签
@@ -320,7 +304,7 @@ def _image_url(
         query["tag"] = tag
     if max_width:
         query["maxWidth"] = max_width
-    if cfg.image_api_key and cfg.api_key:
+    if cfg.api_key:
         query["api_key"] = cfg.api_key
     base = f"{cfg.host}Items/{quote(str(item_id), safe='')}/Images/{image_type}"
     return f"{base}?{urlencode(query)}" if query else base
@@ -333,9 +317,9 @@ def emby_chapter_image_url(
     max_width: Optional[int] = 320,
 ) -> Optional[str]:
     """
-    构造 Emby 系章节缩略图的上游地址。
+    构造 Emby 章节缩略图的上游地址。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param item_id: 媒体服务器条目标识
     :param index: 章节在媒体服务器中的图片索引
     :param max_width: 可选最大宽度像素，控制移动端流量
@@ -346,7 +330,7 @@ def emby_chapter_image_url(
     query: dict[str, Any] = {}
     if max_width:
         query["maxWidth"] = max_width
-    if cfg.image_api_key and cfg.api_key:
+    if cfg.api_key:
         query["api_key"] = cfg.api_key
     base = f"{cfg.host}Items/{quote(str(item_id), safe='')}/Images/Chapter/{int(index)}"
     return f"{base}?{urlencode(query)}" if query else base
@@ -356,7 +340,7 @@ def _resolve_images(cfg: EmbyBrowseConfig, raw: Mapping[str, Any]) -> tuple[Opti
     """
     为任意维度条目（电影/剧集/季/集）解析最合适的 poster、backdrop 与 thumb。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param raw: 服务端原始条目字典
     :return: `(poster, backdrop, thumb)` 三元组
     """
@@ -432,7 +416,7 @@ def _build_browse_item(cfg: EmbyBrowseConfig, raw: Mapping[str, Any]) -> Optiona
     """
     将 Emby 原始 JSON 字典转换为统一 `MediaServerBrowseItem`。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param raw: 服务端原始条目字典
     :return: 统一轻量卡片模型；缺少标识或名称时返回 None
     """
@@ -547,9 +531,9 @@ def _parse_media_stream(source_id: str, raw: Mapping[str, Any]) -> MediaServerMe
 
 def _sanitize_emby_strm_url(cfg: Optional[EmbyBrowseConfig], raw_path: Any) -> Optional[str]:
     """
-    校验并规范化 Emby 系媒体源报告的远端 STRM HTTP(S) 直链，排除包含服务端密钥或内嵌凭据的地址。
+    校验并规范化 Emby 媒体源报告的远端 STRM HTTP(S) 直链，排除包含服务端密钥或内嵌凭据的地址。
 
-    :param cfg: 可选 Emby 系协议配置，用于排除带服务端 API 密钥的地址
+    :param cfg: 可选 Emby 协议配置，用于排除带服务端 API 密钥的地址
     :param raw_path: 媒体源 ``Path`` 字段原始值
     :return: 可供客户端直连播放的 HTTP(S) 地址；非远端直链或包含敏感凭据时返回 None
     """
@@ -578,9 +562,9 @@ def _sanitize_emby_strm_url(cfg: Optional[EmbyBrowseConfig], raw_path: Any) -> O
 
 def _fetch_playback_sources(cfg: EmbyBrowseConfig, item_id: str) -> list[Mapping[str, Any]]:
     """
-    查询 Emby 系 ``PlaybackInfo`` 接口获取已展开的媒体源列表（含服务端解析后的 STRM 目标地址）。
+    查询 Emby ``PlaybackInfo`` 接口获取已展开的媒体源列表（含服务端解析后的 STRM 目标地址）。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param item_id: 媒体条目标识
     :return: 原始媒体源字典列表；查询失败时返回空列表
     """
@@ -591,7 +575,7 @@ def _fetch_playback_sources(cfg: EmbyBrowseConfig, item_id: str) -> list[Mapping
         if cfg.user_id:
             pb_params["UserId"] = cfg.user_id
         response = cfg.request_factory().get_res(
-            f"{cfg.host}{cfg.api_prefix}Items/{quote(str(item_id), safe='')}/PlaybackInfo",
+            f"{cfg.host}emby/Items/{quote(str(item_id), safe='')}/PlaybackInfo",
             _api_params(cfg, pb_params),
         )
         if response is None or response.status_code != 200:
@@ -610,7 +594,7 @@ def _extract_emby_source_direct_url(
     从单个 Emby 媒体源字典中提取 STRM HTTP(S) 直链地址。
 
     :param source: 服务端单个 ``MediaSource`` 字典
-    :param cfg: 可选 Emby 系协议配置
+    :param cfg: 可选 Emby 协议配置
     :return: 校验通过的 HTTP(S) 直链；本地文件媒体源返回 None
     """
     protocol = str(source.get("Protocol") or "").strip().casefold()
@@ -623,7 +607,7 @@ def _extract_emby_source_direct_url(
 
 def _parse_chapters(raw: Any, duration_ms: Optional[int]) -> list[MediaServerChapter]:
     """
-    将 Emby 系章节转换为安全时间轴，异常或缺失章节不影响影片起播。
+    将 Emby 章节转换为安全时间轴，异常或缺失章节不影响影片起播。
 
     :param raw: 上游章节字段，预期为章节对象数组
     :param duration_ms: 当前媒体版本时长，单位为毫秒
@@ -656,7 +640,7 @@ def _parse_media_sources(
     提取条目的全部多版本媒体源及其视频、音频和字幕轨道，并在 STRM 源未展开时补查直链。
 
     :param raw: 服务端原始条目字典
-    :param cfg: 可选 Emby 系协议配置，用于在 STRM 未展开时请求 ``PlaybackInfo``
+    :param cfg: 可选 Emby 协议配置，用于在 STRM 未展开时请求 ``PlaybackInfo``
     :param item_id: 可选媒体条目标识
     :return: 统一媒体源列表
     """
@@ -710,7 +694,7 @@ def _parse_people(cfg: EmbyBrowseConfig, raw: Mapping[str, Any]) -> list[MediaSe
     """
     解析演职员列表并构造头像地址（最多保留 24 位避免冗余体积）。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param raw: 服务端原始条目字典
     :return: 演职员列表
     """
@@ -749,9 +733,9 @@ def emby_browse_items(
     limit: int = 30,
 ) -> Optional[MediaServerBrowsePage]:
     """
-    在 Emby 系服务器中按分页、筛选、排序与搜索浏览媒体库条目。
+    在 Emby 服务器中按分页、筛选、排序与搜索浏览媒体库条目。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param library_id: 媒体库标识
     :param parent_id: 可选父目录标识，优先级高于 library_id
     :param item_type: 维度或业务媒体类型过滤
@@ -779,7 +763,7 @@ def emby_browse_items(
     safe_start = max(0, int(start_index))
     safe_limit = max(1, min(int(limit), 100))
 
-    url = f"{cfg.host}{cfg.api_prefix}Users/{cfg.user_id}/Items"
+    url = f"{cfg.host}emby/Users/{cfg.user_id}/Items"
     params = _api_params(
         cfg,
         {
@@ -821,16 +805,16 @@ def emby_browse_items(
 
 def emby_filter_options(cfg: EmbyBrowseConfig, library_id: Optional[str] = None) -> MediaServerFilterOptions:
     """
-    获取 Emby 系指定媒体库可用的风格、年份和排序筛选选项。
+    获取 Emby 指定媒体库可用的风格、年份和排序筛选选项。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param library_id: 可选媒体库标识
     :return: 可用筛选项模型
     """
     genres: list[str] = []
     years: list[int] = []
     if cfg.host and cfg.user_id:
-        url = f"{cfg.host}{cfg.api_prefix}Items/Filters"
+        url = f"{cfg.host}emby/Items/Filters"
         params = _api_params(cfg, {"UserId": cfg.user_id, "ParentId": library_id, "Recursive": "true"})
         try:
             res = cfg.request_factory().get_res(url, params)
@@ -854,13 +838,13 @@ def _fallback_emby_genres(cfg: EmbyBrowseConfig, library_id: Optional[str]) -> l
     """
     当 `Items/Filters` 未返回风格时回退读取 `Genres` 端点。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param library_id: 可选媒体库标识
     :return: 风格名称列表
     """
     try:
         res = cfg.request_factory().get_res(
-            f"{cfg.host}{cfg.api_prefix}Genres",
+            f"{cfg.host}emby/Genres",
             _api_params(cfg, {"UserId": cfg.user_id, "ParentId": library_id, "Recursive": "true"}),
         )
         if res and res.status_code == 200:
@@ -872,7 +856,7 @@ def _fallback_emby_genres(cfg: EmbyBrowseConfig, library_id: Optional[str]) -> l
 
 def _infer_emby_community_source(provider_ids: Mapping[str, Any]) -> MediaServerRatingSource:
     """
-    根据 Emby/Jellyfin 外部 ProviderIds 推断 CommunityRating 对应的主要评分源。
+    根据 Emby 外部 ProviderIds 推断 CommunityRating 对应的主要评分源。
 
     :param provider_ids: 原始 ProviderIds 映射
     :return: 推断出的评分源标识
@@ -892,7 +876,7 @@ def _build_emby_ratings(
     provider_ids: Mapping[str, Any],
 ) -> list[MediaServerRatingItem]:
     """
-    组装 Emby/Jellyfin 条目的多来源评分（含社区评分与烂番茄 CriticRating 百分比）。
+    组装 Emby 条目的多来源评分（含社区评分与烂番茄 CriticRating 百分比）。
 
     :param rating: 十分制社区评分
     :param critic_rating: 百分制影评人评分
@@ -921,15 +905,15 @@ def _build_emby_ratings(
 
 def emby_item_detail(cfg: EmbyBrowseConfig, item_id: str) -> Optional[MediaServerItemDetail]:
     """
-    查询 Emby 系单个条目的完整详情，含演职员、外部 ID、多版本及音轨字幕轨道。
+    查询 Emby 单个条目的完整详情，含演职员、外部 ID、多版本及音轨字幕轨道。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param item_id: 媒体服务器条目标识
     :return: 完整详情模型；条目不存在或请求失败时返回 None
     """
     if not cfg.host or not cfg.user_id or not item_id:
         return None
-    url = f"{cfg.host}{cfg.api_prefix}Users/{cfg.user_id}/Items/{quote(str(item_id), safe='')}"
+    url = f"{cfg.host}emby/Users/{cfg.user_id}/Items/{quote(str(item_id), safe='')}"
     try:
         res = cfg.request_factory().get_res(url, _api_params(cfg))
         if not res or res.status_code != 200:
@@ -988,15 +972,15 @@ def emby_item_detail(cfg: EmbyBrowseConfig, item_id: str) -> Optional[MediaServe
 
 def emby_seasons(cfg: EmbyBrowseConfig, series_id: str) -> Optional[list[MediaServerBrowseItem]]:
     """
-    查询 Emby 系电视剧的全部季卡片信息。
+    查询 Emby 电视剧的全部季卡片信息。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param series_id: 电视剧条目标识
     :return: 按季号升序排列的季列表；失败时返回 None
     """
     if not cfg.host or not cfg.user_id or not series_id:
         return None
-    url = f"{cfg.host}{cfg.api_prefix}Shows/{quote(str(series_id), safe='')}/Seasons"
+    url = f"{cfg.host}emby/Shows/{quote(str(series_id), safe='')}/Seasons"
     params = _api_params(cfg, {"UserId": cfg.user_id, "Fields": _BROWSE_FIELDS, "EnableUserData": "true"})
     try:
         res = cfg.request_factory().get_res(url, params)
@@ -1019,9 +1003,9 @@ def emby_season_episodes(
     season: Optional[int] = None,
 ) -> Optional[list[MediaServerBrowseItem]]:
     """
-    查询 Emby 系指定季的全部单集详情卡片（含剧照、时长、简介与播放状态）。
+    查询 Emby 指定季的全部单集详情卡片（含剧照、时长、简介与播放状态）。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param series_id: 电视剧条目标识
     :param season_id: 可选季条目标识，优先级高于季号
     :param season: 可选季号（0 表示特别篇）
@@ -1029,7 +1013,7 @@ def emby_season_episodes(
     """
     if not cfg.host or not cfg.user_id or not series_id:
         return None
-    url = f"{cfg.host}{cfg.api_prefix}Shows/{quote(str(series_id), safe='')}/Episodes"
+    url = f"{cfg.host}emby/Shows/{quote(str(series_id), safe='')}/Episodes"
     params = _api_params(
         cfg,
         {
@@ -1061,9 +1045,9 @@ def emby_stream_url(
     user_token: Optional[str] = None,
 ) -> Optional[str]:
     """
-    为 Emby 系服务器构造支持 HTTP Range 的原始静态媒体流地址，支持指定多版本 `media_source_id` 与会话标识。
+    为 Emby 服务器构造支持 HTTP Range 的原始静态媒体流地址，支持指定多版本 `media_source_id` 与会话标识。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param item_id: 媒体条目标识
     :param media_source_id: 可选指定媒体源标识
     :param play_session_id: 可选官方或本次播放会话标识，用于与实时进度会话关联
@@ -1098,14 +1082,14 @@ def emby_stream_url(
         "PlaySessionId": resolved_session_id,
         "api_key": effective_key,
     })
-    return f"{cfg.host}{cfg.api_prefix}Videos/{quote(str(item_id), safe='')}/stream?{query}"
+    return f"{cfg.host}emby/Videos/{quote(str(item_id), safe='')}/stream?{query}"
 
 
 def emby_subtitle_url(cfg: EmbyBrowseConfig, item_id: str, subtitle_id: str) -> Optional[str]:
     """
-    将代理字幕标识 `ms:<media_source_id>:<index>.<ext>` 解析为 Emby 系上游字幕下载流地址。
+    将代理字幕标识 `ms:<media_source_id>:<index>.<ext>` 解析为 Emby 上游字幕下载流地址。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param item_id: 媒体条目标识
     :param subtitle_id: 代理字幕标识
     :return: 上游字幕下载地址；格式不匹配或未配置时返回 None
@@ -1118,7 +1102,7 @@ def emby_subtitle_url(cfg: EmbyBrowseConfig, item_id: str, subtitle_id: str) -> 
     source_id, stream_index, ext = match.groups()
     query = urlencode({"api_key": cfg.api_key})
     return (
-        f"{cfg.host}{cfg.api_prefix}Videos/{quote(str(item_id), safe='')}/"
+        f"{cfg.host}emby/Videos/{quote(str(item_id), safe='')}/"
         f"{quote(source_id, safe='')}/Subtitles/{stream_index}/Stream.{ext}?{query}"
     )
 
@@ -1130,15 +1114,15 @@ def _post_emby_session_event(
     headers: dict[str, str],
 ) -> tuple[bool, bool]:
     """
-    向 Emby 系服务器发送单次会话生命周期事件，区分正常成功与 401 令牌失效。
+    向 Emby 服务器发送单次会话生命周期事件，区分正常成功与 401 令牌失效。
 
-    :param cfg: Emby 系协议配置
-    :param endpoint: 相对 `api_prefix` 的会话端点路径
+    :param cfg: Emby 协议配置
+    :param endpoint: 相对 `emby/` 前缀的会话端点路径
     :param payload: 请求体 JSON 字典
     :param headers: 客户端认证头
     :return: `(是否成功, 是否为 401 令牌失效)`
     """
-    url = f"{cfg.host}{cfg.api_prefix}{endpoint}"
+    url = f"{cfg.host}emby/{endpoint}"
     try:
         res = cfg.request_factory().post_res(url=url, headers=headers, json=payload)
         if res is None:
@@ -1165,7 +1149,7 @@ def _emby_session_payload(
     subtitle_stream_index: Optional[int],
 ) -> dict[str, Any]:
     """
-    组装 Emby / Jellyfin 播放会话接口的标准请求体。
+    组装 Emby 播放会话接口的标准请求体。
 
     :return: 序列化就绪的会话事件字典
     """
@@ -1210,7 +1194,7 @@ def _emby_report_session_mode(
     started_reported: bool,
 ) -> dict[str, Any]:
     """
-    使用用户级访问令牌执行 Emby / Jellyfin 三段式实时播放会话上报。
+    使用用户级访问令牌执行 Emby 三段式实时播放会话上报。
 
     若尚未发送起播事件，在收到首个 `playing`/`paused` 时自动补发 `POST /Sessions/Playing` 完成会话自愈。
 
@@ -1221,7 +1205,6 @@ def _emby_report_session_mode(
         client_id=client_id,
         device_name=device_name,
         app_version=app_version,
-        server_type=cfg.server_type,
     )
     payload = _emby_session_payload(
         item_id=item_id,
@@ -1255,32 +1238,18 @@ def _emby_report_session_mode(
     return {"reported": ok, "mode": "session", "started_sent": started_sent, "token_invalid": False}
 
 
-def _post_emby_userdata_with_compat(
-    cfg: EmbyBrowseConfig,
-    *,
-    primary_url: str,
-    primary_params: dict[str, Any],
-    fallback_url: Optional[str],
-    fallback_params: Optional[dict[str, Any]],
-    json_body: Optional[dict[str, Any]],
-) -> bool:
+def _post_emby_userdata(cfg: EmbyBrowseConfig, *, url: str, json_body: Optional[dict[str, Any]]) -> bool:
     """
-    向 Emby / Jellyfin 的 UserData 或 PlayedItems 端点写入用户观看数据，并在 Jellyfin 旧版 404 时回退兼容路径。
+    向 Emby 的 UserData 或 PlayedItems 端点写入用户观看数据。
 
+    :param cfg: Emby 协议配置
+    :param url: 完整写入端点地址
+    :param json_body: 可选请求体，PlayedItems 标记已看时为空
     :return: 写入成功返回 True
     """
     try:
-        res = cfg.request_factory().post_res(url=primary_url, params=primary_params, json=json_body)
-        if res and res.status_code in {200, 204}:
-            return True
-        if fallback_url and (res is None or res.status_code in {404, 405}):
-            res2 = cfg.request_factory().post_res(
-                url=fallback_url,
-                params=fallback_params or _api_params(cfg),
-                json=json_body,
-            )
-            return bool(res2 and res2.status_code in {200, 204})
-        return False
+        res = cfg.request_factory().post_res(url=url, params=_api_params(cfg), json=json_body)
+        return bool(res and res.status_code in {200, 204})
     except Exception as err:
         logger.debug(f"兜底写入 {cfg.server_type} 播放进度失败：{err}")
         return False
@@ -1298,7 +1267,7 @@ def _report_emby_playstate_user_endpoint(
     event_name: Optional[str] = None,
 ) -> bool:
     """
-    通过 Emby/Jellyfin 服务端 PlaystateService 用户路径（`Users/{UserId}/PlayingItems/{ItemId}`）上报进度。
+    通过 Emby 服务端 PlaystateService 用户路径（`Users/{UserId}/PlayingItems/{ItemId}`）上报进度。
 
     当仅配置全局 API Key 且服务端不支持直接 `POST .../UserData`（如部分 Emby 4.7/4.8 实例返回 404/405）时，
     以此兼容接口同步播放位置与暂停/停止状态。
@@ -1307,7 +1276,7 @@ def _report_emby_playstate_user_endpoint(
         return False
     quoted_item = quote(str(item_id), safe="")
     quoted_user = quote(str(cfg.user_id), safe="")
-    base_url = f"{cfg.host}{cfg.api_prefix}Users/{quoted_user}/PlayingItems/{quoted_item}"
+    base_url = f"{cfg.host}emby/Users/{quoted_user}/PlayingItems/{quoted_item}"
     ticks = max(0, int(position_ms)) * _TICKS_PER_MS
     extra: dict[str, Any] = {"PositionTicks": ticks}
     if media_source_id:
@@ -1380,24 +1349,9 @@ def _emby_report_userdata_fallback(
         and (position_ms / duration_ms) >= _PLAYED_COMPLETION_RATIO
     )
     if is_completed:
-        if cfg.server_type == "jellyfin":
-            ok = _post_emby_userdata_with_compat(
-                cfg,
-                primary_url=f"{cfg.host}UserPlayedItems/{quoted_item}",
-                primary_params=_api_params(cfg, {"userId": cfg.user_id}),
-                fallback_url=f"{cfg.host}Users/{quoted_user}/PlayedItems/{quoted_item}",
-                fallback_params=_api_params(cfg),
-                json_body=None,
-            )
-        else:
-            ok = _post_emby_userdata_with_compat(
-                cfg,
-                primary_url=f"{cfg.host}{cfg.api_prefix}Users/{quoted_user}/PlayedItems/{quoted_item}",
-                primary_params=_api_params(cfg),
-                fallback_url=None,
-                fallback_params=None,
-                json_body=None,
-            )
+        ok = _post_emby_userdata(
+            cfg, url=f"{cfg.host}emby/Users/{quoted_user}/PlayedItems/{quoted_item}", json_body=None,
+        )
         if not ok:
             ok = _report_emby_playstate_user_endpoint(
                 cfg,
@@ -1418,24 +1372,9 @@ def _emby_report_userdata_fallback(
         return base_result
 
     body = {"PlaybackPositionTicks": max(0, int(position_ms)) * _TICKS_PER_MS}
-    if cfg.server_type == "jellyfin":
-        ok = _post_emby_userdata_with_compat(
-            cfg,
-            primary_url=f"{cfg.host}UserItems/{quoted_item}/UserData",
-            primary_params=_api_params(cfg, {"userId": cfg.user_id}),
-            fallback_url=f"{cfg.host}Users/{quoted_user}/Items/{quoted_item}/UserData",
-            fallback_params=_api_params(cfg),
-            json_body=body,
-        )
-    else:
-        ok = _post_emby_userdata_with_compat(
-            cfg,
-            primary_url=f"{cfg.host}{cfg.api_prefix}Users/{quoted_user}/Items/{quoted_item}/UserData",
-            primary_params=_api_params(cfg),
-            fallback_url=None,
-            fallback_params=None,
-            json_body=body,
-        )
+    ok = _post_emby_userdata(
+        cfg, url=f"{cfg.host}emby/Users/{quoted_user}/Items/{quoted_item}/UserData", json_body=body,
+    )
     if not ok:
         ok = _report_emby_playstate_user_endpoint(
             cfg,
@@ -1475,7 +1414,7 @@ def emby_report_progress_detail(
     allow_userdata_write: bool = True,
 ) -> dict[str, Any]:
     """
-    按双轨策略将播放状态与进度回传给 Emby 系服务器。
+    按双轨策略将播放状态与进度回传给 Emby 服务器。
 
     具备用户级访问令牌时走完整 `Sessions/Playing*` 实时会话；令牌 401 失效或仅配置全局 API Key 时
     自动降级写入 `UserData` / `PlayedItems` 确保断点与已看状态不丢失。
@@ -1487,8 +1426,7 @@ def emby_report_progress_detail(
     resolved_session_id = (play_session_id or "").strip() or hashlib.sha256(
         f"{cfg.host}:{cfg.user_id}:{item_id}".encode("utf-8")
     ).hexdigest()[:32]
-    external_user_token = (user_token or "").strip()
-    effective_user_token = external_user_token or (cfg.api_key if cfg.is_user_token else "")
+    effective_user_token = (user_token or "").strip()
     if effective_user_token:
         session_result = _emby_report_session_mode(
             cfg,
@@ -1508,7 +1446,7 @@ def emby_report_progress_detail(
             subtitle_stream_index=subtitle_stream_index,
             started_reported=started_reported,
         )
-        if not session_result.get("token_invalid") or not external_user_token or not cfg.api_key:
+        if not session_result.get("token_invalid") or not effective_user_token or not cfg.api_key:
             session_result.setdefault("needs_account_bind", bool(session_result.get("token_invalid")))
             return session_result
         return _emby_report_userdata_fallback(
@@ -1551,9 +1489,9 @@ def emby_report_progress(
     user_token: Optional[str] = None,
 ) -> bool:
     """
-    将客户端播放进度回传给 Emby 系服务器的布尔结果兼容入口。
+    将客户端播放进度回传给 Emby 服务器的布尔结果兼容入口。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param item_id: 正在播放的条目标识
     :param position_ms: 当前播放位置（毫秒）
     :param media_source_id: 可选媒体源标识
@@ -1584,9 +1522,9 @@ def emby_search_library(
     library_id: Optional[str] = None,
 ) -> list[MediaServerPlayItem]:
     """
-    在 Emby 系服务器中搜索电影与电视剧。
+    在 Emby 服务器中搜索电影与电视剧。
 
-    :param cfg: Emby 系协议配置
+    :param cfg: Emby 协议配置
     :param keyword: 搜索关键词
     :param types: 允许的业务类型列表（电影、电视剧）
     :param limit: 返回条数上限
@@ -1602,7 +1540,7 @@ def emby_search_library(
         server_types.append("Series")
     if not server_types:
         return []
-    url = f"{cfg.host}{cfg.api_prefix}Users/{cfg.user_id}/Items"
+    url = f"{cfg.host}emby/Users/{cfg.user_id}/Items"
     params = _api_params(
         cfg,
         {
