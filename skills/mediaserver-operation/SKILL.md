@@ -1,6 +1,6 @@
 ---
 name: mediaserver-operation
-version: 6
+version: 7
 description: >-
   Use this skill when the user asks to inspect, diagnose, or directly operate a
   configured Emby server. It discovers provider capabilities on demand and
@@ -53,11 +53,6 @@ required Python version.
   provider-native action arguments.
 - A provider result is not automatically a MoviePilot transfer, subscription,
   or history fact. Use the appropriate MoviePilot API for those workflows.
-- Native App playback manifests select a stream source in the MoviePilot REST API:
-  media-server items prefer the server's original stream and fall back to a readable
-  local file when unsupported; single-file tickets from file management and media
-  organization always read locally. This does not change this skill's playback
-  session actions; never pass web links, credentials, or upstream URLs through the App bridge.
 
 ## Instance And Provider Discovery
 
@@ -287,9 +282,3 @@ retain their required dependencies.
 Adapters translate supported options into remote request parameters. Servers may
 still return default attributes when their protocol cannot select those fields.
 See `docs/media-server-query.md` for the mappings and compatibility limits.
-
-Manual watched-state changes in the native App use REST `POST /api/v1/mediaserver/played`
-with `server`, `item_id`, and boolean `played`. This requires the current user's valid
-Emby binding and never falls back to an administrator. A successful
-unmark returns `success=true,data=false`; refresh authoritative item and parent
-counts afterward. This REST route does not add a gateway or provider action.

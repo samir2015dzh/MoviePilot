@@ -223,7 +223,6 @@ def compose_runtime(inputs: RuntimeInputs) -> RuntimeComposition:
         standalone_user=inputs.authentication.standalone_user,
         system_config=inputs.authentication.system_config,
         passkey=inputs.authentication.passkey,
-        widget_scope=inputs.authentication.widget_scope,
         mcp_key_scope=inputs.authentication.mcp_key_scope,
     )
     async_rule_scope = partial(

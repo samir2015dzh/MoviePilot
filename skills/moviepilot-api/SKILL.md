@@ -1,6 +1,6 @@
 ---
 name: moviepilot-api
-version: 89
+version: 90
 description: >-
   Use this skill for MoviePilot product operations such as media search, torrent
   search, downloads, subscriptions, library checks, sites, storage, schedulers,
@@ -252,13 +252,6 @@ frontmatter allowlist, and the matching gateway contract together.
 
 ## API Surface Scope
 
-System widget endpoints under `/api/v1/widget/*` are outside this skill and the Agent tool catalog.
-Context, registration, and owner revocation use the existing main login. Snapshot reads and self
-revocation use a separate, expiring, read-only Bearer; never use it as an ordinary API/MCP login
-credential, or enable, rotate, or export widget grants on a user's behalf. Reading context must not
-issue or rotate credentials. See `docs/widgets.md` for the protocol and user scope. System extensions
-must not hold the main login token.
-
 `GET /api/v1/plugin/history/{plugin_id}?force=false` reads one installed plugin (or instance)
 from its bound repository without aggregating the market; unknown plugins return 404
 and unbound plugins retain their local snapshot. Use `force=true` only
@@ -488,9 +481,3 @@ New records returned by `download.history.list` may include `note.subscription_d
 Filling missing episodes remains an initial download even when quality upgrades are enabled.
 A pack containing both missing and previously downloaded episodes counts as an upgrade and retains both lists.
 Do not infer provenance from current subscription settings when an older history record has no marker.
-
-Manual watched-state changes in the native App use REST `POST /api/v1/mediaserver/played`
-with `server`, `item_id`, and boolean `played`. This requires the current user's valid
-Emby binding and never falls back to an administrator. A successful
-unmark returns `success=true,data=false`; refresh authoritative item and parent
-counts afterward. This REST route does not add a gateway or provider action.

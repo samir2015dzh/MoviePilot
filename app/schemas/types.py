@@ -362,14 +362,8 @@ class SystemConfigKey(Enum):
     MediaServers = "MediaServers"
     # 用户级媒体服务器播放与会话同步的内部加密凭据；按用户名与服务器名隔离，不向客户端下发
     MediaServerUserCredentials = "MediaServerUserCredentials"
-    # 自定义弹弹play 兼容弹幕服务配置与缓存策略；包含加密上游凭据，不向普通用户下发
-    DanmakuConfig = "DanmakuConfig"
-    # 媒体条目与弹幕剧集的手动纠偏绑定与时间偏移映射
-    DanmakuBindings = "DanmakuBindings"
     # 消息通知配置
     Notifications = "Notifications"
-    # 管理员在官方 App 中明确确认的原生通行密钥实例入口
-    NativePasskeyInstanceUrls = "NativePasskeyInstanceUrls"
     # 通知场景开关设置
     NotificationSwitchs = "NotificationSwitchs"
     # 目录配置

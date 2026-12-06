@@ -268,9 +268,6 @@ _LIST_SCALAR_OPERATIONS: tuple[SettingOperation, ...] = (
 _OBJECT_OPERATIONS: tuple[SettingOperation, ...] = ("replace", "merge_dict")
 
 SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
-    SystemConfigKey.NativePasskeyInstanceUrls: _internal_contract(
-        "authentication", Optional[list[str]]
-    ),
     SystemConfigKey.Downloaders: _contract(
         "downloaders",
         Optional[list[DownloaderConf]],
@@ -285,12 +282,6 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
     ),
     SystemConfigKey.MediaServerUserCredentials: _internal_contract(
         "media_servers", Optional[dict[str, JsonData]], sensitive=True
-    ),
-    SystemConfigKey.DanmakuConfig: _internal_contract(
-        "media_servers", Optional[dict[str, JsonData]], sensitive=True
-    ),
-    SystemConfigKey.DanmakuBindings: _internal_contract(
-        "media_servers", Optional[dict[str, JsonData]]
     ),
     SystemConfigKey.Notifications: _contract(
         "notifications",

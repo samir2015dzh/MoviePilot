@@ -146,10 +146,9 @@
         "classification": "approved_exception",
         "reason_code": "streaming_protocol",
         "owner": "$source",
-        "reason": "媒体流和 STRM 地址安全解析、产品长连接与 WSS 探测由协议适配器精确持有，SCGI/XML-RPC transport 由对应模块持有。",
+        "reason": "产品长连接与 WSS 探测由协议适配器精确持有，SCGI/XML-RPC transport 由对应模块持有。",
         "facts": [
           {"source": "app.startup.composition.network", "target": "websocket", "kind": "raw_transport", "fingerprint": "09e1909ac750fe40b145dde8fee52eedf84aaf2123f6a1bc38109252c89d6000"},
-          {"source": "app.adapters.mediastream", "target": "socket.getaddrinfo", "kind": "protocol_operation", "fingerprint": "7d2dacd96e8845f7d346d6afe0af16e80db9020f60c65643632011a928627537"},
           {"source": "app.modules.rtorrent.rtorrent", "target": "socket.create_connection", "kind": "protocol_operation", "fingerprint": "878114d6b1bda091bd3b3d8aa819831d84381682feba78267592d2593295af90"},
           {"source": "app.modules.rtorrent.rtorrent", "target": "xmlrpc.client.ServerProxy", "kind": "protocol_operation", "fingerprint": "2ac64b5670c930bc28bb2135cc4b73891c1cae01a74a9586f74e302878c45c85"},
           {"source": "app.modules.wechat.wechatbot", "target": "websocket", "kind": "raw_transport", "fingerprint": "1bae78270eadce0571e2caaa111a5c0a9065ba2da97ebb26b8a5b76d3ed5eef6"}

@@ -8,9 +8,6 @@
   "app/domain/meta/words.py": {
     "E731": 1
   },
-  "app/modules/emby/__init__.py": {
-    "F401": 1
-  },
   "app/runtime/cache.py": {
     "E731": 2
   },

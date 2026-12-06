@@ -891,26 +891,6 @@
       "group": "cache",
       "source_file": "app/runtime/config.py"
     },
-    "PASSKEY_NATIVE_ANDROID_ORIGIN": {
-      "description": "原生 Passkey Android 客户端允许的 android:apk-key-hash Origin；逗号分隔用于签名身份轮换",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
-    "PASSKEY_NATIVE_HARMONY_ORIGIN": {
-      "description": "原生 Passkey HarmonyOS 客户端允许的 WebAuthn Origin；逗号分隔用于签名身份轮换",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
-    "PASSKEY_NATIVE_INSTANCE_URLS": {
-      "description": "原生 Passkey 允许的实例入口，逗号分隔；APP_DOMAIN 自动加入，额外填写内网地址或反代子路径",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
-    "PASSKEY_NATIVE_IOS_ORIGIN": {
-      "description": "原生 Passkey iOS 客户端允许的 WebAuthn Origin；逗号分隔用于签名身份轮换",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
     "PASSKEY_REQUIRE_UV": {
       "description": "PassKey 是否强制用户验证（生物识别等）",
       "group": "security",
@@ -1278,16 +1258,6 @@
       "enum_name": "Customization",
       "source_file": "app/schemas/types.py"
     },
-    "DanmakuBindings": {
-      "description": "媒体条目与弹幕剧集的手动纠偏绑定与时间偏移映射",
-      "enum_name": "DanmakuBindings",
-      "source_file": "app/schemas/types.py"
-    },
-    "DanmakuConfig": {
-      "description": "自定义弹弹play 兼容弹幕服务配置与缓存策略；包含加密上游凭据，不向普通用户下发",
-      "enum_name": "DanmakuConfig",
-      "source_file": "app/schemas/types.py"
-    },
     "DefaultMovieSubscribeConfig": {
       "description": "默认电影订阅规则",
       "enum_name": "DefaultMovieSubscribeConfig",
@@ -1346,11 +1316,6 @@
     "MountedLocalDiskDeleteEmptyDirs": {
       "description": "挂载型本地盘是否删除空目录",
       "enum_name": "MountedLocalDiskDeleteEmptyDirs",
-      "source_file": "app/schemas/types.py"
-    },
-    "NativePasskeyInstanceUrls": {
-      "description": "管理员在官方 App 中明确确认的原生通行密钥实例入口",
-      "enum_name": "NativePasskeyInstanceUrls",
       "source_file": "app/schemas/types.py"
     },
     "NotificationClearBefore": {
