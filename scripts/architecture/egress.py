@@ -46,7 +46,6 @@ NETWORK_SDK_ROOTS = (
     "redis",
     "smbclient",
     "smbprotocol",
-    "transmission_rpc",
 )
 # 这些底层协议入口不依赖传输库根匹配，按完整操作路径单独治理。
 PROTOCOL_OPERATIONS = {

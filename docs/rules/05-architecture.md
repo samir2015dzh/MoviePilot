@@ -99,7 +99,7 @@ Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/do
 - Chains coordinate modules, application services, injected persistence ports,
   events and caches while keeping the chain-to-chain static graph acyclic and
   free of HTTP request objects or vendor SDKs (`qbittorrentapi`,
-  `transmission_rpc`, `smbclient`).
+  `smbclient`).
 - Chains invoke modules exclusively through `run_module` method-name dispatch
   (`app/runtime/extensions/module/dispatcher.py` and `module/contracts.py`), and
   direct imports of `app.modules` internals are forbidden. New chains and tests

@@ -239,7 +239,7 @@ CloudDrive 的移动后改名失败，验证重新取得租约后仅补改名、
 
 ## 种子下载重试回归
 
-下载选集回归使用真实 qBittorrent/Transmission/rTorrent Module 与离线下载器端口，验证自定义识别词
+下载选集回归使用真实 qBittorrent Module 与离线下载器端口，验证自定义识别词
 从订阅计划一直传到下载器文件选择；目标集数不匹配或优先级未确认时不启动任务，不能写成功历史。
 启动结果未知时尝试确认暂停；无法确认则明确要求检查下载器，不能宣称任务已停止。
 已有下载任务只按原始种子 info 字节或磁力中的 v1/v2 哈希确认，名称与大小相同不能接管任务。
@@ -256,15 +256,11 @@ MP 曾确认选中（下载历史 note 中的 `confirmed_selection`）、现在�
 蓝光原盘盘内有未完成文件时整盘跳过，同时本轮不写“已整理”。读不到
 文件状态或路径对应不上时本轮不整理。打“已整理”前确认选中部分已下完、选中大小与交给整理时一致；移动整理后删除任务前
 确认任务目录里没有未整理的媒体文件。见 `tests/chain/transfer/test_transfer_downloader_storage.py`、
-`tests/integration/transfer/test_transfer_mark_torrent_completed.py` 与 `tests/chain/transfer/test_transfer_torrent_cleanup.py`。rTorrent 按
-`d.is_partially_done` 合成完成标记（进度仍按全部数据计算），添加前按 hash 预查，校验期间按运行处理，恢复时补
-`d.resume`，见 `tests/modules/rtorrent/test_rtorrent_responses.py`；这些命令按文档实现，尚未在真实 rTorrent 实例上验证。
+`tests/integration/transfer/test_transfer_mark_torrent_completed.py` 与 `tests/chain/transfer/test_transfer_torrent_cleanup.py`。
 
 新任务的视频文件按目标集交集选择，允许多集文件连带下载相邻集；无集号的非视频附属文件保留，
 无集号视频不随整包附件自动选中。只有视频可证明目标集完整覆盖，单集请求仍允许唯一视频兜底。
-`tests/integration/download/test_episode_file_selection.py` 覆盖三种下载器的一致规则，历史明细也按交集保留多集视频。
-`tests/modules/transmission/test_transmission_add_status.py` 在 SDK HTTP 边界回放新增、重复和 409 会话握手，验证
-重复添加及响应丢失后的重试不会被宿主误当作可以暂停重选的新任务。
+`tests/integration/download/test_episode_file_selection.py` 覆盖这些规则，历史明细也按交集保留多集视频。
 
 `tests/integration/download/test_download_category.py` 从真实下载链经过 qBittorrent 模块和客户端，在 SDK 边界检查
 已有分类优先，以及自动管理开关和指定路径的传递。

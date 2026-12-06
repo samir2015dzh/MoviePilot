@@ -402,14 +402,11 @@ def test_downloader_polling_coverage_is_conservative_when_directories_unreadable
     assert TransferChain._covered_by_downloader_polling(SimpleNamespace(path=Path("/anywhere/Show"))) is True
 
 
-def test_mark_uses_selected_completion_when_downloader_reports_it():
+def test_mark_uses_progress_to_confirm_selected_completion():
     """
-    rTorrent 的完成百分比按全部数据计算：只选了部分文件的任务，选中部分下完后进度不到 100，由 ``selected_completed``
-    表示选中部分已下完，照常打标签；选中部分没下完（例如追加的新集还在下载）时不打。没有该字段时按完成百分比判断。
+    qBittorrent 的完成百分比只算选中的文件：达到 100 时照常打标签，选中部分没下完（例如追加的新集还在下载）时不打。
     """
     for torrent, expected in (
-            (DownloaderTorrent(progress=25.0, selected_completed=True), True),
-            (DownloaderTorrent(progress=100, selected_completed=False), False),
             (DownloaderTorrent(progress=100), True),
             (DownloaderTorrent(progress=25.0), False),
     ):
@@ -417,9 +414,9 @@ def test_mark_uses_selected_completion_when_downloader_reports_it():
         completed = []
         chain.transfer_completed = lambda **kwargs: completed.append(kwargs)
         chain.list_torrents = lambda _torrent=torrent, **kwargs: [_torrent]
-        _finish_task(chain, _make_task(1, "hash1", "rtorrent"))
+        _finish_task(chain, _make_task(1, "hash1", "qbittorrent"))
 
-        _mark(chain, "hash1", "rtorrent")
+        _mark(chain, "hash1", "qbittorrent")
 
         assert bool(completed) is expected, torrent
 

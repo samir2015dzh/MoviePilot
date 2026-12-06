@@ -14,7 +14,6 @@ from app.testing.bootstrap import ensure_optional_stub
 
 # 仅在可选依赖缺失时补占位；已安装时保留真实模块，避免污染同一进程里导入真实类型的用例。
 ensure_optional_stub("qbittorrentapi", TorrentFilesList=list)
-ensure_optional_stub("transmission_rpc", File=object)
 ensure_optional_stub("psutil")
 
 from app.application.messaging.message import MessageQueueManager

@@ -14,8 +14,6 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from torrentool.bencode import Bencode
-from torrentool.torrent import Torrent
-from transmission_rpc import Client
 
 from app.application import rss
 from app.application.torrent import download as torrent_download
@@ -28,9 +26,6 @@ from app.domain.context import Context, MediaInfo, SubtitleInfo, TorrentInfo
 from app.domain.metainfo import MetaInfo
 from app.foundation.crypto import HashUtils
 from app.modules.qbittorrent import QbittorrentModule
-from app.modules.rtorrent import RtorrentModule
-from app.modules.rtorrent.rtorrent import Rtorrent
-from app.modules.transmission.transmission import Transmission
 from app.schemas.types import MediaSource, MediaType
 
 
@@ -40,106 +35,6 @@ def _torrent(piece=b'x'):
     """
     return Bencode.encode({'info': {'name': 'Demo.S01', 'piece length': 16384,
         'pieces': piece * 20, 'files': [{'length': 100, 'path': ['Demo.S01E01.mkv']}]}})
-
-
-def test_f034_transmission_tracker_rpc_preserves_urls():
-    """
-    SDK编码后Tracker仍为完整URL，不能被拆成字符。
-    """
-    client = object.__new__(Client)
-    client._Client__protocol_version = 17
-    calls = []
-    client._request = lambda *args, **kwargs: calls.append((args, kwargs))
-    server = object.__new__(Transmission)
-    server.trc = client
-    urls = ['https://tracker.invalid/announce', 'udp://backup.invalid:80/announce']
-    assert server.update_tracker('a' * 40, urls)
-    assert calls[-1][0][1]['trackerList'].split() == urls
-
-
-def test_f035_transmission_custom_rpc_path(monkeypatch):
-    """
-    配置完整URL时保留代理RPC路径且不发网络请求。
-    """
-    monkeypatch.setattr(Client, 'get_session', lambda self: SimpleNamespace(rename_partial_files=True))
-    server = Transmission(host='https://fictional.invalid/proxy/transmission/rpc')
-    try:
-        assert server.trc._url == 'https://fictional.invalid:443/proxy/transmission/rpc'
-    finally:
-        server.trc._http_session.close()
-
-
-def test_f036_transmission_requests_limit_fields():
-    """
-    任务RPC字段包含后续统一投影需要的限制值。
-    """
-    assert {'downloadLimit', 'uploadLimit', 'seedRatioLimit', 'seedIdleLimit'} <= set(Transmission._trarg)
-
-
-@pytest.mark.parametrize('files,set_ok,start_ok', [
-    (None, True, True),
-    ([{'id': 0, 'name': 'Demo.S01E03E04.mkv'}], True, True),
-    ([{'id': 0, 'name': 'Demo.S01E01.mkv'}, {'id': 1, 'name': 'Demo.S01E02.mkv'}], False, True),
-    ([{'id': 0, 'name': 'Demo.S01E02.mkv'}], True, False),
-])
-def test_f037_rtorrent_selection_failure_never_reports_hash(monkeypatch, files, set_ok, start_ok):
-    """
-    未确认选集及启动成功时不返回能被下载链结算的Hash。
-    """
-    content = _torrent()
-    # 下载器里还没有同一任务：rTorrent 添加前会先按 hash 查找（load.raw 异步判重）。
-    server = SimpleNamespace(add_torrent=Mock(return_value=True), get_torrents=Mock(return_value=([], False)),
-        get_torrent_id_by_tag=Mock(return_value=Torrent.from_string(content).info_hash),
-        get_files=Mock(return_value=files), set_files=Mock(return_value=set_ok),
-        start_torrents=Mock(return_value=start_ok), stop_torrents=Mock(return_value=True),
-        delete_torrents=Mock(return_value=True))
-    module = object.__new__(RtorrentModule)
-    monkeypatch.setattr(module, 'get_instance', lambda name: server)
-    monkeypatch.setattr(module, 'normalize_path', lambda path, name: str(path))
-    monkeypatch.setattr('app.modules.rtorrent.get_runtime_setting',
-                        lambda key, default=None: ['.mkv'] if key == 'RMT_MEDIAEXT' else '')
-    can_start = bool(files and set_ok and any('E02' in f['name'] for f in files))
-    result = module.download(content, Path('/downloads'), '', episodes={2}, downloader='rt')
-    assert result[1] is None
-    server.delete_torrents.assert_called_once_with(delete_file=False, ids=Torrent.from_string(content).info_hash)
-    if not can_start:
-        server.start_torrents.assert_not_called()
-
-
-def test_f038_rtorrent_duplicate_requires_infohash(monkeypatch):
-    """
-    同名称大小不同InfoHash的任务不能接管或修改标签。
-    """
-    other = Torrent.from_string(_torrent(b'y'))
-    server = SimpleNamespace(add_torrent=Mock(return_value=False),
-        get_torrents=Mock(return_value=([{'name': other.name, 'total_size': other.total_size,
-            'hash': other.info_hash, 'tags': '已整理'}], False)), remove_torrents_tag=Mock())
-    module = object.__new__(RtorrentModule)
-    monkeypatch.setattr(module, 'get_instance', lambda name: server)
-    monkeypatch.setattr(module, 'normalize_path', lambda path, name: str(path))
-    monkeypatch.setattr('app.modules.rtorrent.get_runtime_setting', lambda key: '')
-    result = module.download(_torrent(), Path('/downloads'), '', downloader='rt')
-    assert result[1] is None
-    server.remove_torrents_tag.assert_not_called()
-
-
-def test_f039_rtorrent_delete_uses_host_mapping(monkeypatch, tmp_path):
-    """
-    删除文件使用宿主映射路径，不能误删下载器命名空间同名文件。
-    """
-    host = tmp_path / 'host' / 'Demo.mkv'
-    remote = tmp_path / 'remote' / 'Demo.mkv'
-    for path in (host, remote):
-        path.parent.mkdir()
-        path.write_bytes(b'keep until mapped delete')
-    server = object.__new__(Rtorrent)
-    server._proxy = SimpleNamespace(d=SimpleNamespace(base_path=lambda tid: str(remote), erase=Mock()))
-    module = object.__new__(RtorrentModule)
-    monkeypatch.setattr(module, 'get_instance', lambda name: server)
-    monkeypatch.setattr(module, 'get_config', lambda name: SimpleNamespace(path_mapping=[(str(host.parent), str(remote.parent))]))
-    assert module.remove_torrents('a' * 40, delete_file=True, downloader='rt')
-    assert not host.exists()
-    assert remote.exists()
 
 
 def test_f040_concurrent_subtitle_writes_are_isolated(monkeypatch, tmp_path):

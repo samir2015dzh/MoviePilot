@@ -11,7 +11,6 @@ import pytest
 from torrentool.bencode import Bencode
 
 import app.chain.download.submission as submission_module
-import app.modules.transmission.transmission as transmission_client
 from app.application.download.admission import SubscriptionDownloadGovernance
 from app.application.download.failures import DownloadFailureSnapshot
 from app.chain.download.facade import DownloadChain
@@ -25,9 +24,7 @@ from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.metainfo import MetaInfo
 from app.domain.torrent import ConfirmedSelection
 from app.modules.qbittorrent import QbittorrentModule
-from app.modules.transmission import TransmissionModule
-from app.modules.transmission.transmission import Transmission
-from app.schemas.download import DOWNLOAD_TASK_FILES_APPENDED, DownloadTaskAction, ExistingTaskRejection
+from app.schemas.download import DownloadTaskAction, ExistingTaskRejection
 from app.schemas.message import Message
 from app.schemas.types import MediaType
 from tests.support.download.episodes import existing_task
@@ -61,8 +58,8 @@ def _torrent(version="v1"):
     return Bencode.encode({"info": info}), hashes
 
 
-@pytest.fixture(params=[QbittorrentModule, TransmissionModule], ids=["qbittorrent", "transmission"])
-def downloader(request):
+@pytest.fixture
+def downloader():
     """
     使用真实模块实现，仅替换外部下载器客户端。
     """
@@ -74,16 +71,14 @@ def downloader(request):
     server.is_force_resume.return_value = False
     server.get_files.side_effect = lambda *_args, **_kwargs: (
         [{"id": index, "name": f"Folder.S09E99/{name}"} for index, name in enumerate(_FILES)]
-        if request.param is QbittorrentModule else
-        [SimpleNamespace(id=index, name=f"Folder.S09E99/{name}") for index, name in enumerate(_FILES)]
     )
-    for method in ("set_files", "set_unwanted_files", "start_torrents", "stop_torrents"):
+    for method in ("set_files", "start_torrents", "stop_torrents"):
         getattr(server, method).return_value = True
     server.ensure_torrent_state.side_effect = (
         lambda torrent_hash, *, paused:
         server.stop_torrents(torrent_hash) if paused else server.start_torrents(torrent_hash)
     )
-    module = request.param.__new__(request.param)
+    module = QbittorrentModule.__new__(QbittorrentModule)
     module.get_instance = Mock(return_value=server)
     module.normalize_path = Mock(side_effect=lambda path, _name: path)
     module.get_default_config_name = Mock(return_value="test-downloader")
@@ -122,14 +117,10 @@ def test_subscription_mapping_reaches_real_downloader_selection(downloader):
     result, _message = _submit(chain, content, {170}, _CUSTOM_WORDS)
 
     assert result == torrent_hash
-    if isinstance(module, QbittorrentModule):
-        assert server.set_files.call_args_list[0].kwargs == {
-            "torrent_hash": torrent_hash, "file_ids": [1], "priority": 0,
-        }
-        assert server.set_files.call_args_list[1].kwargs["file_ids"] == [0]
-    else:
-        server.set_files.assert_called_once_with(torrent_hash, [0])
-        server.set_unwanted_files.assert_called_once_with(torrent_hash, [1])
+    assert server.set_files.call_args_list[0].kwargs == {
+        "torrent_hash": torrent_hash, "file_ids": [1], "priority": 0,
+    }
+    assert server.set_files.call_args_list[1].kwargs["file_ids"] == [0]
     server.start_torrents.assert_called_once_with(torrent_hash)
     chain._settle_accepted_download.assert_called_once()
     chain._record_rejected_download.assert_not_called()
@@ -141,31 +132,21 @@ def test_single_video_file_selection_accepts_episode_label_mismatch(downloader):
     """
     module, server, _content, torrent_hash = downloader
     server.get_files.side_effect = None
-    if isinstance(module, QbittorrentModule):
-        server.get_files.return_value = [
-            {"id": 0, "name": "Show.S03E54.mp4"},
-            {"id": 1, "name": "Show.S03E54.ass"},
-        ]
-    else:
-        server.get_files.return_value = [
-            SimpleNamespace(id=0, name="Show.S03E54.mp4"),
-            SimpleNamespace(id=1, name="Show.S03E54.ass"),
-        ]
+    server.get_files.return_value = [
+        {"id": 0, "name": "Show.S03E54.mp4"},
+        {"id": 1, "name": "Show.S03E54.ass"},
+    ]
 
     selected, message = module._select_download_files(server, torrent_hash, {6}, None)
 
     assert selected is True
     assert "未找到目标集数" not in message
-    if isinstance(module, QbittorrentModule):
-        assert server.set_files.call_args_list[0].kwargs == {
-            "torrent_hash": torrent_hash, "file_ids": [1], "priority": 0,
-        }
-        assert server.set_files.call_args_list[1].kwargs == {
-            "torrent_hash": torrent_hash, "file_ids": [0], "priority": 1,
-        }
-    else:
-        server.set_files.assert_called_once_with(torrent_hash, [0])
-        server.set_unwanted_files.assert_called_once_with(torrent_hash, [1])
+    assert server.set_files.call_args_list[0].kwargs == {
+        "torrent_hash": torrent_hash, "file_ids": [1], "priority": 0,
+    }
+    assert server.set_files.call_args_list[1].kwargs == {
+        "torrent_hash": torrent_hash, "file_ids": [0], "priority": 1,
+    }
 
 
 def test_paused_magnet_without_metadata_resumes_to_fetch_then_repauses(downloader):
@@ -184,18 +165,13 @@ def test_paused_magnet_without_metadata_resumes_to_fetch_then_repauses(downloade
     assert "已选择集数" in message or message == "添加下载任务成功"
     # 取元数据启动一次，选集完成后再启动一次；重新暂停发生在两次启动之间、设优先级之前。
     assert server.start_torrents.call_count == 2
-    if isinstance(module, QbittorrentModule):
-        assert server.stop_torrents.call_count == 1
-        assert server.set_files.call_args_list[0].kwargs == {
-            "torrent_hash": torrent_hash, "file_ids": [1], "priority": 0,
-        }
-        assert server.set_files.call_args_list[1].kwargs == {
-            "torrent_hash": torrent_hash, "file_ids": [0], "priority": 1,
-        }
-    else:
-        assert server.stop_torrents.call_count == 2
-        server.set_files.assert_called_once_with(torrent_hash, [0])
-        server.set_unwanted_files.assert_called_once_with(torrent_hash, [1])
+    assert server.stop_torrents.call_count == 1
+    assert server.set_files.call_args_list[0].kwargs == {
+        "torrent_hash": torrent_hash, "file_ids": [1], "priority": 0,
+    }
+    assert server.set_files.call_args_list[1].kwargs == {
+        "torrent_hash": torrent_hash, "file_ids": [0], "priority": 1,
+    }
     calls = [str(call) for call in server.mock_calls]
     resume = next(index for index, call in enumerate(calls) if "start_torrents" in call)
     repause = next(index for index, call in enumerate(calls) if index > resume and "stop_torrents" in call)
@@ -212,10 +188,7 @@ def _files_after_start(server, module, torrent_hash):
     :param module: 当前参数化的下载器模块
     :param torrent_hash: 本次选集的任务哈希
     """
-    if isinstance(module, QbittorrentModule):
-        files = [{"id": index, "name": f"Folder.S09E99/{name}"} for index, name in enumerate(_FILES)]
-    else:
-        files = [SimpleNamespace(id=index, name=f"Folder.S09E99/{name}") for index, name in enumerate(_FILES)]
+    files = [{"id": index, "name": f"Folder.S09E99/{name}"} for index, name in enumerate(_FILES)]
 
     def read_files(*_args, **_kwargs):
         """
@@ -239,19 +212,12 @@ def test_metadata_wait_failure_restores_paused_state(downloader):
     assert selected is False
     assert "获取种子文件失败" in message and "保持暂停" in message
     server.start_torrents.assert_called_once_with(torrent_hash)
-    if isinstance(module, QbittorrentModule):
-        server.stop_torrents.assert_called_once_with(torrent_hash)
-    else:
-        assert server.stop_torrents.call_count == 2
+    server.stop_torrents.assert_called_once_with(torrent_hash)
     server.set_files.assert_not_called()
-    server.set_unwanted_files.assert_not_called()
     # 取元数据等待次数有界：第一次 5×1s，取元数据时 10×1s。
     assert server.get_files.call_count == 2
     assert server.get_files.call_args_list[1].kwargs == {"retry": 10, "interval": 1}
-    if isinstance(module, QbittorrentModule):
-        assert server.get_files.call_args_list[0].kwargs == {"retry": 5, "interval": 1}
-    else:
-        assert server.get_files.call_args_list[0].kwargs == {}
+    assert server.get_files.call_args_list[0].kwargs == {"retry": 5, "interval": 1}
 
 
 def test_repause_failure_reports_unconfirmed_state(downloader):
@@ -260,10 +226,7 @@ def test_repause_failure_reports_unconfirmed_state(downloader):
     """
     module, server, _content, torrent_hash = downloader
     server.get_files.side_effect = _files_after_start(server, module, torrent_hash)
-    if isinstance(module, QbittorrentModule):
-        server.stop_torrents.return_value = False
-    else:
-        server.stop_torrents.side_effect = [True, False]
+    server.stop_torrents.return_value = False
 
     selected, message = module._select_download_files(server, torrent_hash, {999}, _CUSTOM_WORDS)
 
@@ -280,10 +243,7 @@ def test_metadata_timeout_repause_failure_reports_unconfirmed_state(downloader):
     module, server, _content, torrent_hash = downloader
     server.get_files.side_effect = None
     server.get_files.return_value = []
-    if isinstance(module, QbittorrentModule):
-        server.stop_torrents.return_value = False
-    else:
-        server.stop_torrents.side_effect = [True, False]
+    server.stop_torrents.return_value = False
 
     selected, message = module._select_download_files(server, torrent_hash, {170}, _CUSTOM_WORDS)
 
@@ -298,8 +258,6 @@ def test_metadata_resume_uses_plain_start_under_force_resume(downloader):
     开启强制恢复时，取元数据仍用普通启动，最终启动才用强制恢复；取元数据不等同于下载。
     """
     module, server, _content, torrent_hash = downloader
-    if not isinstance(module, QbittorrentModule):
-        pytest.skip("qBittorrent 强制恢复")
     server.is_force_resume.return_value = True
     server.get_files.side_effect = _files_after_start(server, module, torrent_hash)
 
@@ -321,16 +279,12 @@ def test_metadata_resume_composes_with_single_video_fallback(downloader):
 
     assert selected is True
     assert "未找到目标集数" not in message
-    if isinstance(module, QbittorrentModule):
-        assert server.set_files.call_args_list[0].kwargs == {
-            "torrent_hash": torrent_hash, "file_ids": [1], "priority": 0,
-        }
-        assert server.set_files.call_args_list[1].kwargs == {
-            "torrent_hash": torrent_hash, "file_ids": [0], "priority": 1,
-        }
-    else:
-        server.set_files.assert_called_once_with(torrent_hash, [0])
-        server.set_unwanted_files.assert_called_once_with(torrent_hash, [1])
+    assert server.set_files.call_args_list[0].kwargs == {
+        "torrent_hash": torrent_hash, "file_ids": [1], "priority": 0,
+    }
+    assert server.set_files.call_args_list[1].kwargs == {
+        "torrent_hash": torrent_hash, "file_ids": [0], "priority": 1,
+    }
 
 
 def _single_video_after_start(server, module, torrent_hash):
@@ -341,16 +295,10 @@ def _single_video_after_start(server, module, torrent_hash):
     :param module: 当前参数化的下载器模块
     :param torrent_hash: 本次选集的任务哈希
     """
-    if isinstance(module, QbittorrentModule):
-        files = [
-            {"id": 0, "name": "Show.S03E54.mp4"},
-            {"id": 1, "name": "Show.S03E54.ass"},
-        ]
-    else:
-        files = [
-            SimpleNamespace(id=0, name="Show.S03E54.mp4"),
-            SimpleNamespace(id=1, name="Show.S03E54.ass"),
-        ]
+    files = [
+        {"id": 0, "name": "Show.S03E54.mp4"},
+        {"id": 1, "name": "Show.S03E54.ass"},
+    ]
 
     def read_files(*_args, **_kwargs):
         """
@@ -383,186 +331,6 @@ def test_existing_magnet_without_metadata_fails_without_state_change(downloader)
     server.set_files.assert_not_called()
 
 
-@pytest.mark.parametrize("file_count", [1, 2])
-def test_transmission_all_files_wanted_starts_without_unwanted_rpc(downloader, file_count) -> None:
-    """
-    单集和多集文件全部命中时，经真实客户端封装仅发送需要下载的索引后启动。
-    """
-    module, server, content, torrent_hash = downloader
-    if not isinstance(module, TransmissionModule):
-        pytest.skip("Transmission 空文件数组的 RPC 语义")
-    list_files = server.get_files.side_effect
-    server.get_files.side_effect = lambda *args: list_files(*args)[:file_count]
-    client = Transmission.__new__(Transmission)
-    client.trc = Mock()
-    server.set_files = Mock(wraps=client.set_files)
-    server.set_unwanted_files = Mock(wraps=client.set_unwanted_files)
-
-    def start_selected_task(_torrent_hash) -> bool:
-        """
-        启动之前确认所有目标文件已选中，且未发送覆盖全部文件的不下载请求。
-        """
-        client.trc.change_torrent.assert_called_once_with(
-            ids=torrent_hash, files_wanted=list(range(file_count)),
-        )
-        return True
-
-    server.start_torrents.side_effect = start_selected_task
-    result = module.download(
-        content, Path("/downloads"), "", episodes=set(range(170, 170 + file_count)),
-        custom_words=_CUSTOM_WORDS,
-    )
-
-    assert result[1] == torrent_hash
-    client.trc.change_torrent.assert_called_once_with(ids=torrent_hash, files_wanted=list(range(file_count)))
-    server.start_torrents.assert_called_once_with(torrent_hash)
-
-
-def _use_transmission_rpc(module, server) -> Transmission:
-    """
-    保留真实客户端的启停逻辑，仅替换 RPC 和种子文件读取边界。
-    """
-    client = Transmission.__new__(Transmission)
-    client.trc = Mock()
-    client.add_torrent_with_status = server.add_torrent_with_status
-    client.get_files = server.get_files
-    module.get_instance.return_value = client
-    return client
-
-
-@pytest.fixture
-def transmission_clock(monkeypatch):
-    """
-    在真实模块和客户端的联动测试中推进虚拟轮询时间。
-    """
-    clock = SimpleNamespace(now=0.0)
-
-    def advance(seconds: float) -> None:
-        """
-        按客户端要求推进等待时间。
-        """
-        clock.now += seconds
-
-    monkeypatch.setattr(transmission_client, "time", SimpleNamespace(monotonic=lambda: clock.now, sleep=advance))
-    return clock
-
-
-def test_transmission_new_paused_task_starts_without_stop_rpc(downloader) -> None:
-    """
-    已暂停的新任务无需再次停止，防止停止请求覆盖选集后的启动请求。
-    """
-    module, server, content, torrent_hash = downloader
-    if not isinstance(module, TransmissionModule):
-        pytest.skip("Transmission 的异步启停状态确认")
-    client = _use_transmission_rpc(module, server)
-    state = {"status": "stopped"}
-    client.trc.get_torrent.side_effect = lambda *_args, **_kwargs: SimpleNamespace(status=state["status"])
-    client.trc.start_torrent.side_effect = lambda **_kwargs: state.update(status="download pending")
-
-    result = module.download(content, Path("/downloads"), "", episodes={170}, custom_words=_CUSTOM_WORDS)
-
-    assert result[1] == torrent_hash
-    assert client.add_torrent_with_status.call_args.kwargs["is_paused"] is True
-    client.trc.stop_torrent.assert_not_called()
-    client.trc.start_torrent.assert_called_once_with(ids=torrent_hash)
-
-
-def test_transmission_stopped_after_accepted_start_never_settles_success(downloader, transmission_clock) -> None:
-    """
-    启动 RPC 成功而任务持续停止时，下载链必须失败结算，不能记录订阅下载成功。
-    """
-    module, server, content, _torrent_hash = downloader
-    if not isinstance(module, TransmissionModule):
-        pytest.skip("Transmission 的异步启停状态确认")
-    client = _use_transmission_rpc(module, server)
-    client.trc.get_torrent.return_value = SimpleNamespace(status="stopped")
-    chain = DownloadChain.__new__(DownloadChain)
-    chain.run_module = lambda method, **kwargs: getattr(module, method)(**kwargs)
-    chain._settle_accepted_download = Mock()
-    chain._record_rejected_download = Mock()
-
-    result, message = _submit(chain, content, {170}, _CUSTOM_WORDS)
-
-    assert result is None
-    assert "启动任务未确认" in message and "未记录成功" in message
-    assert transmission_clock.now == transmission_client._TORRENT_STATE_TIMEOUT
-    chain._settle_accepted_download.assert_not_called()
-    chain._record_rejected_download.assert_called_once()
-
-
-@pytest.mark.parametrize("pause_completes", [True, False])
-def test_transmission_new_task_async_pause_guards_file_selection(downloader, transmission_clock, pause_completes) -> None:
-    """
-    新任务异步暂停前不得选集；暂停超时也不能启动或记录订阅成功。
-    """
-    module, server, content, torrent_hash = downloader
-    if not isinstance(module, TransmissionModule):
-        pytest.skip("Transmission 的异步启停状态确认")
-    client = _use_transmission_rpc(module, server)
-    state = {"status": "downloading", "stop_queries": 0}
-    list_files = client.get_files.side_effect
-
-    def read_status(*_args, **_kwargs):
-        """
-        模拟暂停 RPC 返回后，任务仍需两次查询才能实际停止。
-        """
-        if client.trc.stop_torrent.called:
-            state["stop_queries"] += 1
-            if pause_completes and state["stop_queries"] >= 2:
-                state["status"] = "stopped"
-        if client.trc.start_torrent.called:
-            state["status"] = "download pending"
-        return SimpleNamespace(status=state["status"])
-
-    def read_paused_files(*args, **kwargs):
-        """
-        文件选择只能发生在实际暂停和下一次启动之间。
-        """
-        assert state["status"] == "stopped"
-        client.trc.start_torrent.assert_not_called()
-        return list_files(*args, **kwargs)
-
-    client.trc.get_torrent.side_effect = read_status
-    client.get_files.side_effect = read_paused_files
-    chain = DownloadChain.__new__(DownloadChain)
-    chain.run_module = lambda method, **kwargs: getattr(module, method)(**kwargs)
-    chain._settle_accepted_download = Mock()
-    chain._record_rejected_download = Mock()
-
-    result, message = _submit(chain, content, {170}, _CUSTOM_WORDS)
-
-    client.trc.stop_torrent.assert_called_once_with(ids=torrent_hash)
-    assert transmission_clock.now > 0
-    if pause_completes:
-        assert result == torrent_hash
-        chain._settle_accepted_download.assert_called_once()
-        client.trc.start_torrent.assert_called_once_with(ids=torrent_hash)
-    else:
-        assert result is None and "无法确认暂停" in message
-        client.get_files.assert_not_called()
-        client.trc.change_torrent.assert_not_called()
-        client.trc.start_torrent.assert_not_called()
-        chain._settle_accepted_download.assert_not_called()
-
-
-def test_transmission_empty_episode_selection_never_starts_task() -> None:
-    """
-    选集入口没有目标集数时应保留暂停状态，不把空数组转换为全部文件。
-    """
-    server = Mock()
-    server.stop_torrents.return_value = True
-    server.ensure_torrent_state.return_value = True
-    server.get_files.return_value = [SimpleNamespace(id=0, name="Show.S01E01.mkv")]
-
-    selected, message = TransmissionModule._select_download_files(server, "hash", set(), None)
-
-    assert selected is False
-    assert "保持暂停" in message
-    server.set_files.assert_not_called()
-    server.set_unwanted_files.assert_not_called()
-    server.start_torrents.assert_not_called()
-
-
 @pytest.mark.parametrize("failure", ["unmatched", "missing_files", "priority", "start"])
 def test_selection_failure_releases_new_task_and_never_settles_success(downloader, failure):
     """
@@ -593,11 +361,11 @@ def test_selection_failure_releases_new_task_and_never_settles_success(downloade
     if failure == "missing_files":
         # 暂停磁力无元数据时先启动一次取元数据；超时后恢复暂停，仍不记录成功。
         server.start_torrents.assert_called_once_with(torrent_hash)
-        assert server.stop_torrents.call_count == (2 if isinstance(module, TransmissionModule) else 1)
+        assert server.stop_torrents.call_count == 1
     elif failure != "start":
         server.start_torrents.assert_not_called()
     else:
-        assert server.stop_torrents.call_count == (2 if isinstance(module, TransmissionModule) else 1)
+        assert server.stop_torrents.call_count == 1
         assert all(call.args == (torrent_hash,) for call in server.stop_torrents.call_args_list)
         assert "保持暂停" in message
     chain._settle_accepted_download.assert_not_called()
@@ -614,13 +382,11 @@ def test_existing_task_requires_actual_info_hash(downloader, version, matching):
     module, server, _content, _torrent_hash = downloader
     content, hashes = _torrent(version)
     existing_hash = hashes[-1] if matching else "a" * 40
-    server.add_torrent.return_value = (False, []) if isinstance(module, QbittorrentModule) else None
+    server.add_torrent.return_value = (False, [])
     server.add_torrent_with_status.return_value = (None, False)
     task = {"tags": ["已整理"]}
     server.get_torrents.side_effect = lambda *_args, **_kwargs: (
-        [{"name": "Same.Show.S01", "total_size": 42, "hash": existing_hash, "tags": ",".join(task["tags"])}]
-        if isinstance(module, QbittorrentModule) else
-        [SimpleNamespace(name="Same.Show.S01", total_size=42, hashString=existing_hash, labels=list(task["tags"]))],
+        [{"name": "Same.Show.S01", "total_size": 42, "hash": existing_hash, "tags": ",".join(task["tags"])}],
         None,
     )
     # 受理后会回读确认"已整理"已移除、系统种子标签已补上，标签写入要反映到后续查询里。
@@ -636,11 +402,6 @@ def test_existing_task_requires_actual_info_hash(downloader, version, matching):
     # 已有任务的文件已全部选中并下载完成，整包请求按原样复用结算。
     server.get_files.side_effect = lambda *_args, **_kwargs: (
         [{"id": index, "name": name, "priority": 1, "progress": 1} for index, name in enumerate(_FILES)]
-        if isinstance(module, QbittorrentModule) else
-        [
-            SimpleNamespace(id=index, name=name, selected=True, completed=21, size=21)
-            for index, name in enumerate(_FILES)
-        ]
     )
 
     result = module.download(content, Path("/downloads"), "", downloader="test-downloader")
@@ -652,97 +413,13 @@ def test_existing_task_requires_actual_info_hash(downloader, version, matching):
         server.set_torrent_tag.assert_not_called()
 
 
-@pytest.mark.parametrize("downloader", [TransmissionModule], indirect=True)
-@pytest.mark.parametrize("matching", [True, False])
-def test_transmission_duplicate_rpc_task_appends_target(downloader, matching):
-    """
-    RPC 返回重复任务时同样按目标追加；识别词不匹配时目标对不上，按失败处理且不改动任务。
-    """
-    module, server, content, torrent_hash = downloader
-    _files, task = existing_task(
-        module, server, torrent_hash, [f"Folder.S09E99/{name}" for name in _FILES], tags=["已整理"],
-    )
-    server.add_torrent_with_status.return_value = (SimpleNamespace(hashString=torrent_hash), True)
-
-    result = module.download(
-        content, Path("/downloads"), "", episodes={170},
-        custom_words=_CUSTOM_WORDS if matching else None,
-    )
-
-    assert result[1] == (torrent_hash if matching else None)
-    if matching:
-        assert result[3] == DOWNLOAD_TASK_FILES_APPENDED
-        server.set_files.assert_called_once_with(torrent_hash, [0])
-        assert task["tags"] == ["MOVIEPILOT"]
-    else:
-        server.set_files.assert_not_called()
-        server.replace_torrent_labels.assert_not_called()
-    server.stop_torrents.assert_not_called()
-    server.set_unwanted_files.assert_not_called()
-
-
-@pytest.mark.parametrize("downloader", [TransmissionModule], indirect=True)
-def test_transmission_duplicate_rpc_rejects_without_changes_when_labels_cannot_be_read(downloader):
-    """
-    重复添加后读不到标签时，既判断不了暂停来源，也无法安全移除"已整理"：拒绝且不改动任务，
-    更不能把未知标签当成空标签写回覆盖原有标签；稍后重试即可。
-    """
-    module, server, content, torrent_hash = downloader
-    existing_task(module, server, torrent_hash, [f"Folder.S09E99/{name}" for name in _FILES], tags=["已整理"])
-    server.add_torrent_with_status.return_value = (SimpleNamespace(hashString=torrent_hash), True)
-    read_torrents = server.get_torrents.side_effect
-    calls = {"count": 0}
-
-    def fail_first_read(*args, **kwargs):
-        """
-        第一次（读取标签）失败，之后读取任务状态正常。
-        """
-        calls["count"] += 1
-        return ([], True) if calls["count"] == 1 else read_torrents(*args, **kwargs)
-
-    server.get_torrents.side_effect = fail_first_read
-
-    result = module.download(content, Path("/downloads"), "", episodes={170}, custom_words=_CUSTOM_WORDS)
-
-    assert result[1] is None
-    assert ExistingTaskRejection.from_message(result[3]) is ExistingTaskRejection.STATE_UNAVAILABLE
-    server.set_files.assert_not_called()
-    server.replace_torrent_labels.assert_not_called()
-    server.set_torrent_tag.assert_not_called()
-
-
-@pytest.mark.parametrize("pause_result", [False, None])
-def test_transmission_new_task_requires_confirmed_pause(downloader, pause_result):
-    """
-    新任务的暂停失败或状态未知时，不查询、重选或启动任何文件。
-    """
-    module, server, content, torrent_hash = downloader
-    if not isinstance(module, TransmissionModule):
-        pytest.skip("Transmission 新任务的暂停确认")
-    server.stop_torrents.return_value = pause_result
-
-    result = module.download(content, Path("/downloads"), "", episodes={170}, custom_words=_CUSTOM_WORDS)
-
-    assert result[1] is None
-    assert torrent_hash in result[3] and "无法确认暂停" in result[3]
-    assert "保持暂停" not in result[3]
-    server.stop_torrents.assert_called_once_with(torrent_hash)
-    server.get_files.assert_not_called()
-    server.set_files.assert_not_called()
-    server.set_unwanted_files.assert_not_called()
-    server.start_torrents.assert_not_called()
-
-
 def test_unconfirmed_start_does_not_claim_task_is_paused(downloader):
     """
     启动与补偿暂停均未确认时，应报告未知状态并继续失败结算。
     """
     module, server, content, torrent_hash = downloader
     server.start_torrents.return_value = False
-    if isinstance(module, TransmissionModule):
-        server.stop_torrents.side_effect = [True, False]
-    else:
-        server.stop_torrents.return_value = False
+    server.stop_torrents.return_value = False
     result = module.download(content, Path("/downloads"), "", episodes={170}, custom_words=_CUSTOM_WORDS)
     assert result[1] is None
     assert torrent_hash in result[3] and "启动任务未确认" in result[3] and "未记录成功" in result[3]
@@ -755,8 +432,6 @@ def test_qbittorrent_force_start_confirms_selection_result(downloader, started):
     强制继续模式使用其实际确认结果，不能因普通启动路径未执行而误判。
     """
     module, server, content, torrent_hash = downloader
-    if not isinstance(module, QbittorrentModule):
-        pytest.skip("Transmission 不提供 qBittorrent 强制继续模式")
     server.is_force_resume.return_value = True
     server.torrents_set_force_start.return_value = started
     result = module.download(content, Path("/downloads"), "", episodes={170}, custom_words=_CUSTOM_WORDS)
@@ -774,13 +449,11 @@ def _report_existing_task(server, module, torrent_hash) -> None:
     :param torrent_hash: 下载器中已存在任务的哈希
     """
     server.add_torrent.return_value = (
-        (False, []) if isinstance(module, QbittorrentModule) else None
+        (False, [])
     )
     server.add_torrent_with_status.return_value = (None, False)
     server.get_torrents.return_value = (
-        [{"hash": torrent_hash, "name": "Same.Show.S01", "total_size": 42, "tags": "", "state": "pausedDL"}]
-        if isinstance(module, QbittorrentModule) else
-        [SimpleNamespace(hashString=torrent_hash, name="Same.Show.S01", total_size=42, labels=[], status="stopped")],
+        [{"hash": torrent_hash, "name": "Same.Show.S01", "total_size": 42, "tags": "", "state": "pausedDL"}],
         None,
     )
 
@@ -1134,7 +807,7 @@ def test_submission_passes_user_specified_with_the_real_record(downloader, user_
 
 def test_subscription_cancelled_while_waiting_for_task_lock_never_submits(downloader):
     """
-    等任务锁期间订阅被取消（同一任务上的整理回写、rTorrent 新建任务的标签轮询可能持锁数十秒）：取得锁后
+    等任务锁期间订阅被取消（同一任务上的整理回写可能持锁数十秒）：取得锁后
     再检查一次，不调用下载器、不结算，也不标记"已开始产生下载副作用"。
     """
     _module, _server, content, torrent_hash = downloader

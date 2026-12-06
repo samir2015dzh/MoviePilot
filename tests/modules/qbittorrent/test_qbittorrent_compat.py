@@ -178,7 +178,6 @@ def _load_qbittorrent_modules():
         _apply_existing_task_decision = ProductionDownloaderBase._apply_existing_task_decision
         _confirm_required_files_selected = ProductionDownloaderBase._confirm_required_files_selected
         _refresh_accepted_task_tags = ProductionDownloaderBase._refresh_accepted_task_tags
-        _refresh_existing_priorities = ProductionDownloaderBase._refresh_existing_priorities
         _has_pending_wanted_files = ProductionDownloaderBase._has_pending_wanted_files
 
         def test(self):

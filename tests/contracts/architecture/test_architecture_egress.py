@@ -43,12 +43,9 @@ FROZEN_EGRESS_EDGES_BY_REASON = {
         ("app.modules.filemanager.storages.smb", "smbclient"),
         ("app.modules.filemanager.storages.u115", "oss2"),
         ("app.modules.qbittorrent.qbittorrent", "qbittorrentapi"),
-        ("app.modules.transmission.transmission", "transmission_rpc"),
     },
     "streaming_protocol": {
         ("app.startup.composition.network", "websocket"),
-        ("app.modules.rtorrent.rtorrent", "socket.create_connection"),
-        ("app.modules.rtorrent.rtorrent", "xmlrpc.client.ServerProxy"),
         ("app.modules.wechat.wechatbot", "websocket"),
     },
     "contained_vendor": {
@@ -68,7 +65,6 @@ FROZEN_EGRESS_EDGES_BY_REASON = {
         ("app.adapters.external.plugin.client", "requests"),
         ("app.modules.emby.emby", "requests"),
         ("app.modules.filemanager.storages.smb", "smbprotocol"),
-        ("app.modules.rtorrent.rtorrent", "http.client"),
     },
     "test_network_guard": {
         ("app.testing.network", "socket.getaddrinfo"),
@@ -120,13 +116,8 @@ FROZEN_EGRESS_FINGERPRINT_BY_EDGE = {
     ("app.modules.filemanager.storages.smb", "smbprotocol"): "f1c9ba18714734a3287d273ecacc9777fdd1d8f5918e95b5003e3a84a518ed6f",
     ("app.modules.filemanager.storages.u115", "oss2"): "f7b89c8ae6dad2603f0a9e0caaa159769aef5b3581d7e728f62445b979366eae",
     ("app.modules.qbittorrent.qbittorrent", "qbittorrentapi"): "b2f5a27f0c54cf95ed42fe99848fd6c9c0641caca8bc4ff8006a411cb427066d",
-    ("app.modules.rtorrent.rtorrent", "http.client"): "6adc93b3bc479dfe81197554c7977930a60abc51714f14ef29298eb40730aaf7",
-    ("app.modules.rtorrent.rtorrent", "socket.create_connection"): "878114d6b1bda091bd3b3d8aa819831d84381682feba78267592d2593295af90",
-    ("app.modules.rtorrent.rtorrent", "xmlrpc.client.ServerProxy"): "2ac64b5670c930bc28bb2135cc4b73891c1cae01a74a9586f74e302878c45c85",
     # Session 类型使扫描器识别原有的两处 close；未新增发送或会话关闭路径。
     ("app.modules.themoviedb.tmdbv3api.tmdb", "requests"): "6c4ea48dd83616375a48785f9de9f477268f9236029e57b17ca1d2bde538fd4c",
-    # 区分添加与重复响应时只新增 Torrent 值对象构造，仍复用原 SDK 传输与会话握手。
-    ("app.modules.transmission.transmission", "transmission_rpc"): "43c697821ba063624f01a2c75f77f0ec9fe08a8e72a7ec991845c83c805bbc2b",
     ("app.modules.wechat.wechatbot", "websocket"): "1bae78270eadce0571e2caaa111a5c0a9065ba2da97ebb26b8a5b76d3ed5eef6",
     ("app.startup.composition.network", "websocket"): "09e1909ac750fe40b145dde8fee52eedf84aaf2123f6a1bc38109252c89d6000",
     ("app.testing.network", "socket.getaddrinfo"): "ebf33718b54c81e1f575401da4a0bef5aa0e1ddc284e201f557897feeca71c6d",

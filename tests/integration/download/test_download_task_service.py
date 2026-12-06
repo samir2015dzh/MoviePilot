@@ -80,8 +80,7 @@ def test_chain_task_mutations_hold_task_lock(method, args):
     """
     ChainBase 上改动下载任务的入口都按 hash 持有任务锁，与订阅追加文件互斥。
 
-    否则用户刚点了暂停，订阅会凭暂停前读到的"运行中"往任务里追加文件并记成已下载；
-    Transmission 只能整体覆盖标签，交错写标签时后写的会覆盖先写的。
+    否则用户刚点了暂停，订阅会凭暂停前读到的"运行中"往任务里追加文件并记成已下载。
     """
     stripe = downloader_task_locks._locks[downloader_task_locks._stripe("HASH")]
     held = []

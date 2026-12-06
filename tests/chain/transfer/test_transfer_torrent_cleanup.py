@@ -126,14 +126,14 @@ def test_move_cleanup_checks_and_removes_under_task_lock(monkeypatch):
     (["Show.S01E02.mkv"], "第二集.mkv", "第二集.mkv"),
     (["Show.S01/Show.S01E01.MKV", "Show.S01/Show.S01E02.MKV"], "Show.S01", "Show.S01/Show.S01E02.MKV"),
 ], ids=[
-    "rtorrent-multi-file", "rtorrent-inner-folder", "save-path-relative", "mapping-renamed-content",
+    "no-subfolder-multi-file", "no-subfolder-inner-folder", "save-path-relative", "mapping-renamed-content",
     "single-file", "mapping-renamed-single-file", "uppercase-extension",
 ])
 @pytest.mark.parametrize("remaining", [True, False], ids=["episode-remaining", "all-moved"])
 def test_move_cleanup_keeps_task_while_untransferred_media_remains(tmp_path, names, content, episode, remaining):
     """
-    移动整理后删除任务前，按任务内容路径检查还有没有未整理的媒体文件，用真实文件验证。rTorrent 多文件任务的文件名相对
-    任务目录本身、不带顶层目录，qBittorrent、Transmission 相对保存目录、带下载器侧的顶层目录名；路径映射把内容路径
+    移动整理后删除任务前，按任务内容路径检查还有没有未整理的媒体文件，用真实文件验证。qBittorrent 不建子目录的多文件
+    任务文件名相对任务目录本身、不带顶层目录，建子目录时相对保存目录、带下载器侧的顶层目录名；路径映射把内容路径
     映射成另一个名字时，这级目录名与 MP 侧不同。任一种算错位置，都会把整理期间追加并下完、尚未整理的新集当成不存在，
     连同任务一起删掉。扩展名与整理收集候选时一样不区分大小写。E01 已移走，E02 还在时必须保留任务。
     """
@@ -148,14 +148,13 @@ def test_move_cleanup_keeps_task_while_untransferred_media_remains(tmp_path, nam
     assert chain._can_delete_torrent("hash-rt", "rt", []) is not remaining
 
 
-def test_move_cleanup_keeps_partially_selected_rtorrent_task(tmp_path):
+def test_move_cleanup_keeps_unfinished_task(tmp_path):
     """
-    rTorrent 只选了部分文件的任务，选中部分下完后进度仍按全部数据计算、不到 100：未选中的文件可能被写入了部分数据，
-    移动整理后不删除任务。
+    选中部分尚未下完（进度不到 100）的任务，移动整理后不删除，也不再逐文件检查。
     """
     chain = make_transfer_chain()
     chain.list_torrents = MagicMock(return_value=[
-        DownloaderTorrent(hash="hash-rt", path=tmp_path / "Show.S01", progress=25.0, selected_completed=True),
+        DownloaderTorrent(hash="hash-rt", path=tmp_path / "Show.S01", progress=25.0),
     ])
     chain.torrent_files = MagicMock(return_value=[DownloaderFile(name="Show.S01E01.mkv")])
 

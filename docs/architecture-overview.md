@@ -34,7 +34,7 @@ flowchart LR
 
     subgraph 外部服务["外部生态"]
         Site["PT 站点 / 索引器"]
-        DL["下载器<br/>qBittorrent / Transmission ..."]
+        DL["下载器<br/>qBittorrent"]
         MS["媒体服务器<br/>Emby"]
         Meta["元数据源<br/>TMDB / Douban / Bangumi ..."]
     end
@@ -343,7 +343,6 @@ flowchart LR
 
     MM["ModuleManager<br/>（发现 + 注册 + 生命周期）"]
     MM -->|扫描 app/modules/* 一级子包| M1["qbittorrent"]
-    MM --> M2["transmission"]
     MM --> M3["emby"]
     MM --> M4["telegram / wechat / wechatclawbot"]
     MM --> M5["themoviedb / douban / bangumi ..."]

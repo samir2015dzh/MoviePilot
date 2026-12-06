@@ -594,10 +594,6 @@ class DownloaderType(Enum):
 
     # Qbittorrent 下载器
     Qbittorrent = "Qbittorrent"
-    # Transmission 下载器
-    Transmission = "Transmission"
-    # Rtorrent 下载器
-    Rtorrent = "Rtorrent"
 
 
 # 媒体服务器类型

@@ -63,7 +63,6 @@ dependencies = [
     "telegramify-markdown~=1.2.0",
     "torrentool~=1.2.0",
     "tqdm~=4.68.2",
-    "transmission-rpc~=7.0.11",
     "urllib3~=2.8.0",
     "uvicorn~=0.52.4",
     "watchfiles~=1.2.0",

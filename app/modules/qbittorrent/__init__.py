@@ -507,15 +507,15 @@ class QbittorrentModule(_DownloaderModuleBase[Qbittorrent]):
         finally:
             torrents.clear()
 
-    def _add_task_tags(self, server: Qbittorrent, torrent_hash: str, tags: List[str], current: List[str]) -> bool:
+    def _add_task_tags(self, server: Qbittorrent, torrent_hash: str, tags: List[str]) -> bool:
         """
-        qBittorrent 支持单独追加标签，不需要使用当前标签。
+        qBittorrent 支持单独追加标签，保留任务上的其他标签。
         """
         return server.set_torrents_tag(ids=torrent_hash, tags=tags)
 
-    def _remove_task_tags(self, server: Qbittorrent, torrent_hash: str, tags: List[str], current: List[str]) -> bool:
+    def _remove_task_tags(self, server: Qbittorrent, torrent_hash: str, tags: List[str]) -> bool:
         """
-        qBittorrent 支持单独移除标签，不需要使用当前标签。
+        qBittorrent 支持单独移除标签，保留任务上的其他标签。
         """
         return server.remove_torrents_tag(ids=torrent_hash, tag=tags)
 
