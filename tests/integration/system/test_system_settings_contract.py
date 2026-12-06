@@ -362,3 +362,19 @@ def test_login_global_settings_only_expose_whitelisted_fields(
     assert requested == [
         {"BANGUMI_PROXY_ENABLE", "BANGUMI_IMAGE_DOMAIN", "TMDB_IMAGE_DOMAIN", "GLOBAL_IMAGE_CACHE"}
     ]
+
+
+def test_setting_value_summary_bounds_dictionary_keys() -> None:
+    """
+    字典值摘要只给出键数量和前 10 个键，并标记是否截断。
+    """
+    from app.application.settings.service import _summarize_setting_value
+
+    value = {f"key{index}": index for index in range(12)}
+
+    summary = _summarize_setting_value(value)
+
+    assert summary["item_count"] == 12
+    assert summary["keys_preview"] == [f"key{index}" for index in range(10)]
+    assert summary["keys_truncated"] is True
+    assert _summarize_setting_value({"only": 1})["keys_truncated"] is False

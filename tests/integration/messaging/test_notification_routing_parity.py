@@ -427,3 +427,25 @@ def test_wechat_rejects_untyped_broadcast_without_explicit_targets(monkeypatch) 
     )
     client.send_msg.assert_called_once()
     assert client.send_msg.call_args.kwargs["userid"] == "admin-1"
+
+
+def test_admin_route_without_target_or_channel_default_is_not_handled() -> None:
+    """
+    管理员范围消息既无显式目标、渠道也未配置默认目标或来源未登记时，不得进入广播路径。
+    """
+    module = TelegramModule()
+    config = NotificationConf(
+        name="telegram-test",
+        type="telegram",
+        enabled=True,
+        switchs=[MessageType.Download.value],
+        config={"TELEGRAM_CHAT_ID": "  "},
+    )
+    module._configs = {config.name: config}
+    module.get_config = Mock(side_effect=lambda source=None: module._configs.get(source))
+
+    admin_message = Message(mtype=MessageType.Download, title="管理员通知")
+    admin_message.set_notification_route_scope("admin")
+
+    assert not module.check_message(admin_message, config.name)
+    assert not module.check_message(admin_message, "unknown-source")

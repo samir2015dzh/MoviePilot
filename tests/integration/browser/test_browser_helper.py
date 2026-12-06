@@ -237,6 +237,29 @@ def test_browser_session_helper_allows_private_network_when_explicit():
     )
 
 
+def test_browser_session_helper_accepts_public_hostnames_and_rejects_private_suffixes():
+    """
+    公网域名与公网 IP 原样放行，本机别名和内网后缀仍按私网拒绝。
+    """
+    assert BrowserSessionHelper.validate_url("https://Example.COM./path") == "https://Example.COM./path"
+    assert BrowserSessionHelper.validate_url("https://8.8.8.8/") == "https://8.8.8.8/"
+    for url in ("http://localhost:3000", "http://nas.local/", "ftp://example.com/", "http:///missing-host"):
+        with pytest.raises(ValueError):
+            BrowserSessionHelper.validate_url(url)
+
+
+def test_browser_session_helper_ref_selector_escapes_and_rejects_blank_refs():
+    """
+    快照元素引用转换为转义后的属性选择器，空引用直接拒绝。
+    """
+    attribute = BrowserSessionHelper.REF_ATTRIBUTE
+
+    assert BrowserSessionHelper.ref_to_selector(" e1 ") == f'[{attribute}="e1"]'
+    assert BrowserSessionHelper.ref_to_selector('a"b\\c') == f'[{attribute}="a\\"b\\\\c"]'
+    with pytest.raises(ValueError, match="元素 ref 不能为空"):
+        BrowserSessionHelper.ref_to_selector("   ")
+
+
 def test_browser_session_helper_reuses_page_within_session():
     """
     同一 session_key 应复用同一个浏览器页面。

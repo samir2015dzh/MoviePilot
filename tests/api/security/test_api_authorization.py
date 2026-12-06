@@ -262,6 +262,26 @@ def test_manage_user_dependencies_admit_superuser_and_manage_permission_only(dep
     assert denied.value.status_code == 403
 
 
+def test_download_viewer_admits_managers_and_search_or_subscribe_users_only():
+    """
+    全局下载查看对管理员与下载管理用户放行，搜索或订阅用户可看本人下载，其余返回 403。
+    """
+    from app.api.dependencies.auth import get_current_download_viewer
+
+    allowed = [
+        SimpleNamespace(is_superuser=True, permissions=None),
+        SimpleNamespace(is_superuser=False, permissions={"manage": True}),
+        SimpleNamespace(is_superuser=False, permissions={"search": True}),
+        SimpleNamespace(is_superuser=False, permissions={"subscribe": True}),
+        SimpleNamespace(is_superuser=False, authorization_id="member", permissions={"download": True}),
+    ]
+    for user in allowed:
+        assert get_current_download_viewer(user) is user
+    with pytest.raises(HTTPException) as denied:
+        get_current_download_viewer(SimpleNamespace(is_superuser=False, permissions={"discovery": True}))
+    assert denied.value.status_code == 403
+
+
 def test_system_public_setting_allows_only_non_sensitive_keys(monkeypatch):
     """
     公开系统设置接口只能读取明确列入白名单的非敏感配置。

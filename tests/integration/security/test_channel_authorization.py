@@ -476,6 +476,27 @@ def test_channel_tokens_cannot_be_reused_for_other_paths(channel_authorization, 
     assert error.value.status_code == 403
 
 
+def test_web_token_refreshes_resource_cookie_unlike_channel_token(monkeypatch):
+    """
+    普通网页令牌通过身份复核后返回原载荷并刷新资源 Cookie，不受渠道固定路由限制。
+    """
+    from starlette.requests import Request
+    from starlette.responses import Response
+
+    from app.adapters.web.security import access
+
+    payload = TokenPayload(sub=7, username="alice", super_user=False)
+    monkeypatch.setattr(access, "_decode_or_http_error", lambda *_: payload)
+    monkeypatch.setattr(access, "_token_identity_validator", lambda _: None)
+    cookie = Mock()
+    monkeypatch.setattr(access, "set_or_refresh_resource_token_cookie", cookie)
+    request = Request({"type": "http", "method": "POST", "path": "/api/v1/user/", "headers": []})
+    response = Response()
+
+    assert access.verify_token(request, response, "token", None, None) == payload
+    cookie.assert_called_once_with(request, response, payload)
+
+
 @pytest.mark.parametrize(
     "channel_type",
     ["telegram", "wechat", "wechatclawbot"],

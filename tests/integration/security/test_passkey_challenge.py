@@ -3,12 +3,15 @@
 """
 
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import pytest
 
+from app.application.security import passkey as passkey_module
 from app.application.security.passkey import (
     PASSKEY_CHALLENGE_TTL_SECONDS,
     PasskeyChallengeStore,
+    PassKeyHelper,
     configure_passkey_challenge_cache,
 )
 from app.runtime.cache import TTLCache
@@ -177,3 +180,37 @@ def test_challenge_cache_failure_is_not_treated_as_a_cache_miss(
                 transaction_token="transaction-token",
                 purpose="authentication",
             )
+
+
+@pytest.mark.parametrize(
+    ("app_domain", "rp_id", "origin"),
+    [
+        ("", "localhost", "http://localhost:3000"),
+        ("movie.example.com", "movie.example.com", "movie.example.com"),
+        ("https://movie.example.com:8443/", "movie.example.com", "https://movie.example.com:8443"),
+    ],
+)
+def test_relying_party_follows_configured_app_domain(
+    monkeypatch, app_domain, rp_id, origin
+):
+    """
+    依赖方标识只取配置域名的主机部分，未配置域名时回落到本机地址。
+    """
+    monkeypatch.setattr(
+        passkey_module,
+        "get_api_runtime_config_snapshot",
+        lambda: SimpleNamespace(app_domain=app_domain, nginx_port=3000),
+    )
+
+    assert PassKeyHelper.get_rp_id() == rp_id
+    assert PassKeyHelper.get_origin() == origin
+    assert PassKeyHelper.get_rp_name() == "MoviePilot"
+
+
+def test_credential_id_standardization_strips_padding_and_keeps_invalid_input():
+    """
+    凭证标识统一为无填充的 URL 安全编码，无法解码的输入原样返回。
+    """
+    assert PassKeyHelper.standardize_credential_id("YWJj") == "YWJj"
+    assert PassKeyHelper.standardize_credential_id("YWI=") == "YWI"
+    assert PassKeyHelper.standardize_credential_id("a") == "a"
