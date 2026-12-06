@@ -103,7 +103,7 @@ def test_event_policy_accepts_exact_static_and_dynamic_facts() -> None:
     """
     static = _fact()
     dynamic = _fact(
-        caller="app.workflow",
+        caller="app.runtime.example",
         events=[],
         dynamic=True,
         handler="self._handle_event",
@@ -124,7 +124,7 @@ def test_event_policy_accepts_exact_static_and_dynamic_facts() -> None:
 
 def test_current_event_consumer_policy_matches_exact_reviewed_set() -> None:
     """
-    当前 20 条宿主 consumer 必须逐条匹配人工政策且没有非法成员。
+    当前 18 条宿主 consumer 必须逐条匹配人工政策且没有非法成员。
     """
     facts = current_event_facts()["consumers"]
     policy = json.loads(DEFAULT_EVENT_POLICY_PATH.read_text(encoding="utf-8"))
@@ -133,40 +133,20 @@ def test_current_event_consumer_policy_matches_exact_reviewed_set() -> None:
     result = check_event_consumer_policy(facts)
 
     assert result.ok
-    assert result.actual_count == result.reviewed_count == 20
-    assert result.static_count == 19
-    assert result.dynamic_count == 1
+    assert result.actual_count == result.reviewed_count == 18
+    assert result.static_count == 18
+    assert result.dynamic_count == 0
     assert result.invalid_count == 0
-    assert len({fact["fingerprint"] for fact in facts}) == 20
+    assert len({fact["fingerprint"] for fact in facts}) == 18
     assert {entry["fingerprint"] for entry in entries} == {
         fact["fingerprint"] for fact in facts
     }
     assert sum(
         entry["classification"] == STATIC_CLASSIFICATION for entry in entries
-    ) == 19
-    dynamic_entries = [
-        entry
-        for entry in entries
-        if entry["classification"] == DYNAMIC_CLASSIFICATION
-    ]
-    assert dynamic_entries == [{
-        "caller": "app.workflow",
-        "qualname": "WorkflowManager.register_workflow_event",
-        "method": "add_event_listener",
-        "receiver_kind": "canonical_singleton",
-        "events": [],
-        "dynamic": True,
-        "invalid": False,
-        "handler": "self._handle_event",
-        "registration_kind": "listener",
-        "priority": "<default>",
-        "fingerprint": (
-            "b99f557080a8ddb6dc9d2870d02c4cabc4b265b0daac086369c3bf1d51073c09"
-        ),
-        "classification": DYNAMIC_CLASSIFICATION,
-        "owner": "app.workflow",
-        "reason": "工作流配置在运行期决定事件类型，receiver 与 handler 仍可静态证明。",
-    }]
+    ) == 18
+    assert all(
+        entry["classification"] != DYNAMIC_CLASSIFICATION for entry in entries
+    )
     assert all("line" not in entry for entry in entries)
 
 

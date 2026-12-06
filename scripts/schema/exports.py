@@ -30,7 +30,6 @@ SCHEMA_MODULES = (
     "mediaserver",
     "message",
     "mfa",
-    "music",
     "monitoring",
     "notification",
     "plugin",
@@ -48,7 +47,6 @@ SCHEMA_MODULES = (
     "token",
     "transfer",
     "user",
-    "workflow",
     "mcp",
 )
 

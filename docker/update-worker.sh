@@ -1,5 +1,6 @@
 #!/bin/bash
 # shellcheck shell=bash
+# 由 supervisor 以 root 按需启动：安装已确认的站点资源包，再请求入口重新启动服务。
 
 set -u
 
@@ -8,7 +9,7 @@ CONFIG_DIR="${CONFIG_DIR:-/config}"
 export VENV_PATH CONFIG_DIR
 SUPERVISOR_CONFIG="/etc/supervisor/supervisord.conf"
 RESTART_REQUEST_FILE="${CONFIG_DIR}/temp/moviepilot.pending_supervisor_restart"
-INSTALL_MANIFEST="${CONFIG_DIR}/temp/moviepilot-update/install.json"
+INSTALL_MANIFEST="${CONFIG_DIR}/temp/site-resource-update/install.json"
 
 function INFO() {
     echo "[INFO] ${1}"
@@ -19,19 +20,19 @@ function ERROR() {
 }
 
 if [ ! -f "${INSTALL_MANIFEST}" ]; then
-    INFO "→ 未检测到待安装的更新清单，跳过 Docker 更新 worker。"
+    INFO "→ 未检测到待安装的站点资源清单，跳过 Docker 更新 worker。"
     exit 0
 fi
 
 cd /app || exit 1
 
-INFO "→ 开始将已下载的更新包替换到 Docker 程序目录..."
-if ! "${VENV_PATH}/bin/python3" -m app.cli apply-prepared-update; then
-    ERROR "→ Docker 更新包替换失败，保留当前运行进程。"
+INFO "→ 开始将已下载的站点资源包安装到 Docker 程序目录..."
+if ! "${VENV_PATH}/bin/python3" -m app.cli apply-resource-update; then
+    ERROR "→ 站点资源包安装失败，保留当前运行进程。"
     exit 1
 fi
 
-# /app 可能刚刚被替换，切回稳定目录后再调用 supervisor 控制面。
+# 切回稳定目录后再调用 supervisor 控制面。
 if ! cd /; then
     ERROR "→ 更新后无法切回稳定工作目录。"
     exit 1
@@ -49,8 +50,8 @@ if ! printf '%s\n' update > "${restart_request_tmp}" \
     exit 1
 fi
 
-INFO "→ 更新包已替换，通知 supervisor 关闭并由容器入口重新启动新代码..."
+INFO "→ 站点资源已安装，通知 supervisor 关闭并由容器入口重新启动服务..."
 if ! /usr/bin/supervisorctl -c "${SUPERVISOR_CONFIG}" shutdown; then
-    ERROR "→ supervisor 关闭请求失败，更新代码已落盘，可手动重启后生效。"
+    ERROR "→ supervisor 关闭请求失败，站点资源已落盘，可手动重启后生效。"
     exit 1
 fi

@@ -2,13 +2,12 @@
 媒体辅助来源聚合与补充 owner。
 """
 
-from typing import Iterable, Optional, Union
+from typing import Iterable, Optional
 
 from app.application.configuration import get_chain_runtime_config_snapshot
 from app.chain.media.contract import _MediaOwnerBase
 from app.domain.context import (
     MediaInfo,
-    MusicInfo,
 )
 from app.domain.media import parse_media_source_selection
 from app.domain.meta.metabase import MetaBase
@@ -145,14 +144,14 @@ class MediaAuxiliaryOwner(_MediaOwnerBase):
 
     def supplement_media_info(
         self,
-        mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+        mediainfo: Optional[MediaInfo],
         media_source: Optional[MediaSourceSelection] = None,
         metainfo: Optional[MetaBase] = None,
-    ) -> Optional[Union[MediaInfo, MusicInfo]]:
+    ) -> Optional[MediaInfo]:
         """
         按用户启用的数据源聚合影视别名和受控的 TMDB 附加字段。
         """
-        if not mediainfo or isinstance(mediainfo, MusicInfo) or mediainfo.type == MediaType.MUSIC:
+        if not mediainfo:
             return mediainfo
         selected_sources = self._resolve_auxiliary_sources(media_source)
         try:
@@ -180,14 +179,14 @@ class MediaAuxiliaryOwner(_MediaOwnerBase):
 
     async def async_supplement_media_info(
         self,
-        mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+        mediainfo: Optional[MediaInfo],
         media_source: Optional[MediaSourceSelection] = None,
         metainfo: Optional[MetaBase] = None,
-    ) -> Optional[Union[MediaInfo, MusicInfo]]:
+    ) -> Optional[MediaInfo]:
         """
         异步按用户启用的数据源聚合影视别名和受控 TMDB 字段。
         """
-        if not mediainfo or isinstance(mediainfo, MusicInfo) or mediainfo.type == MediaType.MUSIC:
+        if not mediainfo:
             return mediainfo
         selected_sources = self._resolve_auxiliary_sources(media_source)
         try:
@@ -215,9 +214,9 @@ class MediaAuxiliaryOwner(_MediaOwnerBase):
 
     def supplement_tmdb_info(
         self,
-        mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+        mediainfo: Optional[MediaInfo],
         metainfo: Optional[MetaBase] = None,
-    ) -> Optional[Union[MediaInfo, MusicInfo]]:
+    ) -> Optional[MediaInfo]:
         """
         为任意主识别源补充 TMDB 辅助信息，同时保留原始媒体身份。
 

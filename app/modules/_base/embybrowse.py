@@ -73,11 +73,6 @@ _ITEM_TYPE_MAP = {
     "boxset": "BoxSet",
     "collection": "BoxSet",
     "合集": "BoxSet",
-    "musicalbum": "MusicAlbum",
-    "album": "MusicAlbum",
-    "audio": "Audio",
-    "music": "MusicAlbum,Audio",
-    "音乐": "MusicAlbum,Audio",
 }
 
 
@@ -359,7 +354,7 @@ def emby_chapter_image_url(
 
 def _resolve_images(cfg: EmbyBrowseConfig, raw: Mapping[str, Any]) -> tuple[Optional[str], Optional[str], Optional[str]]:
     """
-    为任意维度条目（电影/剧集/季/集/音乐）解析最合适的 poster、backdrop 与 thumb。
+    为任意维度条目（电影/剧集/季/集）解析最合适的 poster、backdrop 与 thumb。
 
     :param cfg: Emby 系协议配置
     :param raw: 服务端原始条目字典
@@ -400,13 +395,11 @@ def _media_type_for_item(item_type: str) -> str:
     将 Emby 条目维度映射到 MoviePilot 业务媒体类型。
 
     :param item_type: Emby 原始 Type 字段
-    :return: `电影`、`电视剧`、`音乐` 或 `合集`
+    :return: `电影`、`电视剧` 或 `合集`
     """
     lowered = item_type.casefold()
     if lowered in {"series", "season", "episode"}:
         return MediaType.TV.value
-    if lowered in {"audio", "musicalbum", "musicartist"}:
-        return MediaType.MUSIC.value
     if lowered == "boxset":
         return "合集"
     return MediaType.MOVIE.value
@@ -428,14 +421,6 @@ def _subtitle_for_browse_item(raw: Mapping[str, Any]) -> Optional[str]:
         if ep_num is not None:
             return f"第 {int(ep_num)} 集"
         return raw.get("SeriesName")
-    if item_type == "Audio":
-        artists = raw.get("Artists") or []
-        artist = next((str(a.get("Name") if isinstance(a, Mapping) else a) for a in artists if a), None)
-        album = raw.get("Album")
-        parts = [part for part in (artist, album) if part]
-        return " · ".join(parts) if parts else None
-    if item_type == "MusicAlbum":
-        return raw.get("AlbumArtist") or (str(raw.get("ProductionYear")) if raw.get("ProductionYear") else None)
     if item_type == "BoxSet":
         count = raw.get("ChildCount") or raw.get("RecursiveItemCount")
         return f"共 {int(count)} 部" if isinstance(count, int) and count > 0 else "合集"
@@ -782,7 +767,7 @@ def emby_browse_items(
     """
     if not cfg.host or not cfg.user_id:
         return None
-    default_types = "Movie,Series,MusicAlbum,BoxSet,Episode" if parent_id else "Movie,Series,MusicAlbum,BoxSet"
+    default_types = "Movie,Series,BoxSet,Episode" if parent_id else "Movie,Series,BoxSet"
     resolved_types = _ITEM_TYPE_MAP.get(str(item_type or "").strip().casefold()) or (
         item_type if item_type else default_types
     )
@@ -860,7 +845,7 @@ def emby_filter_options(cfg: EmbyBrowseConfig, library_id: Optional[str] = None)
     return MediaServerFilterOptions(
         genres=genres,
         years=years,
-        item_types=["Movie", "Series", "MusicAlbum"],
+        item_types=["Movie", "Series"],
         sort_options=list(_DEFAULT_SORT_OPTIONS),
     )
 
@@ -997,7 +982,7 @@ def emby_item_detail(cfg: EmbyBrowseConfig, item_id: str) -> Optional[MediaServe
         chapters=_parse_chapters(raw.get("Chapters"), base.duration_ms),
         ratings=_build_emby_ratings(base.rating, base.critic_rating, provider_ids),
         play_url=play_url,
-        can_play=item_type in {"Movie", "Episode", "Audio"} or bool(media_sources),
+        can_play=item_type in {"Movie", "Episode"} or bool(media_sources),
     )
 
 
@@ -1070,7 +1055,6 @@ def emby_season_episodes(
 def emby_stream_url(
     cfg: EmbyBrowseConfig,
     item_id: str,
-    item_type: Optional[str],
     media_source_id: Optional[str] = None,
     *,
     play_session_id: Optional[str] = None,
@@ -1081,7 +1065,6 @@ def emby_stream_url(
 
     :param cfg: Emby 系协议配置
     :param item_id: 媒体条目标识
-    :param item_type: 媒体类型，用于选择 Audio 或 Videos 端点
     :param media_source_id: 可选指定媒体源标识
     :param play_session_id: 可选官方或本次播放会话标识，用于与实时进度会话关联
     :param user_token: 可选用户级访问令牌，优先用于绑定同用户拉流连接
@@ -1104,7 +1087,6 @@ def emby_stream_url(
             return direct_url
         selected_source_id = str(source["Id"])
 
-    route = "Audio" if (item_type or "").casefold() in {"audio", "music", MediaType.MUSIC.value.casefold()} else "Videos"
     resolved_session_id = (play_session_id or "").strip() or hashlib.sha256(
         f"{cfg.host}:{cfg.user_id}:{item_id}".encode("utf-8")
         if not media_source_id
@@ -1116,7 +1098,7 @@ def emby_stream_url(
         "PlaySessionId": resolved_session_id,
         "api_key": effective_key,
     })
-    return f"{cfg.host}{cfg.api_prefix}{route}/{quote(str(item_id), safe='')}/stream?{query}"
+    return f"{cfg.host}{cfg.api_prefix}Videos/{quote(str(item_id), safe='')}/stream?{query}"
 
 
 def emby_subtitle_url(cfg: EmbyBrowseConfig, item_id: str, subtitle_id: str) -> Optional[str]:
@@ -1602,11 +1584,11 @@ def emby_search_library(
     library_id: Optional[str] = None,
 ) -> list[MediaServerPlayItem]:
     """
-    在 Emby 系服务器中搜索电影、电视剧与音乐单曲。
+    在 Emby 系服务器中搜索电影与电视剧。
 
     :param cfg: Emby 系协议配置
     :param keyword: 搜索关键词
-    :param types: 允许的业务类型列表（电影、电视剧、音乐）
+    :param types: 允许的业务类型列表（电影、电视剧）
     :param limit: 返回条数上限
     :param library_id: 可选媒体库标识限定
     :return: 统一搜索结果列表
@@ -1618,8 +1600,6 @@ def emby_search_library(
         server_types.append("Movie")
     if MediaType.TV.value in types:
         server_types.append("Series")
-    if MediaType.MUSIC.value in types:
-        server_types.append("Audio")
     if not server_types:
         return []
     url = f"{cfg.host}{cfg.api_prefix}Users/{cfg.user_id}/Items"
@@ -1628,7 +1608,7 @@ def emby_search_library(
         {
             "ParentId": library_id,
             "IncludeItemTypes": ",".join(server_types),
-            "Fields": "ProductionYear,Album,Artists,AlbumArtist,ImageTags",
+            "Fields": "ProductionYear,ImageTags",
             "Recursive": "true",
             "SearchTerm": keyword.strip(),
             "StartIndex": 0,

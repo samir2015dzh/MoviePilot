@@ -56,7 +56,6 @@ class TorrentLeech:
         category_key = {
             MediaType.MOVIE: "movie",
             MediaType.TV: "tv",
-            MediaType.MUSIC: "music",
         }.get(mtype)
         if not category_key:
             return []

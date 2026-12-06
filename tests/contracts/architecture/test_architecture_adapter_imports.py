@@ -182,7 +182,7 @@ def test_direct_adapter_collector_handles_relative_imports_and_scope(
             _source(
                 tmp_path,
                 "app.application.db",
-                "import app.db.adapters.workflow\n",
+                "import app.db.adapters.site\n",
             ),
             _source(
                 tmp_path,

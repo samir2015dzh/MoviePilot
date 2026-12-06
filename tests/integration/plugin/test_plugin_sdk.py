@@ -20,7 +20,6 @@ from app.sdk.media import (
     MediaInfo,
     MetaBase,
     MetaInfo,
-    MetaMusic,
     NfoReader,
     set_custom_separator,
 )
@@ -45,7 +44,6 @@ def test_sdk_exports_canonical_plugin_interfaces():
         set_custom_separator as canonical_set_custom_separator,
     )
     from app.domain.meta.metabase import MetaBase as CanonicalMetaBase
-    from app.domain.meta.metamusic import MetaMusic as CanonicalMetaMusic
     from app.domain.metainfo import MetaInfo as CanonicalMetaInfo
     from app.domain.scraper import NfoReader as CanonicalNfoReader
     LegacyDomainStringUtils = importlib.import_module(
@@ -77,7 +75,6 @@ def test_sdk_exports_canonical_plugin_interfaces():
     assert set_custom_separator is canonical_set_custom_separator
     assert MetaBase is CanonicalMetaBase
     assert MetaInfo is CanonicalMetaInfo
-    assert MetaMusic is CanonicalMetaMusic
     assert NfoReader is CanonicalNfoReader
     assert RequestUtils is CanonicalRequestUtils
     assert RssHelper is CanonicalRssHelper

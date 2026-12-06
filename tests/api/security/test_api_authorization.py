@@ -83,7 +83,6 @@ def test_github_token_endpoints_require_superuser():
     GitHub Token 状态和写入接口必须只允许管理员调用。
     """
     endpoints = [
-        github_endpoint.get_community_profile,
         github_endpoint.get_auth_status,
         github_endpoint.start_auth,
         github_endpoint.poll_auth,
@@ -253,6 +252,32 @@ def test_manage_page_endpoints_accept_manage_permission():
         assert _dependency_of(endpoint, "_") is get_current_active_manage_user_async
 
 
+@pytest.mark.parametrize(
+    "dependency",
+    [get_current_active_manage_user, get_current_active_manage_user_async],
+)
+def test_manage_user_dependencies_admit_superuser_and_manage_permission_only(dependency):
+    """
+    同步与异步管理权限依赖对超级用户、manage 用户放行，对缺少 manage 权限的用户返回 403。
+    """
+    def resolve(user):
+        """
+        直接调用依赖函数并在异步版本时等待结果。
+        """
+        result = dependency(user)
+        return asyncio.run(result) if inspect.isawaitable(result) else result
+
+    superuser = SimpleNamespace(is_superuser=True, permissions=None)
+    manager = SimpleNamespace(is_superuser=False, permissions={"manage": True})
+    searcher = SimpleNamespace(is_superuser=False, permissions={"search": True, "manage": False})
+
+    assert resolve(superuser) is superuser
+    assert resolve(manager) is manager
+    with pytest.raises(HTTPException) as denied:
+        resolve(searcher)
+    assert denied.value.status_code == 403
+
+
 def test_system_public_setting_allows_only_non_sensitive_keys(monkeypatch):
     """
     公开系统设置接口只能读取明确列入白名单的非敏感配置。
@@ -338,7 +363,6 @@ def test_system_public_setting_storages_returns_safe_instance_metadata(monkeypat
         SystemConfigKey.EpisodeFormatRuleTable,
         SystemConfigKey.DefaultMovieSubscribeConfig,
         SystemConfigKey.DefaultTvSubscribeConfig,
-        SystemConfigKey.DefaultMusicSubscribeConfig,
         SystemConfigKey.FollowSubscribers,
     ],
 )
@@ -387,7 +411,7 @@ def test_login_sets_resource_token_cookie(monkeypatch):
                 name=username,
                 is_superuser=False,
                 avatar="",
-                permissions={"discovery": True, "features": {}},
+                permissions={"search": True, "features": {}},
             )
 
     form_data = SimpleNamespace(username="user", password="password")
@@ -402,7 +426,7 @@ def test_login_sets_resource_token_cookie(monkeypatch):
     )
 
     assert token.user_id == 1
-    assert token.permissions == {"discovery": True, "features": {}}
+    assert token.permissions == {"search": True, "features": {}}
     assert "set-cookie" in response.headers
 
     resource_cookie = response.headers["set-cookie"].split("=", 1)[1].split(";", 1)[0]

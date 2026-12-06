@@ -338,61 +338,61 @@ def test_chain_composition_keeps_legacy_transfer_import_lazy(monkeypatch) -> Non
     execute.assert_called_once_with(source="downloads", target="library")
 
 
-def test_chain_composition_loads_artist_repository_on_first_use(monkeypatch) -> None:
+def test_build_chain_runtime_context_wires_dependencies(monkeypatch) -> None:
     """
-    音乐仓储在首次调用时才创建，之后复用同一实例并原样转发查询和写入。
+    构造器把运行时依赖、配置快照和系统端口原样装入 Chain 上下文。
     """
     from app.startup.composition import chain as chain_composition
 
-    records = [object()]
-    repository = Mock()
-    repository.find_by_artist_id.return_value = records
-    factory = Mock(return_value=repository)
-    adapter = ModuleType("app.db.adapters.musicartistalias")
-    adapter.TransactionalMusicArtistAliasRepository = factory
-    monkeypatch.setitem(sys.modules, "app.db.adapters.musicartistalias", adapter)
+    for name in (
+        "ModuleManager",
+        "PluginManager",
+        "MessageOper",
+        "FileCache",
+        "AsyncFileCache",
+        "SubscriptionActivityService",
+        "TransactionalSubscriptionActivityRepository",
+        "TransactionalTransferAdmissionRepository",
+        "TransactionalMediaServerRepository",
+        "TransactionalDownloadFailureRepository",
+        "TransactionalDownloadPendingRepository",
+        "TransactionalChainDurableEventWriter",
+        "build_transactional_user_repository",
+        "_event_manager_factory",
+    ):
+        monkeypatch.setattr(chain_composition, name, Mock(name=name))
+    captured = Mock(name="ChainRuntimeContext")
+    monkeypatch.setattr(chain_composition, "ChainRuntimeContext", captured)
+    dependencies = RuntimeDependencies(
+        download_history=Mock(),
+        transfer_history=Mock(),
+        site=Mock(),
+        subscription=Mock(),
+        subscription_history=Mock(),
+        transfer_execution=Mock(),
+        message_helper=Mock(),
+        message_queue=Mock(),
+    )
+    snapshot = Mock()
+    configuration = Mock(return_value=snapshot)
+    system_service = Mock()
+    classification_service = Mock()
 
-    lazy_repository = chain_composition._LazyMusicArtistAliasRepository()
+    result = chain_composition.build_chain_runtime_context(
+        dependencies=dependencies,
+        system_config=Mock(),
+        configuration=configuration,
+        classification_service=classification_service,
+        system_service=system_service,
+    )
 
-    factory.assert_not_called()
-    assert lazy_repository.find_by_artist_id("artist-1") is records
-    lazy_repository.save_artist("artist-1", "IU", ["아이유"], aliases=())
-
-    factory.assert_called_once_with()
-    repository.find_by_artist_id.assert_called_once_with("artist-1")
-    repository.save_artist.assert_called_once_with("artist-1", "IU", ["아이유"], aliases=())
-
-
-def test_chain_composition_registers_lazy_wallpaper_providers(monkeypatch) -> None:
-    """
-    壁纸装配只登记 callable，不在启动阶段提前物化业务 Chain。
-    """
-    from app.schemas.mediaserver import MediaServerField, MediaServerQueryOptions
-    from app.startup.composition import chain as chain_composition
-
-    register = Mock()
-    tmdb_instance = Mock()
-    tmdb_instance.get_random_wallpager.return_value = "tmdb-one"
-    tmdb_instance.get_trending_wallpapers.return_value = ["tmdb-many"]
-    media_instance = Mock()
-    media_instance.get_latest_wallpaper.return_value = "media-one"
-    media_instance.get_latest_wallpapers.return_value = ["media-many"]
-    tmdb_chain = Mock(return_value=tmdb_instance)
-    media_chain = Mock(return_value=media_instance)
-    monkeypatch.setattr(chain_composition, "configure_wallpaper_providers", register)
-    monkeypatch.setattr(chain_composition, "TmdbChain", tmdb_chain)
-    monkeypatch.setattr(chain_composition, "MediaServerChain", media_chain)
-
-    chain_composition.configure_wallpaper_services()
-
-    tmdb_chain.assert_not_called()
-    media_chain.assert_not_called()
-    providers = register.call_args.kwargs
-    assert providers["tmdb_wallpaper"]() == "tmdb-one"
-    assert providers["tmdb_wallpapers"](3) == ["tmdb-many"]
-    assert providers["mediaserver_wallpaper"]() == "media-one"
-    assert providers["mediaserver_wallpapers"](4) == ["media-many"]
-    tmdb_instance.get_trending_wallpapers.assert_called_once_with(3)
-    query = MediaServerQueryOptions(fields={MediaServerField.IMAGES})
-    media_instance.get_latest_wallpaper.assert_called_once_with(query=query)
-    media_instance.get_latest_wallpapers.assert_called_once_with(count=4, query=query)
+    assert result is captured.return_value
+    kwargs = captured.call_args.kwargs
+    assert kwargs["site_repository"] is dependencies.site
+    assert kwargs["message_queue"] is dependencies.message_queue
+    assert kwargs["transfer_execution_repository"] is dependencies.transfer_execution
+    assert kwargs["configuration"] is snapshot
+    assert kwargs["configuration_provider"] is configuration
+    assert kwargs["classification_service"] is classification_service
+    assert kwargs["system_service"] is system_service
+    assert kwargs["legacy_transfer_command"] is chain_composition.execute_legacy_transfer_command

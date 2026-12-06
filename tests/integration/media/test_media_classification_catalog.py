@@ -63,8 +63,6 @@ def test_catalog_preserves_verified_builtin_capability_levels() -> None:
     }
 
     assert fields["media.content_rating"].source_support["themoviedb"] == "partial"
-    assert fields["music.secondary_types"].source_support["musicbrainz"] == "partial"
-    assert fields["music.secondary_types"].source_support["theaudiodb"] == "unavailable"
 
 
 def test_standard_catalog_uses_user_facing_country_and_genre_names() -> None:

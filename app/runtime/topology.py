@@ -25,7 +25,7 @@ def process_topology_issue(*, workers: int, safe_mode: bool) -> Optional[str]:
         return None
     return (
         "MoviePilot v3 全功能模式仅支持 API_WORKERS=1；"
-        f"当前配置为 {workers}，每个 worker 都会重复启动插件、调度器、监控器和工作流。"
+        f"当前配置为 {workers}，每个 worker 都会重复启动插件、调度器、监控器和命令服务。"
         "请将 API_WORKERS 改为 1 后重启。故障排查可以临时启用 "
         "MOVIEPILOT_SAFE_MODE=true，但安全模式不是全功能扩容方案。"
     )

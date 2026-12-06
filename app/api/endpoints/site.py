@@ -132,15 +132,12 @@ def _indexer_supports_media_type(indexer: dict[str, Any], media_type: MediaType)
 
     categories = indexer.get("category") or {}
     if not isinstance(categories, dict):
-        return media_type != MediaType.MUSIC
+        return True
 
     category_key = media_type.to_agent()
-    if media_type == MediaType.MUSIC:
-        return bool(categories.get(category_key))
-
     declared_category_keys = {
         item.to_agent()
-        for item in (MediaType.MOVIE, MediaType.TV, MediaType.MUSIC)
+        for item in (MediaType.MOVIE, MediaType.TV)
         if categories.get(item.to_agent())
     }
     if declared_category_keys:
@@ -257,7 +254,7 @@ async def read_sites_by_media_type(
             target_media_type = MediaType(media_type)
         except ValueError as error:
             raise HTTPException(status_code=400, detail="不支持的媒体类型") from error
-    if target_media_type not in (MediaType.MOVIE, MediaType.TV, MediaType.MUSIC):
+    if target_media_type not in (MediaType.MOVIE, MediaType.TV):
         raise HTTPException(status_code=400, detail="不支持的媒体类型")
 
     supported_ids: set[int] = set()

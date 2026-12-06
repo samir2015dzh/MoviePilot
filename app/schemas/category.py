@@ -39,7 +39,7 @@ class MediaCategoryMap(RootModel[Dict[str, list[str]]]):
     """
 
 
-ClassificationMediaType: TypeAlias = Literal["电影", "电视剧", "音乐"]
+ClassificationMediaType: TypeAlias = Literal["电影", "电视剧"]
 """
 分类体系支持的媒体类型。
 """
@@ -267,7 +267,7 @@ class ClassificationIdentityFacts(_ClassificationModel):
 
 class ClassificationMediaFacts(_ClassificationModel):
     """
-    电影、电视剧和音乐共享的标准分类事实。
+    电影和电视剧共享的标准分类事实。
     """
 
     type: ClassificationMediaType = Field(description="标准媒体类型")
@@ -282,21 +282,6 @@ class ClassificationMediaFacts(_ClassificationModel):
     content_rating: Optional[str] = Field(default=None, description="内容分级")
     companies: Optional[list[str]] = Field(default=None, description="出品公司或工作室名称")
     networks: Optional[list[str]] = Field(default=None, description="电视台或播出平台名称")
-
-
-class ClassificationMusicFacts(_ClassificationModel):
-    """
-    音乐实体专用的标准分类事实。
-    """
-
-    entity_type: Optional[str] = Field(default=None, description="音乐实体类型")
-    album_type: Optional[str] = Field(default=None, description="专辑主类型")
-    secondary_types: Optional[list[str]] = Field(default=None, description="专辑副类型")
-    genres: Optional[list[str]] = Field(default=None, description="标准化音乐流派")
-    tags: Optional[list[str]] = Field(default=None, description="数据源音乐标签")
-    artists: Optional[list[str]] = Field(default=None, description="艺术家名称")
-    artist_country: Optional[str] = Field(default=None, description="艺术家国家或地区")
-    release_status: Optional[str] = Field(default=None, description="发行状态")
 
 
 class ClassificationFactSource(_ClassificationModel):
@@ -316,7 +301,6 @@ class ClassificationFacts(_ClassificationModel):
 
     identity: ClassificationIdentityFacts = Field(description="媒体身份事实")
     media: ClassificationMediaFacts = Field(description="通用媒体事实")
-    music: Optional[ClassificationMusicFacts] = Field(default=None, description="音乐专用事实")
     extensions: dict[str, dict[str, ClassificationFactValue]] = Field(
         default_factory=dict,
         description="按数据源命名空间隔离的插件扩展事实",
@@ -622,7 +606,7 @@ class ClassificationMediaPreviewInput(_ClassificationModel):
             raise ValueError("选择的媒体缺少数据来源")
         if not media_id:
             raise ValueError("选择的媒体缺少媒体编号")
-        if media_type not in {"电影", "电视剧", "音乐"}:
+        if media_type not in {"电影", "电视剧"}:
             raise ValueError("选择的媒体类型不受分类规则支持")
         return self
 

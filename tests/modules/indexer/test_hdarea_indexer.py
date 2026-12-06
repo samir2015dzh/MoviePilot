@@ -30,8 +30,7 @@ INDEXER = {
     "parser": "HDArea", "schema": "HDArea", "apikey": "synthetic-hdarea-key", "cookie": "unused-cookie",
     "ua": "HDArea-Test", "proxy": True, "timeout": 25, "pri": 3,
     "category": {"movie": [{"id": 410}, {"id": 404}, {"id": 405}],
-                 "tv": [{"id": 402}, {"id": 403}, {"id": 404}, {"id": 405}],
-                 "music": [{"id": 406}, {"id": 408}]},
+                 "tv": [{"id": 402}, {"id": 403}, {"id": 404}, {"id": 405}]},
 }
 ITEM = {
     "id": 42, "name": "Example Movie 2026 1080p BluRay", "small_descr": "合成电影 / 国英双语",
@@ -169,7 +168,7 @@ async def test_search_uses_key_only_and_projects_official_fields(boundary, async
 
 
 @pytest.mark.parametrize("mtype,cat,expected", [
-    (MediaType.TV, None, "402,403,404,405"), (MediaType.MUSIC, None, "406,408"),
+    (MediaType.TV, None, "402,403,404,405"),
     (MediaType.MOVIE, None, "410,404,405"), (MediaType.TV, "406,408", "406,408"),
 ])
 def test_categories_use_one_global_query(boundary, mtype, cat, expected):
@@ -194,7 +193,6 @@ def test_page_metadata_keeps_short_page_has_more(boundary):
 
 @pytest.mark.parametrize("category,imdb,douban,expected_type,expected_source,expected_id", [
     (402, "", "123456", MediaType.TV, MediaSource.Douban, "123456"),
-    (406, "", "", MediaType.MUSIC, None, None),
     (404, "", "", MediaType.UNKNOWN, None, None),
     (405, "", "", MediaType.UNKNOWN, None, None),
     (999, "invalid", "invalid", MediaType.UNKNOWN, None, None),

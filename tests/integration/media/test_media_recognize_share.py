@@ -2,7 +2,7 @@
 共享媒体识别链路测试。
 
 覆盖本地识别成功后上报共享识别、本地识别失败后回查共享识别并二次识别、
-共享识别成功后回填本地缓存、音乐识别上报/查询载荷，以及命中缓存不重复上报等场景。
+共享识别成功后回填本地缓存，以及命中缓存不重复上报等场景。
 """
 import asyncio
 from dataclasses import replace
@@ -15,9 +15,8 @@ from app.adapters.external import server as server_module
 from app.adapters.external.server import MoviePilotServerHelper
 from app.chain.base import ChainBase
 from app.chain.media import MediaChain
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.metainfo import MetaInfo
 from app.schemas.types import MediaSource, MediaType
 
@@ -540,361 +539,6 @@ def test_async_recognize_by_meta_can_skip_obtain_images():
     obtain_images_mock.assert_not_called()
 
 
-def _music_info() -> MusicInfo:
-    """
-    构造带远端身份的标准音乐信息。
-    """
-    return MusicInfo(
-        media_source="musicbrainz",
-        media_id="recording-1",
-        title="晴天",
-        artists=["周杰伦"],
-        album="叶惠美",
-        year=2003,
-    )
-
-
-def test_music_report_payload_includes_source_and_media_id():
-    """
-    音乐上报载荷应只携带统一来源、原生身份和音乐实体类型。
-    """
-    meta = MetaMusic(title="晴天", artists=["周杰伦"], album="叶惠美", year=2003)
-    payload = MoviePilotServerHelper._build_recognize_report_payload(
-        meta=meta,
-        mediainfo=_music_info(),
-    )
-
-    assert payload["keyword"] == "晴天"
-    assert payload["type"] == "music"
-    assert payload["title"] == "晴天"
-    assert payload["year"] == "2003"
-    assert payload["season"] is None
-    assert "tmdbid" not in payload
-    assert "doubanid" not in payload
-    assert payload["media_source"] == "musicbrainz"
-    assert payload["media_id"] == "recording-1"
-    assert payload["music_type"] == "recording"
-
-
-def test_music_report_payload_skips_fallback_without_remote_identity():
-    """
-    无远端身份的兜底音乐结果不应上报。
-    """
-    meta = MetaMusic(title="未知曲目", artists=["未知艺术家"])
-    fallback = MusicInfo(title="未知曲目", artists=["未知艺术家"])
-    payload = MoviePilotServerHelper._build_recognize_report_payload(
-        meta=meta,
-        mediainfo=fallback,
-    )
-
-    assert payload is None
-
-
-def test_music_query_params_build_for_music_type():
-    """
-    音乐查询参数应携带 music 类型、年份且不包含季。
-    """
-    meta = MetaMusic(title="晴天", year=2003)
-    keyword_meta = MetaMusic(title="晴天")
-
-    params = MoviePilotServerHelper._build_recognize_query_params(
-        meta=meta,
-        mtype=MediaType.MUSIC,
-        keyword_meta=keyword_meta,
-    )
-
-    assert params["keyword"] == "晴天"
-    assert params["type"] == "music"
-    assert params["year"] == "2003"
-    assert params["music_type"] == "recording"
-    assert "season" not in params
-
-    album_params = MoviePilotServerHelper._build_recognize_query_params(
-        meta=meta,
-        mtype=MediaType.MUSIC,
-        keyword_meta=keyword_meta,
-        music_type="album",
-    )
-    assert album_params["music_type"] == "album"
-
-
-def test_music_shared_identity_keeps_entity_type():
-    """
-    共享专辑身份转回本地识别参数时必须保留专辑命名空间。
-    """
-    params = MoviePilotServerHelper.to_recognize_params({
-        "type": "music",
-        "media_source": "musicbrainz",
-        "media_id": "release-group-1",
-        "music_type": "album",
-    })
-
-    assert params["mtype"] == MediaType.MUSIC
-    assert params["media_source"] == MediaSource.MusicBrainz
-    assert params["media_id"] == "release-group-1"
-    assert params["music_type"] == "album"
-
-
-def test_legacy_music_shared_identity_defaults_to_recording():
-    """
-    旧共享记录缺少实体字段时只按自动识别的 Recording 语义兼容。
-    """
-    params = MoviePilotServerHelper.to_recognize_params({
-        "type": "music",
-        "media_source": "musicbrainz",
-        "media_id": "recording-1",
-    })
-
-    assert params["music_type"] == "recording"
-
-
-def test_chain_recognize_media_reports_music_share_result():
-    """
-    音乐识别成功且有远端身份时，应与影视一样走统一共享上报。
-    """
-    chain = MediaChain()
-    meta = MetaMusic(title="晴天", artists=["周杰伦"], year=2003)
-    music = _music_info()
-
-    with patch.object(chain, "recognize_music_from_source", return_value=music), patch(
-        "app.startup.composition.chain.MoviePilotServerHelper.report_recognize_share",
-        return_value=True,
-    ) as report_mock, patch(
-        "app.startup.composition.chain.MoviePilotServerHelper.query_recognize_share"
-    ) as query_mock:
-        result = chain.recognize_media(meta=meta, cache=False)
-
-    assert result is music
-    report_mock.assert_called_once_with(meta=meta, mediainfo=music, keyword_meta=meta)
-    query_mock.assert_not_called()
-
-
-def test_chain_recognize_media_queries_music_share_when_local_failed():
-    """
-    音乐本地识别失败后应回查共享识别并按数据源原生 ID 二次识别。
-    """
-    chain = MediaChain()
-    _enable_media_recognize_share(chain)
-    meta = MetaMusic(title="晴天", artists=["周杰伦"])
-    music = _music_info()
-
-    with patch.object(
-        chain,
-        "recognize_music_from_source",
-        side_effect=[None, music],
-    ) as recognize_source, patch(
-        "app.startup.composition.chain.MoviePilotServerHelper.query_recognize_share",
-        return_value={
-            "type": "music",
-            "media_source": "musicbrainz",
-            "media_id": "recording-1",
-            "music_type": "recording",
-        },
-    ), patch(
-        "app.startup.composition.chain.MoviePilotServerHelper.to_recognize_params",
-        return_value={
-            "mtype": MediaType.MUSIC,
-            "media_source": MediaSource.MusicBrainz,
-            "media_id": "recording-1",
-            "music_type": "recording",
-            "season": None,
-        },
-    ), patch(
-        "app.startup.composition.chain.MoviePilotServerHelper.report_recognize_share",
-        return_value=False,
-    ), patch.object(
-        chain,
-        "_update_local_recognize_cache",
-    ):
-        result = chain.recognize_media(meta=meta, cache=False)
-
-    assert result is music
-    assert recognize_source.call_count == 2
-    recognize_source.assert_called_with(
-        media_source="musicbrainz",
-        meta=meta,
-        media_id="recording-1",
-        cache=False,
-        music_type="recording",
-    )
-
-
-def test_chain_recognize_media_queries_music_share_after_local_fallback():
-    """
-    本地标签兜底没有远端身份时，仍应通过共享结果补成标准音乐身份。
-    """
-    chain = MediaChain()
-    _enable_media_recognize_share(chain)
-    meta = MetaMusic(title="晴天", artists=["周杰伦"])
-    fallback = MusicInfo(title="晴天", artists=["周杰伦"])
-    music = _music_info()
-
-    with patch.object(
-        chain,
-        "recognize_music_from_source",
-        side_effect=[fallback, music],
-    ) as recognize_source, patch(
-        "app.startup.composition.chain.MoviePilotServerHelper.query_recognize_share",
-        return_value={
-            "type": "music",
-            "media_source": "musicbrainz",
-            "media_id": "recording-1",
-            "music_type": "recording",
-        },
-    ) as query_share, patch(
-        "app.startup.composition.chain.MoviePilotServerHelper.to_recognize_params",
-        return_value={
-            "mtype": MediaType.MUSIC,
-            "media_source": MediaSource.MusicBrainz,
-            "media_id": "recording-1",
-            "music_type": "recording",
-            "season": None,
-        },
-    ), patch.object(
-        chain,
-        "_update_local_recognize_cache",
-    ):
-        result = chain.recognize_media(meta=meta, cache=False)
-
-    assert result is music
-    query_share.assert_called_once_with(
-        meta=meta,
-        mtype=MediaType.MUSIC,
-        keyword_meta=meta,
-    )
-    assert recognize_source.call_count == 2
-
-
-def test_chain_recognize_media_rejects_conflicting_music_share_identity():
-    """
-    共享同名曲目若属于另一艺人，应保留本地标签结果且不得计为共享命中。
-    """
-    chain = MediaChain()
-    _enable_media_recognize_share(chain)
-    meta = MetaMusic(title="晴天", artists=["周杰伦"])
-    fallback = MusicInfo(title="晴天", artists=["周杰伦"])
-    conflicting = MusicInfo(
-        media_source="musicbrainz",
-        media_id="other-recording",
-        title="晴天",
-        artists=["另一位艺人"],
-    )
-
-    with patch.object(
-        chain,
-        "recognize_music_from_source",
-        side_effect=[fallback, conflicting],
-    ), patch(
-        "app.startup.composition.chain.MoviePilotServerHelper.query_recognize_share",
-        return_value={
-            "type": "music",
-            "media_source": "musicbrainz",
-            "media_id": "other-recording",
-            "music_type": "recording",
-        },
-    ), patch(
-        "app.startup.composition.chain.MoviePilotServerHelper.to_recognize_params",
-        return_value={
-            "mtype": MediaType.MUSIC,
-            "media_source": MediaSource.MusicBrainz,
-            "media_id": "other-recording",
-            "music_type": "recording",
-            "season": None,
-        },
-    ), patch.object(
-        chain,
-        "_update_local_recognize_cache",
-    ) as update_cache, patch.object(
-        chain,
-        "_record_media_recognize_share_hit",
-    ) as increment_share_count:
-        result = chain.recognize_media(meta=meta, cache=False)
-
-    assert result is fallback
-    update_cache.assert_not_called()
-    increment_share_count.assert_not_called()
-
-
-def test_chain_async_recognize_media_queries_music_share_after_local_fallback():
-    """
-    异步音乐识别也必须在返回本地兜底前尝试共享身份补全。
-    """
-    chain = MediaChain()
-    _enable_media_recognize_share(chain)
-    meta = MetaMusic(title="晴天", artists=["周杰伦"])
-    fallback = MusicInfo(title="晴天", artists=["周杰伦"])
-    music = _music_info()
-
-    async def runner():
-        with patch.object(
-            chain,
-            "async_recognize_music_from_source",
-            new=AsyncMock(side_effect=[fallback, music]),
-        ) as recognize_source, patch(
-            "app.startup.composition.chain.MoviePilotServerHelper.async_query_recognize_share",
-            new=AsyncMock(return_value={
-                "type": "music",
-                "media_source": "musicbrainz",
-                "media_id": "recording-1",
-                "music_type": "recording",
-            }),
-        ) as query_share, patch(
-            "app.startup.composition.chain.MoviePilotServerHelper.to_recognize_params",
-            return_value={
-                "mtype": MediaType.MUSIC,
-                "media_source": MediaSource.MusicBrainz,
-                "media_id": "recording-1",
-                "music_type": "recording",
-                "season": None,
-            },
-        ), patch.object(
-            chain,
-            "_async_update_local_recognize_cache",
-            new=AsyncMock(),
-        ):
-            result = await chain.async_recognize_media(meta=meta, cache=False)
-        return result, query_share, recognize_source
-
-    result, query_share, recognize_source = asyncio.run(runner())
-
-    assert result is music
-    query_share.assert_awaited_once_with(
-        meta=meta,
-        mtype=MediaType.MUSIC,
-        keyword_meta=meta,
-    )
-    assert recognize_source.await_count == 2
-    recognize_source.assert_awaited_with(
-        media_source="musicbrainz",
-        meta=meta,
-        media_id="recording-1",
-        cache=False,
-        music_type="recording",
-    )
-
-
-def test_chain_recognize_media_skips_music_report_for_fallback_result():
-    """
-    共享也未命中时保留音乐标签兜底，且不把无身份结果上报。
-    """
-    chain = MediaChain()
-    _enable_media_recognize_share(chain)
-    meta = MetaMusic(title="未知曲目", artists=["未知艺术家"])
-    fallback = MusicInfo(title="未知曲目", artists=["未知艺术家"])
-
-    with patch.object(chain, "recognize_music_from_source", return_value=fallback), patch(
-        "app.startup.composition.chain.MoviePilotServerHelper.query_recognize_share",
-        return_value=None,
-    ) as query_mock, patch(
-        "app.startup.composition.chain.MoviePilotServerHelper.report_recognize_share"
-    ) as report_mock:
-        result = chain.recognize_media(meta=meta, cache=False)
-
-    assert result is fallback
-    query_mock.assert_called_once()
-    report_mock.assert_not_called()
-
-
 def test_skip_report_for_explicit_identity_recognition_sync_and_async():
     """
     订阅刷新与逐集刮削等携带显式媒体身份的调用，即使 cache=False 也不得上报共享识别。
@@ -944,7 +588,7 @@ def test_skip_report_for_explicit_identity_recognition_sync_and_async():
 
 def test_source_only_name_recognition_still_reports_shared_result():
     """
-    仅限定数据源但未提供媒体标识的名称识别（如音乐整理或手动指定来源）仍应上报共享结果。
+    仅限定数据源但未提供媒体标识的名称识别（如手动指定来源）仍应上报共享结果。
     """
     chain = ChainBase()
     _enable_media_recognize_share(chain)
@@ -1144,3 +788,26 @@ def test_report_ignores_non_finite_retry_after_and_uses_default_backoff(monkeypa
     clock["now"] = 2301.0
     assert MoviePilotServerHelper.report_recognize_share(meta, media) is True
     assert report_mock.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("raw_type", "expected"),
+    [
+        ("movie", MediaType.MOVIE),
+        ("电视剧", MediaType.TV),
+        ("短剧", None),
+        (3, None),
+    ],
+)
+def test_shared_result_type_accepts_agent_keys_and_stored_values(raw_type, expected):
+    """
+    共享识别结果的类型兼容 Agent 键与中文枚举值，未知字符串或非字符串类型不推断媒体类型。
+    """
+    params = MoviePilotServerHelper.to_recognize_params(
+        {"type": raw_type, "media_source": "themoviedb", "media_id": "200", "season": 1}
+    )
+
+    assert params is not None
+    assert params["mtype"] is expected
+    assert params["media_id"] == "200"
+    assert params["season"] == 1

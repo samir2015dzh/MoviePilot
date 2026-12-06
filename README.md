@@ -22,7 +22,7 @@
 
 - 聚焦影视自动化的核心流程：订阅、搜索、下载、整理、刮削、媒体库刷新与消息通知。
 - 前后端分离，后端基于 FastAPI，前端基于 Vue 3，部署和扩展边界更清晰。
-- 支持下载器、媒体服务器、元数据源、消息渠道、插件、工作流和 AI Agent 等能力组合。
+- 支持下载器、媒体服务器、元数据源、消息渠道、插件和 AI Agent 等能力组合。
 - 更完整的功能介绍、截图和使用入口见官网：https://movie-pilot.org
 
 ## 安装使用
@@ -33,13 +33,7 @@
 - V2 到 V3 版本变化总览：[docs/v2-to-v3-overview.md](docs/v2-to-v3-overview.md)
 - PostgreSQL 部署说明：[docs/postgresql-setup.md](docs/postgresql-setup.md)
 
-也可以使用本地 CLI 以源码模式安装和管理 MoviePilot：
-
-```shell
-curl -fsSL https://raw.githubusercontent.com/jxxghp/MoviePilot/v3/scripts/bootstrap-local.sh | bash
-```
-
-安装完成后使用 `moviepilot` 命令完成初始化、启动、停止、更新和配置查看。完整命令见 [docs/cli.md](docs/cli.md)。
+也可以按 [docs/development-setup.md](docs/development-setup.md) 准备源码运行环境，再使用 `moviepilot` 命令启动、停止和查看配置。完整命令见 [docs/cli.md](docs/cli.md)。MoviePilot 不提供程序内在线更新，升级请更新镜像或源码。
 
 ## Agent
 

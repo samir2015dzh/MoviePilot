@@ -361,7 +361,6 @@ def test_flux_torrent_spider_maps_media_types():
     assert FluxTorrentSpider._media_type({"category_newznab": 2000}) == MediaType.MOVIE.value
     assert FluxTorrentSpider._media_type({"category_newznab": 5000}) == MediaType.TV.value
     assert FluxTorrentSpider._media_type({"category_newznab": 5070}) == MediaType.TV.value
-    assert FluxTorrentSpider._media_type({"category_newznab": 3000}) == MediaType.MUSIC.value
     assert FluxTorrentSpider._media_type({"category_newznab": 7020}) == MediaType.COLLECTION.value
     assert FluxTorrentSpider._media_type({"category_newznab": 4000}) == MediaType.UNKNOWN.value
     assert FluxTorrentSpider._media_type({"category_name": "短剧"}) == MediaType.TV.value

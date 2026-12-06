@@ -202,7 +202,7 @@ class _BatchDownloadRun:
 
     def run(self) -> None:
         """
-        只准备一次候选，先核对关联待确认提交，再依次匹配电影/音乐、整季、完整集和拆包补集。
+        只准备一次候选，先核对关联待确认提交，再依次匹配电影、整季、完整集和拆包补集。
         """
         self.contexts, self.failures = self.owner._prepare_batch_download_contexts(
             contexts=self.contexts,
@@ -214,14 +214,14 @@ class _BatchDownloadRun:
                 if context.media_info and context.media_info.type == MediaType.TV:
                     context.allowed_episodes = _selection.apply_allowed_episodes(self.allowed_episodes, context)
         self._reconcile_batch_pending()
-        movie_music_extra: Dict[str, object] = {}
-        if _accepts_keyword(self.owner._download_movie_music_candidates, "pending_records"):
-            movie_music_extra["pending_records"] = self.pending_records
-        if _accepts_keyword(self.owner._download_movie_music_candidates, "confirmed_pending"):
-            movie_music_extra["confirmed_pending"] = self.confirmed_pending
-        self.owner._download_movie_music_candidates(
+        movie_extra: Dict[str, object] = {}
+        if _accepts_keyword(self.owner._download_movie_candidates, "pending_records"):
+            movie_extra["pending_records"] = self.pending_records
+        if _accepts_keyword(self.owner._download_movie_candidates, "confirmed_pending"):
+            movie_extra["confirmed_pending"] = self.confirmed_pending
+        self.owner._download_movie_candidates(
             contexts=self.contexts, downloaded_list=self.downloaded,
-            active_failure_records=self.failures, **self.options, **movie_music_extra,
+            active_failure_records=self.failures, **self.options, **movie_extra,
         )
         if self.no_exists:
             self._download_whole_seasons()

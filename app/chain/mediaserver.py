@@ -35,7 +35,7 @@ lock = threading.Lock()
 # 同步只保存本地缓存实际使用的业务内容；播放状态和展示资源不进入同步写端。
 _SYNC_QUERY = MediaServerQueryOptions(fields=frozenset({
     MediaServerField.LIBRARY, MediaServerField.ORIGINAL_TITLE, MediaServerField.YEAR,
-    MediaServerField.IDENTITY, MediaServerField.PATH, MediaServerField.MUSIC,
+    MediaServerField.IDENTITY, MediaServerField.PATH,
 }))
 _LIBRARY_SYNC_QUERY = MediaServerQueryOptions(fields=frozenset({MediaServerField.PATH, MediaServerField.COUNTS}))
 _EPISODE_SYNC_QUERY = MediaServerQueryOptions(fields=frozenset())
@@ -56,18 +56,9 @@ class MediaServerChain(ChainBase):
     @staticmethod
     def _normalize_item_type(item_type: Optional[str]) -> str:
         """
-        把不同媒体服务器的原始条目类型归一为电影、电视剧或音乐。
+        把不同媒体服务器的原始条目类型归一为电影或电视剧。
         """
         normalized = str(item_type or "").strip().casefold()
-        if normalized in {
-            MediaType.MUSIC.value.casefold(),
-            "music",
-            "musicalbum",
-            "artist", "album", "track",
-            "audio",
-            "song",
-        }:
-            return MediaType.MUSIC.value
         if normalized in {
             MediaType.TV.value.casefold(),
             "tv",
@@ -209,10 +200,10 @@ class MediaServerChain(ChainBase):
 
     def media_count(self, server: str) -> Optional[int]:
         """
-        获取指定媒体服务器可同步的电影、电视剧和音乐总数
+        获取指定媒体服务器可同步的电影和电视剧总数
 
         :param server: 媒体服务器名称
-        :return: 电影、电视剧和音乐总数，无法获取时返回None
+        :return: 电影和电视剧总数，无法获取时返回None
         """
         statistics = self.run_module("media_statistic", server=server)
         if not statistics:
@@ -220,7 +211,6 @@ class MediaServerChain(ChainBase):
         return sum(
             (statistic.movie_count or 0)
             + (statistic.tv_count or 0)
-            + (statistic.music_count or 0)
             for statistic in statistics
         )
 
@@ -272,10 +262,10 @@ class MediaServerChain(ChainBase):
         library_id: Optional[str] = None,
     ) -> List[MediaServerPlayItem]:
         """
-        在已配置媒体服务器中搜索电影、电视剧和音乐单曲，并代理签名海报地址。
+        在已配置媒体服务器中搜索电影和电视剧，并代理签名海报地址。
 
         :param keyword: 用户输入的搜索词
-        :param types: 允许的业务类型；省略时搜索电影、电视剧和音乐
+        :param types: 允许的业务类型；省略时搜索电影和电视剧
         :param limit: 返回的最大结果数，服务端适配器也会按此限制请求
         :param server: 可选媒体服务器配置名，省略时跨所有已启用实例搜索
         :param library_id: 可选媒体库标识，仅在指定媒体库内检索
@@ -284,7 +274,7 @@ class MediaServerChain(ChainBase):
         query = keyword.strip()
         if not query:
             return []
-        default_types = [MediaType.MOVIE.value, MediaType.TV.value, MediaType.MUSIC.value]
+        default_types = [MediaType.MOVIE.value, MediaType.TV.value]
         selected_types = [value for value in (types or default_types) if value]
         extra_kwargs: Dict[str, Any] = {}
         if server:
@@ -500,7 +490,7 @@ class MediaServerChain(ChainBase):
         查询指定季的全部单集详情卡片并签名图片。
 
         :param server: 媒体服务器配置名称
-        :param item_id: 电视剧或专辑条目标识
+        :param item_id: 电视剧条目标识
         :param season_id: 可选季条目标识
         :param season: 可选季号
         :param username: 当前请求用户名
@@ -861,57 +851,6 @@ class MediaServerChain(ChainBase):
             ),
             server=server,
         )
-
-    def get_latest_wallpapers(
-        self,
-        server: Optional[str] = None,
-        count: Optional[int] = 10,
-        remote: bool = True,
-        username: Optional[str] = None,
-        *,
-        query: Optional[MediaServerQueryOptions] = None,
-    ) -> List[str]:
-        """
-        获取最新最新入库条目海报作为壁纸，缓存1小时
-
-        :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        """
-        wallpapers = self.run_module(
-            "mediaserver_latest_images",
-            server=server,
-            count=count,
-            remote=remote,
-            username=username,
-            **({"query": query} if query is not None else {}),
-        )
-        signed_wallpapers: list[str] = []
-        for wallpaper in wallpapers or []:
-            signed = self._sign_image_url(wallpaper)
-            if signed:
-                signed_wallpapers.append(signed)
-        return signed_wallpapers
-
-    def get_latest_wallpaper(
-        self,
-        server: Optional[str] = None,
-        remote: bool = True,
-        username: Optional[str] = None,
-        *,
-        query: Optional[MediaServerQueryOptions] = None,
-    ) -> Optional[str]:
-        """
-        获取最新最新入库条目海报作为壁纸，缓存1小时
-
-        :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        """
-        wallpapers = self.get_latest_wallpapers(
-            server=server,
-            count=1,
-            remote=remote,
-            username=username,
-            **({"query": query} if query is not None else {}),
-        )
-        return wallpapers[0] if wallpapers else None
 
     def get_play_url(self, server: str, item_id: Union[str, int]) -> Optional[str]:
         """

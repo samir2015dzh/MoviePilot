@@ -157,14 +157,14 @@ def test_verified_identity_controls_recognition(
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
 def test_recognition_keeps_existing_positional_arguments(monkeypatch, asynchronous: bool) -> None:
     """
-    旧调用中的剧集组、图片选项、媒体类型和音乐类型保留原有位置含义。
+    旧调用中的剧集组、图片选项和媒体类型保留原有位置含义。
     """
     chain = MediaChain()
     fallback = AsyncMock(return_value=None) if asynchronous else Mock(return_value=None)
     method = "_async_recognize_with_fallback_by_meta" if asynchronous else "_recognize_with_fallback_by_meta"
     monkeypatch.setattr(chain, method, fallback)
     meta = MetaVideo("已核实剧集 S02E03")
-    args = (meta, MediaSource.TMDB, "episode-group", True, MediaType.TV, None)
+    args = (meta, MediaSource.TMDB, "episode-group", True, MediaType.TV)
 
     if asynchronous:
         asyncio.run(chain.async_recognize_by_meta(*args))
@@ -173,7 +173,7 @@ def test_recognition_keeps_existing_positional_arguments(monkeypatch, asynchrono
 
     assert fallback.call_args.kwargs == dict(
         metainfo=meta, media_source=MediaSource.TMDB, media_id=None,
-        episode_group="episode-group", obtain_images=True, mtype=MediaType.TV, music_type=None,
+        episode_group="episode-group", obtain_images=True, mtype=MediaType.TV,
     )
 
 

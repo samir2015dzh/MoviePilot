@@ -15,7 +15,6 @@ from app.chain.search.cache import SearchCacheOwner
 from app.chain.search.contract import _SearchOwnerBase
 from app.chain.search.manual import SearchManualOwner
 from app.chain.search.media import SearchMediaOwner
-from app.chain.search.music import SearchMusicOwner
 from app.chain.search.pagination import SearchPaginationOwner
 from app.chain.search.plan import SearchPlanOwner
 from app.chain.search.provider import SearchProviderOwner
@@ -24,7 +23,7 @@ from app.chain.search.result import SearchResultOwner
 from app.chain.search.site import SearchSiteOwner
 from app.chain.search.subtitle import SearchSubtitleOwner
 from app.chain.search.title import SearchTitleOwner
-from app.domain.context import Context, MediaInfo, MusicInfo, SubtitleInfo
+from app.domain.context import Context, MediaInfo, SubtitleInfo
 from app.runtime.events import Event, eventmanager
 from app.schemas.mediaserver import NotExistMediaInfo
 from app.schemas.types import EventType, MediaSource, MediaType
@@ -46,7 +45,7 @@ def _public_handler(handler: _Handler) -> _Handler:
 
 class SearchChain(ChainBase):
     """
-    组合搜索计划、provider、结果、音乐、字幕与推荐的稳定门面。
+    组合搜索计划、provider、结果、字幕与推荐的稳定门面。
     """
 
     __module__ = _PUBLIC_MODULE
@@ -126,17 +125,6 @@ class SearchChain(ChainBase):
 
     # 方法描述符经类访问后被 mypy 视为普通 Callable；运行时仍需取回原始
     # classmethod 函数，才能保持 SearchChain 的直接 MRO 与既有绑定语义。
-    music_site_keywords = classmethod(  # type: ignore[var-annotated]
-        # 类型检查将类方法视为普通可调用对象，但运行时仍保留 __func__。
-        SearchMusicOwner.music_site_keywords.__func__  # type: ignore[attr-defined]
-    )
-    # 直接绑定原类方法，保留现有签名与方法解析顺序。
-    matches_music_resource = classmethod(  # type: ignore[var-annotated]
-        # 从类方法描述符取回原函数，类型检查无法推导该属性。
-        SearchMusicOwner.matches_music_resource.__func__  # type: ignore[attr-defined]
-    )
-    _normalize_music_match_text = staticmethod(SearchMusicOwner._normalize_music_match_text)
-    _unique_music_texts = staticmethod(SearchMusicOwner._unique_music_texts)
     _get_search_resource_pages = staticmethod(SearchPaginationOwner._get_search_resource_pages)
     # 直接绑定分页类方法，保留现有签名与方法解析顺序。
     _build_search_pages = classmethod(  # type: ignore[var-annotated]
@@ -397,8 +385,6 @@ class SearchChain(ChainBase):
         season: Optional[int] = None,
         sites: Optional[list[int]] = None,
         cache_local: bool = False,
-        music_type: Optional[str] = None,
-        include_candidates: bool = False,
     ) -> list[Context]:
         """
         通过稳定 Facade 执行异步精确媒体搜索。
@@ -412,8 +398,6 @@ class SearchChain(ChainBase):
             season=season,
             sites=sites,
             cache_local=cache_local,
-            music_type=music_type,
-            include_candidates=include_candidates,
         )
 
     async def async_search_by_title(
@@ -472,8 +456,6 @@ class SearchChain(ChainBase):
         season: Optional[int] = None,
         sites: Optional[list[int]] = None,
         cache_local: bool = False,
-        music_type: Optional[str] = None,
-        include_candidates: bool = False,
     ) -> AsyncIterator[dict[str, Any]]:
         """
         通过稳定 Facade 流式执行精确媒体搜索。
@@ -487,8 +469,6 @@ class SearchChain(ChainBase):
             season=season,
             sites=sites,
             cache_local=cache_local,
-            music_type=music_type,
-            include_candidates=include_candidates,
         ):
             yield event
     _prepare_params = staticmethod(SearchPlanOwner._prepare_params)
@@ -496,15 +476,10 @@ class SearchChain(ChainBase):
     _parse_result = SearchResultOwner._parse_result
     _filter_identified_contexts = SearchResultOwner._filter_identified_contexts
     _remove_duplicate = staticmethod(SearchResultOwner._remove_duplicate)
-    _build_music_contexts = SearchMusicOwner._build_music_contexts
-    _matching_music_torrents = staticmethod(SearchMusicOwner._matching_music_torrents)
-    _process_music = SearchMusicOwner._process_music
-    _async_process_music = SearchMusicOwner._async_process_music
-    _async_process_music_stream = SearchMusicOwner._async_process_music_stream
 
     def process(
         self,
-        mediainfo: MediaInfo | MusicInfo,
+        mediainfo: MediaInfo,
         keyword: Optional[str] = None,
         no_exists: Optional[dict[str, dict[int, NotExistMediaInfo]]] = None,
         sites: Optional[list[int]] = None,
@@ -512,7 +487,6 @@ class SearchChain(ChainBase):
         area: Optional[str] = "title",
         custom_words: Optional[list[str]] = None,
         filter_params: Optional[dict[str, str]] = None,
-        include_candidates: bool = False,
         candidate_filter: Optional[Callable[[list[Context]], list[Context]]] = None,
     ) -> list[Context]:
         """
@@ -528,13 +502,12 @@ class SearchChain(ChainBase):
             area=area,
             custom_words=custom_words,
             filter_params=filter_params,
-            include_candidates=include_candidates,
             candidate_filter=candidate_filter,
         )
 
     async def async_process(
         self,
-        mediainfo: MediaInfo | MusicInfo,
+        mediainfo: MediaInfo,
         keyword: Optional[str] = None,
         no_exists: Optional[dict[str, dict[int, NotExistMediaInfo]]] = None,
         sites: Optional[list[int]] = None,
@@ -542,7 +515,6 @@ class SearchChain(ChainBase):
         area: Optional[str] = "title",
         custom_words: Optional[list[str]] = None,
         filter_params: Optional[dict[str, str]] = None,
-        include_candidates: bool = False,
         candidate_filter: Optional[Callable[[list[Context]], list[Context]]] = None,
     ) -> list[Context]:
         """
@@ -558,13 +530,12 @@ class SearchChain(ChainBase):
             area=area,
             custom_words=custom_words,
             filter_params=filter_params,
-            include_candidates=include_candidates,
             candidate_filter=candidate_filter,
         )
 
     async def async_process_stream(
         self,
-        mediainfo: MediaInfo | MusicInfo,
+        mediainfo: MediaInfo,
         keyword: Optional[str] = None,
         no_exists: Optional[dict[str, dict[int, NotExistMediaInfo]]] = None,
         sites: Optional[list[int]] = None,
@@ -572,7 +543,6 @@ class SearchChain(ChainBase):
         area: Optional[str] = "title",
         custom_words: Optional[list[str]] = None,
         filter_params: Optional[dict[str, str]] = None,
-        include_candidates: bool = False,
         candidate_filter: Optional[Callable[[list[Context]], list[Context]]] = None,
     ) -> AsyncIterator[dict[str, Any]]:
         """
@@ -588,7 +558,6 @@ class SearchChain(ChainBase):
             area=area,
             custom_words=custom_words,
             filter_params=filter_params,
-            include_candidates=include_candidates,
             candidate_filter=candidate_filter,
         ):
             yield event

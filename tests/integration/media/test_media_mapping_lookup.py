@@ -370,7 +370,7 @@ def test_chain_match_supports_plugin_source_through_conversion_event() -> None:
     assert port.share.call_args.args[0] == actual
 
 
-@pytest.mark.parametrize("result", [None, {"id": 0, "media_type": MediaType.TV}, {"id": 789, "media_type": "music"}])
+@pytest.mark.parametrize("result", [None, {"id": 0, "media_type": MediaType.TV}, {"id": 789, "media_type": MediaType.UNKNOWN}])
 def test_chain_match_returns_none_without_valid_identity(monkeypatch, result) -> None:
     """
     转换没有结果或结果缺少有效 TMDB 身份时返回 None，也不写回共享表。

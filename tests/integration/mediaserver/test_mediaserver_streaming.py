@@ -233,107 +233,6 @@ def test_file_stream_ticket_route_mounts_only_the_selected_local_file(
     assert other_user_response.status_code == 404
 
 
-def test_audio_file_ticket_mounts_matching_lrc_and_range_stream(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """验证单个音频票据只挂载精确同名 LRC 歌词并支持流式跳转。"""
-    audio = tmp_path / "Selected Track.flac"
-    audio.write_bytes(b"0123456789")
-    lyrics = tmp_path / "Selected Track.lrc"
-    lyrics.write_text("[00:00.00]第一句\n[00:01.20]第二句\n", encoding="utf-8")
-    (tmp_path / "Selected Track.live.lrc").write_text("不挂载版本歌词\n", encoding="utf-8")
-    monkeypatch.setattr(mediastream, "get_runtime_setting", lambda _key: "test-resource-secret")
-    monkeypatch.setattr(mediaserver, "_ensure_manage_storage_item", lambda fileitem, _user: fileitem)
-    current_user = SimpleNamespace(id=17, is_superuser=True, permissions={})
-    app = FastAPI()
-    app.include_router(mediaserver.router, prefix="/api/v1/mediaserver")
-    app.dependency_overrides[mediaserver.get_current_active_manage_user] = lambda: current_user
-    app.dependency_overrides[mediaserver.verify_token] = lambda: TokenPayload(sub=17)
-    app.dependency_overrides[mediaserver.verify_resource_token] = lambda: TokenPayload(sub=17)
-
-    with TestClient(app) as client:
-        ticket = client.post(
-            "/api/v1/mediaserver/stream-ticket",
-            json={
-                "file": {"storage": "local", "type": "file", "name": audio.name, "path": str(audio)},
-                "media_type": "audio",
-            },
-        )
-        item_id = ticket.json()["data"]["item_id"]
-        manifest_response = client.get("/api/v1/mediaserver/stream-info", params={"itemid": item_id})
-        manifest = manifest_response.json()["data"]
-        audio_response = client.get(manifest["content_url"], headers={"Range": "bytes=3-6"})
-        lyrics_response = client.get(manifest["lyrics_url"])
-
-    assert ticket.status_code == 200
-    assert manifest["media_type"] == "audio"
-    assert manifest["subtitles"] == []
-    assert manifest["lyrics_url"].endswith(f"/stream-lyrics?itemid={item_id}")
-    assert audio_response.status_code == 206
-    assert audio_response.content == b"3456"
-    assert lyrics_response.status_code == 200
-    assert "第一句" in lyrics_response.text
-    assert "不挂载版本歌词" not in lyrics_response.text
-
-
-def test_music_stream_info_matches_a_library_track_by_recording_metadata(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """
-    验证音乐详情的来源 ID 被映射为媒体服务器单曲 ID 后才返回流地址。
-    """
-    audio = tmp_path / "晴天.flac"
-    audio.write_bytes(b"audio-bytes")
-    (tmp_path / "晴天.lrc").write_text("[00:00.00]晴天\n", encoding="utf-8")
-    chain = mediaserver.MediaServerChain
-    monkeypatch.setattr(chain, "get_stream_url", lambda *_args: None)
-    media_exists_calls: list[object] = []
-    monkeypatch.setattr(
-        chain,
-        "media_exists",
-        lambda _self, *, mediainfo, query: media_exists_calls.append(mediainfo)
-        or SimpleNamespace(server="Navidrome", itemid="server-audio-id"),
-    )
-    monkeypatch.setattr(
-        chain,
-        "iteminfo",
-        lambda _self, *, server, item_id, query: MediaServerItem(
-            server=server,
-            item_id=item_id,
-            title="晴天",
-            item_type="Audio",
-            path=str(audio),
-            note={"artist": "周杰伦", "album": "叶惠美"},
-        ),
-    )
-    app = FastAPI()
-    app.include_router(mediaserver.router, prefix="/api/v1/mediaserver")
-    app.dependency_overrides[mediaserver.verify_token] = lambda: TokenPayload(sub=17)
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/mediaserver/stream-info/music",
-            json={
-                "media_source": "musicbrainz",
-                "media_id": "recording-id",
-                "title": "晴天",
-                "artists": ["周杰伦"],
-                "album": "叶惠美",
-            },
-        )
-
-    manifest = response.json()["data"]
-    assert response.status_code == 200
-    assert media_exists_calls[0].media_id == "recording-id"
-    assert manifest["item_id"] == "server-audio-id"
-    assert manifest["server"] == "Navidrome"
-    assert manifest["content_url"].endswith("stream?itemid=server-audio-id&server=Navidrome")
-    assert manifest["media_type"] == "audio"
-    assert manifest["artist"] == "周杰伦"
-    assert manifest["album"] == "叶惠美"
-    assert manifest["lyrics_url"].endswith("stream-lyrics?itemid=server-audio-id&server=Navidrome")
-
-
 def test_episode_route_returns_only_available_season_episode_ids(monkeypatch: pytest.MonkeyPatch) -> None:
     """验证季集清单跳过缺集，并保留特别篇及实际媒体服务器条目标识。"""
     requested_seasons: list[int] = []
@@ -685,7 +584,7 @@ def test_strm_rejects_upstream_without_range_support(monkeypatch: pytest.MonkeyP
 
 
 def test_media_server_search_endpoint_filters_types_and_caps_limit(monkeypatch: pytest.MonkeyPatch) -> None:
-    """验证媒体库搜索向服务模块分发电影、电视剧和音乐类型并过滤无效类型。"""
+    """验证媒体库搜索向服务模块分发电影和电视剧类型并过滤无效类型。"""
     chain = Mock()
     chain.search_library.return_value = [
         MediaServerPlayItem(server="Emby-客厅", item_id="series-1", title="测试剧集", type="电视剧")
@@ -702,7 +601,6 @@ def test_media_server_search_endpoint_filters_types_and_caps_limit(monkeypatch: 
                 ("keyword", "测试剧集"),
                 ("type", "电视剧"),
                 ("type", "电影"),
-                ("type", "音乐"),
                 ("type", "无效类型"),
                 ("limit", "45"),
             ],
@@ -710,7 +608,7 @@ def test_media_server_search_endpoint_filters_types_and_caps_limit(monkeypatch: 
 
     assert response.status_code == 200
     assert response.json()["data"][0]["server"] == "Emby-客厅"
-    chain.search_library.assert_called_once_with("测试剧集", ["电视剧", "电影", "音乐"], 45)
+    chain.search_library.assert_called_once_with("测试剧集", ["电视剧", "电影"], 45)
 
 
 def test_media_server_search_chain_deduplicates_per_server_and_signs_posters(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -727,66 +625,22 @@ def test_media_server_search_chain_deduplicates_per_server_and_signs_posters(mon
     monkeypatch.setattr(chain, "run_module", run_module)
     monkeypatch.setattr(chain, "_sign_image_url", lambda url: f"signed:{url}" if url else url)
 
-    items = chain.search_library("剧集", ["电视剧", "音乐"], 20)
+    items = chain.search_library("剧集", ["电视剧"], 20)
 
     assert [(item.server, item.item_id) for item in items] == [
         ("Emby-A", "same-id"),
         ("Emby-B", "same-id"),
     ]
     assert [item.image for item in items] == ["signed:https://a/poster", "signed:https://b/poster"]
-    run_module.assert_called_once_with("mediaserver_search", keyword="剧集", types=["电视剧", "音乐"], limit=20)
+    run_module.assert_called_once_with("mediaserver_search", keyword="剧集", types=["电视剧"], limit=20)
 
 
-@pytest.mark.parametrize(
-    "filename,expected_mime",
-    [
-        ("track.flac", "audio/flac"),
-        ("track.m4a", "audio/mp4"),
-        ("audiobook.m4b", "audio/mp4"),
-        ("track.mp3", "audio/mpeg"),
-        ("track.wav", "audio/wav"),
-        ("track.aac", "audio/aac"),
-        ("track.mpc", "audio/x-musepack"),
-        ("track.dsf", "audio/x-dsf"),
-        ("track.ape", "audio/x-ape"),
-    ],
-)
-def test_audio_file_stream_exposes_standard_mime_and_progressive_chunks(
-    tmp_path: Path, filename: str, expected_mime: str
-) -> None:
-    """验证本地音频流返回标准 MIME 类型、64KB 渐进分块与 HEAD 元数据探测，支持边加载边播放。"""
-    payload = b"A" * (140 * 1024)
-    audio = tmp_path / filename
-    audio.write_bytes(payload)
-
-    head_resp = mediastream._file_stream_response(audio, None, head_only=True)
-    assert head_resp.status_code == 200
-    assert head_resp.media_type == expected_mime
-    assert head_resp.headers["accept-ranges"] == "bytes"
-    assert head_resp.headers["content-length"] == str(len(payload))
-
-    async def collect(resp) -> list[bytes]:
-        """
-        完整读取异步响应流，用于验证空 HEAD 响应及渐进分块。
-        """
-        return [chunk async for chunk in resp.body_iterator]
-
-    assert asyncio.run(collect(head_resp)) == []
-
-    stream_resp = mediastream._file_stream_response(audio, "bytes=0-131071")
-    chunks = asyncio.run(collect(stream_resp))
-    assert stream_resp.status_code == 206
-    assert stream_resp.media_type == expected_mime
-    assert stream_resp.headers["content-range"] == f"bytes 0-131071/{len(payload)}"
-    assert [len(c) for c in chunks] == [64 * 1024, 64 * 1024]
-
-
-def test_stream_route_supports_head_and_range_for_local_audio_ticket(
+def test_stream_route_supports_head_and_range_for_local_video_ticket(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """验证 `/api/v1/mediaserver/stream` 支持 `HEAD` 与 `GET Range` 探测本地音频票据，不再返回 405。"""
-    audio = tmp_path / "Lossless Track.m4a"
-    audio.write_bytes(b"0123456789abcdef")
+    """验证 `/api/v1/mediaserver/stream` 支持 `HEAD` 与 `GET Range` 探测本地视频票据，不再返回 405。"""
+    video = tmp_path / "Feature.mp4"
+    video.write_bytes(b"0123456789abcdef")
     monkeypatch.setattr(mediastream, "get_runtime_setting", lambda _key: "test-resource-secret")
     monkeypatch.setattr(mediaserver, "_ensure_manage_storage_item", lambda fileitem, _user: fileitem)
     current_user = SimpleNamespace(id=19, is_superuser=True, permissions={})
@@ -800,8 +654,7 @@ def test_stream_route_supports_head_and_range_for_local_audio_ticket(
         ticket = client.post(
             "/api/v1/mediaserver/stream-ticket",
             json={
-                "file": {"storage": "local", "type": "file", "name": audio.name, "path": str(audio)},
-                "media_type": "audio",
+                "file": {"storage": "local", "type": "file", "name": video.name, "path": str(video)},
             },
         )
         item_id = ticket.json()["data"]["item_id"]
@@ -812,7 +665,7 @@ def test_stream_route_supports_head_and_range_for_local_audio_ticket(
     assert head_resp.status_code == 200
     assert head_resp.headers["accept-ranges"] == "bytes"
     assert head_resp.headers["content-length"] == "16"
-    assert head_resp.headers["content-type"].startswith("audio/mp4")
+    assert head_resp.headers["content-type"].startswith("video/mp4")
     assert head_resp.content == b""
     assert range_resp.status_code == 206
     assert range_resp.headers["content-range"] == "bytes 0-3/16"
@@ -881,7 +734,6 @@ def test_remote_storage_smb_and_http_progressive_stream_tickets(
             "/api/v1/mediaserver/stream-ticket",
             json={
                 "file": {"storage": "smb", "type": "file", "name": "demo.mp4", "path": "/share/demo.mp4"},
-                "media_type": "video",
             },
         )
         assert smb_ticket.status_code == 200
@@ -900,7 +752,6 @@ def test_remote_storage_smb_and_http_progressive_stream_tickets(
             "/api/v1/mediaserver/stream-ticket",
             json={
                 "file": {"storage": "alist", "type": "file", "name": "movie.mp4", "path": "/media/movie.mp4"},
-                "media_type": "video",
             },
         )
         assert alist_ticket.status_code == 200
@@ -916,7 +767,6 @@ def test_remote_storage_smb_and_http_progressive_stream_tickets(
             "/api/v1/mediaserver/stream-ticket",
             json={
                 "file": {"storage": "rclone", "type": "file", "name": "movie.mp4", "path": "/media/movie.mp4"},
-                "media_type": "video",
             },
         )
         assert unsupported.status_code == 400

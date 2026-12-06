@@ -136,7 +136,7 @@ async def test_async_expired_identity_fields_cannot_bypass_unique_target(tmp_pat
             changing = Subscribe(**{**_payload(), "media_id": "456"})
             session.add_all([existing, changing])
             await session.commit()
-            session.expire(changing, ["username", "type", "media_source", "season", "episode_group", "music_type"])
+            session.expire(changing, ["username", "type", "media_source", "season", "episode_group"])
             changing.media_id = "123"
             with pytest.raises(IntegrityError):
                 await session.flush()
@@ -290,7 +290,7 @@ def test_conflicting_retarget_rolls_back_old_progress(database):
         assert session.get(Subscribe, second_id).note == [2]
 
 
-@pytest.mark.parametrize("expired_fields", [None, ["username", "type", "media_source", "season", "episode_group", "music_type"]])
+@pytest.mark.parametrize("expired_fields", [None, ["username", "type", "media_source", "season", "episode_group"]])
 def test_expired_orm_identity_still_rejects_conflicting_retarget(database, expired_fields):
     """
     ORM 已过期属性不能让直接兼容写入跳过唯一身份约束。

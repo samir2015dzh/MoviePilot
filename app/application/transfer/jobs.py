@@ -8,23 +8,18 @@ import threading
 from copy import deepcopy
 from pathlib import Path
 from time import monotonic as _system_monotonic
-from typing import TYPE_CHECKING, Dict, List, Optional, Protocol, Tuple, Union, cast
+from typing import TYPE_CHECKING, Dict, List, Optional, Protocol, Tuple, cast
 
 from app.application.transfer.projection import (
     domain_to_dict as _domain_to_dict,
 )
-from app.domain.context import MediaInfo, MusicInfo
-from app.domain.media import normalize_music_type
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
-from app.foundation import text as text_tools
 from app.runtime.log import logger
 from app.schemas.context import MediaInfo as _SchemaMediaInfo
 from app.schemas.context import MetaInfo as _SchemaMetaInfo
 from app.schemas.file import FileItem
 from app.schemas.media import resolve_media_identity
-from app.schemas.music import MusicInfo as _SchemaMusicInfo
-from app.schemas.music import MusicMeta as _SchemaMusicMeta
 from app.schemas.transfer import (
     TransferJob,
     TransferJobTask,
@@ -33,7 +28,6 @@ from app.schemas.transfer import (
     TransferQueueMediaData,
     TransferQueueTaskData,
 )
-from app.schemas.types import MUSIC_ENTITY_ALBUM, MUSIC_ENTITY_RECORDING, MediaType
 
 if TYPE_CHECKING:
     from app.application.transfer.models import TransferTask
@@ -237,46 +231,14 @@ class JobManager:
         return "file", self.__get_file_key(task.fileitem)
 
     @staticmethod
-    def __get_media_id(media: Optional[Union[MediaInfo, MusicInfo]] = None,
+    def __get_media_id(media: Optional[MediaInfo] = None,
                        season: Optional[int] = None) -> JobId:
         """
-        获取媒体ID；音乐额外区分实体类型，并为无远端ID的曲目构造稳定身份。
+        获取媒体ID
         """
         if not media:
             return None, season
         source, media_id = resolve_media_identity(media=media)
-        if getattr(media, "type", None) == MediaType.MUSIC:
-            music_type = normalize_music_type(
-                getattr(media, "music_type", None),
-            ) or MUSIC_ENTITY_RECORDING
-            if source and media_id:
-                return "music", source, media_id, music_type
-
-            artists = tuple(
-                text_tools.normalize_upper(artist)
-                for artist in (getattr(media, "artists", None) or [])
-                if text_tools.normalize_upper(artist)
-            )
-            if music_type == MUSIC_ENTITY_ALBUM:
-                album_artist = text_tools.normalize_upper(
-                    getattr(media, "album_artist", None)
-                    or (artists[0] if artists else "")
-                )
-                album = text_tools.normalize_upper(
-                    getattr(media, "album", None) or getattr(media, "title", None) or ""
-                )
-                return "music", "local", music_type, album_artist, album, getattr(media, "year", None)
-
-            return (
-                "music",
-                "local",
-                music_type,
-                artists,
-                text_tools.normalize_upper(getattr(media, "title", None) or ""),
-                text_tools.normalize_upper(getattr(media, "album", None) or ""),
-                getattr(media, "disc_number", None),
-                getattr(media, "track_number", None),
-            )
         return (source, media_id), season
 
     @staticmethod
@@ -309,15 +271,13 @@ class JobManager:
         return self.__get_id(task)
 
     @staticmethod
-    def __get_media(task: TransferTask) -> Union[_SchemaMediaInfo, _SchemaMusicInfo]:
+    def __get_media(task: TransferTask) -> _SchemaMediaInfo:
         """
         获取媒体信息
         """
         if task.mediainfo:
             mediainfo = deepcopy(task.mediainfo)
             mediainfo.clear()
-            if isinstance(mediainfo, MusicInfo):
-                return _SchemaMusicInfo(**_domain_to_dict(mediainfo))
             return _SchemaMediaInfo(**_domain_to_dict(mediainfo))
         else:
             meta = task.meta
@@ -325,20 +285,6 @@ class JobManager:
                 return _SchemaMediaInfo(
                     title=task.fileitem.name,
                     title_year=task.fileitem.name,
-                )
-            if isinstance(meta, MetaMusic):
-                # 未识别的音乐按已解析元数据兜底展示；音乐年份为 int，
-                # 不能复用 MediaInfo（year 为 str），否则触发 pydantic 校验异常
-                return _SchemaMusicInfo(
-                    title=meta.name,
-                    artists=list(meta.artists or []),
-                    artist=meta.artist,
-                    album=meta.album,
-                    album_artist=meta.album_artist,
-                    year=meta.year,
-                    title_year=f"{meta.name} ({meta.year})" if meta.year else meta.name,
-                    media_source=meta.media_source,
-                    media_id=meta.media_id,
                 )
             return _SchemaMediaInfo(
                 title=meta.name,
@@ -348,14 +294,12 @@ class JobManager:
             )
 
     @staticmethod
-    def __get_meta(task: TransferTask) -> Optional[Union[_SchemaMetaInfo, _SchemaMusicMeta]]:
+    def __get_meta(task: TransferTask) -> Optional[_SchemaMetaInfo]:
         """
         投影已解析元数据，恢复任务未携带时保留空值。
         """
         if task.meta is None:
             return None
-        if isinstance(task.meta, MetaMusic):
-            return _SchemaMusicMeta(**task.meta.to_dict())
         return _SchemaMetaInfo(**_domain_to_dict(task.meta))
 
     def add_task(self, task: TransferTask, state: Optional[str] = "waiting") -> bool:
@@ -855,7 +799,7 @@ class JobManager:
             )
 
     def success_tasks(
-            self, media: Union[MediaInfo, MusicInfo], season: Optional[int] = None
+            self, media: MediaInfo, season: Optional[int] = None
     ) -> List[TransferJobTask]:
         """
         获取作业中所有成功的任务
@@ -882,7 +826,7 @@ class JobManager:
                 return []
             return _job_tasks(self._job_view[__mediaid__])
 
-    def count(self, media: Union[MediaInfo, MusicInfo], season: Optional[int] = None) -> int:
+    def count(self, media: MediaInfo, season: Optional[int] = None) -> int:
         """
         获取作业中成功总数
         """
@@ -898,7 +842,7 @@ class JobManager:
                 ]
             )
 
-    def size(self, media: Union[MediaInfo, MusicInfo], season: Optional[int] = None) -> int:
+    def size(self, media: MediaInfo, season: Optional[int] = None) -> int:
         """
         获取作业中所有成功文件总大小
         """
@@ -952,7 +896,7 @@ class JobManager:
             return _list_jobs_page(self._job_view, page, count, len(self._task_state_changed_at) or None)
 
     def season_episodes(
-            self, media: Union[MediaInfo, MusicInfo], season: Optional[int] = None
+            self, media: MediaInfo, season: Optional[int] = None
     ) -> List[int]:
         """
         获取作业的季集清单

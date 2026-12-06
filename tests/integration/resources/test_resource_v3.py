@@ -107,15 +107,11 @@ def test_startup_resource_update_hook_is_noop(monkeypatch):
     modules_initializer.update_resources()
 
 
-def test_install_and_docker_paths_do_not_reference_v2_resources():
+def test_docker_resource_paths_do_not_reference_v2_resources():
     """
-    本地安装和 Docker 资源流程不得包含 V2 资源回退。
+    Docker 资源流程不得包含 V2 资源回退。
     """
-    paths = [
-        ROOT_DIR / "scripts" / "local_setup.py",
-        ROOT_DIR / "docker" / "Dockerfile",
-        ROOT_DIR / "docker" / "update.sh",
-    ]
+    paths = [ROOT_DIR / "docker" / "Dockerfile"]
 
     for path in paths:
         content = path.read_text(encoding="utf-8")

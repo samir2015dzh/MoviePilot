@@ -110,8 +110,6 @@ def _patch_lifespan(monkeypatch, *, failing_step: str | None = None) -> dict:
         "init_monitor",
         "replay_pending_transfers",
         "init_command",
-        "init_workflow",
-        "initialize_community_medals",
         "start_browser_session_reaper",
     ):
         monkeypatch.setattr(lifecycle, name, MagicMock())
@@ -190,7 +188,6 @@ def _patch_lifespan(monkeypatch, *, failing_step: str | None = None) -> dict:
     shutdown_steps = {
         "backup_plugins": system_chain.backup_plugins,
         "stop_plugin_monitor": MagicMock(return_value=True),
-        "stop_workflow": MagicMock(),
         "stop_monitor": MagicMock(),
         "stop_scheduler": MagicMock(),
         "stop_agent": AsyncMock(return_value=True),
@@ -206,7 +203,6 @@ def _patch_lifespan(monkeypatch, *, failing_step: str | None = None) -> dict:
         "logger": logger_shutdown,
     }
     for name in (
-        "stop_workflow",
         "stop_monitor",
         "stop_scheduler",
         "stop_plugin_monitor",
@@ -303,7 +299,6 @@ def test_lifespan_normal_mode_starts_full_runtime(monkeypatch):
         "init_monitor",
         "replay_pending_transfers",
         "init_command",
-        "init_workflow",
     ):
         getattr(lifecycle, name).assert_called_once_with()
     for step in shutdown_steps.values():
@@ -556,7 +551,6 @@ _ORDERED_SHUTDOWN_STEPS = (
     "stop_scheduler",
     "stop_plugin_monitor",
     "backup_plugins",
-    "stop_workflow",
     "stop_monitor",
     "stop_agent",
     "stop_transfer",
@@ -602,7 +596,6 @@ def test_scheduler_shutdown_callback_is_awaited_on_lifecycle_loop(monkeypatch) -
     "failing_step",
     (
         "stop_plugin_monitor",
-        "stop_workflow",
         "stop_monitor",
         "stop_scheduler",
         "stop_agent",
@@ -820,12 +813,10 @@ def test_lifespan_safe_mode_skips_optional_runtime(monkeypatch):
         "init_monitor",
         "replay_pending_transfers",
         "init_command",
-        "init_workflow",
     ):
         getattr(lifecycle, name).assert_not_called()
     for name in (
         "backup_plugins",
-        "stop_workflow",
         "stop_monitor",
         "stop_scheduler",
         "stop_plugin_monitor",
@@ -910,7 +901,6 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
         "路由",
         "插件运行时装配",
         "模块服务",
-        "社区勋章缓存",
         "插件服务装配",
         "浏览器空闲回收",
         "消息队列",
@@ -920,7 +910,6 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
         "监控器",
         "待处理整理回放",
         "命令服务",
-        "工作流",
         "插件同步与启动收尾",
     ]
     assert normal_stop == [
@@ -929,7 +918,6 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
         "后台任务登记器",
         "插件变更监控",
         "插件备份",
-        "工作流",
         "命令服务",
         "监控器",
         "AI智能体会话",
@@ -961,7 +949,6 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
         "路由",
         "插件运行时装配",
         "模块服务",
-        "社区勋章缓存",
         "插件服务装配",
         "浏览器空闲回收",
         "消息队列",
@@ -1001,7 +988,6 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
     } == {
         "插件变更监控",
         "后台任务登记器",
-        "工作流",
         "监控器",
         "定时器",
         "AI智能体会话",
@@ -1021,7 +1007,6 @@ def test_lifecycle_manifest_declares_normal_and_safe_mode_order() -> None:
         not in {
             "插件变更监控",
             "后台任务登记器",
-            "工作流",
             "监控器",
             "定时器",
             "AI智能体会话",
@@ -1299,7 +1284,6 @@ def test_lifespan_cleans_started_owners_after_late_startup_failure(monkeypatch):
         "close_http",
     ):
         _assert_completed_once(shutdown_steps[name])
-    shutdown_steps["stop_workflow"].assert_not_called()
     _assert_completed_once(shutdown_steps["message"])
     _assert_completed_once(shutdown_steps["logger"])
     assert isinstance(app.state.task_registry, lifecycle.TaskRegistry)
@@ -1344,7 +1328,6 @@ def test_startup_failure_cleanup_honors_transfer_fail_fast(monkeypatch):
         "close_http",
     ):
         shutdown_steps[name].assert_not_called()
-    shutdown_steps["stop_workflow"].assert_not_called()
 
 
 def test_uvicorn_preserves_stop_requested_before_serve(monkeypatch):
@@ -1365,7 +1348,7 @@ def test_uvicorn_preserves_stop_requested_before_serve(monkeypatch):
     asyncio.run(server.serve())
 
 
-@pytest.mark.parametrize("endpoint_name", ["restart_system", "install_system_update"])
+@pytest.mark.parametrize("endpoint_name", ["restart_system", "install_site_resource_update"])
 @pytest.mark.parametrize(
     "initially_stopped",
     [False, True],
@@ -1377,7 +1360,7 @@ def test_restart_endpoint_failure_preserves_stop_state(
     initially_stopped,
 ):
     """
-    重启或更新安装失败不能发布或撤销停止请求
+    重启或站点资源安装失败不能发布或撤销停止请求
     """
     from app.api.endpoints import system
 
@@ -1394,12 +1377,12 @@ def test_restart_endpoint_failure_preserves_stop_state(
         MagicMock(return_value=(False, "restart failed")),
     )
     monkeypatch.setattr(
-        "app.startup.composition.system.system_update_manager.request_install",
+        "app.startup.composition.system.site_resource_update_manager.request_install",
         MagicMock(return_value=(True, "prepared")),
     )
     cancel_install = MagicMock()
     monkeypatch.setattr(
-        "app.startup.composition.system.system_update_manager.cancel_install",
+        "app.startup.composition.system.site_resource_update_manager.cancel_install",
         cancel_install,
     )
     runtime = _system_runtime()
@@ -1407,41 +1390,26 @@ def test_restart_endpoint_failure_preserves_stop_state(
     if endpoint_name == "restart_system":
         response = system.restart_system(None, runtime)
     else:
-        response = system.install_system_update(None, runtime)
+        response = system.install_site_resource_update(None, runtime)
 
     assert not response.success
     assert stop_event.is_set() is initially_stopped
-    if endpoint_name == "install_system_update":
+    if endpoint_name == "install_site_resource_update":
         cancel_install.assert_called_once_with("restart failed")
     else:
         cancel_install.assert_not_called()
 
 
-def test_upgrade_endpoint_retains_dev_mode_only(monkeypatch):
+def test_program_upgrade_endpoint_is_removed():
     """
-    旧升级入口只保留 Dev，Release 必须迁移到后台下载流程。
+    主程序在线升级入口已删除，系统路由只保留站点资源更新操作。
     """
     from app.api.endpoints import system
 
-    monkeypatch.setattr(
-        "app.startup.composition.system.SystemHelper.can_restart",
-        MagicMock(return_value=True),
-    )
-    upgrade_dev = MagicMock(return_value=(True, "dev queued"))
-    monkeypatch.setattr(
-        "app.startup.composition.system.SystemHelper.upgrade_dev", upgrade_dev
-    )
-    runtime = _system_runtime()
-
-    dev_response = system.upgrade_system("dev", None, runtime)
-    release_response = system.upgrade_system("release", None, runtime)
-    legacy_default_response = system.upgrade_system(None, None, runtime)
-
-    assert dev_response.success
-    assert not release_response.success
-    assert not legacy_default_response.success
-    assert "update/check" in release_response.message
-    upgrade_dev.assert_called_once_with()
+    paths = {route.path for route in system.router.routes}
+    assert "/upgrade" not in paths
+    assert {"/update/status", "/update/check", "/update/download", "/update/install"} <= paths
+    assert not hasattr(system, "upgrade_system")
 
 
 def test_command_restart_failure_does_not_publish_stop_request(monkeypatch):

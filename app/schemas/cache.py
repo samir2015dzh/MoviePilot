@@ -26,7 +26,6 @@ class TorrentCacheItem(BaseModel):
     media_type: Optional[str] = Field(default=None, description="适用媒体类型")
     media_source: Optional[MediaSource] = Field(default=None, description="媒体数据源")
     media_id: Optional[str] = Field(default=None, description="数据源原生 ID")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
     season_episode: Optional[str] = Field(default=None, description="季集信息的展示文本")
     resource_term: Optional[str] = Field(default=None, description="资源规格的展示文本")
     enclosure: Optional[str] = Field(default=None, description="种子链接")
@@ -57,4 +56,3 @@ class TorrentReidentifyData(BaseModel):
     media_type: Optional[str] = Field(default=None, description="适用媒体类型")
     media_source: Optional[MediaSource] = Field(default=None, description="媒体数据源")
     media_id: Optional[str] = Field(default=None, description="数据源原生 ID")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")

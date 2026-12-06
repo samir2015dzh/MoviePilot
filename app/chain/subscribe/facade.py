@@ -3,41 +3,32 @@
 """
 
 import threading
-from typing import Any
 
 from app.application.messaging.subscribe import SubscribeInteractionHandler
 from app.application.subscription.execution import SubscriptionExecutionAdmission
 from app.chain._interaction import InteractionChainMixin
-from app.chain._music import MusicSubscribeMixin
 from app.chain.base import ChainBase
-from app.chain.download import DownloadChain
-from app.chain.media import MediaChain
-from app.chain.search.facade import SearchChain
 from app.chain.subscribe.completion import SubscribeCompletionOwner
 from app.chain.subscribe.create import SubscribeCreateOwner
 from app.chain.subscribe.interaction import SubscribeInteractionOwner
 from app.chain.subscribe.library import SubscribeLibraryOwner
 from app.chain.subscribe.match import SubscribeMatchOwner
-from app.chain.subscribe.music import SubscribeMusicProgressOwner
 from app.chain.subscribe.notify import SubscribeNotificationOwner
 from app.chain.subscribe.policy import SubscribePolicyOwner
 from app.chain.subscribe.query import SubscribeQueryOwner
 from app.chain.subscribe.reconcile import SubscribeReconciliationOwner
 from app.chain.subscribe.refresh import SubscribeRefreshOwner
 from app.chain.subscribe.search import SubscribeSearchOwner
-from app.domain.context import MediaInfo
 from app.runtime.events import Event, eventmanager
 from app.schemas.types import EventType
 
 
 class SubscribeChain(
-    MusicSubscribeMixin,
     SubscribeCreateOwner,
     SubscribeSearchOwner,
     SubscribeMatchOwner,
     SubscribeRefreshOwner,
     SubscribeCompletionOwner,
-    SubscribeMusicProgressOwner,
     SubscribeQueryOwner,
     SubscribeInteractionOwner,
     SubscribeNotificationOwner,
@@ -59,48 +50,6 @@ class SubscribeChain(
     _search_queue_lock = threading.Lock()
     _subscription_execution_admission = SubscriptionExecutionAdmission()
     _SUBSCRIPTION_EXECUTION_TTL = 3600 * 2
-
-    @classmethod
-    def _music_media_chain(cls) -> MediaChain:
-        """
-        为音乐订阅组件 提供可替换的媒体识别构造点。
-        """
-        from app.chain import _music as _music_mixin
-
-        factory = getattr(_music_mixin, "MediaChain", None) or MediaChain
-        return factory()
-
-    def _music_download_chain(self) -> DownloadChain:
-        """
-        为音乐订阅组件 提供可替换的下载构造点。
-        """
-        from app.chain import _music as _music_mixin
-
-        factory = getattr(_music_mixin, "DownloadChain", None) or DownloadChain
-        return factory()
-
-    def _music_search_chain(self) -> SearchChain:
-        """
-        为音乐订阅组件 提供可替换的搜索构造点。
-        """
-        from app.chain import _music as _music_mixin
-
-        factory = getattr(_music_mixin, "SearchChain", None) or SearchChain
-        return factory()
-
-    def _music_site_keywords(self, mediainfo: MediaInfo) -> list[str]:
-        """
-        返回音乐订阅目标在各站点使用的检索关键字。
-        """
-        result: list[str] = SearchChain.music_site_keywords(mediainfo)
-        return result
-
-    def _matches_music_resource(self, mediainfo: MediaInfo, *texts: Any) -> bool:
-        """
-        判断候选文本是否匹配音乐订阅目标。
-        """
-        result: bool = SearchChain.matches_music_resource(mediainfo, *texts)
-        return result
 
     @eventmanager.register(EventType.SiteDeleted)
     def remove_site(self, event: Event) -> None:

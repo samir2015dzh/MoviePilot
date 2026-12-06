@@ -78,7 +78,6 @@ from app.startup.initializers.transfer import (
     replay_pending_transfers,
     stop_transfer_runtime,
 )
-from app.startup.initializers.workflow import init_workflow, stop_workflow
 from app.startup.lifecycle.components import (
     LifecycleComponent,
     LifecycleFailurePolicy,
@@ -310,19 +309,6 @@ async def stop_modules_component(app: FastAPI) -> bool:
     return converged
 
 
-def initialize_community_medals(app: FastAPI) -> None:
-    """
-    将实例勋章预热交给宿主任务登记器，启动阶段不等待任何外部请求。
-
-    :param app: 已发布 HostRuntime 和后台任务登记器的应用
-    """
-    runtime = getattr(app.state, "host_runtime", None)
-    if not isinstance(runtime, HostRuntime):
-        raise RuntimeError("HostRuntime 尚未发布，无法维护社区勋章缓存")
-    if runtime.system.github_community is not None:
-        runtime.system.github_community.start(app.state.task_registry)
-
-
 def initialize_log_runtime(app: FastAPI) -> None:
     """
     创建并发布当前 lifespan 独占的文件日志 writer。
@@ -548,13 +534,6 @@ def build_lifecycle_components(app: FastAPI) -> tuple[LifecycleComponent, ...]:
             stop_timeout_seconds=300,
         ),
         LifecycleComponent(
-            name="社区勋章缓存",
-            dependencies=("模块服务", "后台任务登记器"),
-            start=lambda: initialize_community_medals(app),
-            start_order=71,
-            start_timeout_seconds=30,
-        ),
-        LifecycleComponent(
             name="插件服务装配",
             dependencies=("模块服务",),
             start=configure_plugin_services,
@@ -704,18 +683,6 @@ def build_lifecycle_components(app: FastAPI) -> tuple[LifecycleComponent, ...]:
             stop_timeout_seconds=30,
         ),
         LifecycleComponent(
-            name="工作流",
-            dependencies=("命令服务",),
-            mode=LifecycleMode.NORMAL_ONLY,
-            start=init_workflow,
-            stop=offload_shutdown_callback(stop_workflow),
-            start_order=140,
-            stop_order=20,
-            start_timeout_seconds=120,
-            stop_timeout_seconds=120,
-            stop_failure=LifecycleFailurePolicy.FAIL_FAST,
-        ),
-        LifecycleComponent(
             name="插件备份",
             dependencies=("插件",),
             mode=LifecycleMode.NORMAL_ONLY,
@@ -725,7 +692,7 @@ def build_lifecycle_components(app: FastAPI) -> tuple[LifecycleComponent, ...]:
             stop_order=10,
             stop_timeout_seconds=300,
         ),
-        # 停止信号必须先于一切资源释放发出，让工作流、整理等长任务尽早感知停机。
+        # 停止信号必须先于一切资源释放发出，让整理等长任务尽早感知停机。
         LifecycleComponent(
             name="停止信号",
             stop=runtime_stop_state.stop_system,
@@ -735,7 +702,7 @@ def build_lifecycle_components(app: FastAPI) -> tuple[LifecycleComponent, ...]:
         # 插件同步与启动收尾是最后一个启动阶段；任务本身由 TaskRegistry 在关停预算内取消等待。
         LifecycleComponent(
             name="插件同步与启动收尾",
-            dependencies=("工作流",),
+            dependencies=("命令服务",),
             start=lambda: schedule_plugin_settlement(app),
             start_order=150,
             start_timeout_seconds=30,
@@ -796,7 +763,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             started_component_names.add(component.name)
             active_start_component = None
         if get_runtime_setting('MOVIEPILOT_SAFE_MODE'):
-            print("MoviePilot safe mode enabled: skip plugins, scheduler, monitor, commands and workflow.")
+            print("MoviePilot safe mode enabled: skip plugins, scheduler, monitor and commands.")
         health.mark_ready()
     except BaseException:
         # Uvicorn 在 lifespan 抛错时不会开始接流量；状态仍需供嵌入式入口和测试诊断。

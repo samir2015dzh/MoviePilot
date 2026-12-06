@@ -19,7 +19,7 @@ from typing import (
 from app.chain.media import MediaChain
 from app.chain.search.contract import _SearchOwnerBase
 from app.chain.search.execution import MediaSearchPlan, SearchExecutionOwner
-from app.domain.context import Context, MediaInfo, MusicInfo
+from app.domain.context import Context, MediaInfo
 from app.runtime.log import logger
 from app.schemas.media import build_media_key, resolve_media_identity
 from app.schemas.mediaserver import NotExistMediaInfo
@@ -36,8 +36,6 @@ def _build_id_search_params(
     area: Optional[str],
     season: Optional[int],
     sites: Optional[List[int]],
-    music_type: Optional[str],
-    include_candidates: bool = False,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """
     构造同步、异步和流式 ID 搜索共享的识别与缓存参数。
@@ -46,7 +44,6 @@ def _build_id_search_params(
         "media_source": media_source,
         "media_id": media_id,
         "mtype": mtype,
-        "music_type": music_type,
     }
     cache_params = {
         **recognition_params,
@@ -54,8 +51,6 @@ def _build_id_search_params(
         "season": season,
         "sites": sites,
     }
-    if include_candidates:
-        cache_params["include_candidates"] = True
     return recognition_params, cache_params
 
 
@@ -173,8 +168,6 @@ def _id_search_resolution(
                 "sites": sites,
                 "area": area,
                 "no_exists": _build_missing_media_map(mediainfo, season),
-                **({"include_candidates": True} if isinstance(mediainfo, MusicInfo)
-                   and cache_params.get("include_candidates") else {}),
             }
         )),
     )
@@ -245,14 +238,11 @@ class SearchMediaOwner(_SearchOwnerBase):
         season: Optional[int] = None,
         sites: Optional[List[int]] = None,
         cache_local: bool = False,
-        music_type: Optional[str] = None,
-        include_candidates: bool = False,
     ) -> List[Context]:
         """
         根据数据源媒体 ID 搜索资源，精确匹配，不过滤本地存在的资源
         :param media_source: 媒体数据源
         :param media_id: 数据源原生 ID
-        :param music_type: 音乐实体类型
         :param mtype: 媒体，电影 or 电视剧
         :param area: 搜索范围，title or imdbid
         :param season: 季数
@@ -266,8 +256,6 @@ class SearchMediaOwner(_SearchOwnerBase):
             area=area,
             season=season,
             sites=sites,
-            music_type=music_type,
-            include_candidates=include_candidates,
         )
         result = SearchMediaOwner._run_id_search_sync(
             self,
@@ -296,14 +284,11 @@ class SearchMediaOwner(_SearchOwnerBase):
         season: Optional[int] = None,
         sites: Optional[List[int]] = None,
         cache_local: bool = False,
-        music_type: Optional[str] = None,
-        include_candidates: bool = False,
     ) -> List[Context]:
         """
         根据数据源媒体 ID 异步搜索资源，精确匹配，不过滤本地存在的资源
         :param media_source: 媒体数据源
         :param media_id: 数据源原生 ID
-        :param music_type: 音乐实体类型
         :param mtype: 媒体，电影 or 电视剧
         :param area: 搜索范围，title or imdbid
         :param season: 季数
@@ -317,8 +302,6 @@ class SearchMediaOwner(_SearchOwnerBase):
             area=area,
             season=season,
             sites=sites,
-            music_type=music_type,
-            include_candidates=include_candidates,
         )
         result = await SearchMediaOwner._run_id_search_async(
             self,
@@ -347,8 +330,6 @@ class SearchMediaOwner(_SearchOwnerBase):
         season: Optional[int] = None,
         sites: Optional[List[int]] = None,
         cache_local: bool = False,
-        music_type: Optional[str] = None,
-        include_candidates: bool = False,
     ) -> AsyncIterator[Dict[str, Any]]:
         """
         根据数据源媒体 ID 渐进式搜索资源，先返回站点原始候选，再返回过滤匹配后的最终结果
@@ -360,13 +341,10 @@ class SearchMediaOwner(_SearchOwnerBase):
             area=area,
             season=season,
             sites=sites,
-            music_type=music_type,
-            include_candidates=include_candidates,
         )
         if cache_local:
             self.cancel_ai_recommend()
             await self.async_save_last_search_params(**cache_params)
-        # 音乐统一在 MediaChain.async_recognize_media 内按固定来源路由
         mediainfo = await MediaChain().async_recognize_media(**recognition_params)
         if not mediainfo:
             logger.error(f"{self._build_search_keyword(media_source, media_id)} 媒体信息识别失败！")
@@ -376,10 +354,8 @@ class SearchMediaOwner(_SearchOwnerBase):
         no_exists = _build_missing_media_map(mediainfo, season)
 
         contexts: List[Context] = []
-        candidate_params: Dict[str, Any] = {"include_candidates": True} if include_candidates else {}
         async for event in self.async_process_stream(
             mediainfo=mediainfo, sites=sites, area=area, no_exists=no_exists,
-            **candidate_params,
         ):
             if event.get("type") == "done":
                 contexts = event.get("contexts") or []
@@ -390,31 +366,31 @@ class SearchMediaOwner(_SearchOwnerBase):
             await self._async_save_results(contexts)
 
     def process(
-        self, mediainfo: MediaInfo | MusicInfo, keyword: Optional[str] = None,
+        self, mediainfo: MediaInfo, keyword: Optional[str] = None,
         no_exists: Optional[Dict[str, Dict[int, NotExistMediaInfo]]] = None,
         sites: Optional[List[int]] = None, rule_groups: Optional[List[str]] = None,
         area: Optional[str] = "title", custom_words: Optional[List[str]] = None,
-        filter_params: Optional[Dict[str, str]] = None, include_candidates: bool = False,
+        filter_params: Optional[Dict[str, str]] = None,
         candidate_filter: Optional[Callable[[List[Context]], List[Context]]] = None,
     ) -> List[Context]:
         """
-        通过所有媒体共用的状态机同步搜索，人工候选必须显式请求。
+        通过所有媒体共用的状态机同步搜索。
         """
         return SearchExecutionOwner.run(
             self, MediaSearchPlan(
                 mediainfo=mediainfo, keyword=keyword, no_exists=no_exists, sites=sites,
                 rule_groups=rule_groups, area=area, custom_words=custom_words,
-                filter_params=filter_params, include_candidates=include_candidates,
+                filter_params=filter_params,
                 candidate_filter=candidate_filter,
             ), MediaChain(),
         )
 
     async def async_process(
-        self, mediainfo: MediaInfo | MusicInfo, keyword: Optional[str] = None,
+        self, mediainfo: MediaInfo, keyword: Optional[str] = None,
         no_exists: Optional[Dict[str, Dict[int, NotExistMediaInfo]]] = None,
         sites: Optional[List[int]] = None, rule_groups: Optional[List[str]] = None,
         area: Optional[str] = "title", custom_words: Optional[List[str]] = None,
-        filter_params: Optional[Dict[str, str]] = None, include_candidates: bool = False,
+        filter_params: Optional[Dict[str, str]] = None,
         candidate_filter: Optional[Callable[[List[Context]], List[Context]]] = None,
     ) -> List[Context]:
         """
@@ -423,7 +399,7 @@ class SearchMediaOwner(_SearchOwnerBase):
         plan = MediaSearchPlan(
             mediainfo=mediainfo, keyword=keyword, no_exists=no_exists, sites=sites,
             rule_groups=rule_groups, area=area, custom_words=custom_words,
-            filter_params=filter_params, include_candidates=include_candidates,
+            filter_params=filter_params,
             candidate_filter=candidate_filter,
         )
         async for event in SearchExecutionOwner.events(self, plan, MediaChain(), streaming=False):
@@ -432,11 +408,11 @@ class SearchMediaOwner(_SearchOwnerBase):
         return []
 
     async def async_process_stream(
-        self, mediainfo: MediaInfo | MusicInfo, keyword: Optional[str] = None,
+        self, mediainfo: MediaInfo, keyword: Optional[str] = None,
         no_exists: Optional[Dict[str, Dict[int, NotExistMediaInfo]]] = None,
         sites: Optional[List[int]] = None, rule_groups: Optional[List[str]] = None,
         area: Optional[str] = "title", custom_words: Optional[List[str]] = None,
-        filter_params: Optional[Dict[str, str]] = None, include_candidates: bool = False,
+        filter_params: Optional[Dict[str, str]] = None,
         candidate_filter: Optional[Callable[[List[Context]], List[Context]]] = None,
     ) -> AsyncIterator[Dict[str, Any]]:
         """
@@ -445,7 +421,7 @@ class SearchMediaOwner(_SearchOwnerBase):
         plan = MediaSearchPlan(
             mediainfo=mediainfo, keyword=keyword, no_exists=no_exists, sites=sites,
             rule_groups=rule_groups, area=area, custom_words=custom_words,
-            filter_params=filter_params, include_candidates=include_candidates,
+            filter_params=filter_params,
             candidate_filter=candidate_filter,
         )
         async for event in SearchExecutionOwner.events(self, plan, MediaChain()):

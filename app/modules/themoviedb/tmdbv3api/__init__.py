@@ -10,7 +10,6 @@ from .objs.collection import Collection
 from .objs.company import Company
 from .objs.configuration import Configuration
 from .objs.credit import Credit
-from .objs.discover import Discover
 from .objs.episode import Episode
 from .objs.find import Find
 from .objs.genre import Genre
@@ -24,7 +23,6 @@ from .objs.provider import Provider
 from .objs.review import Review
 from .objs.search import Search
 from .objs.season import Season
-from .objs.trending import Trending
 from .objs.tv import TV
 from .tmdb import TMDb
 
@@ -37,7 +35,6 @@ __all__ = [
     "Company",
     "Configuration",
     "Credit",
-    "Discover",
     "Episode",
     "Find",
     "Genre",
@@ -52,6 +49,5 @@ __all__ = [
     "Search",
     "Season",
     "TMDb",
-    "Trending",
     "TV",
 ]

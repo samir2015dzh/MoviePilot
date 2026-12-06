@@ -35,7 +35,6 @@ def _inputs() -> runtime_composition.RuntimeInputs:
         runtime=Mock(name="runtime_configuration"),
         settings=Mock(name="runtime_settings"),
     )
-    database = SimpleNamespace(workflow_query=Mock(name="workflow_query"))
     agent_data = SimpleNamespace(
         sites=dependencies.site,
         subscriptions=dependencies.subscription,
@@ -60,7 +59,6 @@ def _inputs() -> runtime_composition.RuntimeInputs:
     )
     return runtime_composition.RuntimeInputs(
         configuration=configuration,
-        database=database,
         agent=agent,
         authentication=authentication,
         classification=Mock(name="classification_runtime"),
@@ -111,7 +109,6 @@ def test_runtime_composition_reuses_dependencies_and_projects_api_identity() -> 
         "subscribe": runtime.subscription.repository,
         "subscribe_history": runtime.subscription.history_repository,
         "user": runtime.authentication.user_repository,
-        "workflow": runtime.workflow.repository,
     }
     assert ports.standalone == {
         "passkey": runtime.authentication.passkey,

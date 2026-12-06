@@ -211,27 +211,9 @@ def test_add_success_replaces_the_previous_record_of_the_same_source(db):
     assert [r.title for r in rows] == ["第二次"]
 
 
-def test_add_success_prefers_track_title_for_music(db):
-    """
-    音乐文件记录曲目标题，而不是识别出的专辑/艺人名。
-
-    音乐库按曲目组织，记成专辑名会让单曲在历史里全部重名、无法区分。
-    """
-    oper = _repository()
-    music_meta = MetaInfo("周杰伦 - 晴天.flac")
-
-    add_transfer_success(transfer_history_oper=oper,
-                         fileitem=_fileitem("/downloads/晴天.flac"), mode="move",
-                         meta=music_meta,
-                         mediainfo=_mediainfo(title="叶惠美", mtype=MediaType.MUSIC),
-                         transferinfo=_transferinfo(dest="/media/晴天.flac"))
-
-    assert oper.get_by_src("/downloads/晴天.flac").title == "晴天"
-
-
 def test_add_success_falls_back_to_recognized_title(db):
     """
-    非音乐文件用识别标题，识别标题为空时退回文件名解析出的名字。
+    记录识别标题，识别标题为空时退回文件名解析出的名字。
     """
     oper = _repository()
     meta = MetaInfo("片名.S01E02.2026.mkv")
@@ -342,24 +324,6 @@ def test_add_fail_without_recognition_takes_the_unidentified_branch(db):
     assert (row.seasons, row.episodes) == ("S02", "E05")
     assert row.year == meta.year
     assert row.title == meta.name
-
-
-def test_add_fail_unidentified_music_is_marked_as_a_recording(db):
-    """
-    未识别的音乐文件按单曲登记实体类型。
-
-    音乐订阅按单曲/专辑分别查重，实体类型为空会让这条历史两边都匹配不上。
-    """
-    oper = _repository()
-
-    add_transfer_fail(transfer_history_oper=oper,
-                      fileitem=_fileitem("/downloads/unknown.flac"), mode="move",
-                      meta=MetaInfo("周杰伦 - 晴天.flac"))
-
-    row = oper.get_by_src("/downloads/unknown.flac")
-    assert row.music_type == "recording"
-    assert row.type == MediaType.MUSIC.value
-    assert row.title == "晴天"
 
 
 def test_add_fail_returns_the_persisted_row(db):

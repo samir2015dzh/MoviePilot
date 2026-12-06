@@ -54,7 +54,6 @@ from app.schemas.category import (
     ClassificationImpactGroup,
     ClassificationMediaFacts,
     ClassificationMediaType,
-    ClassificationMusicFacts,
     ClassificationPolicy,
     ClassificationPolicyLimits,
     ClassificationPreviewInput,
@@ -63,7 +62,6 @@ from app.schemas.category import (
     ClassificationValidationResult,
 )
 from app.schemas.context import MediaInfo as SchemaMediaInfo
-from app.schemas.music import MusicInfo as SchemaMusicInfo
 
 _UNCLASSIFIED_CATEGORY_ID = "__unclassified__"
 _DEFAULT_RESOLVE_CONCURRENCY = 3
@@ -165,7 +163,7 @@ class RecentHistoryClassificationSampleProvider:
             reverse=True,
         )
         unique_records: list[tuple[_HistorySampleRecord, ClassificationFacts]] = []
-        seen: set[tuple[str, str, str, str]] = set()
+        seen: set[tuple[str, str, str]] = set()
         skipped_count = 0
         for record in records:
             projected = _history_facts(record.payload)
@@ -173,12 +171,10 @@ class RecentHistoryClassificationSampleProvider:
                 skipped_count += 1
                 continue
             identity = projected.identity
-            entity_type = projected.music.entity_type if projected.music else ""
             identity_key = (
                 identity.media_source,
                 identity.media_id,
                 projected.media.type,
-                entity_type or "",
             )
             if identity_key in seen:
                 skipped_count += 1
@@ -438,7 +434,7 @@ class ClassificationAnalysisService:
         """
         if samples:
             selected_list: list[ClassificationFacts] = []
-            seen: set[tuple[str, str, str, str]] = set()
+            seen: set[tuple[str, str, str]] = set()
             skipped_count = 0
             for sample in samples:
                 identity = sample.identity
@@ -502,11 +498,6 @@ def _history_facts(
     media_type = _classification_media_type(history.type)
     if not media_source or not media_id or media_type is None:
         return None
-    music = None
-    if media_type == "音乐":
-        music = ClassificationMusicFacts(
-            entity_type=str(history.music_type or "").strip() or None
-        )
     return ClassificationFacts(
         identity=ClassificationIdentityFacts(
             media_source=media_source,
@@ -517,19 +508,17 @@ def _history_facts(
             title=str(history.title or "").strip() or None,
             year=_history_year(history.year),
         ),
-        music=music,
     )
 
 
-def _classification_identity_key(facts: ClassificationFacts) -> tuple[str, str, str, str]:
+def _classification_identity_key(facts: ClassificationFacts) -> tuple[str, str, str]:
     """
-    返回媒体详情可用于核对的来源、编号、类型和音乐实体键。
+    返回媒体详情可用于核对的来源、编号和类型键。
     """
     return (
         facts.identity.media_source,
         facts.identity.media_id,
         facts.media.type,
-        facts.music.entity_type if facts.music and facts.music.entity_type else "",
     )
 
 
@@ -537,10 +526,8 @@ def _preview_media(payload: Mapping[str, Any]) -> object:
     """
     把预览媒体载荷转换为可供执行服务消费的媒体对象。
     """
-    media_type = _enum_text(payload.get("type"))
-    model = SchemaMusicInfo if media_type == "音乐" else SchemaMediaInfo
     try:
-        return model.model_validate(dict(payload))
+        return SchemaMediaInfo.model_validate(dict(payload))
     except ValueError:
         # 插件来源不一定属于内置 MediaSource 枚举，使用轻量对象保留其完整字段。
         return SimpleNamespace(**dict(payload))
@@ -638,8 +625,6 @@ def _classification_media_type(value: object) -> ClassificationMediaType | None:
         "电视剧": "电视剧",
         "tv": "电视剧",
         "电视": "电视剧",
-        "音乐": "音乐",
-        "music": "音乐",
     }
     return aliases.get(normalized)
 

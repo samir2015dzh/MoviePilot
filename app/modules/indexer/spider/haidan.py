@@ -33,8 +33,6 @@ class HaiDanSpider:
     # 电影分类
     _movie_category = ['401', '404', '405']
     _tv_category = ['402', '403', '404', '405']
-    # 音乐搜索同时覆盖高品质音频和音乐视频/演唱会分区。
-    _music_category = ['406', '408']
 
     # 促销状态：1 普通、2 免费、3 双倍上传、4 双倍上传且免费、5 半价、6 双倍上传且半价、7 三折。
     _dl_state = {
@@ -101,8 +99,6 @@ class HaiDanSpider:
             categories = []
         elif mtype == MediaType.TV:
             categories = self._tv_category
-        elif mtype == MediaType.MUSIC:
-            categories = self._music_category
         else:
             categories = self._movie_category
 
@@ -132,9 +128,7 @@ class HaiDanSpider:
         for tid, item in data.items():
             # 分类字段在每条种子内，接口顶层没有 category 字段
             category_value = str(item.get('category') or '')
-            if category_value in self._music_category:
-                category = MediaType.MUSIC.value
-            elif category_value in self._tv_category \
+            if category_value in self._tv_category \
                     and category_value not in self._movie_category:
                 category = MediaType.TV.value
             elif category_value in self._movie_category:

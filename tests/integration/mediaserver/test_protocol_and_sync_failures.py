@@ -2,10 +2,7 @@
 媒体服务器审查问题的离线回归，覆盖认证、缺集、协议字段与同步失败保护。
 """
 
-import hashlib
 import json
-from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -24,7 +21,6 @@ from app.domain.meta.metavideo import MetaVideo
 from app.modules._base.mediaserver import emby_episode_numbers
 from app.modules.emby.emby import Emby
 from app.modules.jellyfin.jellyfin import Jellyfin
-from app.modules.navidrome.navidrome import Navidrome
 from app.modules.plex.plex import Plex
 from app.modules.trimemedia.api import Api as TrimeApi
 from app.modules.trimemedia.api import User as TrimeUser
@@ -35,7 +31,7 @@ from app.modules.ugreen.ugreen import Ugreen
 from app.modules.vyo.api import Api as VyoApi
 from app.modules.vyo.vyo import Vyo
 from app.modules.zspace.zspace import ZSpace
-from app.schemas.mediaserver import ExistMediaInfo, MediaServerLibrary, MediaServerQueryOptions
+from app.schemas.mediaserver import ExistMediaInfo, MediaServerLibrary
 from app.schemas.types import MediaSource, MediaType
 
 
@@ -44,47 +40,6 @@ def _response(payload, status=200):
     创建不会访问网络的 HTTP 响应替身。
     """
     return Mock(status_code=status, ok=status < 400, json=Mock(return_value=payload))
-
-
-def test_navidrome_concurrent_authentication_preserves_each_identity(monkeypatch):
-    """
-    并发辅助认证不得借用他人密码，也不得改变服务账号。
-    """
-    client = Navidrome.__new__(Navidrome)
-    client._host = "https://navidrome.invalid/"
-    client._username, client._password = "configured", "service-password"
-    barrier = Barrier(2)
-    original_params = Navidrome._params
-    seen = []
-
-    def synchronized_params(instance, **kwargs):
-        """
-        让两个线程同时构造请求，放大共享凭据覆盖窗口。
-        """
-        barrier.wait(timeout=5)
-        params = original_params(instance, **kwargs)
-        barrier.wait(timeout=5)
-        return params
-
-    def request(_instance, _url, params):
-        """
-        仅认可 valid 用户的独立密码签名。
-        """
-        seen.append(params["u"])
-        valid = params["u"] == "valid" and params["t"] == hashlib.md5(
-            f"right{params['s']}".encode()
-        ).hexdigest()
-        return _response({"subsonic-response": {"status": "ok" if valid else "failed"}})
-
-    monkeypatch.setattr(Navidrome, "_params", synchronized_params)
-    monkeypatch.setattr(RequestUtils, "get_res", request)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        victim = pool.submit(client.authenticate, "victim", "wrong")
-        valid = pool.submit(client.authenticate, "valid", "right")
-        assert victim.result(timeout=10) is None
-        assert valid.result(timeout=10) == "valid"
-    assert sorted(seen) == ["valid", "victim"]
-    assert (client._username, client._password) == ("configured", "service-password")
 
 
 @pytest.mark.parametrize("played_at", [
@@ -268,10 +223,7 @@ def _sync_client(kind, monkeypatch, payload):
 
     monkeypatch.setattr(RequestUtils, "get_res", respond)
     monkeypatch.setattr(RequestUtils, "request", respond)
-    if kind == "navidrome":
-        client = Navidrome.__new__(Navidrome)
-        client._host, client._username, client._password, client.user = "https://nav.invalid/", "u", "p", "u"
-    elif kind == "zspace":
+    if kind == "zspace":
         client = ZSpace.__new__(ZSpace)
         client._host, client._apikey, client.user = "https://z.invalid/", "key", "u"
     elif kind == "vyo":
@@ -305,7 +257,6 @@ def _sync_client(kind, monkeypatch, payload):
 
 
 _EMPTY_PAYLOADS = {
-    "navidrome": {"subsonic-response": {"status": "ok", "albumList2": {}}},
     "zspace": {"Items": [], "TotalRecordCount": 0},
     "vyo": {"success": True, "data": {"items": [], "total": 0}},
     "trime": {"code": 0, "data": {"list": []}},
@@ -314,7 +265,6 @@ _EMPTY_PAYLOADS = {
 }
 
 _FAILED_PAYLOADS = {
-    "navidrome": {"subsonic-response": {"status": "failed", "error": {"code": 40}}},
     "zspace": {},
     "vyo": {"success": False, "message": "unauthorized"},
     "trime": {"code": -15, "msg": "unauthorized"},
@@ -323,7 +273,6 @@ _FAILED_PAYLOADS = {
 }
 
 _MALFORMED_PAYLOADS = {
-    "navidrome": {"subsonic-response": {"status": "ok", "albumList2": {"album": {}}}},
     "zspace": {"Items": {}},
     "vyo": {"success": True, "data": {"items": {}}},
     "trime": {"code": 0, "data": {"list": {}}},
@@ -348,9 +297,7 @@ def test_remote_library_failure_preserves_sqlite_cache(kind, state, monkeypatch,
     )
     client, calls = _sync_client(kind, monkeypatch, payload)
     chain = MediaServerChain.__new__(MediaServerChain)
-    chain.items = lambda **kwargs: (
-        client.get_items(query=kwargs["query"]) if kind == "navidrome" else client.get_items(kwargs["library_id"])
-    )
+    chain.items = lambda **kwargs: client.get_items(kwargs["library_id"])
     def operation():
         """
         对真实短事务缓存执行完整服务器枚举。
@@ -378,9 +325,6 @@ def test_partial_library_failure_preserves_older_sqlite_rows(kind, failure, monk
     movie = {"Id": "new", "Type": "Movie", "Name": "电影", "ProductionYear": 2026,
              "Path": "/media/new", "ProviderIds": {"Tmdb": "123"}}
     first_pages = {
-        "navidrome": {"subsonic-response": {"status": "ok", "albumList2": {
-            "album": [{"id": f"new-{index}", "name": "专辑"} for index in range(500)],
-        }}},
         "zspace": {"Items": [movie], "TotalRecordCount": 2},
         "vyo": {"success": True, "data": {"items": [
             {"id": f"new-{index}", "kind": "Movie", "title": "电影"} for index in range(100)
@@ -400,9 +344,7 @@ def test_partial_library_failure_preserves_older_sqlite_rows(kind, failure, monk
                       _response(_MALFORMED_PAYLOADS[kind]) if failure == "malformed" else None])
     client, calls = _sync_client(kind, monkeypatch, lambda *_args, **_kwargs: next(responses))
     chain = MediaServerChain.__new__(MediaServerChain)
-    chain.items = lambda **kwargs: (
-        client.get_items(query=kwargs["query"]) if kind == "navidrome" else client.get_items(kwargs["library_id"])
-    )
+    chain.items = lambda **kwargs: client.get_items(kwargs["library_id"])
     repository, factory = sync_repository
     with pytest.raises(ConnectionError):
         chain._sync_server_libraries(
@@ -473,15 +415,3 @@ def test_ugreen_non_list_values_still_fail_enumeration(field, invalid, monkeypat
     with pytest.raises(ConnectionError, match="绿联海报墙目录响应格式错误"):
         list(client.get_items("library"))
     assert len(calls) == 1
-
-
-@pytest.mark.parametrize("projected", [False, True])
-def test_navidrome_partial_page_failure_is_not_successful_enumeration(projected, monkeypatch):
-    """
-    两种查询模式都必须在后续页失败时中止，不能返回半份完整库。
-    """
-    client = Navidrome.__new__(Navidrome)
-    responses = iter([{"albumList2": {"album": [{"id": str(index)} for index in range(500)]}}, None])
-    monkeypatch.setattr(client, "_call", lambda *_args, **_kwargs: next(responses))
-    with pytest.raises(ConnectionError):
-        list(client.get_items(**({"query": MediaServerQueryOptions(fields=frozenset())} if projected else {})))

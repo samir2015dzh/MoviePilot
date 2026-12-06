@@ -37,7 +37,7 @@ from app.db.adapters.classification import (
 from app.db.adapters.configuration import TransactionalUserConfigurationRepository
 from app.db.oper.systemconfig import SystemConfigOper
 from app.db.session import SessionFactory
-from app.runtime.config import Settings, normalize_music_track_match_setting
+from app.runtime.config import Settings
 from app.runtime.settings import (
     configure_runtime_setting_provider,
     configure_runtime_setting_updater,
@@ -166,11 +166,9 @@ def build_api_runtime_config(settings: Settings) -> ApiRuntimeConfig:
         search_source=settings.SEARCH_SOURCE,
         media_extensions=tuple(settings.RMT_MEDIAEXT),
         subtitle_extensions=tuple(settings.RMT_SUBEXT),
-        lyrics_extensions=tuple(settings.RMT_LYRICSEXT),
         audio_extensions=tuple(settings.RMT_AUDIOEXT),
         movie_rename_format=settings.RENAME_FORMAT(MediaType.MOVIE),
         television_rename_format=settings.RENAME_FORMAT(MediaType.TV),
-        music_rename_format=settings.RENAME_FORMAT(MediaType.MUSIC),
         vapid_public_key=vapid.get("publicKey", ""),
         vapid_private_key=vapid.get("privateKey", ""),
         vapid_subject=vapid.get("subject", ""),
@@ -238,9 +236,7 @@ def build_scheduler_runtime_config(settings: Settings) -> SchedulerRuntimeConfig
         ai_agent_job_interval=settings.AI_AGENT_JOB_INTERVAL,
         usage_statistic_share=settings.USAGE_STATISTIC_SHARE,
         site_link=settings.MP_DOMAIN("#/site"),
-        auto_update=settings.MOVIEPILOT_AUTO_UPDATE,
         auto_update_resource=settings.AUTO_UPDATE_RESOURCE,
-        wallpaper=settings.WALLPAPER,
     )
 
 
@@ -253,16 +249,13 @@ def build_chain_runtime_config(settings: Settings) -> ChainRuntimeConfig:
             settings.RMT_MEDIAEXT
             + settings.DOWNLOAD_TMPEXT
             + settings.RMT_SUBEXT
-            + settings.RMT_LYRICSEXT
             + settings.RMT_AUDIOEXT
         ),
         api_port=settings.PORT,
         api_token=settings.API_TOKEN,
         video_extensions=tuple(settings.RMT_MEDIAEXT),
         subtitle_extensions=tuple(settings.RMT_SUBEXT),
-        lyrics_extensions=tuple(settings.RMT_LYRICSEXT),
         audio_extensions=tuple(settings.RMT_AUDIOEXT),
-        lyrics_batch_timeout=settings.LYRICS_BATCH_TIMEOUT,
         temporary_path=settings.TEMP_PATH,
         root_path=settings.ROOT_PATH,
         config_path=settings.CONFIG_PATH,
@@ -288,18 +281,6 @@ def build_chain_runtime_config(settings: Settings) -> ChainRuntimeConfig:
         scrap_season_image_to_root=settings.SCRAP_SEASON_IMAGE_TO_ROOT,
         scrap_image_alias=settings.SCRAP_IMAGE_ALIAS,
         scrap_4k_background=settings.SCRAP_4K_BACKGROUND,
-        music_metadata_to_simplified=settings.MUSIC_METADATA_TO_SIMPLIFIED,
-        music_artist_canonical_name=settings.MUSIC_ARTIST_CANONICAL_NAME,
-        music_artist_name_fallback=settings.MUSIC_ARTIST_NAME_FALLBACK,
-        music_lyrics_to_simplified=settings.MUSIC_LYRICS_TO_SIMPLIFIED,
-        music_cue_enable=settings.MUSIC_CUE_ENABLE,
-        music_track_match=normalize_music_track_match_setting(settings.MUSIC_TRACK_MATCH),
-        music_release_region_priority=tuple(
-            item.strip().upper() for item in settings.MUSIC_RELEASE_REGION_PRIORITY.split(",") if item.strip()
-        ),
-        music_release_script_priority=tuple(
-            item.strip().title() for item in settings.MUSIC_RELEASE_SCRIPT_PRIORITY.split(",") if item.strip()
-        ),
         recognize_plugin_first=settings.RECOGNIZE_PLUGIN_FIRST,
         ai_agent_enable=settings.AI_AGENT_ENABLE,
         ai_agent_global=settings.AI_AGENT_GLOBAL,
@@ -330,7 +311,6 @@ def build_chain_runtime_config(settings: Settings) -> ChainRuntimeConfig:
         downloading_url=settings.MP_DOMAIN("#/downloading"),
         movie_subscribe_url=settings.MP_DOMAIN("#/subscribe/movie?tab=mysub"),
         television_subscribe_url=settings.MP_DOMAIN("#/subscribe/tv?tab=mysub"),
-        music_subscribe_url=settings.MP_DOMAIN("#/subscribe/music?tab=mysub"),
         user_agent=settings.USER_AGENT,
         site_user_agent=settings.SITE_USER_AGENT,
         normal_user_agent=settings.NORMAL_USER_AGENT,
@@ -345,16 +325,10 @@ def build_chain_runtime_config(settings: Settings) -> ChainRuntimeConfig:
         refresh_batch_size=settings.CONF.refresh,
         torrent_cache_size=settings.CONF.torrents,
         site_url=settings.MP_DOMAIN("#/site"),
-        workflow_url=settings.MP_DOMAIN("#/workflow"),
         season_zero_names=tuple(settings.RENAME_FORMAT_S0_NAMES),
         movie_rename_format=settings.RENAME_FORMAT(MediaType.MOVIE),
         television_rename_format=settings.RENAME_FORMAT(MediaType.TV),
-        music_rename_format=settings.RENAME_FORMAT(MediaType.MUSIC),
         tmdb_image_domain=settings.TMDB_IMAGE_DOMAIN,
-        wallpaper=settings.WALLPAPER,
-        wallpaper_image_url=settings.WALLPAPER_IMAGE_URL,
-        customize_wallpaper_api_url=settings.CUSTOMIZE_WALLPAPER_API_URL,
-        security_image_suffixes=tuple(settings.SECURITY_IMAGE_SUFFIXES),
         image_proxy_allowed_private_ranges=tuple(
             settings.IMAGE_PROXY_ALLOWED_PRIVATE_RANGES
         ),

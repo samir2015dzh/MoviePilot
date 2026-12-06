@@ -79,25 +79,21 @@ async def test_batch_status_keeps_owner_modes_identity_and_input_order(services,
 
 
 @pytest.mark.asyncio
-async def test_batch_status_preserves_video_metadata_fallback_and_music_entity(services, mapping_port):
+async def test_batch_status_preserves_video_metadata_fallback(services, mapping_port):
     """
-    影视保留跨来源标题年份回退，音乐只按实体身份查询且不调用影视媒体库。
+    影视保留跨来源标题年份回退。
     """
     library, subscriptions = services
     subscriptions.list_by_video_metadata.return_value = [Subscribe(id=7, username="alice", type="电影")]
     actor = SimpleNamespace(name="alice", is_superuser=False)
-    movie, music = await media.media_status([
+    movie, = await media.media_status([
         MediaStatusQuery(media_source="douban", media_id="movie-874", title="电影", year="2026", mtype="电影"),
-        MediaStatusQuery(media_source="musicbrainz", media_id="album-874", mtype="音乐", music_type="album"),
     ], library, subscriptions, actor)
     assert movie.subscribed is True
-    assert music.subscribed is False and music.item_id is None
     assert movie.server == "Emby-客厅"
-    assert music.server is None
     library.find_item.assert_awaited_once()
     subscriptions.list_by_video_metadata.assert_awaited_once()
     assert subscriptions.list_by_video_metadata.await_args.kwargs["year"] == "2026"
-    assert subscriptions.list_by_media_identity.await_args.args[1:] == ("album-874", "album")
     mapping_port.async_query.assert_not_awaited()
 
 
@@ -238,13 +234,12 @@ async def test_batch_status_unavailable_mapping_preserves_other_status(services,
 @pytest.mark.asyncio
 @pytest.mark.parametrize("payload", [
     {"media_source": "themoviedb", "media_id": "230050", "mtype": "电视剧"},
-    {"media_source": "musicbrainz", "media_id": "album-874", "mtype": "音乐"},
     {"title": "无身份电影", "mtype": "电影"},
     {"media_source": "anilist", "media_id": "172192"},
 ])
 async def test_batch_status_skips_mapping_without_cross_source_video_identity(services, mapping_port, payload):
     """
-    TMDB、音乐、缺少身份或未指定影视类型的卡片不新增关系查询。
+    TMDB、缺少身份或未指定影视类型的卡片不新增关系查询。
     """
     library, subscriptions = services
     library.find_item.return_value = None

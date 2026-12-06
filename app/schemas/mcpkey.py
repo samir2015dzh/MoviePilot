@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-McpKeyScope = Literal["discovery", "search", "subscribe", "manage"]
+McpKeyScope = Literal["search", "subscribe", "manage"]
 
 
 class McpApiKeyCreateRequest(BaseModel):
@@ -35,7 +35,7 @@ class McpApiKeyCreateRequest(BaseModel):
     )
     scopes: list[McpKeyScope] | None = Field(
         default=None,
-        description="可选权限分类子集（discovery/search/subscribe/manage）；为空时继承账号实时权限，非空时取交集",
+        description="可选权限分类子集（search/subscribe/manage）；为空时继承账号实时权限，非空时取交集",
     )
 
     @field_validator("name")
@@ -64,7 +64,7 @@ class McpApiKeyCreateRequest(BaseModel):
         """
         if not value:
             return None
-        order: tuple[McpKeyScope, ...] = ("discovery", "search", "subscribe", "manage")
+        order: tuple[McpKeyScope, ...] = ("search", "subscribe", "manage")
         selected = set(value)
         return [category for category in order if category in selected]
 

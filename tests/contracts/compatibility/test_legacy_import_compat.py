@@ -349,25 +349,10 @@ def test_db_refactor_legacy_modules_are_all_registered():
         "app.db.transferpending_oper",
         "app.db.user_oper",
         "app.db.userconfig_oper",
-        "app.db.workflow_oper",
     }
 
     assert expected <= set(MODULE_ALIASES)
-
-
-def test_workflow_oper_compatibility_is_only_exposed_by_overlay():
-    """
-    旧工作流写入口只由 Legacy facade 和精确符号映射提供。
-    """
-    legacy = importlib.import_module("app.db.workflow_oper")
-    canonical = importlib.import_module("app.db.oper.workflow")
-    oper_package = importlib.import_module("app.db.oper")
-
-    assert MODULE_ALIASES["app.db.workflow_oper"].target == "app.sdk._legacy.workflow"
-    assert issubclass(legacy.WorkflowOper, canonical.WorkflowOper)
-    assert legacy.WorkflowOper is not canonical.WorkflowOper
-    assert oper_package.WorkflowOper is legacy.WorkflowOper
-    assert "WorkflowOper" not in oper_package.__all__
+    assert "app.db.workflow_oper" not in MODULE_ALIASES
 
 
 def test_split_user_oper_facade_exports_data_and_auth_contracts():
@@ -400,7 +385,7 @@ def test_legacy_utils_media_facade_combines_strategy_and_identity_symbols():
     domain_media = importlib.import_module("app.domain.media")
     schema_media = importlib.import_module("app.schemas.media")
 
-    assert legacy.is_music_media_source is domain_media.is_music_media_source
+    assert legacy.is_media_source_enabled is domain_media.is_media_source_enabled
     assert legacy.resolve_media_identity is schema_media.resolve_media_identity
     assert legacy.build_media_key is schema_media.build_media_key
     assert legacy.MEDIA_SOURCE_ALIASES is schema_media.MEDIA_SOURCE_ALIASES
@@ -476,18 +461,6 @@ def test_chain_media_legacy_scraping_symbols_resolve_to_scraping_chain():
     assert legacy_media.ScrapingConfig is canonical_scraping.ScrapingConfig
 
 
-def test_workflow_manager_legacy_name_resolves_only_through_symbol_overlay():
-    """
-    旧 WorkFlowManager 仍可显式导入，但不进入 canonical 模块公开面。
-    """
-    install_legacy_import_hook()
-    workflow_module = importlib.import_module("app.workflow")
-
-    assert workflow_module.WorkFlowManager is workflow_module.WorkflowManager
-    assert "WorkFlowManager" not in vars(workflow_module)
-    assert "WorkFlowManager" not in workflow_module.__all__
-
-
 def test_rules_domain_legacy_modules_resolve_to_rules():
     """
     规则域收敛后，filter/filter_rules 旧路径应复用 rules 模块。
@@ -552,9 +525,8 @@ def test_symbol_alias_manifest_covers_all_moved_public_symbols():
         "SubscribeHistoryOper",
         "SubscribeOper",
         "TransferHistoryOper",
-        "WorkflowOper",
     }
-    assert set(SYMBOL_ALIASES["app.workflow"]) == {"WorkFlowManager"}
+    assert "app.workflow" not in SYMBOL_ALIASES
     assert set(SYMBOL_ALIASES["app.domain.media"]) == {
         "MEDIA_SOURCE_ALIASES",
         "MEDIA_SOURCE_PREFIXES",

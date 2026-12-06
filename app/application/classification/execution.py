@@ -15,7 +15,7 @@ from app.application.classification.legacy import (
 )
 from app.domain.classification.evaluator import ClassificationEvaluator
 from app.domain.classification.facts import build_classification_facts
-from app.domain.context import MediaInfo, MusicAlbumInfo, MusicArtistInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.schemas.category import (
     CategoryConfig,
     ClassificationEvaluation,
@@ -27,9 +27,7 @@ from app.schemas.category import (
 )
 
 # 可以在完整识别出口执行自动分类的标准媒体对象。
-ClassificationSubject: TypeAlias = (
-    MediaInfo | MusicInfo | MusicAlbumInfo | MusicArtistInfo
-)
+ClassificationSubject: TypeAlias = MediaInfo
 
 # 按当前插件注册表校验并提供来源扩展分类事实的端口。
 ClassificationExtensionFactsProvider: TypeAlias = Callable[
@@ -280,7 +278,6 @@ class ClassificationExecutionService:
             extensions=extensions,
             effective_override=effective_override,
             refresh=refresh,
-            allow_local_music=not allow_enrichment,
         )
         if policy is None or facts is None:
             return finalized
@@ -318,7 +315,6 @@ class ClassificationExecutionService:
             extensions=extensions,
             effective_override=effective_override,
             refresh=refresh,
-            allow_local_music=not allow_enrichment,
         )
         if policy is None or facts is None:
             return finalized
@@ -347,7 +343,6 @@ class ClassificationExecutionService:
         effective_override: ClassificationSelection | None,
         refresh: bool,
         policy_override: ClassificationPolicy | None = None,
-        allow_local_music: bool = False,
     ) -> tuple[
         ClassificationSubject,
         ClassificationPolicy | None,
@@ -377,7 +372,6 @@ class ClassificationExecutionService:
             facts = build_classification_facts(
                 finalized,
                 extensions=merged_extensions,
-                allow_local_music=allow_local_music,
             )
         except ValueError:
             finalized.set_library_category("")

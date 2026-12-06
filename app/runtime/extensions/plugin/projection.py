@@ -183,28 +183,6 @@ class PluginProjection:
         payload = model_dump(mode="json")
         return dict(payload) if isinstance(payload, Mapping) else None
 
-    def actions(self, pid: Optional[str] = None) -> List[Dict[str, Any]]:
-        """
-        聚合启用插件的工作流动作。
-        """
-        actions: list[dict[str, Any]] = []
-        for plugin_id, plugin in self._items(pid):
-            if not supports_plugin_hook(plugin, "get_actions"):
-                continue
-            try:
-                if not plugin.get_state():
-                    continue
-                plugin_actions = plugin.get_actions()
-                if plugin_actions:
-                    actions.append({
-                        "plugin_id": plugin_id,
-                        "plugin_name": plugin.plugin_name,
-                        "actions": plugin_actions,
-                    })
-            except Exception as error:
-                self._logger.error(f"获取插件 {plugin_id} 动作出错：{str(error)}")
-        return actions
-
     def remotes(self, pid: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         投影插件联邦远程入口，并保持旧渲染模式筛选语义。
@@ -328,8 +306,12 @@ class PluginProjection:
         """
         投影启用 Vue 插件的侧栏导航，并规整权限、分区和顺序。
         """
-        valid_sections = {"start", "discovery", "subscribe", "organize", "system"}
-        valid_permissions = {"subscribe", "discovery", "search", "manage", "admin"}
+        valid_sections = {"start", "subscribe", "organize", "system"}
+        valid_permissions = {"subscribe", "search", "manage", "admin"}
+        # 宿主已删除「发现」分组与 discovery 权限分类；仍声明旧值的第三方插件在此唯一规整点
+        # 映射到最接近的现有取值（分组并入「开始」、权限并入「搜索」），保证旧插件继续加载。
+        retired_sections = {"discovery": "start"}
+        retired_permissions = {"discovery": "search"}
         items = []
         for plugin_id, plugin in self._items(None):
             if not plugin.get_state() or not supports_plugin_hook(
@@ -360,13 +342,14 @@ class PluginProjection:
                         )
                         continue
                     section = str(raw.get("section") or "system").lower()
+                    section = retired_sections.get(section, section)
                     if section not in valid_sections:
                         section = "system"
                     permission = raw.get("permission")
-                    if permission is None or str(permission) not in valid_permissions:
+                    if permission is not None:
+                        permission = retired_permissions.get(str(permission), str(permission))
+                    if permission is None or permission not in valid_permissions:
                         permission = "admin"
-                    else:
-                        permission = str(permission)
                     try:
                         order = int(raw.get("order", 0))
                     except (TypeError, ValueError):

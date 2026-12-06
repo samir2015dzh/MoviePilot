@@ -3,7 +3,7 @@
 """
 
 from pathlib import Path
-from typing import List, Optional, Tuple, Union, cast
+from typing import List, Optional, Tuple, cast
 
 from app.application.configuration import (
     get_configured_system_config,
@@ -15,7 +15,7 @@ from app.application.transfer.workflow import TransferTask
 from app.chain._contracts import TransferMixinHost
 from app.chain.storage import StorageChain
 from app.chain.transfer.contract import _TransferOwnerBase
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.runtime.log import logger
 from app.schemas.file import FileItem
@@ -38,7 +38,7 @@ class EpisodeFormatMixin(_TransferOwnerBase):
     def recommend_name(
         self,
         meta: Optional[MetaBase],
-        mediainfo: Union[MediaInfo, MusicInfo],
+        mediainfo: MediaInfo,
     ) -> Optional[str]:
         """
         获取重命名后的名称

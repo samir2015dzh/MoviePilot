@@ -103,12 +103,12 @@ def test_web_permission_rules_enforce_categories_and_features() -> None:
     assert has_web_permission(False, {"admin": True}, "manage") is False
     assert has_web_permission(True, {}, "manage", "manage.site") is True
 
-    # 仅开通发现但关闭推荐子功能
-    discovery_only = {"discovery": True, "features": {"discovery.recommend": False}}
-    assert authorize_web_operation(False, discovery_only, "music.explore")[0] is True
-    assert authorize_web_operation(False, discovery_only, "recommendation.list")[0] is False
-    assert authorize_web_operation(False, discovery_only, "search.torrents")[0] is False
-    assert authorize_web_operation(False, discovery_only, "config.system.get")[0] is False
+    # 仅开通搜索但关闭资源搜索子功能：仍可浏览媒体资料，不能搜索站点资源
+    media_only = {"search": True, "features": {"search.resource": False}}
+    assert authorize_web_operation(False, media_only, "library.latest")[0] is True
+    assert authorize_web_operation(False, media_only, "media.detail")[0] is True
+    assert authorize_web_operation(False, media_only, "search.torrents")[0] is False
+    assert authorize_web_operation(False, media_only, "config.system.get")[0] is False
 
     # 订阅功能级细粒度控制
     tv_only_sub = {"subscribe": True, "features": {"subscribe.movie": False, "subscribe.tv": True}}
@@ -126,7 +126,7 @@ def test_web_permission_rules_enforce_categories_and_features() -> None:
     assert authorize_web_operation(False, site_manager, "config.system.update")[0] is False
     assert authorize_web_operation(False, site_manager, "site.reset")[0] is False
 
-    # 零权限用户仍可读取基础用户/公开配置，但不能访问发现或业务操作
+    # 零权限用户仍可读取基础用户/公开配置，但不能访问媒体资料或业务操作
     assert authorize_web_operation(False, {}, "config.user.get")[0] is True
     assert authorize_web_operation(False, {}, "media.search")[0] is False
 
@@ -145,14 +145,14 @@ def test_web_agent_api_never_borrows_superuser_for_public_operations() -> None:
         name="alice",
         is_active=True,
         is_superuser=False,
-        permissions={"discovery": False, "search": False, "subscribe": False, "manage": False},
+        permissions={"search": False, "subscribe": False, "manage": False},
     )
     users = SimpleNamespace(async_get_by_id=AsyncMock(return_value=zero_perm_user))
     gateway = MoviePilotApiTool(session_id="web-agent:9:s1", user_id="9", data=SimpleNamespace(users=users))
     gateway.set_message_attr(channel=NotificationChannel.WebAgent.value, source="web-agent", username="alice")
 
     with patch("app.application.security.auth.build_superuser_token_payload") as borrow_admin:
-        raw = asyncio.run(gateway.run("recommendation.list", query={"source": "tmdb_movies"}))
+        raw = asyncio.run(gateway.run("media.search", query={"title": "Dune"}))
         payload = json.loads(raw)
         assert payload["success"] is False
         assert payload["error"] == "permission_denied"
@@ -190,7 +190,7 @@ def test_web_agent_hides_admin_and_plugin_tools_jobs_and_host_paths() -> None:
         name="viewer",
         is_active=True,
         is_superuser=False,
-        permissions={"discovery": True, "search": False, "subscribe": False, "manage": False},
+        permissions={"search": True, "subscribe": False, "manage": False},
     )
     agent = _get_web_agent_type()(
         session_id="web-agent:12:chat",
@@ -232,13 +232,13 @@ def test_web_agent_hides_admin_and_plugin_tools_jobs_and_host_paths() -> None:
         agent._refresh_tool_context(tool_ctx)
         assert tool_ctx["is_admin"] is False
         assert tool_ctx["web_user_active"] is True
-        assert tool_ctx["web_user_permissions"]["discovery"] is True
+        assert tool_ctx["web_user_permissions"]["search"] is True
 
         sig_before = asyncio.run(agent._agent_bundle_signature(streaming=False))
         asyncio.run(agent._create_agent(streaming=False))
 
         # 权限修改后缓存签名必须变化，触发重建
-        normal_user.permissions["search"] = True
+        normal_user.permissions["subscribe"] = True
         updated_ctx = asyncio.run(agent._build_tool_context(False))
         agent._refresh_tool_context(updated_ctx)
         sig_after = asyncio.run(agent._agent_bundle_signature(streaming=False))
@@ -436,7 +436,7 @@ def test_download_and_download_history_isolate_regular_web_users(monkeypatch) ->
         name="guest",
         is_active=True,
         is_superuser=False,
-        permissions={"discovery": True, "search": False, "subscribe": False, "manage": False},
+        permissions={"search": True, "subscribe": False, "manage": False, "features": {"search.resource": False}},
     )
     manager = SimpleNamespace(
         id=7,

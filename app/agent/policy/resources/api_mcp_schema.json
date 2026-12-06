@@ -1,341 +1,5 @@
 {
   "$defs": {
-    "Action-Input": {
-      "description": "工作流中的一个可执行动作节点。",
-      "properties": {
-        "branch_policy": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "多出边分支策略",
-          "title": "Branch Policy"
-        },
-        "concurrency_key": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "并发互斥键",
-          "title": "Concurrency Key"
-        },
-        "data": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "$ref": "#/$defs/JsonData-Input"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "参数",
-          "title": "Data"
-        },
-        "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "动作描述",
-          "title": "Description"
-        },
-        "fail_policy": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "动作失败后的工作流处理策略",
-          "title": "Fail Policy"
-        },
-        "id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "动作ID",
-          "title": "Id"
-        },
-        "inputs": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "动作输入声明",
-          "title": "Inputs"
-        },
-        "join_policy": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "多上游节点汇合策略",
-          "title": "Join Policy"
-        },
-        "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "动作名称",
-          "title": "Name"
-        },
-        "outputs": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "$ref": "#/$defs/JsonData-Input"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "动作输出声明",
-          "title": "Outputs"
-        },
-        "position": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ActionPosition"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "位置"
-        },
-        "retry": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ActionRetry"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "动作重试策略"
-        },
-        "timeout": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "动作执行超时时间（秒）",
-          "title": "Timeout"
-        },
-        "type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "动作类型 (类名)",
-          "title": "Type"
-        }
-      },
-      "title": "Action",
-      "type": "object"
-    },
-    "ActionFlow-Input": {
-      "description": "工作流动作节点间的一条有向连接。",
-      "properties": {
-        "animated": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": true,
-          "description": "是否动画流程",
-          "title": "Animated"
-        },
-        "branch_policy": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "源节点分支策略",
-          "title": "Branch Policy"
-        },
-        "condition": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "流转条件表达式",
-          "title": "Condition"
-        },
-        "data": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "$ref": "#/$defs/JsonData-Input"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "流程扩展配置",
-          "title": "Data"
-        },
-        "id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "流程ID",
-          "title": "Id"
-        },
-        "join_policy": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "目标节点汇合策略",
-          "title": "Join Policy"
-        },
-        "source": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "源动作",
-          "title": "Source"
-        },
-        "target": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "目标动作",
-          "title": "Target"
-        }
-      },
-      "title": "ActionFlow",
-      "type": "object"
-    },
-    "ActionPosition": {
-      "description": "工作流编辑器中的动作节点坐标。",
-      "properties": {
-        "x": {
-          "default": 0,
-          "description": "工作流画布横坐标",
-          "title": "X",
-          "type": "number"
-        },
-        "y": {
-          "default": 0,
-          "description": "工作流画布纵坐标",
-          "title": "Y",
-          "type": "number"
-        }
-      },
-      "title": "ActionPosition",
-      "type": "object"
-    },
-    "ActionRetry": {
-      "description": "工作流动作的重试限制与时间设置。",
-      "properties": {
-        "backoff": {
-          "default": 1,
-          "description": "每次重试的等待时间增长倍数",
-          "minimum": 1.0,
-          "title": "Backoff",
-          "type": "number"
-        },
-        "interval": {
-          "default": 0,
-          "description": "首次重试的等待时间，单位为秒",
-          "minimum": 0.0,
-          "title": "Interval",
-          "type": "number"
-        },
-        "max_attempts": {
-          "default": 1,
-          "description": "最大执行次数，包含首次执行",
-          "minimum": 1.0,
-          "title": "Max Attempts",
-          "type": "integer"
-        }
-      },
-      "title": "ActionRetry",
-      "type": "object"
-    },
     "AgentCommandRunRequest": {
       "description": "斜杠命令执行请求。",
       "properties": {
@@ -410,22 +74,6 @@
           ],
           "description": "元数据来源标识，保留与 media_id 一同返回的精确值。"
         },
-        "music_type": {
-          "anyOf": [
-            {
-              "enum": [
-                "recording",
-                "album"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "音乐身份层级：按操作支持范围选择 recording、album 或 artist。",
-          "title": "Music Type"
-        },
         "save_path": {
           "anyOf": [
             {
@@ -447,63 +95,6 @@
         "torrent_in"
       ],
       "title": "Body_add_api_v1_download_add_post",
-      "type": "object"
-    },
-    "Body_download_artist_collection_api_v1_download_artist_collection_post": {
-      "description": "艺术家音乐合集下载提交请求。",
-      "properties": {
-        "artist_id": {
-          "description": "音乐搜索或专辑详情返回的来源原生艺术家标识。",
-          "minLength": 1,
-          "title": "Artist Id",
-          "type": "string"
-        },
-        "artist_name": {
-          "description": "艺术家音乐合集保留的身份名称。",
-          "minLength": 1,
-          "title": "Artist Name",
-          "type": "string"
-        },
-        "downloader": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "已配置下载器的实例名称。",
-          "title": "Downloader"
-        },
-        "media_source": {
-          "$ref": "#/$defs/MediaSource",
-          "description": "元数据来源标识，保留与 media_id 一同返回的精确值。"
-        },
-        "save_path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "下载或订阅使用的下载器端配置保存路径，或已配置下载目录的精确名称别名。",
-          "title": "Save Path"
-        },
-        "torrent_in": {
-          "$ref": "#/$defs/TorrentInfo",
-          "description": "search.results 或 search.torrents 返回的完整候选种子。"
-        }
-      },
-      "required": [
-        "artist_name",
-        "artist_id",
-        "media_source",
-        "torrent_in"
-      ],
-      "title": "Body_download_artist_collection_api_v1_download_artist_collection_post",
       "type": "object"
     },
     "Body_recommend_search_results_api_v1_search_recommend_post": {
@@ -567,8 +158,7 @@
           "description": "分类适用的媒体类型",
           "enum": [
             "电影",
-            "电视剧",
-            "音乐"
+            "电视剧"
           ],
           "title": "Media Type",
           "type": "string"
@@ -844,17 +434,6 @@
         "media": {
           "$ref": "#/$defs/ClassificationMediaFacts",
           "description": "分类预览使用的媒体元数据输入。"
-        },
-        "music": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ClassificationMusicFacts"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "音乐专用事实"
         }
       },
       "required": [
@@ -1098,8 +677,7 @@
           "description": "标准媒体类型",
           "enum": [
             "电影",
-            "电视剧",
-            "音乐"
+            "电视剧"
           ],
           "title": "Type",
           "type": "string"
@@ -1149,122 +727,6 @@
       "title": "ClassificationMediaPreviewInput",
       "type": "object"
     },
-    "ClassificationMusicFacts": {
-      "additionalProperties": false,
-      "description": "自动分类规则使用的音乐专用事实。",
-      "properties": {
-        "album_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "专辑主类型",
-          "title": "Album Type"
-        },
-        "artist_country": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "艺术家国家或地区",
-          "title": "Artist Country"
-        },
-        "artists": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "艺术家名称",
-          "title": "Artists"
-        },
-        "entity_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "音乐实体类型",
-          "title": "Entity Type"
-        },
-        "genres": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "标准化音乐流派",
-          "title": "Genres"
-        },
-        "release_status": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "发行状态",
-          "title": "Release Status"
-        },
-        "secondary_types": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "专辑副类型",
-          "title": "Secondary Types"
-        },
-        "tags": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "数据源音乐标签",
-          "title": "Tags"
-        }
-      },
-      "title": "ClassificationMusicFacts",
-      "type": "object"
-    },
     "ClassificationPolicy-Input": {
       "additionalProperties": false,
       "description": "完整且带版本的自动媒体分类策略。",
@@ -1295,8 +757,7 @@
           "propertyNames": {
             "enum": [
               "电影",
-              "电视剧",
-              "音乐"
+              "电视剧"
             ]
           },
           "title": "Fallbacks",
@@ -1476,8 +937,7 @@
           "items": {
             "enum": [
               "电影",
-              "电视剧",
-              "音乐"
+              "电视剧"
             ],
             "type": "string"
           },
@@ -1922,18 +1382,6 @@
           ],
           "description": "媒体数据源"
         },
-        "music_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "音乐实体类型：recording 单曲、album 专辑",
-          "title": "Music Type"
-        },
         "note": {
           "anyOf": [
             {
@@ -2038,7 +1486,7 @@
               "type": "null"
             }
           ],
-          "description": "类型：电影、电视剧、音乐",
+          "description": "类型：电影、电视剧",
           "title": "Type"
         },
         "userid": {
@@ -2290,7 +1738,7 @@
             }
           ],
           "default": "local",
-          "description": "存储类型，默认 local 表示本地存储",
+          "description": "存储实例 ID 或旧类型别名，默认 local 表示本地存储",
           "title": "Storage"
         },
         "thumbnail": {
@@ -2480,7 +1928,7 @@
           "type": "object"
         },
         "target": {
-          "description": "管理目标标识，如渠道名或存储类型",
+          "description": "管理目标标识，如渠道名、存储实例 ID 或兼容旧类型别名",
           "title": "Target",
           "type": "string"
         }
@@ -2681,102 +2129,6 @@
           "description": "最低文件大小阈值，单位为 MiB；0 不限制，启用时仅保留严格大于阈值的文件",
           "title": "Min Filesize"
         },
-        "music_cue_enable": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "本次手动整理是否识别 CUE；空值继承系统设置",
-          "title": "Music Cue Enable"
-        },
-        "music_release_regions": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "maxItems": 3,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "本次手动整理的 MusicBrainz 发行地区优先级；空值继承系统设置",
-          "title": "Music Release Regions"
-        },
-        "music_release_scripts": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "maxItems": 3,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "本次手动整理的 MusicBrainz 文字字形优先级；空值继承系统设置",
-          "title": "Music Release Scripts"
-        },
-        "music_target_path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "本次音乐最终目录。填写后只应用文件名模板，类型、分类及专辑目录层级由此路径确定",
-          "title": "Music Target Path"
-        },
-        "music_track_match": {
-          "default": "strict",
-          "description": "本次手选专辑曲目对齐方式，支持严格校验、忽略时长或按源路径自然顺序套用。顺序模式要求曲目数一致",
-          "enum": [
-            "strict",
-            "ignore_duration",
-            "sequential"
-          ],
-          "title": "Music Track Match",
-          "type": "string"
-        },
-        "music_type": {
-          "anyOf": [
-            {
-              "enum": [
-                "recording",
-                "album"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "音乐实体类型",
-          "title": "Music Type"
-        },
-        "musicbrainz_release_id": {
-          "anyOf": [
-            {
-              "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "显式选择具体发行版；media_id 仍为 Release Group，不能互换",
-          "title": "Musicbrainz Release Id"
-        },
         "preview": {
           "anyOf": [
             {
@@ -2893,10 +2245,7 @@
         "bangumi",
         "anilist",
         "imdb",
-        "tvdb",
-        "musicbrainz",
-        "theaudiodb",
-        "doubanmusic"
+        "tvdb"
       ],
       "pattern": "^[a-z][a-z0-9._-]{0,63}$",
       "title": "MediaSource",
@@ -2907,48 +2256,11 @@
       "enum": [
         "电影",
         "电视剧",
-        "音乐",
         "系列",
         "未知"
       ],
       "title": "MediaType",
       "type": "string"
-    },
-    "MusicRecognizeRequest": {
-      "description": "待解析为规范音乐元数据的精确来源原生录音或专辑身份。",
-      "properties": {
-        "media_id": {
-          "description": "数据源原生 ID",
-          "title": "Media Id",
-          "type": "string"
-        },
-        "media_source": {
-          "$ref": "#/$defs/MediaSource",
-          "description": "元数据来源标识，保留与 media_id 一同返回的精确值。"
-        },
-        "music_type": {
-          "anyOf": [
-            {
-              "enum": [
-                "recording",
-                "album"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "音乐实体类型：recording 单曲、album 专辑",
-          "title": "Music Type"
-        }
-      },
-      "required": [
-        "media_source",
-        "media_id"
-      ],
-      "title": "MusicRecognizeRequest",
-      "type": "object"
     },
     "PluginCloneRequest": {
       "description": "插件分身标识及可选展示名称请求。",
@@ -3800,33 +3112,23 @@
       "title": "SitePriorityUpdate",
       "type": "object"
     },
-    "Subscribe": {
-      "description": "电影、电视剧或音乐订阅输入模型。",
+    "SiteResourceUpdateRequest": {
+      "description": "可选的站点资源更新目标；只能是 resources，省略请求体时同样只处理站点资源。",
       "properties": {
-        "audio_format": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "音频格式正则，如 FLAC|ALAC",
-          "title": "Audio Format"
-        },
-        "audio_quality": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "音乐音质等级，可用 | 组合 hires/lossless/lossy",
-          "title": "Audio Quality"
-        },
+        "target": {
+          "const": "resources",
+          "default": "resources",
+          "description": "更新目标，只支持 resources",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "title": "SiteResourceUpdateRequest",
+      "type": "object"
+    },
+    "Subscribe": {
+      "description": "电影或电视剧订阅输入模型。",
+      "properties": {
         "backdrop": {
           "anyOf": [
             {
@@ -3911,54 +3213,6 @@
           "description": "已完成集数",
           "title": "Completed Episode"
         },
-        "completed_tracks": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "已累计下载曲目数，仅由后端根据专辑音轨事实派生",
-          "title": "Completed Tracks"
-        },
-        "current_audio_format": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "当前音乐版本格式",
-          "title": "Current Audio Format"
-        },
-        "current_bit_depth": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "当前音乐版本位深（bit）",
-          "title": "Current Bit Depth"
-        },
-        "current_bitrate": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "当前音乐版本码率（bps）",
-          "title": "Current Bitrate"
-        },
         "current_priority": {
           "anyOf": [
             {
@@ -3970,18 +3224,6 @@
           ],
           "description": "当前优先级",
           "title": "Current Priority"
-        },
-        "current_sample_rate": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "当前音乐版本采样率（Hz）",
-          "title": "Current Sample Rate"
         },
         "custom_words": {
           "anyOf": [
@@ -4240,54 +3482,6 @@
           ],
           "description": "媒体数据源"
         },
-        "min_bit_depth": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "最低位深（bit）",
-          "title": "Min Bit Depth"
-        },
-        "min_bitrate": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "最低码率（bps）",
-          "title": "Min Bitrate"
-        },
-        "min_sample_rate": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "最低采样率（Hz）",
-          "title": "Min Sample Rate"
-        },
-        "music_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "音乐实体类型：recording 单曲、album 专辑",
-          "title": "Music Type"
-        },
         "name": {
           "anyOf": [
             {
@@ -4455,18 +3649,6 @@
           "description": "总集数",
           "title": "Total Episode"
         },
-        "total_tracks": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "专辑预期总曲目数",
-          "title": "Total Tracks"
-        },
         "type": {
           "anyOf": [
             {
@@ -4523,30 +3705,6 @@
     "SubscribeShare": {
       "description": "共享订阅定义或发布元数据。",
       "properties": {
-        "audio_format": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "音频格式",
-          "title": "Audio Format"
-        },
-        "audio_quality": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "音乐音质等级",
-          "title": "Audio Quality"
-        },
         "backdrop": {
           "anyOf": [
             {
@@ -4727,54 +3885,6 @@
           ],
           "description": "媒体数据源"
         },
-        "min_bit_depth": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "最低位深（bit）",
-          "title": "Min Bit Depth"
-        },
-        "min_bitrate": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "最低码率（bps）",
-          "title": "Min Bitrate"
-        },
-        "min_sample_rate": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "最低采样率（Hz）",
-          "title": "Min Sample Rate"
-        },
-        "music_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "音乐实体类型：recording 单曲、album 专辑",
-          "title": "Music Type"
-        },
         "name": {
           "anyOf": [
             {
@@ -4907,18 +4017,6 @@
           "default": 0,
           "description": "总集数",
           "title": "Total Episode"
-        },
-        "total_tracks": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "专辑预期总曲目数",
-          "title": "Total Tracks"
         },
         "type": {
           "anyOf": [
@@ -5141,24 +4239,6 @@
       "title": "SystemSettingsUpdateRequest",
       "type": "object"
     },
-    "SystemUpdateRequest": {
-      "description": "选定更新目标：application、resources 或 all；all 同时准备和安装，并只重启一次。",
-      "properties": {
-        "target": {
-          "default": "application",
-          "description": "升级目标：application 为后端及配套前端，resources 为站点资源，all 为合并升级",
-          "enum": [
-            "application",
-            "resources",
-            "all"
-          ],
-          "title": "Target",
-          "type": "string"
-        }
-      },
-      "title": "SystemUpdateRequest",
-      "type": "object"
-    },
     "TorrentInfo": {
       "description": "搜索返回的一个候选种子。",
       "properties": {
@@ -5171,7 +4251,7 @@
               "type": "null"
             }
           ],
-          "description": "种子分类 电影/电视剧/音乐",
+          "description": "种子分类 电影/电视剧",
           "title": "Category"
         },
         "date_elapsed": {
@@ -5515,59 +4595,11 @@
     "TransferHistory-Input": {
       "description": "一条文件整理历史记录。",
       "properties": {
-        "audio_format": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "实际音频格式",
-          "title": "Audio Format"
-        },
-        "audio_lossless": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "是否无损音频",
-          "title": "Audio Lossless"
-        },
         "auto_paused": {
           "default": false,
           "description": "是否因反复失败而自动暂停",
           "title": "Auto Paused",
           "type": "boolean"
-        },
-        "bit_depth": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "实际位深（bit）",
-          "title": "Bit Depth"
-        },
-        "bitrate": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "实际码率（bps）",
-          "title": "Bitrate"
         },
         "category": {
           "anyOf": [
@@ -5685,7 +4717,7 @@
               "type": "null"
             }
           ],
-          "description": "目标存储类型",
+          "description": "目标存储实例 ID 或兼容旧类型别名",
           "title": "Dest Storage"
         },
         "download_hash": {
@@ -5823,18 +4855,6 @@
           "description": "转移模式",
           "title": "Mode"
         },
-        "music_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "音乐实体类型：recording 单曲、album 专辑",
-          "title": "Music Type"
-        },
         "origin": {
           "anyOf": [
             {
@@ -5889,18 +4909,6 @@
           "title": "Retry Exhausted",
           "type": "boolean"
         },
-        "sample_rate": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "实际采样率（Hz）",
-          "title": "Sample Rate"
-        },
         "seasons": {
           "anyOf": [
             {
@@ -5945,7 +4953,7 @@
               "type": "null"
             }
           ],
-          "description": "源存储类型",
+          "description": "源存储实例 ID 或兼容旧类型别名",
           "title": "Src Storage"
         },
         "status": {
@@ -5965,18 +4973,6 @@
           ],
           "description": "标题",
           "title": "Title"
-        },
-        "total_tracks": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "专辑预期总曲目数",
-          "title": "Total Tracks"
         },
         "transfer_settlement_revision": {
           "anyOf": [
@@ -6011,7 +5007,7 @@
               "type": "null"
             }
           ],
-          "description": "类型：电影、电视剧、音乐",
+          "description": "类型：电影、电视剧",
           "title": "Type"
         },
         "year": {
@@ -6343,597 +5339,6 @@
         "source_state"
       ],
       "title": "TransferRegistrationAudit",
-      "type": "object"
-    },
-    "Workflow-Input": {
-      "description": "创建或更新操作接受的完整工作流定义。",
-      "properties": {
-        "actions": {
-          "anyOf": [
-            {
-              "items": {
-                "$ref": "#/$defs/Action-Input"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "任务列表",
-          "title": "Actions"
-        },
-        "add_time": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "创建时间",
-          "title": "Add Time"
-        },
-        "current_action": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "已执行动作",
-          "title": "Current Action"
-        },
-        "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "工作流描述",
-          "title": "Description"
-        },
-        "event_conditions": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "$ref": "#/$defs/JsonData-Input"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "事件条件（JSON格式，用于过滤事件）",
-          "title": "Event Conditions"
-        },
-        "event_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "事件类型（当trigger_type为event时使用）",
-          "title": "Event Type"
-        },
-        "execution_config": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/WorkflowExecutionConfig"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "工作流执行配置"
-        },
-        "execution_state": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/WorkflowExecutionState-Input"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "工作流结构化执行状态"
-        },
-        "flows": {
-          "anyOf": [
-            {
-              "items": {
-                "$ref": "#/$defs/ActionFlow-Input"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "任务流",
-          "title": "Flows"
-        },
-        "id": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "工作流ID",
-          "title": "Id"
-        },
-        "last_time": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "最后执行时间",
-          "title": "Last Time"
-        },
-        "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "工作流名称",
-          "title": "Name"
-        },
-        "result": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "任务执行结果",
-          "title": "Result"
-        },
-        "run_count": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": 0,
-          "description": "已执行次数",
-          "title": "Run Count"
-        },
-        "state": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "状态",
-          "title": "State"
-        },
-        "timer": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "定时器",
-          "title": "Timer"
-        },
-        "trigger_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": "timer",
-          "description": "触发类型：timer-定时触发 event-事件触发 manual-手动触发",
-          "title": "Trigger Type"
-        }
-      },
-      "title": "Workflow",
-      "type": "object"
-    },
-    "WorkflowExecutionConfig": {
-      "description": "工作流并发、汇合、分支和失败策略。",
-      "properties": {
-        "max_workers": {
-          "anyOf": [
-            {
-              "minimum": 1.0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "最大并发动作数",
-          "title": "Max Workers"
-        }
-      },
-      "title": "WorkflowExecutionConfig",
-      "type": "object"
-    },
-    "WorkflowExecutionState-Input": {
-      "description": "可恢复的持久化工作流执行状态。",
-      "properties": {
-        "errors": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "按动作标识保存的执行错误",
-          "title": "Errors",
-          "type": "object"
-        },
-        "nodes": {
-          "additionalProperties": {
-            "$ref": "#/$defs/WorkflowNodeState"
-          },
-          "description": "按动作标识组织的持久化执行快照",
-          "title": "Nodes",
-          "type": "object"
-        },
-        "outputs": {
-          "additionalProperties": {
-            "$ref": "#/$defs/JsonData-Input"
-          },
-          "description": "按动作标识保存的输出数据",
-          "title": "Outputs",
-          "type": "object"
-        },
-        "runtime": {
-          "$ref": "#/$defs/WorkflowRuntimeState",
-          "description": "用于安全恢复的持久化工作流运行时元数据。"
-        },
-        "version": {
-          "default": 1,
-          "description": "执行快照的数据结构版本",
-          "title": "Version",
-          "type": "integer"
-        }
-      },
-      "title": "WorkflowExecutionState",
-      "type": "object"
-    },
-    "WorkflowNodeState": {
-      "description": "一个工作流动作节点的持久化运行状态。",
-      "properties": {
-        "attempt": {
-          "default": 0,
-          "description": "当前节点的执行尝试次数",
-          "title": "Attempt",
-          "type": "integer"
-        },
-        "finished_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "结束时间",
-          "title": "Finished At"
-        },
-        "message": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "面向调用方的结果说明",
-          "title": "Message"
-        },
-        "started_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "开始时间",
-          "title": "Started At"
-        },
-        "state": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "当前业务状态",
-          "title": "State"
-        }
-      },
-      "title": "WorkflowNodeState",
-      "type": "object"
-    },
-    "WorkflowRuntimeState": {
-      "description": "完整的持久化工作流运行和进度状态。",
-      "properties": {
-        "attempts": {
-          "additionalProperties": {
-            "type": "integer"
-          },
-          "description": "按动作标识记录的执行尝试次数",
-          "title": "Attempts",
-          "type": "object"
-        },
-        "errors": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "按动作标识组织的执行错误",
-          "title": "Errors",
-          "type": "object"
-        },
-        "finished_actions": {
-          "default": 0,
-          "description": "已完成的工作流动作数量",
-          "title": "Finished Actions",
-          "type": "integer"
-        },
-        "node_states": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "按动作标识组织的运行状态",
-          "title": "Node States",
-          "type": "object"
-        },
-        "progress": {
-          "default": 0,
-          "description": "当前完成百分比",
-          "title": "Progress",
-          "type": "integer"
-        },
-        "running_tasks": {
-          "default": 0,
-          "description": "当前运行中的工作流任务数量",
-          "title": "Running Tasks",
-          "type": "integer"
-        }
-      },
-      "title": "WorkflowRuntimeState",
-      "type": "object"
-    },
-    "WorkflowShare": {
-      "description": "共享工作流定义或发布元数据。",
-      "properties": {
-        "actions": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "任务列表(JSON字符串)",
-          "title": "Actions"
-        },
-        "context": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "执行上下文(JSON字符串)",
-          "title": "Context"
-        },
-        "count": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": 0,
-          "description": "复用人次",
-          "title": "Count"
-        },
-        "date": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "分享时间",
-          "title": "Date"
-        },
-        "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "工作流描述",
-          "title": "Description"
-        },
-        "event_conditions": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "事件条件",
-          "title": "Event Conditions"
-        },
-        "event_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "事件类型",
-          "title": "Event Type"
-        },
-        "flows": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "任务流(JSON字符串)",
-          "title": "Flows"
-        },
-        "id": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "分享ID",
-          "title": "Id"
-        },
-        "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "工作流名称",
-          "title": "Name"
-        },
-        "share_comment": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "分享说明",
-          "title": "Share Comment"
-        },
-        "share_title": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "分享标题",
-          "title": "Share Title"
-        },
-        "share_uid": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "分享人唯一ID",
-          "title": "Share Uid"
-        },
-        "share_user": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "分享人",
-          "title": "Share User"
-        },
-        "timer": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "定时器",
-          "title": "Timer"
-        },
-        "trigger_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "触发类型",
-          "title": "Trigger Type"
-        }
-      },
-      "title": "WorkflowShare",
       "type": "object"
     }
   },
@@ -7303,7 +5708,7 @@
     },
     {
       "additionalProperties": false,
-      "description": "读取电影、电视剧、剧集和音乐媒体库数量汇总。请求方法：GET；路径：/api/v1/dashboard/statistic。操作效果：safe_read；身份范围：admin。所需角色：system_admin。",
+      "description": "读取电影、电视剧和剧集媒体库数量汇总。请求方法：GET；路径：/api/v1/dashboard/statistic。操作效果：safe_read；身份范围：admin。所需角色：system_admin。",
       "properties": {
         "operation_id": {
           "const": "dashboard.media.statistics",
@@ -7312,7 +5717,7 @@
         },
         "query": {
           "additionalProperties": false,
-          "description": "dashboard.media.statistics 的筛选和控制参数。读取电影、电视剧、剧集和音乐媒体库数量汇总。仅使用下列已声明字段。",
+          "description": "dashboard.media.statistics 的筛选和控制参数。读取电影、电视剧和剧集媒体库数量汇总。仅使用下列已声明字段。",
           "properties": {
             "name": {
               "anyOf": [
@@ -7533,7 +5938,7 @@
                 }
               ],
               "default": 7,
-              "description": "推荐时间窗口，单位为天。",
+              "description": "统计时间窗口，单位为天。",
               "title": "Days"
             },
             "page": {
@@ -7720,27 +6125,6 @@
         "body"
       ],
       "title": "download.add",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "将一个艺术家合集种子提交到音乐合集下载流程。请求方法：POST；路径：/api/v1/download/artist-collection。操作效果：external_side_effect；身份范围：bound_user。所需角色：user。",
-      "properties": {
-        "body": {
-          "$ref": "#/$defs/Body_download_artist_collection_api_v1_download_artist_collection_post",
-          "description": "download.artist_collection 的请求内容。将一个艺术家合集种子提交到音乐合集下载流程。严格使用下列类型和字段。"
-        },
-        "operation_id": {
-          "const": "download.artist_collection",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id",
-        "body"
-      ],
-      "title": "download.artist_collection",
       "type": "object"
     },
     {
@@ -9124,7 +7508,7 @@
     },
     {
       "additionalProperties": false,
-      "description": "在选定元数据来源中搜索人物和音乐艺术家。请求方法：GET；路径：/api/v1/media/search。操作效果：safe_read；身份范围：public。所需角色：user。集合响应：data 保持列表形式，网关成功响应会增加 collection.result_count。端点或其上游来源未提供总数时，省略 collection.total_count。",
+      "description": "在选定元数据来源中搜索人物。请求方法：GET；路径：/api/v1/media/search。操作效果：safe_read；身份范围：public。所需角色：user。集合响应：data 保持列表形式，网关成功响应会增加 collection.result_count。端点或其上游来源未提供总数时，省略 collection.total_count。",
       "properties": {
         "operation_id": {
           "const": "media.person.search",
@@ -9133,7 +7517,7 @@
         },
         "query": {
           "additionalProperties": false,
-          "description": "media.person.search 的筛选和控制参数。在选定元数据来源中搜索人物和音乐艺术家。仅使用下列已声明字段。",
+          "description": "media.person.search 的筛选和控制参数。在选定元数据来源中搜索人物。仅使用下列已声明字段。",
           "properties": {
             "count": {
               "default": 8,
@@ -9149,23 +7533,6 @@
               },
               "title": "Media Source",
               "type": "array"
-            },
-            "music_type": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "recording",
-                    "album",
-                    "artist"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "音乐身份层级：按操作支持范围选择 recording、album 或 artist。",
-              "title": "Music Type"
             },
             "page": {
               "default": 1,
@@ -9391,18 +7758,6 @@
               "description": "元数据来源标识，保留与 media_id 一同返回的精确值。",
               "title": "Media Source"
             },
-            "music_type": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "音乐身份层级：按操作支持范围选择 recording、album 或 artist。",
-              "title": "Music Type"
-            },
             "type_name": {
               "anyOf": [
                 {
@@ -9454,23 +7809,6 @@
               },
               "title": "Media Source",
               "type": "array"
-            },
-            "music_type": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "recording",
-                    "album",
-                    "artist"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "音乐身份层级：按操作支持范围选择 recording、album 或 artist。",
-              "title": "Music Type"
             },
             "page": {
               "default": 1,
@@ -9687,510 +8025,6 @@
         "result_count_field": "collection.result_count",
         "total_count_field": "collection.total_count"
       }
-    },
-    {
-      "additionalProperties": false,
-      "description": "读取专辑详情、曲目、发行版本，以及按位置对应的艺术家名称和标识。请求方法：GET；路径：/api/v1/music/album/{album_id}。操作效果：safe_read；身份范围：public。所需角色：user。",
-      "properties": {
-        "operation_id": {
-          "const": "music.album.get",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "music.album.get 的资源标识参数。读取专辑详情、曲目、发行版本，以及按位置对应的艺术家名称和标识。仅使用下列已声明字段。",
-          "properties": {
-            "album_id": {
-              "description": "音乐搜索、发现或艺术家专辑列表返回的来源原生专辑标识。",
-              "title": "Album Id",
-              "type": "string"
-            }
-          },
-          "required": [
-            "album_id"
-          ],
-          "type": "object"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "music.album.get 的筛选和控制参数。读取专辑详情、曲目、发行版本，以及按位置对应的艺术家名称和标识。仅使用下列已声明字段。",
-          "properties": {
-            "media_source": {
-              "$ref": "#/$defs/MediaSource",
-              "description": "元数据来源标识，保留与 media_id 一同返回的精确值。"
-            },
-            "musicbrainz_release_id": {
-              "anyOf": [
-                {
-                  "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "选定专辑发行组下的精确 MusicBrainz Release UUID，可选；不得作为 media_id 使用。",
-              "title": "Musicbrainz Release Id"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "music.album.get",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "按来源原生专辑标识浏览相关专辑。请求方法：GET；路径：/api/v1/music/album/{album_id}/related。操作效果：safe_read；身份范围：public。所需角色：user。集合响应：data 保持列表形式，网关成功响应会增加 collection.result_count。端点或其上游来源未提供总数时，省略 collection.total_count。",
-      "properties": {
-        "operation_id": {
-          "const": "music.album.related",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "music.album.related 的资源标识参数。按来源原生专辑标识浏览相关专辑。仅使用下列已声明字段。",
-          "properties": {
-            "album_id": {
-              "description": "音乐搜索、发现或艺术家专辑列表返回的来源原生专辑标识。",
-              "title": "Album Id",
-              "type": "string"
-            }
-          },
-          "required": [
-            "album_id"
-          ],
-          "type": "object"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "music.album.related 的筛选和控制参数。按来源原生专辑标识浏览相关专辑。仅使用下列已声明字段。",
-          "properties": {
-            "count": {
-              "default": 24,
-              "description": "当前页最多返回的记录数。",
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Count",
-              "type": "integer"
-            },
-            "media_source": {
-              "$ref": "#/$defs/MediaSource",
-              "description": "元数据来源标识，保留与 media_id 一同返回的精确值。"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "music.album.related",
-      "type": "object",
-      "x-moviepilot-collection": {
-        "body_shape": "list",
-        "default_pagination": "endpoint-defined",
-        "result_count_field": "collection.result_count",
-        "total_count_field": null
-      }
-    },
-    {
-      "additionalProperties": false,
-      "description": "浏览艺术家的专辑、单曲、EP 或其他精确发行组类型。请求方法：GET；路径：/api/v1/music/artist/{artist_id}/albums。操作效果：safe_read；身份范围：public。所需角色：user。集合响应：data 保持列表形式，网关成功响应会增加 collection.result_count。端点或其上游来源未提供总数时，省略 collection.total_count。",
-      "properties": {
-        "operation_id": {
-          "const": "music.artist.albums",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "music.artist.albums 的资源标识参数。浏览艺术家的专辑、单曲、EP 或其他精确发行组类型。仅使用下列已声明字段。",
-          "properties": {
-            "artist_id": {
-              "description": "音乐搜索或专辑详情返回的来源原生艺术家标识。",
-              "title": "Artist Id",
-              "type": "string"
-            }
-          },
-          "required": [
-            "artist_id"
-          ],
-          "type": "object"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "music.artist.albums 的筛选和控制参数。浏览艺术家的专辑、单曲、EP 或其他精确发行组类型。仅使用下列已声明字段。",
-          "properties": {
-            "album_type": {
-              "anyOf": [
-                {
-                  "pattern": "^(album|single|ep|broadcast|other|compilation|soundtrack|live|remix)$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "音乐专辑或发行组类型；音乐发现可用 album、single、ep、broadcast、other、compilation、soundtrack、live、remix 筛选。",
-              "title": "Album Type"
-            },
-            "count": {
-              "default": 30,
-              "description": "当前页最多返回的记录数。",
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Count",
-              "type": "integer"
-            },
-            "media_source": {
-              "$ref": "#/$defs/MediaSource",
-              "description": "元数据来源标识，保留与 media_id 一同返回的精确值。"
-            },
-            "page": {
-              "default": 1,
-              "description": "从 1 开始的结果页码。",
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "music.artist.albums",
-      "type": "object",
-      "x-moviepilot-collection": {
-        "body_shape": "list",
-        "default_pagination": "endpoint-defined",
-        "result_count_field": "collection.result_count",
-        "total_count_field": null
-      }
-    },
-    {
-      "additionalProperties": false,
-      "description": "从选定音乐元数据来源读取艺术家的规范详情。请求方法：GET；路径：/api/v1/music/artist/{artist_id}。操作效果：safe_read；身份范围：public。所需角色：user。",
-      "properties": {
-        "operation_id": {
-          "const": "music.artist.get",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "music.artist.get 的资源标识参数。从选定音乐元数据来源读取艺术家的规范详情。仅使用下列已声明字段。",
-          "properties": {
-            "artist_id": {
-              "description": "音乐搜索或专辑详情返回的来源原生艺术家标识。",
-              "title": "Artist Id",
-              "type": "string"
-            }
-          },
-          "required": [
-            "artist_id"
-          ],
-          "type": "object"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "music.artist.get 的筛选和控制参数。从选定音乐元数据来源读取艺术家的规范详情。仅使用下列已声明字段。",
-          "properties": {
-            "media_source": {
-              "$ref": "#/$defs/MediaSource",
-              "description": "元数据来源标识，保留与 media_id 一同返回的精确值。"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "music.artist.get",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "按来源原生艺术家标识浏览相关艺术家。请求方法：GET；路径：/api/v1/music/artist/{artist_id}/related。操作效果：safe_read；身份范围：public。所需角色：user。集合响应：data 保持列表形式，网关成功响应会增加 collection.result_count。端点或其上游来源未提供总数时，省略 collection.total_count。",
-      "properties": {
-        "operation_id": {
-          "const": "music.artist.related",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "music.artist.related 的资源标识参数。按来源原生艺术家标识浏览相关艺术家。仅使用下列已声明字段。",
-          "properties": {
-            "artist_id": {
-              "description": "音乐搜索或专辑详情返回的来源原生艺术家标识。",
-              "title": "Artist Id",
-              "type": "string"
-            }
-          },
-          "required": [
-            "artist_id"
-          ],
-          "type": "object"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "music.artist.related 的筛选和控制参数。按来源原生艺术家标识浏览相关艺术家。仅使用下列已声明字段。",
-          "properties": {
-            "count": {
-              "default": 24,
-              "description": "当前页最多返回的记录数。",
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Count",
-              "type": "integer"
-            },
-            "media_source": {
-              "$ref": "#/$defs/MediaSource",
-              "description": "元数据来源标识，保留与 media_id 一同返回的精确值。"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "music.artist.related",
-      "type": "object",
-      "x-moviepilot-collection": {
-        "body_shape": "list",
-        "default_pagination": "endpoint-defined",
-        "result_count_field": "collection.result_count",
-        "total_count_field": null
-      }
-    },
-    {
-      "additionalProperties": false,
-      "description": "清空仅管理员可访问的 MusicBrainz 识别缓存。请求方法：DELETE；路径：/api/v1/music/cache。操作效果：destructive_write；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "operation_id": {
-          "const": "music.cache.clear",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id"
-      ],
-      "title": "music.cache.clear",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "按精确键删除一条管理员可访问的 MusicBrainz 识别缓存。请求方法：DELETE；路径：/api/v1/music/cache/{cache_key}。操作效果：destructive_write；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "operation_id": {
-          "const": "music.cache.delete",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "music.cache.delete 的资源标识参数。按精确键删除一条管理员可访问的 MusicBrainz 识别缓存。仅使用下列已声明字段。",
-          "properties": {
-            "cache_key": {
-              "description": "对应识别缓存查询操作返回的精确缓存键。",
-              "title": "Cache Key",
-              "type": "string"
-            }
-          },
-          "required": [
-            "cache_key"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "music.cache.delete",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "查看仅管理员可访问的 MusicBrainz 识别缓存及统计数量。请求方法：GET；路径：/api/v1/music/cache。操作效果：safe_read；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "operation_id": {
-          "const": "music.cache.get",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id"
-      ],
-      "title": "music.cache.get",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "浏览 MusicBrainz 榜单和新发行，或豆瓣音乐标签分类。请求方法：GET；路径：/api/v1/music/explore。操作效果：safe_read；身份范围：public。所需角色：user。集合响应：data 保持列表形式，网关成功响应会增加 collection.result_count。端点或其上游来源未提供总数时，省略 collection.total_count。",
-      "properties": {
-        "operation_id": {
-          "const": "music.explore",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "music.explore 的筛选和控制参数。浏览 MusicBrainz 榜单和新发行，或豆瓣音乐标签分类。仅使用下列已声明字段。",
-          "properties": {
-            "count": {
-              "default": 30,
-              "description": "当前页最多返回的记录数。",
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Count",
-              "type": "integer"
-            },
-            "days": {
-              "default": 14,
-              "description": "新发行专辑的回溯或前瞻天数，最小为 1，最大值以端点限制为准。",
-              "maximum": 90,
-              "minimum": 1,
-              "title": "Days",
-              "type": "integer"
-            },
-            "douban_sort": {
-              "default": "U",
-              "description": "豆瓣音乐排序：U 综合、S 评分、R 最新、O 最热。",
-              "pattern": "^(U|S|R|O)$",
-              "title": "Douban Sort",
-              "type": "string"
-            },
-            "entity": {
-              "default": "recording",
-              "description": "榜单对象：recording 表示曲目，album 表示发行组；fresh 模式返回专辑。",
-              "pattern": "^(recording|album)$",
-              "title": "Entity",
-              "type": "string"
-            },
-            "future": {
-              "default": true,
-              "description": "fresh 模式是否包含今天之后发行的专辑。",
-              "title": "Future",
-              "type": "boolean"
-            },
-            "media_source": {
-              "$ref": "#/$defs/MediaSource",
-              "description": "音乐探索来源：musicbrainz 支持 chart 和 fresh 模式；doubanmusic 按标签浏览。"
-            },
-            "min_listen_count": {
-              "default": 0,
-              "description": "chart 模式的最低 ListenBrainz 收听次数。",
-              "minimum": 0,
-              "title": "Min Listen Count",
-              "type": "integer"
-            },
-            "mode": {
-              "default": "chart",
-              "description": "MusicBrainz 模式：chart 查询收听榜单，fresh 查询新发行专辑。",
-              "pattern": "^(chart|fresh)$",
-              "title": "Mode",
-              "type": "string"
-            },
-            "page": {
-              "default": 1,
-              "description": "从 1 开始的结果页码。",
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
-            },
-            "past": {
-              "default": true,
-              "description": "fresh 模式是否包含今天之前发行的专辑。",
-              "title": "Past",
-              "type": "boolean"
-            },
-            "range_name": {
-              "default": "this_month",
-              "description": "ListenBrainz 榜单时间范围：this_week、this_month、this_year、week、month 或 year。",
-              "pattern": "^(this_week|this_month|this_year|week|month|quarter|half_yearly|year|all_time)$",
-              "title": "Range Name",
-              "type": "string"
-            },
-            "sort": {
-              "default": "release_date",
-              "description": "当前 ListenBrainz 实现接受的新发行专辑排序方式。",
-              "pattern": "^(release_date|artist_credit_name|release_name)$",
-              "title": "Sort",
-              "type": "string"
-            },
-            "sort_by": {
-              "default": "listen_count.desc",
-              "description": "ListenBrainz 榜单排序：listen_count.desc 按收听次数降序，listen_count.asc 按升序。",
-              "pattern": "^listen_count\\.(desc|asc)$",
-              "title": "Sort By",
-              "type": "string"
-            },
-            "tags": {
-              "default": "",
-              "description": "逗号分隔的豆瓣音乐标签，仅在 media_source 为 doubanmusic 时使用。",
-              "title": "Tags",
-              "type": "string"
-            },
-            "with_cover": {
-              "default": false,
-              "description": "为 True 时仅保留有封面图片的结果。",
-              "title": "With Cover",
-              "type": "boolean"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id"
-      ],
-      "title": "music.explore",
-      "type": "object",
-      "x-moviepilot-collection": {
-        "body_shape": "list",
-        "default_pagination": "endpoint-defined",
-        "result_count_field": "collection.result_count",
-        "total_count_field": null
-      }
-    },
-    {
-      "additionalProperties": false,
-      "description": "按精确音乐来源及其原生标识解析一首录音或一张专辑。请求方法：POST；路径：/api/v1/music/recognize。操作效果：safe_read；身份范围：public。所需角色：user。",
-      "properties": {
-        "body": {
-          "$ref": "#/$defs/MusicRecognizeRequest",
-          "description": "music.recognize 的请求内容。按精确音乐来源及其原生标识解析一首录音或一张专辑。严格使用下列类型和字段。"
-        },
-        "operation_id": {
-          "const": "music.recognize",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id",
-        "body"
-      ],
-      "title": "music.recognize",
-      "type": "object"
     },
     {
       "additionalProperties": false,
@@ -11738,113 +9572,6 @@
     },
     {
       "additionalProperties": false,
-      "description": "读取公开的媒体或音乐榜单与推荐。请求方法：GET；路径：/api/v1/recommend/agent。操作效果：safe_read；身份范围：public。所需角色：user。集合响应：data 保持列表形式，网关成功响应会增加 collection.result_count。端点或其上游来源未提供总数时，省略 collection.total_count。",
-      "properties": {
-        "operation_id": {
-          "const": "recommendation.list",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "recommendation.list 的筛选和控制参数。读取公开的媒体或音乐榜单与推荐。仅使用下列已声明字段。",
-          "properties": {
-            "days": {
-              "default": 14,
-              "description": "推荐时间窗口，单位为天。",
-              "title": "Days",
-              "type": "integer"
-            },
-            "fresh_sort": {
-              "default": "release_date",
-              "description": "推荐来源使用的新鲜度排序方式。",
-              "title": "Fresh Sort",
-              "type": "string"
-            },
-            "future": {
-              "default": true,
-              "description": "来源支持时是否包含未来推荐时段。",
-              "title": "Future",
-              "type": "boolean"
-            },
-            "media_type": {
-              "default": "all",
-              "description": "筛选推荐或规则组使用的媒体类型。",
-              "title": "Media Type",
-              "type": "string"
-            },
-            "min_listen_count": {
-              "default": 0,
-              "description": "音乐推荐要求的最低收听次数。",
-              "title": "Min Listen Count",
-              "type": "integer"
-            },
-            "music_type": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "音乐身份层级：按操作支持范围选择 recording、album 或 artist。",
-              "title": "Music Type"
-            },
-            "page": {
-              "default": 1,
-              "description": "从 1 开始的结果页码。",
-              "title": "Page",
-              "type": "integer"
-            },
-            "past": {
-              "default": true,
-              "description": "来源支持时是否包含过去推荐时段。",
-              "title": "Past",
-              "type": "boolean"
-            },
-            "range_name": {
-              "default": "this_month",
-              "description": "命名的推荐时间范围。",
-              "title": "Range Name",
-              "type": "string"
-            },
-            "sort_by": {
-              "default": "listen_count.desc",
-              "description": "推荐结果使用的排序字段。",
-              "title": "Sort By",
-              "type": "string"
-            },
-            "source": {
-              "default": "tmdb_trending",
-              "description": "操作选定的精确元数据或推荐来源。",
-              "title": "Source",
-              "type": "string"
-            },
-            "with_cover": {
-              "default": false,
-              "description": "是否要求推荐结果包含封面。",
-              "title": "With Cover",
-              "type": "boolean"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id"
-      ],
-      "title": "recommendation.list",
-      "type": "object",
-      "x-moviepilot-collection": {
-        "body_shape": "list",
-        "default_pagination": "endpoint-defined",
-        "result_count_field": "collection.result_count",
-        "total_count_field": null
-      }
-    },
-    {
-      "additionalProperties": false,
       "description": "列出已登记调度任务及当前状态。请求方法：GET；路径：/api/v1/dashboard/schedule。操作效果：safe_read；身份范围：admin。所需角色：system_admin。集合响应：data 保持列表形式；同时省略 page 和 count 可保留原有完整结果。网关成功响应会增加 collection.result_count 和精确的 collection.total_count。查询数量或摘要时，请传入 page=1 和 count=1，再读取 collection.total_count；不要仅因条目数据被截断就查询数据库。",
       "properties": {
         "operation_id": {
@@ -12132,12 +9859,6 @@
               "description": "旧版完整列表接口的可选每页条数；提供 page 或 count 即启用分页，此时省略 count 使用 50 条。",
               "title": "Count"
             },
-            "include_candidates": {
-              "default": false,
-              "description": "是否包含待人工复核的未确认音乐资源和相关专辑，默认 false；候选没有目标媒体身份，不能自动下载。",
-              "title": "Include Candidates",
-              "type": "boolean"
-            },
             "media_source": {
               "$ref": "#/$defs/MediaSource",
               "description": "元数据来源标识，保留与 media_id 一同返回的精确值。"
@@ -12153,18 +9874,6 @@
               ],
               "description": "操作要求的媒体类型或订阅历史分类。",
               "title": "Mtype"
-            },
-            "music_type": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "音乐身份层级：按操作支持范围选择 recording、album 或 artist。",
-              "title": "Music Type"
             },
             "page": {
               "anyOf": [
@@ -12776,7 +10485,7 @@
           "description": "site.searchable 的资源标识参数。列出已启用且支持精确媒体类型的站点。仅使用下列已声明字段。",
           "properties": {
             "media_type": {
-              "description": "筛选推荐或规则组使用的媒体类型。",
+              "description": "筛选站点或规则组使用的媒体类型。",
               "title": "Media Type",
               "type": "string"
             }
@@ -13543,11 +11252,11 @@
     },
     {
       "additionalProperties": false,
-      "description": "创建一个电影、电视剧或音乐订阅。请求方法：POST；路径：/api/v1/subscribe/。操作效果：reversible_write；身份范围：bound_user。所需角色：user。",
+      "description": "创建一个电影或电视剧订阅。请求方法：POST；路径：/api/v1/subscribe/。操作效果：reversible_write；身份范围：bound_user。所需角色：user。",
       "properties": {
         "body": {
           "$ref": "#/$defs/Subscribe",
-          "description": "subscription.add 的请求内容。创建一个电影、电视剧或音乐订阅。严格使用下列类型和字段。"
+          "description": "subscription.add 的请求内容。创建一个电影或电视剧订阅。严格使用下列类型和字段。"
         },
         "operation_id": {
           "const": "subscription.add",
@@ -13625,18 +11334,6 @@
             "media_source": {
               "$ref": "#/$defs/MediaSource",
               "description": "元数据来源标识，保留与 media_id 一同返回的精确值。"
-            },
-            "music_type": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "音乐身份层级：按操作支持范围选择 recording、album 或 artist。",
-              "title": "Music Type"
             },
             "season": {
               "anyOf": [
@@ -13851,18 +11548,6 @@
               ],
               "description": "操作要求的媒体类型或订阅历史分类。",
               "title": "Mtype"
-            },
-            "music_type": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "音乐身份层级：按操作支持范围选择 recording、album 或 artist。",
-              "title": "Music Type"
             },
             "season": {
               "anyOf": [
@@ -14841,11 +12526,11 @@
     },
     {
       "additionalProperties": false,
-      "description": "更新一个已有电影、电视剧或音乐订阅。请求方法：PUT；路径：/api/v1/subscribe/。操作效果：reversible_write；身份范围：bound_user。所需角色：user。",
+      "description": "更新一个已有电影或电视剧订阅。请求方法：PUT；路径：/api/v1/subscribe/。操作效果：reversible_write；身份范围：bound_user。所需角色：user。",
       "properties": {
         "body": {
           "$ref": "#/$defs/Subscribe",
-          "description": "subscription.update 的请求内容。更新一个已有电影、电视剧或音乐订阅。严格使用下列类型和字段。"
+          "description": "subscription.update 的请求内容。更新一个已有电影或电视剧订阅。严格使用下列类型和字段。"
         },
         "operation_id": {
           "const": "subscription.update",
@@ -15339,7 +13024,7 @@
     },
     {
       "additionalProperties": false,
-      "description": "检查 MoviePilot v3 最高稳定版本和站点资源，发现新版本时刷新较旧的已准备目标。请求方法：POST；路径：/api/v1/system/update/check。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
+      "description": "检查最新站点资源包，发现更新版本时刷新已下载但尚未安装的旧资源包。请求方法：POST；路径：/api/v1/system/update/check。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
       "properties": {
         "operation_id": {
           "const": "system.update.check",
@@ -15355,18 +13040,18 @@
     },
     {
       "additionalProperties": false,
-      "description": "后台下载并校验主程序或站点资源更新；target=all 表示一起准备所有最新更新。请求方法：POST；路径：/api/v1/system/update/download。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
+      "description": "后台下载并校验最新站点资源包。请求方法：POST；路径：/api/v1/system/update/download。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
       "properties": {
         "body": {
           "anyOf": [
             {
-              "$ref": "#/$defs/SystemUpdateRequest"
+              "$ref": "#/$defs/SiteResourceUpdateRequest"
             },
             {
               "type": "null"
             }
           ],
-          "description": "system.update.download 的请求内容。后台下载并校验主程序或站点资源更新；target=all 表示一起准备所有最新更新。严格使用下列类型和字段。",
+          "description": "system.update.download 的请求内容。后台下载并校验最新站点资源包。严格使用下列类型和字段。",
           "title": "Request"
         },
         "operation_id": {
@@ -15383,18 +13068,18 @@
     },
     {
       "additionalProperties": false,
-      "description": "安装已下载且通过校验的更新并重启；target=all 要求所有更新就绪后统一安装并只重启一次。请求方法：POST；路径：/api/v1/system/update/install。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
+      "description": "安装已下载且通过校验的站点资源包并重启。请求方法：POST；路径：/api/v1/system/update/install。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
       "properties": {
         "body": {
           "anyOf": [
             {
-              "$ref": "#/$defs/SystemUpdateRequest"
+              "$ref": "#/$defs/SiteResourceUpdateRequest"
             },
             {
               "type": "null"
             }
           ],
-          "description": "system.update.install 的请求内容。安装已下载且通过校验的更新并重启；target=all 要求所有更新就绪后统一安装并只重启一次。严格使用下列类型和字段。",
+          "description": "system.update.install 的请求内容。安装已下载且通过校验的站点资源包并重启。严格使用下列类型和字段。",
           "title": "Request"
         },
         "operation_id": {
@@ -15411,7 +13096,7 @@
     },
     {
       "additionalProperties": false,
-      "description": "读取主程序和站点资源的检查、下载、校验或安装状态。请求方法：GET；路径：/api/v1/system/update/status。操作效果：safe_read；身份范围：admin。所需角色：system_admin。",
+      "description": "读取站点资源包的检查、下载、校验或安装状态。请求方法：GET；路径：/api/v1/system/update/status。操作效果：safe_read；身份范围：admin。所需角色：system_admin。",
       "properties": {
         "operation_id": {
           "const": "system.update.status",
@@ -15423,28 +13108,6 @@
         "operation_id"
       ],
       "title": "system.update.status",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "更新到当前 v3 开发分支并重启。请求方法：POST；路径：/api/v1/system/upgrade。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "body": {
-          "const": "dev",
-          "description": "固定为 dev；正式版本更新须分别调用检查、下载和安装操作。",
-          "type": "string"
-        },
-        "operation_id": {
-          "const": "system.upgrade.dev",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id",
-        "body"
-      ],
-      "title": "system.upgrade.dev",
       "type": "object"
     },
     {
@@ -15726,22 +13389,6 @@
               ],
               "description": "元数据来源标识，保留与 media_id 一同返回的精确值。",
               "title": "Media Source"
-            },
-            "music_type": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "recording",
-                    "album"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "音乐身份层级：按操作支持范围选择 recording、album 或 artist。",
-              "title": "Music Type"
             }
           },
           "type": "object"
@@ -16370,691 +14017,6 @@
       ],
       "title": "transfer.target_path",
       "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "列出内置工作流动作定义及参数契约。请求方法：GET；路径：/api/v1/workflow/actions。操作效果：safe_read；身份范围：admin。所需角色：system_admin。集合响应：data 保持列表形式；同时省略 page 和 count 可保留原有完整结果。网关成功响应会增加 collection.result_count 和精确的 collection.total_count。查询数量或摘要时，请传入 page=1 和 count=1，再读取 collection.total_count；不要仅因条目数据被截断就查询数据库。",
-      "properties": {
-        "operation_id": {
-          "const": "workflow.actions",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "workflow.actions 的筛选和控制参数。列出内置工作流动作定义及参数契约。仅使用下列已声明字段。",
-          "properties": {
-            "count": {
-              "anyOf": [
-                {
-                  "maximum": 200,
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "旧版完整列表接口的可选每页条数；提供 page 或 count 即启用分页，此时省略 count 使用 50 条。",
-              "title": "Count"
-            },
-            "page": {
-              "anyOf": [
-                {
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "旧版完整列表接口的可选页码，从 1 开始；同时省略 page 和 count 时保留原有完整结果。",
-              "title": "Page"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id"
-      ],
-      "title": "workflow.actions",
-      "type": "object",
-      "x-moviepilot-collection": {
-        "body_shape": "list",
-        "default_pagination": "unpaginated",
-        "result_count_field": "collection.result_count",
-        "total_count_field": "collection.total_count"
-      }
-    },
-    {
-      "additionalProperties": false,
-      "description": "根据完整定义创建一个工作流。请求方法：POST；路径：/api/v1/workflow/。操作效果：reversible_write；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "body": {
-          "$ref": "#/$defs/Workflow-Input",
-          "description": "workflow.create 的请求内容。根据完整定义创建一个工作流。严格使用下列类型和字段。"
-        },
-        "operation_id": {
-          "const": "workflow.create",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id",
-        "body"
-      ],
-      "title": "workflow.create",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "按持久化工作流标识删除一个已配置工作流。请求方法：DELETE；路径：/api/v1/workflow/{workflow_id}。操作效果：destructive_write；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "operation_id": {
-          "const": "workflow.delete",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "workflow.delete 的资源标识参数。按持久化工作流标识删除一个已配置工作流。仅使用下列已声明字段。",
-          "properties": {
-            "workflow_id": {
-              "description": "workflow.list 返回的持久化工作流标识。",
-              "title": "Workflow Id",
-              "type": "integer"
-            }
-          },
-          "required": [
-            "workflow_id"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "workflow.delete",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "列出可以触发工作流的事件类型。请求方法：GET；路径：/api/v1/workflow/event_types。操作效果：safe_read；身份范围：admin。所需角色：system_admin。集合响应：data 保持列表形式；同时省略 page 和 count 可保留原有完整结果。网关成功响应会增加 collection.result_count 和精确的 collection.total_count。查询数量或摘要时，请传入 page=1 和 count=1，再读取 collection.total_count；不要仅因条目数据被截断就查询数据库。",
-      "properties": {
-        "operation_id": {
-          "const": "workflow.event_types",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "workflow.event_types 的筛选和控制参数。列出可以触发工作流的事件类型。仅使用下列已声明字段。",
-          "properties": {
-            "count": {
-              "anyOf": [
-                {
-                  "maximum": 200,
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "旧版完整列表接口的可选每页条数；提供 page 或 count 即启用分页，此时省略 count 使用 50 条。",
-              "title": "Count"
-            },
-            "page": {
-              "anyOf": [
-                {
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "旧版完整列表接口的可选页码，从 1 开始；同时省略 page 和 count 时保留原有完整结果。",
-              "title": "Page"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id"
-      ],
-      "title": "workflow.event_types",
-      "type": "object",
-      "x-moviepilot-collection": {
-        "body_shape": "list",
-        "default_pagination": "unpaginated",
-        "result_count_field": "collection.result_count",
-        "total_count_field": "collection.total_count"
-      }
-    },
-    {
-      "additionalProperties": false,
-      "description": "根据共享工作流定义创建一个本地工作流。请求方法：POST；路径：/api/v1/workflow/fork。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "body": {
-          "$ref": "#/$defs/WorkflowShare",
-          "description": "workflow.fork 的请求内容。根据共享工作流定义创建一个本地工作流。严格使用下列类型和字段。"
-        },
-        "operation_id": {
-          "const": "workflow.fork",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id",
-        "body"
-      ],
-      "title": "workflow.fork",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "读取一个已配置工作流的完整定义。请求方法：GET；路径：/api/v1/workflow/{workflow_id}。操作效果：safe_read；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "operation_id": {
-          "const": "workflow.get",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "workflow.get 的资源标识参数。读取一个已配置工作流的完整定义。仅使用下列已声明字段。",
-          "properties": {
-            "workflow_id": {
-              "description": "workflow.list 返回的持久化工作流标识。",
-              "title": "Workflow Id",
-              "type": "integer"
-            }
-          },
-          "required": [
-            "workflow_id"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "workflow.get",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "列出已配置工作流及执行状态。请求方法：GET；路径：/api/v1/workflow/agent。操作效果：safe_read；身份范围：bound_user。所需角色：user。集合响应：data 保持列表形式；同时省略 page 和 count 可保留原有完整结果。网关成功响应会增加 collection.result_count 和精确的 collection.total_count。查询数量或摘要时，请传入 page=1 和 count=1，再读取 collection.total_count；不要仅因条目数据被截断就查询数据库。",
-      "properties": {
-        "operation_id": {
-          "const": "workflow.list",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "workflow.list 的筛选和控制参数。列出已配置工作流及执行状态。仅使用下列已声明字段。",
-          "properties": {
-            "count": {
-              "anyOf": [
-                {
-                  "maximum": 200,
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "旧版完整列表接口的可选每页条数；提供 page 或 count 即启用分页，此时省略 count 使用 50 条。",
-              "title": "Count"
-            },
-            "name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "站点、存储项目、订阅或规则组的可读名称。",
-              "title": "Name"
-            },
-            "page": {
-              "anyOf": [
-                {
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "旧版完整列表接口的可选页码，从 1 开始；同时省略 page 和 count 时保留原有完整结果。",
-              "title": "Page"
-            },
-            "state": {
-              "default": "all",
-              "description": "站点、订阅、市场或整理的当前状态筛选条件。",
-              "enum": [
-                "W",
-                "R",
-                "P",
-                "S",
-                "F",
-                "all"
-              ],
-              "title": "State",
-              "type": "string"
-            },
-            "trigger_type": {
-              "default": "all",
-              "description": "工作流触发方式筛选：timer、event、manual 或 all。",
-              "enum": [
-                "timer",
-                "event",
-                "manual",
-                "all"
-              ],
-              "title": "Trigger Type",
-              "type": "string"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id"
-      ],
-      "title": "workflow.list",
-      "type": "object",
-      "x-moviepilot-collection": {
-        "body_shape": "list",
-        "default_pagination": "unpaginated",
-        "result_count_field": "collection.result_count",
-        "total_count_field": "collection.total_count"
-      }
-    },
-    {
-      "additionalProperties": false,
-      "description": "停用一个已配置工作流的自动执行。请求方法：POST；路径：/api/v1/workflow/{workflow_id}/pause。操作效果：reversible_write；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "operation_id": {
-          "const": "workflow.pause",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "workflow.pause 的资源标识参数。停用一个已配置工作流的自动执行。仅使用下列已声明字段。",
-          "properties": {
-            "workflow_id": {
-              "description": "workflow.list 返回的持久化工作流标识。",
-              "title": "Workflow Id",
-              "type": "integer"
-            }
-          },
-          "required": [
-            "workflow_id"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "workflow.pause",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "列出已安装插件提供的工作流动作，可按插件标识筛选。请求方法：GET；路径：/api/v1/workflow/plugin/actions。操作效果：safe_read；身份范围：admin。所需角色：system_admin。集合响应：data 保持列表形式；同时省略 page 和 count 可保留原有完整结果。网关成功响应会增加 collection.result_count 和精确的 collection.total_count。查询数量或摘要时，请传入 page=1 和 count=1，再读取 collection.total_count；不要仅因条目数据被截断就查询数据库。",
-      "properties": {
-        "operation_id": {
-          "const": "workflow.plugin.actions",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "workflow.plugin.actions 的筛选和控制参数。列出已安装插件提供的工作流动作，可按插件标识筛选。仅使用下列已声明字段。",
-          "properties": {
-            "count": {
-              "anyOf": [
-                {
-                  "maximum": 200,
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "旧版完整列表接口的可选每页条数；提供 page 或 count 即启用分页，此时省略 count 使用 50 条。",
-              "title": "Count"
-            },
-            "page": {
-              "anyOf": [
-                {
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "旧版完整列表接口的可选页码，从 1 开始；同时省略 page 和 count 时保留原有完整结果。",
-              "title": "Page"
-            },
-            "plugin_id": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "精确的已安装插件或市场插件标识。",
-              "title": "Plugin Id"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id"
-      ],
-      "title": "workflow.plugin.actions",
-      "type": "object",
-      "x-moviepilot-collection": {
-        "body_shape": "list",
-        "default_pagination": "unpaginated",
-        "result_count_field": "collection.result_count",
-        "total_count_field": "collection.total_count"
-      }
-    },
-    {
-      "additionalProperties": false,
-      "description": "重置一个已配置工作流的定义和执行状态。请求方法：POST；路径：/api/v1/workflow/{workflow_id}/reset。操作效果：reversible_write；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "operation_id": {
-          "const": "workflow.reset",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "workflow.reset 的资源标识参数。重置一个已配置工作流的定义和执行状态。仅使用下列已声明字段。",
-          "properties": {
-            "workflow_id": {
-              "description": "workflow.list 返回的持久化工作流标识。",
-              "title": "Workflow Id",
-              "type": "integer"
-            }
-          },
-          "required": [
-            "workflow_id"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "workflow.reset",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "从起点或恢复点执行一个已配置工作流。请求方法：POST；路径：/api/v1/workflow/{workflow_id}/run。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "operation_id": {
-          "const": "workflow.run",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "workflow.run 的资源标识参数。从起点或恢复点执行一个已配置工作流。仅使用下列已声明字段。",
-          "properties": {
-            "workflow_id": {
-              "description": "workflow.list 返回的持久化工作流标识。",
-              "title": "Workflow Id",
-              "type": "integer"
-            }
-          },
-          "required": [
-            "workflow_id"
-          ],
-          "type": "object"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "workflow.run 的筛选和控制参数。从起点或恢复点执行一个已配置工作流。仅使用下列已声明字段。",
-          "properties": {
-            "from_begin": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": true,
-              "description": "是否从工作流首个动作重新执行，而不恢复已有进度。",
-              "title": "From Begin"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "workflow.run",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "把一个已配置工作流发布到 MoviePilot 分享服务。请求方法：POST；路径：/api/v1/workflow/share。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "body": {
-          "$ref": "#/$defs/WorkflowShare",
-          "description": "workflow.share 的请求内容。把一个已配置工作流发布到 MoviePilot 分享服务。严格使用下列类型和字段。"
-        },
-        "operation_id": {
-          "const": "workflow.share",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        }
-      },
-      "required": [
-        "operation_id",
-        "body"
-      ],
-      "title": "workflow.share",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "按分享标识删除一条共享工作流发布记录。请求方法：DELETE；路径：/api/v1/workflow/share/{share_id}。操作效果：external_side_effect；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "operation_id": {
-          "const": "workflow.share.delete",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "workflow.share.delete 的资源标识参数。按分享标识删除一条共享工作流发布记录。仅使用下列已声明字段。",
-          "properties": {
-            "share_id": {
-              "description": "分享列表操作返回的持久化 MoviePilot Server 分享标识。",
-              "title": "Share Id",
-              "type": "integer"
-            }
-          },
-          "required": [
-            "share_id"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "workflow.share.delete",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "按名称和分页条件读取共享工作流。请求方法：GET；路径：/api/v1/workflow/shares。操作效果：safe_read；身份范围：admin。所需角色：system_admin。集合响应：data 保持列表形式，网关成功响应会增加 collection.result_count。端点或其上游来源未提供总数时，省略 collection.total_count。",
-      "properties": {
-        "operation_id": {
-          "const": "workflow.shares",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "query": {
-          "additionalProperties": false,
-          "description": "workflow.shares 的筛选和控制参数。按名称和分页条件读取共享工作流。仅使用下列已声明字段。",
-          "properties": {
-            "count": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": 30,
-              "description": "当前页最多返回的记录数。",
-              "title": "Count"
-            },
-            "name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "站点、存储项目、订阅或规则组的可读名称。",
-              "title": "Name"
-            },
-            "page": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": 1,
-              "description": "从 1 开始的结果页码。",
-              "title": "Page"
-            }
-          },
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id"
-      ],
-      "title": "workflow.shares",
-      "type": "object",
-      "x-moviepilot-collection": {
-        "body_shape": "list",
-        "default_pagination": "endpoint-defined",
-        "result_count_field": "collection.result_count",
-        "total_count_field": null
-      }
-    },
-    {
-      "additionalProperties": false,
-      "description": "启用一个已配置工作流的自动执行。请求方法：POST；路径：/api/v1/workflow/{workflow_id}/start。操作效果：reversible_write；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "operation_id": {
-          "const": "workflow.start",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "workflow.start 的资源标识参数。启用一个已配置工作流的自动执行。仅使用下列已声明字段。",
-          "properties": {
-            "workflow_id": {
-              "description": "workflow.list 返回的持久化工作流标识。",
-              "title": "Workflow Id",
-              "type": "integer"
-            }
-          },
-          "required": [
-            "workflow_id"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params"
-      ],
-      "title": "workflow.start",
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "替换一个已配置工作流的定义。请求方法：PUT；路径：/api/v1/workflow/{workflow_id}。操作效果：reversible_write；身份范围：admin。所需角色：system_admin。",
-      "properties": {
-        "body": {
-          "$ref": "#/$defs/Workflow-Input",
-          "description": "workflow.update 的请求内容。替换一个已配置工作流的定义。严格使用下列类型和字段。"
-        },
-        "operation_id": {
-          "const": "workflow.update",
-          "description": "白名单中的精确操作标识，用于选择对应 oneOf 分支。",
-          "type": "string"
-        },
-        "path_params": {
-          "additionalProperties": false,
-          "description": "workflow.update 的资源标识参数。替换一个已配置工作流的定义。仅使用下列已声明字段。",
-          "properties": {
-            "workflow_id": {
-              "description": "workflow.list 返回的持久化工作流标识。",
-              "title": "Workflow Id",
-              "type": "integer"
-            }
-          },
-          "required": [
-            "workflow_id"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "operation_id",
-        "path_params",
-        "body"
-      ],
-      "title": "workflow.update",
-      "type": "object"
     }
   ],
   "properties": {
@@ -17086,7 +14048,6 @@
         "database.backups.list",
         "database.backups.verify",
         "download.add",
-        "download.artist_collection",
         "download.clients",
         "download.history.delete",
         "download.history.list",
@@ -17127,16 +14088,6 @@
         "media.search",
         "media.seasons",
         "media.sources",
-        "music.album.get",
-        "music.album.related",
-        "music.artist.albums",
-        "music.artist.get",
-        "music.artist.related",
-        "music.cache.clear",
-        "music.cache.delete",
-        "music.cache.get",
-        "music.explore",
-        "music.recognize",
         "plugin.capabilities",
         "plugin.clone",
         "plugin.clone.restorable",
@@ -17175,7 +14126,6 @@
         "plugin.source.options",
         "plugin.statistics",
         "plugin.uninstall",
-        "recommendation.list",
         "scheduler.list",
         "scheduler.progress",
         "scheduler.run",
@@ -17256,7 +14206,6 @@
         "system.update.download",
         "system.update.install",
         "system.update.status",
-        "system.upgrade.dev",
         "system.usage.statistics",
         "system.versions",
         "torrent.cache.clear",
@@ -17280,23 +14229,7 @@
         "transfer.name",
         "transfer.queue",
         "transfer.queue.delete",
-        "transfer.target_path",
-        "workflow.actions",
-        "workflow.create",
-        "workflow.delete",
-        "workflow.event_types",
-        "workflow.fork",
-        "workflow.get",
-        "workflow.list",
-        "workflow.pause",
-        "workflow.plugin.actions",
-        "workflow.reset",
-        "workflow.run",
-        "workflow.share",
-        "workflow.share.delete",
-        "workflow.shares",
-        "workflow.start",
-        "workflow.update"
+        "transfer.target_path"
       ],
       "type": "string"
     },

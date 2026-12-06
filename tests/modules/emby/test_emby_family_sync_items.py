@@ -172,7 +172,7 @@ def test_explicit_page_keeps_nested_folder_pagination_and_projection(client_clas
 
     def fetch(_url, params):
         """
-        根目录返回一个文件夹，子目录跨两页返回电影、电视剧和音乐专辑。
+        根目录返回一个文件夹，子目录跨两页返回电影和电视剧。
         """
         assert params["EnableImages"] == "false"
         assert params["EnableUserData"] == "false"
@@ -184,20 +184,19 @@ def test_explicit_page_keeps_nested_folder_pagination_and_projection(client_clas
         assert params["ParentId"] == "folder"
         assert 0 < params["Limit"] <= 200
         if params["StartIndex"] == 0:
-            return _response([_movie(index) for index in range(params["Limit"])], params["Limit"] + 2)
+            return _response([_movie(index) for index in range(params["Limit"])], params["Limit"] + 1)
         assert params["StartIndex"] == params["Limit"]
         return _response([
             {"Id": "series", "Type": "Series", "Name": "剧集"},
-            {"Id": "album", "Type": "MusicAlbum", "Name": "专辑"},
-        ], params["Limit"] + 2)
+        ], params["Limit"] + 1)
 
     with patch(_REQUEST_TARGETS[client_class]) as request:
         request.return_value.get_res.side_effect = fetch
         items = list(client.get_items("movies", start_index=7, limit=1, query=_SYNC_QUERY))
         assert request.return_value.get_res.call_count == 3
 
-    assert len(items) == 202
-    assert [item.item_type for item in items[-2:]] == ["Series", "MusicAlbum"]
+    assert len(items) == 201
+    assert [item.item_type for item in items[-2:]] == ["Movie", "Series"]
 
 
 @pytest.mark.parametrize("client_class", [Emby, Jellyfin])

@@ -77,11 +77,10 @@ def discard_removed_source_fallbacks(value: Any) -> Any:
     return state
 
 
-_SOURCE_FALLBACK_MEDIA_TYPES = frozenset({"电影", "电视剧", "音乐"})
+_SOURCE_FALLBACK_MEDIA_TYPES = frozenset({"电影", "电视剧"})
 _SOURCE_FALLBACK_MEDIA_KEYS = {
     "电影": "movie",
     "电视剧": "tv",
-    "音乐": "music",
 }
 
 
@@ -152,7 +151,6 @@ def _safe_priority(value: Any, fallback: int) -> int:
 _COMMON_FALLBACK_IDS = {
     "电影": "movie.uncategorized",
     "电视剧": "tv.uncategorized",
-    "音乐": "music.uncategorized",
 }
 
 _CONFIGURATION_LOCK_KEYS = (

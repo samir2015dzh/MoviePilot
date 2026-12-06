@@ -11,7 +11,7 @@ import pytest
 
 from app.api.endpoints import notification as notification_endpoint
 from app.api.endpoints.notification import _normalize_configs
-from app.chain.music_interaction.music import resolve_media_action
+from app.chain.interaction import MediaInteractionChain
 from app.chain.system import SystemChain
 from app.domain.context import MediaInfo
 from app.modules.discord import DiscordModule
@@ -156,5 +156,5 @@ def test_media_command_removes_only_leading_command(prefix):
     """
     作品名中的同名命令词必须作为检索词保留。
     """
-    _, query = resolve_media_action(f"{prefix}：搜索中的订阅与下载洗版")
+    _, query = MediaInteractionChain._resolve_action(f"{prefix}：搜索中的订阅与下载洗版")
     assert query == "搜索中的订阅与下载洗版"

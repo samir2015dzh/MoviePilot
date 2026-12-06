@@ -40,17 +40,16 @@ def test_all_scanned_host_module_methods_have_explicit_v2_contracts() -> None:
 
 def test_high_frequency_capability_families_are_explicit() -> None:
     """
-    媒体发现、识别、存储和消息族不能退回未分类 legacy 契约。
+    媒体资料、识别、存储和消息族不能退回未分类 legacy 契约。
     """
     expected_families = {
-        "async_tmdb_discover": "tmdb",
-        "async_douban_discover": "douban",
+        "async_tmdb_info": "tmdb",
+        "async_douban_info": "douban",
         "bangumi_info": "bangumi",
         "anilist_info": "anilist",
         "recognize_media": "media-recognition",
         "mediaserver_items": "media-server",
         "list_files": "storage",
-        "search_music_artist_aliases": "music",
         "finalize_message": "messaging",
         "scheduler_job": "scheduling",
     }
@@ -77,7 +76,7 @@ def test_contract_v2_freezes_every_observed_host_method() -> None:
     """
     contracts = list_explicit_module_contracts()
 
-    assert len(contracts) >= 211
+    assert len(contracts) >= 204
     host_internal_methods = {"plan_transfer", "execute_transfer_plan", "restore_search_torrent", "link_file",
                              "test_site", "parse_torrent_download_response", "get_site_domain", "torrent_resource_identity",
                              "is_expiring_download_url", "is_torrent_download_confirmation", "parse_torrent_download_confirmation",
@@ -238,7 +237,6 @@ def test_media_server_contracts_distinguish_streams_lists_and_scalar_routes() ->
     list_methods = {
         "media_statistic",
         "mediaserver_latest",
-        "mediaserver_latest_images",
         "mediaserver_librarys",
         "mediaserver_playing",
     }
@@ -389,7 +387,6 @@ def test_side_effect_hooks_use_non_short_circuiting_fan_out_contracts() -> None:
     methods = {
         "clear_cache",
         "download_added",
-        "music_cache_clear",
         "register_commands",
         "scheduler_job",
         "tmdb_cache_clear",
@@ -478,22 +475,15 @@ def test_sync_and_async_media_capabilities_share_contracts() -> None:
     assert get_module_method_contract("obtain_images").aggregation is ModuleResultAggregation.PIPELINE_RELAY
 
 
-def test_sync_and_async_discovery_lists_share_contracts() -> None:
+def test_sync_and_async_search_lists_share_contracts() -> None:
     """
-    媒体榜单与搜索的同步、异步入口必须共享有序列表契约。
+    媒体搜索的同步、异步入口必须共享有序列表契约。
     """
     sync_methods = (
-        "movie_hot",
-        "movie_showing",
-        "movie_top250",
         "search_collections",
         "search_persons",
         "search_subtitles",
         "search_torrents",
-        "tv_animation",
-        "tv_hot",
-        "tv_weekly_chinese",
-        "tv_weekly_global",
     )
 
     for sync_method in sync_methods:
@@ -510,7 +500,6 @@ def test_sync_and_async_douban_capabilities_share_contracts() -> None:
     Douban 同步与异步 provider 应共享参数和结果聚合契约。
     """
     list_methods = {
-        "douban_discover",
         "douban_movie_credits",
         "douban_movie_recommend",
         "douban_person_credits",
@@ -536,9 +525,7 @@ def test_sync_and_async_bangumi_capabilities_share_contracts() -> None:
     Bangumi 同步与异步 provider 应共享列表或首值契约。
     """
     list_methods = {
-        "bangumi_calendar",
         "bangumi_credits",
-        "bangumi_discover",
         "bangumi_person_credits",
         "bangumi_recommend",
     }
@@ -561,11 +548,8 @@ def test_sync_and_async_anilist_capabilities_share_contracts() -> None:
     """
     list_methods = {
         "anilist_credits",
-        "anilist_discover",
         "anilist_person_credits",
-        "anilist_popular_this_season",
         "anilist_recommendations",
-        "anilist_trending",
     }
     value_methods = {"anilist_info", "anilist_person_detail"}
 
@@ -586,7 +570,6 @@ def test_sync_and_async_tmdb_capabilities_share_contracts() -> None:
     """
     list_methods = {
         "tmdb_collection",
-        "tmdb_discover",
         "tmdb_episodes",
         "tmdb_group_seasons",
         "tmdb_movie_credits",
@@ -594,7 +577,6 @@ def test_sync_and_async_tmdb_capabilities_share_contracts() -> None:
         "tmdb_movie_similar",
         "tmdb_person_credits",
         "tmdb_seasons",
-        "tmdb_trending",
         "tmdb_tv_credits",
         "tmdb_tv_recommend",
         "tmdb_tv_similar",
@@ -611,39 +593,6 @@ def test_sync_and_async_tmdb_capabilities_share_contracts() -> None:
         )
         assert contract.aggregation is expected
         assert contract.required_parameters
-
-
-def test_music_capabilities_distinguish_lists_values_and_async_aliases() -> None:
-    """
-    音乐查询应声明真实聚合，独立异步方法名必须复用同步契约。
-    """
-    list_methods = {
-        "music_album_related",
-        "music_artist_albums",
-        "music_artist_related",
-        "music_cache_items",
-        "music_chart",
-        "music_discover",
-        "music_fresh_releases",
-        "search_music",
-    }
-    value_methods = {
-        "identify_music_by_fingerprint",
-        "match_music_album",
-        "music_album",
-        "music_artist",
-        "music_cache_delete",
-        "music_lyrics",
-    }
-
-    for method in list_methods:
-        contract = get_module_method_contract(method)
-        assert contract.aggregation is ModuleResultAggregation.ORDERED_LIST_MERGE
-        assert contract.result_shape is ModuleResultShape.LIST
-    for method in value_methods:
-        assert get_module_method_contract(method).aggregation is ModuleResultAggregation.FIRST_NON_EMPTY
-    for sync_method in ("identify_music_by_fingerprint", "match_music_album"):
-        assert get_module_method_contract(sync_method) is get_module_method_contract(f"async_{sync_method}")
 
 
 def test_attachment_result_diagnostics_distinguish_bytes_and_strings() -> None:

@@ -846,21 +846,6 @@ def test_plugin_capabilities_return_only_safe_runtime_metadata(monkeypatch):
         },
         {"desc": "缺少命令标识"},
     ]
-    plugin_manager.get_plugin_actions.return_value = [
-        {
-            "plugin_id": "DemoPlugin",
-            "plugin_name": "演示插件",
-            "actions": [
-                {
-                    "id": "refresh",
-                    "name": "刷新数据",
-                    "kwargs": {"token": "secret"},
-                    "func": object(),
-                },
-                {"name": "缺少动作标识"},
-            ],
-        }
-    ]
     plugin_manager.get_plugin_services.return_value = [
         {
             "id": "demo-service",
@@ -886,13 +871,6 @@ def test_plugin_capabilities_return_only_safe_runtime_metadata(monkeypatch):
                 "plugin_id": "DemoPlugin",
             }
         ],
-        "actions": [
-            {
-                "plugin_id": "DemoPlugin",
-                "plugin_name": "演示插件",
-                "actions": [{"id": "refresh", "name": "刷新数据"}],
-            }
-        ],
         "services": [
             {
                 "id": "demo-service",
@@ -902,7 +880,7 @@ def test_plugin_capabilities_return_only_safe_runtime_metadata(monkeypatch):
         ],
     }
     plugin_manager.get_plugin_commands.assert_called_once_with(pid="DemoPlugin")
-    plugin_manager.get_plugin_actions.assert_called_once_with(pid="DemoPlugin")
+    plugin_manager.get_plugin_actions.assert_not_called()
     plugin_manager.get_plugin_services.assert_called_once_with(pid="DemoPlugin")
 
 

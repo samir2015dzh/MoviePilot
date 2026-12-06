@@ -515,3 +515,44 @@ def test_portable_recovery_retains_historical_plan_before_state_restore():
 
     assert recovered[-1].additional_kwargs[PLAN_SNAPSHOT_KEY]["objective"] == "核验下载和订阅"
     assert "already-created" in recovered[-1].content
+
+
+def test_execution_error_message_masks_configured_llm_key(monkeypatch):
+    """
+    执行错误回执中出现的已配置模型密钥必须被遮蔽。
+    """
+    monkeypatch.setattr(
+        "app.agent.orchestrator.get_runtime_setting",
+        lambda key: "sk-secret" if key == "LLM_API_KEY" else None,
+    )
+
+    message = MoviePilotAgent._sanitize_execution_error_message("bad key  sk-secret\nrejected")
+
+    assert "sk-secret" not in message
+    assert "***" in message
+
+
+@pytest.mark.parametrize("value, expected", [(None, None), ("12", 12), ("web-user", None), (object(), None)])
+def test_coerce_int_rejects_non_numeric_identifiers(value, expected):
+    """
+    会话用户标识只接受可转换为整数的值，其余返回空。
+    """
+    assert MoviePilotAgent._coerce_int(value) == expected
+
+
+@pytest.mark.asyncio
+async def test_process_failure_reports_generic_reply_and_keeps_user_message(monkeypatch):
+    """
+    推理失败时保存用户消息，并只向用户发送通用错误回执。
+    """
+    agent = MoviePilotAgent(session_id="process-failure", user_id="user-1")
+    saved = AsyncMock()
+    send = AsyncMock()
+    monkeypatch.setattr(agent, "prepare_chat_title", AsyncMock(side_effect=RuntimeError("boom")))
+    monkeypatch.setattr(agent, "_save_display_history_messages", saved)
+    monkeypatch.setattr(agent, "send_agent_message", send)
+
+    reply = await agent._process("hello")
+
+    send.assert_awaited_once_with(reply)
+    assert saved.await_args.args[0][0]["content"] == "hello"

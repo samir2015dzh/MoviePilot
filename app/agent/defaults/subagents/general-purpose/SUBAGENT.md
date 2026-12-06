@@ -14,7 +14,6 @@ include_tags:
   - system
   - settings
   - plugin
-  - workflow
   - scheduler
   - file
   - directory
@@ -23,7 +22,6 @@ include_tags:
   - filter_rule
   - persona
   - slash_command
-  - recommendation
   - metadata
 exclude_tags:
   - write

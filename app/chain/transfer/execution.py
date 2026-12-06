@@ -6,9 +6,8 @@ import time
 import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional, Tuple, Union, cast
+from typing import Any, Callable, Mapping, Optional, Tuple, cast
 
-from app.application.audio import use_music_cue
 from app.application.directory import DirectoryHelper
 from app.application.history.retry import (
     max_failed_retries,
@@ -36,11 +35,8 @@ from app.application.transfer.workflow import (
 from app.chain.media import MediaChain
 from app.chain.tmdb import TmdbChain
 from app.chain.transfer.contract import _TransferOwnerBase
-from app.chain.transfer.music import defer_music_recognition, refresh_music_retry_context
 from app.chain.transfer.records import apply_download_history_classification
-from app.domain.context import MediaInfo, MusicInfo
-from app.domain.media import is_music_media_source
-from app.domain.meta.metamusic import MetaMusic
+from app.domain.context import MediaInfo
 from app.runtime.log import logger
 from app.schemas.exception import StorageOperationUncertainError
 from app.schemas.transfer import TransferInfo
@@ -496,12 +492,10 @@ class TransferExecutionOwner(_TransferOwnerBase):
             callback: Optional[Callable[[TransferTask, TransferInfo], Tuple[bool, str]]] = None,
     ) -> Optional[Tuple[bool, str]]:
         """
-        恢复准入时的 CUE 策略并执行，统一记录 checkpoint 前的失败或异常。
+        执行整理，统一记录 checkpoint 前的失败或异常。
         """
         try:
-            cue_enabled = cast(Optional[bool], task.planning_input.options.get("music_cue_enable")) if task.planning_input else None
-            with use_music_cue(cue_enabled):
-                result = self._TransferChain__perform_transfer(task, callback)
+            result = self._TransferChain__perform_transfer(task, callback)
         except Exception as error:
             if not getattr(error, "_transfer_planning_failure_recorded", False):
                 self._TransferChain__record_uncheckpointed_failure(task, error)
@@ -511,9 +505,9 @@ class TransferExecutionOwner(_TransferOwnerBase):
         return result
 
     @staticmethod
-    def _recognize_task_meta(task: TransferTask, *, restore_history: bool = True) -> Optional[Union[MediaInfo, MusicInfo]]:
+    def _recognize_task_meta(task: TransferTask) -> Optional[MediaInfo]:
         """
-        按任务限定的来源和类型识别元数据，仅在历史语义兼容时恢复其分类。
+        按任务限定的来源和类型识别元数据，并恢复下载历史分类。
         """
         options: dict[str, Any] = {"obtain_images": True}
         if task.media_source:
@@ -525,7 +519,7 @@ class TransferExecutionOwner(_TransferOwnerBase):
         if task.mtype:
             options["mtype"] = task.mtype
         info = MediaChain().recognize_by_meta(task.meta, **options)
-        if info and restore_history and task.download_history:
+        if info and task.download_history:
             info = apply_download_history_classification(info, task.download_history)
         return info
 
@@ -545,7 +539,6 @@ class TransferExecutionOwner(_TransferOwnerBase):
                     Optional[Tuple[bool, str]],
                     self._TransferChain__handle_planned_transfer(task, callback),
                 )
-            refresh_music_retry_context(self, task)
             if task.meta is None:
                 transferinfo = self._TransferChain__checkpoint_planning_rejection(
                     task,
@@ -555,9 +548,7 @@ class TransferExecutionOwner(_TransferOwnerBase):
                     transferinfo.success, transferinfo.message or ""
                 )
             transferhis = self.transfer_history_repository
-            # 显式标注联合：下面既会赋回音乐识别结果（MusicInfo），也会赋回影视识别
-            # 结果（MediaInfo），不标注时会被推断成其中一种，另一种就成了假错误
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]] = task.mediainfo
+            mediainfo: Optional[MediaInfo] = task.mediainfo
             mediainfo_changed = False
             need_obtain_images = False
             if not mediainfo:
@@ -567,26 +558,16 @@ class TransferExecutionOwner(_TransferOwnerBase):
                     history_year_conflict = self._is_movie_year_conflict(
                         task.meta, download_history
                     )
-                    # 本次明确按影视整理时，旧音乐身份不能抢占随片音轨的归属。
-                    history_music_conflict = task.mtype in (MediaType.MOVIE, MediaType.TV) and (
-                        download_history.type == MediaType.MUSIC.value
-                        or is_music_media_source(download_history.media_source)
-                        or self._download_history_music_type(download_history) is not None
-                    )
                     if (
                             download_history.media_source
                             and download_history.media_id
                             and not history_year_conflict
-                            and not history_music_conflict
                     ):
-                        # 下载记录中已存在识别信息。这里不再重复标注类型：函数开头
-                        # 已把 mediainfo 声明为 MediaInfo | MusicInfo | None，重复
-                        # 声明会遮蔽它，把音乐识别结果判成类型错误
+                        # 下载记录中已存在识别信息
                         mediainfo = MediaChain().recognize_media(
                             mtype=_download_history_media_type(download_history.type, task.mtype),
                             media_source=download_history.media_source,
                             media_id=download_history.media_id,
-                            music_type=self._download_history_music_type(download_history),
                             episode_group=download_history.episode_group,
                         )
                         need_obtain_images = True
@@ -598,14 +579,9 @@ class TransferExecutionOwner(_TransferOwnerBase):
                                 f"{task.fileitem.name} 文件年份 {task.meta.year if task.meta else None} 与下载记录年份 "
                                 f"{download_history.year} 不一致，按文件名重新识别"
                             )
-                        mediainfo = self._recognize_task_meta(task, restore_history=not history_music_conflict)
+                        mediainfo = self._recognize_task_meta(task)
                 else:
                     mediainfo = self._recognize_task_meta(task)
-
-                # 音乐必须先经过音乐元数据模块识别；远端不可用时再保留本地标签结果，
-                # 避免因离线兜底提前赋值而跳过音乐识别链。
-                if not mediainfo and isinstance(task.meta, MetaMusic):
-                    mediainfo = self._music_info_from_meta(task.meta)
 
                 # 按名称识别时已在识别链路补图，这里只补齐显式ID识别的场景。
                 if mediainfo and need_obtain_images:
@@ -630,10 +606,8 @@ class TransferExecutionOwner(_TransferOwnerBase):
             # accepted/planned 恢复使用持久快照；在线补充会让首次执行与重放产生漂移。
             if not task.planning_context_restored:
                 supplemented = MediaChain().supplement_tmdb_info(mediainfo, task.meta)
-                mediainfo = cast(Union[MediaInfo, MusicInfo], supplemented)
+                mediainfo = cast(MediaInfo, supplemented)
             task.mediainfo = mediainfo
-            if deferred := defer_music_recognition(self, task):
-                return deferred
 
             # 只有 TMDB 主源沿用历史 TMDB 标题，避免辅助 ID 改写其它识别源标题。
             if (
@@ -662,7 +636,7 @@ class TransferExecutionOwner(_TransferOwnerBase):
                     and not task.planning_context_restored
             ):
                 # 第零季表示特别篇，不能按空值回退为第一季。
-                season_num = cast(MediaInfo, mediainfo).season
+                season_num = mediainfo.season
                 if season_num is None:
                     season_seq = task.meta.season_seq
                     season_num = int(season_seq) if season_seq.isdigit() else 1

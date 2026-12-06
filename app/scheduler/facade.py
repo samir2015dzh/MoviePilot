@@ -55,10 +55,6 @@ class Scheduler(
     CONFIG_WATCH = {
         "DEV",
         "TZ",
-        # 壁纸来源或地址变化时重建任务并清理来源缓存。
-        "WALLPAPER",
-        "WALLPAPER_IMAGE_URL",
-        "CUSTOMIZE_WALLPAPER_API_URL",
         "COOKIECLOUD_INTERVAL",
         # 凭据补全或清空时重建任务，避免未配置时定时刷失败日志。
         "COOKIECLOUD_HOST",
@@ -88,7 +84,6 @@ class Scheduler(
         "DB_BACKUP_ENABLE",
         "DB_BACKUP_CRON",
         "USAGE_STATISTIC_SHARE",
-        "MOVIEPILOT_AUTO_UPDATE",
         "AUTO_UPDATE_RESOURCE",
     }
 

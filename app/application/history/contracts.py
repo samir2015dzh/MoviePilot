@@ -85,7 +85,7 @@ class TransferHistorySnapshot:
     :param dest_storage: 目标文件所在的存储配置标识
     :param dest_fileitem: 目标文件项的冻结 JSON 快照
     :param mode: 整理方式，例如移动、复制或链接
-    :param type: 媒体类型，区分电影、电视剧和音乐
+    :param type: 媒体类型，区分电影和电视剧
     :param media_category_id: 媒体类别的稳定标识
     :param category: 整理目标采用的媒体类别路径
     :param classification_rule_id: 当次分类命中的规则标识
@@ -95,13 +95,6 @@ class TransferHistorySnapshot:
     :param year: 媒体发行年份；未知时为 None
     :param media_source: 标准媒体来源，与 media_id 配对使用
     :param media_id: 当前来源中的原生媒体标识
-    :param music_type: 音乐实体类型，区分单曲录音与专辑
-    :param total_tracks: 音乐专辑预期的总曲目数
-    :param audio_format: 音乐资源的音频格式
-    :param audio_lossless: 是否为无损音频；未知时为 None
-    :param bit_depth: 音频采样位深，单位为位
-    :param sample_rate: 音频采样率，单位为赫兹
-    :param bitrate: 音频码率，单位为比特每秒
     :param seasons: 已识别的季号或季范围文本
     :param episodes: 识别出的集号或集范围文本
     :param image: 通知和历史展示使用的图片地址
@@ -143,13 +136,6 @@ class TransferHistorySnapshot:
     year: Optional[str] = None
     media_source: Optional[MediaSource] = None
     media_id: Optional[str] = None
-    music_type: Optional[str] = None
-    total_tracks: Optional[int] = None
-    audio_format: Optional[str] = None
-    audio_lossless: Optional[bool] = None
-    bit_depth: Optional[int] = None
-    sample_rate: Optional[int] = None
-    bitrate: Optional[int] = None
     seasons: Optional[str] = None
     episodes: Optional[str] = None
     image: Optional[str] = None
@@ -190,7 +176,7 @@ class TransferHistoryWrite:
     :param dest_storage: 目标文件所在的存储配置标识
     :param dest_fileitem: 目标文件项的JSON 快照
     :param mode: 整理方式，例如移动、复制或链接
-    :param type: 媒体类型，区分电影、电视剧和音乐
+    :param type: 媒体类型，区分电影和电视剧
     :param media_category_id: 媒体类别的稳定标识
     :param category: 整理目标采用的媒体类别路径
     :param classification_rule_id: 当次分类命中的规则标识
@@ -200,13 +186,6 @@ class TransferHistoryWrite:
     :param year: 媒体发行年份；未知时为 None
     :param media_source: 标准媒体来源，与 media_id 配对使用
     :param media_id: 当前来源中的原生媒体标识
-    :param music_type: 音乐实体类型，区分单曲录音与专辑
-    :param total_tracks: 音乐专辑预期的总曲目数
-    :param audio_format: 音乐资源的音频格式
-    :param audio_lossless: 是否为无损音频；未知时为 None
-    :param bit_depth: 音频采样位深，单位为位
-    :param sample_rate: 音频采样率，单位为赫兹
-    :param bitrate: 音频码率，单位为比特每秒
     :param seasons: 已识别的季号或季范围文本
     :param episodes: 识别出的集号或集范围文本
     :param image: 通知和历史展示使用的图片地址
@@ -241,13 +220,6 @@ class TransferHistoryWrite:
     year: Optional[str] = None
     media_source: Optional[MediaSource] = None
     media_id: Optional[str] = None
-    music_type: Optional[str] = None
-    total_tracks: Optional[int] = None
-    audio_format: Optional[str] = None
-    audio_lossless: Optional[bool] = None
-    bit_depth: Optional[int] = None
-    sample_rate: Optional[int] = None
-    bitrate: Optional[int] = None
     seasons: Optional[str] = None
     episodes: Optional[str] = None
     image: Optional[str] = None
@@ -295,18 +267,16 @@ class TransferHistoryMonthlyStatistics:
     :param movies: 本月整理的电影数量
     :param tv_shows: 本月整理的电视剧数量
     :param episodes: 本月整理的电视剧单集数量
-    :param music: 本月整理的音乐数量
     """
 
     movies: int
     tv_shows: int
     episodes: int
-    music: int
 
 
 class TransferHistoryQueryPort(Protocol):
     """
-    宿主整理、历史、Agent 和工作流所需的类型化查询端口。
+    宿主整理、历史和 Agent 所需的类型化查询端口。
     """
 
     def get(self, history_id: int) -> Optional[TransferHistorySnapshot]:
@@ -537,9 +507,9 @@ class TransferHistoryQueryPort(Protocol):
 
     def monthly_media_statistics(self) -> TransferHistoryMonthlyStatistics:
         """
-        返回本月电影、剧集、单集和音乐整理数量。
+        返回本月电影、剧集和单集整理数量。
 
-        :return: 本月电影、电视剧、单集与音乐的分类数量
+        :return: 本月电影、电视剧与单集的分类数量
         """
         ...
 

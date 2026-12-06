@@ -32,7 +32,6 @@ from app.chain.media import MediaChain
 from app.chain.storage import StorageChain
 from app.chain.transfer.facade import TransferChain
 from app.foundation import text as text_tools
-from app.runtime.localization import LocaleHelper
 from app.runtime.progress import ProgressHelper
 from app.schemas.common import ManageRequest as _SchemaManageRequest
 from app.schemas.file import FileItem as _SchemaFileItem
@@ -188,10 +187,7 @@ def storage_catalog(
         _SchemaStorageCatalogOption(
             type=storage_type,
             name=default_name,
-            name_i18n=LocaleHelper.translate(
-                f"storage.{storage_type}",
-                default=default_name,
-            ),
+            name_i18n=default_name,
             icon=icon,
             remote=remote,
         )
@@ -671,7 +667,6 @@ def rename(
         media_exts = (
             tuple(runtime_config.media_extensions)
             + tuple(runtime_config.subtitle_extensions)
-            + tuple(getattr(runtime_config, "lyrics_extensions", ()))
             + tuple(runtime_config.audio_extensions)
         )
         # 递归修改目录内文件（智能识别命名）

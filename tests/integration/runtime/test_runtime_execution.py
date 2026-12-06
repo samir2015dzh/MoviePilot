@@ -16,6 +16,7 @@ from anyio.to_thread import current_default_thread_limiter
 from app.adapters.system.plugin import package as plugin_package_adapter
 from app.runtime.execution import (
     await_task_to_terminal,
+    log_execution_time,
     run_in_threadpool_to_completion,
 )
 from app.runtime.priority import background_thread_limiter
@@ -215,3 +216,70 @@ async def test_cancelled_threadpool_call_preserves_worker_failure_as_cause() -> 
         loop.set_exception_handler(previous_handler)
     assert isinstance(error_info.value.__cause__, ValueError)
     assert loop_errors == []
+
+
+def test_log_execution_time_logs_sync_success_and_preserves_metadata(capsys) -> None:
+    """
+    同步函数成功后按是否提供日志器写调试日志或打印耗时，并保留原函数元数据与返回值。
+    """
+    messages: list[str] = []
+    logger = type("_Logger", (), {"debug": staticmethod(messages.append)})()
+
+    @log_execution_time(logger=logger)
+    def add(left: int, right: int) -> int:
+        """
+        返回两数之和。
+        """
+        return left + right
+
+    @log_execution_time()
+    def echo(value: str) -> str:
+        """
+        原样返回输入。
+        """
+        return value
+
+    assert add(1, 2) == 3
+    assert add.__name__ == "add"
+    assert len(messages) == 1 and messages[0].startswith("add execution time: ")
+    assert echo("x") == "x"
+    assert capsys.readouterr().out.startswith("echo execution time: ")
+
+
+@pytest.mark.asyncio
+async def test_log_execution_time_awaits_coroutines_and_skips_log_on_failure(capsys) -> None:
+    """
+    协程函数保持可等待并返回原结果；异常沿原路径传播且不产生成功耗时日志。
+    """
+    messages: list[str] = []
+    logger = type("_Logger", (), {"debug": staticmethod(messages.append)})()
+
+    @log_execution_time(logger=logger)
+    async def fetch(value: int) -> int:
+        """
+        返回输入的两倍。
+        """
+        await asyncio.sleep(0)
+        return value * 2
+
+    @log_execution_time()
+    async def fail() -> None:
+        """
+        抛出业务异常。
+        """
+        raise ValueError("boom")
+
+    @log_execution_time()
+    async def done() -> str:
+        """
+        返回固定结果。
+        """
+        return "ok"
+
+    assert await fetch(4) == 8
+    assert len(messages) == 1 and messages[0].startswith("fetch execution time: ")
+    with pytest.raises(ValueError, match="boom"):
+        await fail()
+    assert capsys.readouterr().out == ""
+    assert await done() == "ok"
+    assert capsys.readouterr().out.startswith("done execution time: ")

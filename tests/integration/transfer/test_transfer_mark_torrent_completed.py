@@ -90,10 +90,9 @@ def _make_chain() -> TransferChain:
     chain.jobview = JobManager()
     chain._media_exts = settings.RMT_MEDIAEXT
     chain._subtitle_exts = settings.RMT_SUBEXT
-    chain._lyrics_exts = settings.RMT_LYRICSEXT
     chain._audio_exts = settings.RMT_AUDIOEXT
     chain._allowed_exts = (
-        chain._media_exts + chain._audio_exts + chain._subtitle_exts + chain._lyrics_exts
+        chain._media_exts + chain._audio_exts + chain._subtitle_exts
     )
     chain._success_target_files = {}
     chain._scrape_batches = {}
@@ -382,6 +381,25 @@ def test_downloader_polling_coverage_follows_monitor_directories(monkeypatch):
     assert TransferChain._covered_by_downloader_polling(SimpleNamespace(path=Path("/downloads/tv/Show"))) is True
     assert TransferChain._covered_by_downloader_polling(SimpleNamespace(path=Path("/downloads/movie/Film"))) is False
     assert TransferChain._covered_by_downloader_polling(SimpleNamespace(path=None)) is False
+
+
+def test_downloader_polling_coverage_is_conservative_when_directories_unreadable(monkeypatch):
+    """
+    下载目录配置读取失败时按在轮询范围内处理，推迟打标签而不是误判任务已脱离监控。
+    """
+    from pathlib import Path
+
+    from app.chain.transfer import workflow as workflow_module
+
+    def broken_dirs():
+        """
+        模拟目录配置读取失败。
+        """
+        raise RuntimeError("config unavailable")
+
+    monkeypatch.setattr(workflow_module, "DirectoryHelper", lambda: SimpleNamespace(get_download_dirs=broken_dirs))
+
+    assert TransferChain._covered_by_downloader_polling(SimpleNamespace(path=Path("/anywhere/Show"))) is True
 
 
 def test_mark_uses_selected_completion_when_downloader_reports_it():

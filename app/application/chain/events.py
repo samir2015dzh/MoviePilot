@@ -20,9 +20,8 @@ from app.application.history import (
     TransferHistoryStagingPort,
 )
 from app.application.transfer.execution import TransferSettlementResult
-from app.domain.context import Context, MediaInfo, MusicInfo, TorrentInfo
+from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.metainfo import MetaInfo
 from app.schemas.file import FileItem
 from app.schemas.message import Message
@@ -369,7 +368,6 @@ def _restore_context(payload: dict[str, Any]) -> Context:
     media_payload = payload.get("media_info")
     torrent_payload = payload.get("torrent_info")
     allowed_episodes = payload.get("allowed_episodes")
-    music_track_keys = payload.get("music_track_keys")
     return Context(
         meta_info=(
             _restore_meta(meta_payload) if isinstance(meta_payload, dict) else None
@@ -396,27 +394,20 @@ def _restore_context(payload: dict[str, Any]) -> Context:
             set(allowed_episodes) if allowed_episodes is not None else None
         ),
         confirmed_full_coverage=bool(payload.get("confirmed_full_coverage")),
-        music_track_keys=[
-            item for item in music_track_keys
-            if isinstance(item, str) and item
-        ] if isinstance(music_track_keys, (list, tuple)) else None,
     )
 
 
 def _restore_meta(payload: dict[str, Any]) -> MetaBase:
     """
-    恢复影视或音乐文件名解析对象，并保留快照中的解析字段。
+    恢复影视文件名解析对象，并保留快照中的解析字段。
     """
-    if payload.get("type") in {MediaType.MUSIC, MediaType.MUSIC.value, "music"}:
-        return MetaMusic.from_dict(payload)
     title = str(
         payload.get("org_string")
         or payload.get("title")
         or payload.get("name")
         or ""
     )
-    # 音乐已按快照类型分流；影视发布名尾部的 .AAC 等编码不能再次触发音乐解析。
-    meta = MetaInfo(title, force_video=True)
+    meta = MetaInfo(title)
     for key, value in payload.items():
         if key in {"season_episode", "edition", "name", "episode_list"}:
             continue
@@ -426,12 +417,10 @@ def _restore_meta(payload: dict[str, Any]) -> MetaBase:
     return meta
 
 
-def _restore_media(payload: dict[str, Any]) -> MediaInfo | MusicInfo:
+def _restore_media(payload: dict[str, Any]) -> MediaInfo:
     """
-    恢复影视或音乐媒体对象，不触发任何远端识别。
+    恢复影视媒体对象，不触发任何远端识别。
     """
-    if payload.get("type") in {MediaType.MUSIC, MediaType.MUSIC.value, "music"}:
-        return MusicInfo.from_dict(payload)
     media = MediaInfo()
     media.from_dict(payload)
     return media

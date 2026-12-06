@@ -76,15 +76,6 @@ def rousi_spider(monkeypatch):
     return RousiSpider(_build_indexer())
 
 
-def test_music_search_uses_music_category(rousi_spider):
-    """
-    音乐搜索应提交 Rousi Pro 的 music 分类参数。
-    """
-    params = rousi_spider._RousiSpider__get_params("张学友", MediaType.MUSIC, None, 0)
-
-    assert params["category"] == "music"
-
-
 def test_user_selected_music_category_maps_to_api_name(rousi_spider):
     """
     用户选择音乐分类 ID 时应映射为 API 的 music 分类名。
@@ -94,18 +85,16 @@ def test_user_selected_music_category_maps_to_api_name(rousi_spider):
     assert params["category"] == "music"
 
 
-def test_parse_result_marks_music_torrents(rousi_spider):
+def test_parse_result_marks_category_media_type(rousi_spider):
     """
-    music 分类种子应标记为音乐媒体类型。
+    影视分类种子应标记为对应媒体类型。
     """
     torrents = rousi_spider._RousiSpider__parse_result([
-        {"id": 1, "uuid": "u1", "title": "张学友 - 他在那里 FLAC", "category": "music"},
         {"id": 2, "uuid": "u2", "title": "流浪地球", "category": "movie"},
         {"id": 3, "uuid": "u3", "title": "剧集 S01", "category": {"slug": "tv"}},
     ])
 
     assert [torrent["category"] for torrent in torrents] == [
-        MediaType.MUSIC.value,
         MediaType.MOVIE.value,
         MediaType.TV.value,
     ]
@@ -376,3 +365,54 @@ def test_site_connectivity_rejects_missing_personal_api_key():
 
     assert not state
     assert message == "未配置个人 API Key"
+
+
+def test_search_page_size_is_fixed_for_keyword_and_browse():
+    """
+    关键词搜索与浏览共用接口的固定单页容量。
+    """
+    assert RousiSpider.get_search_page_size("流浪地球") == RousiSpider._size
+    assert RousiSpider.get_search_page_size(None) == RousiSpider._size
+
+
+@pytest.mark.parametrize(
+    ("mtype", "cat", "expected"),
+    [
+        (MediaType.TV, None, "tv"),
+        (MediaType.COLLECTION, None, None),
+        (MediaType.MOVIE, "99, ", None),
+    ],
+)
+def test_get_params_infers_category_only_from_mapped_inputs(rousi_spider, mtype, cat, expected):
+    """
+    未选分类时按影视类型推断，无法映射的分类 ID 不回退媒体类型也不附加分类。
+    """
+    params = rousi_spider._RousiSpider__get_params("", mtype, cat, 2)
+
+    assert params["page"] == 3
+    assert "keyword" not in params
+    assert params.get("category") == expected
+
+
+def test_process_response_rejects_non_mapping_payload(rousi_spider):
+    """
+    接口返回非对象 JSON 时按搜索错误处理，不尝试解析种子。
+    """
+    error, torrents = rousi_spider._RousiSpider__process_response(_FakeResponse(["unexpected"]))
+
+    assert (error, torrents) == (True, [])
+
+
+def test_parse_result_marks_other_categories_unknown(rousi_spider):
+    """
+    非影视分类和缺失分类的种子均标记为未知类型。
+    """
+    torrents = rousi_spider._RousiSpider__parse_result([
+        {"id": 4, "uuid": "u4", "title": "纪录片", "category": {"name": "Documentary"}},
+        {"id": 5, "uuid": "u5", "title": "无分类", "category": None},
+    ])
+
+    assert [torrent["category"] for torrent in torrents] == [
+        MediaType.UNKNOWN.value,
+        MediaType.UNKNOWN.value,
+    ]

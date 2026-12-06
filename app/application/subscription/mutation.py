@@ -36,7 +36,6 @@ from app.domain.torrent import normalize_filter_payload
 from app.runtime.log import logger
 from app.schemas.common import JsonData
 from app.schemas.event import SubscribeModifiedEventData
-from app.schemas.types import MUSIC_ENTITY_ALBUM
 
 SubscribeModifiedPublisher = Callable[[dict[str, JsonData]], Awaitable[None]]
 SyncSubscribeModifiedPublisher = Callable[[dict[str, JsonData]], None]
@@ -55,18 +54,14 @@ def _normalized_subscription_patch(
             media_type=subscribe.type,
         )
     )
-    identity_fields = ("type", "media_source", "media_id", "season", "episode_group", "music_type")
+    identity_fields = ("type", "media_source", "media_id", "season", "episode_group")
     if any(field in payload and payload[field] != getattr(subscribe, field) for field in identity_fields):
         # 旧目标的下载和洗版事实不属于新作品、季或剧集组，须与身份修改在同一事务清除。
         normalized.update({
             "note": [], "episode_priority": {}, "current_priority": None,
             "lack_episode": payload.get("total_episode", subscribe.total_episode),
             "last_update": None, "last_search": None,
-            "current_audio_format": None, "current_bitrate": None,
-            "current_bit_depth": None, "current_sample_rate": None,
         })
-        if subscribe.music_type == MUSIC_ENTITY_ALBUM:
-            normalized["downloaded_tracks"] = []
     return SubscriptionPatch(cast(dict[str, JsonData], normalized))
 
 
@@ -133,13 +128,8 @@ def _reset_payload(subscribe: SubscriptionSnapshot) -> dict[str, JsonData]:
     """
     return {
         "note": [],
-        "downloaded_tracks": [] if subscribe.music_type == MUSIC_ENTITY_ALBUM else None,
         "lack_episode": subscribe.total_episode,
         "current_priority": None,
-        "current_audio_format": None,
-        "current_bitrate": None,
-        "current_bit_depth": None,
-        "current_sample_rate": None,
         "episode_priority": {},
         "manual_total_episode": 0,
         "state": "R",

@@ -16,7 +16,7 @@ from app.application.classification.execution import (
 )
 from app.application.classification.legacy import migrate_legacy_category_config
 from app.chain.base import ChainBase
-from app.domain.context import MediaInfo, MusicArtistInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.metainfo import MetaInfo
 from app.schemas.category import (
     CategoryConfig,
@@ -60,7 +60,7 @@ class _Runtime:
 
 def _policy(*, revision: int = 7, movie_category: str = "movie.jp") -> ClassificationPolicy:
     """
-    构造同时覆盖影视、音乐专辑和艺术家的分类策略。
+    构造覆盖电影与电视剧的分类策略。
     """
     return ClassificationPolicy.model_validate(
         {
@@ -85,24 +85,6 @@ def _policy(*, revision: int = 7, movie_category: str = "movie.jp") -> Classific
                     "name": "其它剧集",
                     "path": ["其它剧集"],
                 },
-                {
-                    "id": "music.live",
-                    "media_type": "音乐",
-                    "name": "现场音乐",
-                    "path": ["音乐", "现场"],
-                },
-                {
-                    "id": "music.artist",
-                    "media_type": "音乐",
-                    "name": "艺术家",
-                    "path": ["音乐", "艺术家"],
-                },
-                {
-                    "id": "music.other",
-                    "media_type": "音乐",
-                    "name": "其它音乐",
-                    "path": ["其它音乐"],
-                },
             ],
             "rules": [
                 {
@@ -126,43 +108,10 @@ def _policy(*, revision: int = 7, movie_category: str = "movie.jp") -> Classific
                     },
                     "target": {"category_id": movie_category},
                 },
-                {
-                    "id": "rule.music.live",
-                    "name": "现场音乐",
-                    "kind": "category",
-                    "media_types": ["音乐"],
-                    "when": {
-                        "all": [
-                            {
-                                "field": "music.secondary_types",
-                                "operator": "contains_any",
-                                "value": ["Live"],
-                            }
-                        ]
-                    },
-                    "target": {"category_id": "music.live"},
-                },
-                {
-                    "id": "rule.music.artist",
-                    "name": "艺术家",
-                    "kind": "category",
-                    "media_types": ["音乐"],
-                    "when": {
-                        "all": [
-                            {
-                                "field": "music.entity_type",
-                                "operator": "equals",
-                                "value": "artist",
-                            }
-                        ]
-                    },
-                    "target": {"category_id": "music.artist"},
-                },
             ],
             "fallbacks": {
                 "电影": "movie.other",
                 "电视剧": "tv.other",
-                "音乐": "music.other",
             },
         }
     )
@@ -563,11 +512,11 @@ def test_offline_classification_keeps_policy_without_external_enrichment() -> No
     """
     离线结果仍遵守用户分类和手工覆盖，但同步异步都不调用外部补充。
     """
-    source = MusicInfo(title="晴天", artists=["周杰伦"], album="叶惠美")
+    source = MediaInfo(media_source="douban", media_id="1", type=MediaType.MOVIE, title="示例电影")
     enrichment = _StaticEnrichment()
     service = ClassificationExecutionService(_Runtime(_policy()), enrichment=enrichment)
     override = ClassificationSelection(
-        category_path=["收藏"], source="manual", category_id="music.other",
+        category_path=["收藏"], source="manual", category_id="movie.other",
     )
 
     sync_result = service.finalize(source, allow_enrichment=False, effective_override=override)
@@ -577,67 +526,28 @@ def test_offline_classification_keeps_policy_without_external_enrichment() -> No
 
     assert enrichment.calls == []
     assert sync_result.classification == async_result.classification
-    assert sync_result.classification.recommended.category_id == "music.other"
+    assert sync_result.classification.recommended.category_id == "movie.other"
     assert sync_result.library_category == async_result.library_category == "收藏"
-    assert source.media_id is None
     assert source.library_category == ""
-
-
-def test_music_metadata_category_is_never_promoted_without_a_rule() -> None:
-    """
-    音乐来源描述分类只能形成事实，目录分类必须来自规则或兜底。
-    """
-    music = MusicInfo(
-        media_source="musicbrainz",
-        media_id="recording-1",
-        title="Live Recording",
-        metadata_category="Album / Live",
-        secondary_types=["Live"],
-    )
-
-    finalized = ClassificationExecutionService(_Runtime(_policy())).finalize(music)
-
-    assert finalized.metadata_category == "Album / Live"
-    assert finalized.library_category == "音乐/现场"
-    assert finalized.classification.effective.rule_id == "rule.music.live"
-    assert music.library_category == ""
-
-
-def test_artist_detail_uses_music_entity_facts() -> None:
-    """
-    完整艺术家详情应支持 music.entity_type 分类并保留描述类型。
-    """
-    artist = MusicArtistInfo(
-        media_source="musicbrainz",
-        media_id="artist-1",
-        name="Example Band",
-        artist_type="Group",
-    )
-
-    finalized = ClassificationExecutionService(_Runtime(_policy())).finalize(artist)
-
-    assert finalized.library_category == "音乐/艺术家"
-    assert finalized.metadata_category == "Group"
-    assert finalized.classification is not None
-    assert finalized.classification.effective.rule_id == "rule.music.artist"
 
 
 def test_incomplete_identity_remains_not_evaluated() -> None:
     """
-    本地音乐兜底缺少远端身份时不得伪造已完成分类。
+    缺少远端身份时不得伪造已完成分类。
     """
-    music = MusicInfo(
-        title="Local Track",
-        metadata_category="Rock",
+    media = MediaInfo(
+        type=MediaType.MOVIE,
+        title="Local Movie",
+        metadata_category="剧情",
     )
 
-    finalized = ClassificationExecutionService(_Runtime(_policy())).finalize(music)
+    finalized = ClassificationExecutionService(_Runtime(_policy())).finalize(media)
 
     assert finalized.classification is not None
     assert finalized.classification.state == "not_evaluated"
     assert finalized.classification.policy_revision == 7
     assert finalized.library_category == ""
-    assert finalized.metadata_category == "Rock"
+    assert finalized.metadata_category == "剧情"
 
 
 def test_active_legacy_policy_builds_tmdb_extension_facts_at_execution() -> None:

@@ -49,7 +49,7 @@ def _category(
 
 def _base_policy_payload() -> dict[str, Any]:
     """
-    创建涵盖三类媒体兜底的最小合法策略载荷。
+    创建涵盖电影与电视剧兜底的最小合法策略载荷。
     """
     return {
         "schema_version": 2,
@@ -61,13 +61,11 @@ def _base_policy_payload() -> dict[str, Any]:
             _category("movie.first", "电影", "第一分类", ["第一分类"]),
             _category("movie.second", "电影", "第二分类", ["第二分类"]),
             _category("tv.fallback", "电视剧", "未分类", ["未分类"]),
-            _category("music.fallback", "音乐", "未分类", ["未分类"]),
         ],
         "rules": [],
         "fallbacks": {
             "电影": "movie.fallback",
             "电视剧": "tv.fallback",
-            "音乐": "music.fallback",
         },
         "field_aliases": {},
         "updated_at": "2026-09-02T12:00:00+08:00",
@@ -174,16 +172,6 @@ def _facts(
             "companies": ["Studio Ghibli"],
             "networks": ["NTV"],
         },
-        "music": {
-            "entity_type": "album",
-            "album_type": "Album",
-            "secondary_types": ["Live"],
-            "genres": ["Rock"],
-            "tags": ["j-rock"],
-            "artists": ["Example Artist"],
-            "artist_country": "JP",
-            "release_status": "Official",
-        },
         "extensions": {},
     }
     for field, value in (values or {}).items():
@@ -215,43 +203,6 @@ def _leaf(field: str, operator: str, value: Any = _MISSING) -> dict[str, Any]:
     if value is not _MISSING:
         condition["value"] = value
     return condition
-
-
-# pytest 动态装饰器的类型无法由当前检查配置完整推断。
-@pytest.mark.parametrize(  # type: ignore[misc]
-    ("album_type", "secondary_types", "category_id", "category_path"),
-    [
-        ("Album", ["Compilation"], "music.compilation", ["Album", "Compilation"]),
-        ("EP", [], "music.ep", ["EP"]),
-        ("Single", [], "music.single", ["Single"]),
-        ("Album", [], "music.album", ["Album"]),
-    ],
-)
-def test_default_music_policy_uses_structured_album_categories(
-    album_type: str,
-    secondary_types: list[str],
-    category_id: str,
-    category_path: list[str],
-) -> None:
-    """
-    默认音乐规则应优先识别精选集，并生成不带空白的安全路径段。
-    """
-    policy = build_default_classification_policy().model_copy(update={"revision": 1})
-    result = _evaluate(
-        policy,
-        _facts(
-            media_type="音乐",
-            media_source="musicbrainz",
-            values={
-                "music.album_type": album_type,
-                "music.secondary_types": secondary_types,
-            },
-        ),
-    )
-
-    assert result.result.effective is not None
-    assert result.result.effective.category_id == category_id
-    assert result.result.effective.category_path == category_path
 
 
 # pytest 动态装饰器的类型无法由当前检查配置完整推断。
@@ -505,7 +456,7 @@ def test_media_type_fallback_is_used_when_no_category_rule_matches() -> None:
     [
         ("电影", "themoviedb", "movie.hit"),
         ("电影", "douban", "movie.fallback"),
-        ("音乐", "themoviedb", "music.fallback"),
+        ("电视剧", "themoviedb", "tv.fallback"),
     ],
 )
 def test_rule_source_and_media_type_restrictions_are_applied_before_conditions(
@@ -808,7 +759,7 @@ def test_every_enabled_media_type_requires_a_fallback() -> None:
     每种启用媒体类型都必须配置可用兜底。
     """
     payload = _base_policy_payload()
-    payload["fallbacks"].pop("音乐")
+    payload["fallbacks"].pop("电视剧")
 
     _assert_validation_error(payload, "missing_fallback")
 
@@ -863,7 +814,6 @@ def test_standard_field_catalog_is_unique_and_exposes_operator_contracts() -> No
     assert "in" in field_map["media.year"].operators
     assert "not_in" in field_map["media.year"].operators
     assert "is_false" in field_map["media.adult"].operators
-    assert set(field_map["music.secondary_types"].media_types) == {"音乐"}
 
 
 def _percentile_95(samples: list[float]) -> float:

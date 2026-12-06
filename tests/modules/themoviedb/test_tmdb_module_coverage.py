@@ -51,7 +51,6 @@ def test_module_metadata_and_classification_boundaries() -> None:
     assert module.get_subtype().value
     assert module.get_priority() == 1
     assert module.init_setting() is None
-    assert module.get_media_classification_facts(_request(media_type="音乐")) is None
     module.tmdb.get_info.return_value = None
     assert module.get_media_classification_facts(_request(missing_fields=["genres"])) is None
     module.tmdb.get_info.return_value = {
@@ -81,7 +80,6 @@ def test_module_connection_test_and_plan_boundaries(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr("app.modules.themoviedb.RequestUtils", lambda **_: Mock(get_res=Mock(return_value=None)))
     assert module.test()[0] is False
     meta = MetaBase("测试 2024")
-    assert module._build_recognize_plan(meta, MediaType.MUSIC, None, None, None, True) is None
     assert module._build_recognize_plan(meta, MediaType.MOVIE, MediaSource.Douban, None, None, True) is None
     assert module._build_recognize_plan(meta, MediaType.MOVIE, MediaSource.TMDB, "bad", None, True) is None
     assert module._build_recognize_plan(None, None, None, None, None, True) is None

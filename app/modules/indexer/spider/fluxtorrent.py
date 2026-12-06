@@ -32,7 +32,7 @@ _PROMOTION_FACTORS: Dict[str, Tuple[float, float]] = {
 }
 
 # Newznab 标准分类号到 MoviePilot 媒体类型的映射。站点按标准号登记分类，
-# 因此同一套映射对所有 FluxTorrent 站点都成立；软件与游戏没有对应媒体类型，
+# 因此同一套映射对所有 FluxTorrent 站点都成立；音乐、软件与游戏没有对应媒体类型，
 # 有声书与电子书归入系列。
 _NEWZNAB_MEDIA_TYPES: Dict[int, MediaType] = {
     2000: MediaType.MOVIE,
@@ -40,9 +40,6 @@ _NEWZNAB_MEDIA_TYPES: Dict[int, MediaType] = {
     2030: MediaType.MOVIE,
     2040: MediaType.MOVIE,
     2045: MediaType.MOVIE,
-    3000: MediaType.MUSIC,
-    3030: MediaType.MUSIC,
-    3040: MediaType.MUSIC,
     5000: MediaType.TV,
     5030: MediaType.TV,
     5040: MediaType.TV,
@@ -66,7 +63,6 @@ _CATEGORY_NAME_MEDIA_TYPES: Dict[str, MediaType] = {
     "纪录片": MediaType.TV,
     # 教育影音不是剧集：映射成电视剧会把图书与课程资源标成剧集，
     # 未识别的分类统一回落到站内分类名（见 _media_type）。
-    "音乐": MediaType.MUSIC,
     "有声书": MediaType.COLLECTION,
     "电子书": MediaType.COLLECTION,
 }

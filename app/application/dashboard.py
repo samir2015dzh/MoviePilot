@@ -19,7 +19,7 @@ class TransferHistoryQueryRepository(Protocol):
 
     def monthly_media_statistics(self) -> TransferHistoryMonthlyStatistics:
         """
-        返回本月电影、剧集、单集和音乐数量。
+        返回本月电影、剧集和单集数量。
 
         :return: 本月按媒体类型与剧集维度汇总的新增数量
         """
@@ -68,12 +68,11 @@ class DashboardQueryService:
         if require_source and not media_statistics:
             raise ValueError("媒体统计来源暂不可用")
         if media_statistics:
-            movie_count = tv_count = music_count = user_count = episode_count = 0
+            movie_count = tv_count = user_count = episode_count = 0
             has_episode_count = False
             for item in media_statistics:
                 movie_count += item.movie_count or 0
                 tv_count += item.tv_count or 0
-                music_count += item.music_count or 0
                 user_count += item.user_count or 0
                 if item.episode_count is not None:
                     episode_count += item.episode_count or 0
@@ -81,7 +80,6 @@ class DashboardQueryService:
             result = Statistic(
                 movie_count=movie_count,
                 tv_count=tv_count,
-                music_count=music_count,
                 user_count=user_count,
                 episode_count=episode_count if has_episode_count else None,
             )
@@ -92,7 +90,6 @@ class DashboardQueryService:
         result.movie_count_month = monthly.movies
         result.tv_count_month = monthly.tv_shows
         result.episode_count_month = monthly.episodes
-        result.music_count_month = monthly.music
         return result
 
     async def transfer(self, days: int = 7) -> list[int]:

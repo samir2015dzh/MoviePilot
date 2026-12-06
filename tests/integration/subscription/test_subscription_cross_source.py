@@ -153,21 +153,17 @@ def _context(source=MediaSource.TMDB):
         title=media.title, year="2026", mtype=MediaType.TV, episode_group=None, season=2,
         channel=None, source=None, userid=None, username="alice", message=False, exist_ok=False,
         options={}, explicit_identity=True, media_source=source, media_id=media.media_id,
-        requested_music_type=None, metainfo=MetaInfo(media.title), mediainfo=media,
+        metainfo=MetaInfo(media.title), mediainfo=media,
     )
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("skip_reason", ["music", "empty_user"])
-async def test_creation_lookup_keeps_music_and_explicit_empty_user_contract(skip_reason):
+async def test_creation_lookup_keeps_explicit_empty_user_contract():
     """
-    音乐及显式跳过查重的空用户不读取影视候选，也不触发任何跨源转换。
+    显式跳过查重的空用户不读取影视候选，也不触发任何跨源转换。
     """
     context = _context()
-    if skip_reason == "music":
-        context.mediainfo.type = MediaType.MUSIC
-    else:
-        context.username = ""
+    context.username = ""
     repository = Mock()
     assert identity_owner.find_existing_subscription(context, repository) is None
     assert await identity_owner.async_find_existing_subscription(context, repository) is None

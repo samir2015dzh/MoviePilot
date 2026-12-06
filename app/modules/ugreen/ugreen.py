@@ -14,7 +14,6 @@ from app.adapters.network.http import RequestUtils
 from app.application.configuration import get_configured_system_config
 from app.application.mediaserver import (
     MediaServerIdentityHelper,
-    MusicMediaServerHelper,
     format_emby_family_item,
 )
 from app.foundation.url import UrlUtils
@@ -827,8 +826,6 @@ class Ugreen:
             return MediaType.MOVIE.value
         if normalized_type in {"tvshows", "tv", "series"}:
             return MediaType.TV.value
-        if normalized_type in {"music", "musicvideos", "audio"}:
-            return MediaType.MUSIC.value
         return MediaType.UNKNOWN.value
 
     def __build_media_service_library_link(self, library_id: Union[str, int]) -> str:
@@ -1001,7 +998,7 @@ class Ugreen:
 
         :param name: 媒体库名称
         :param path: 可选媒体库目录
-        :return: 优先判定剧集，再判定电影与音乐；无匹配关键词时返回未知类型
+        :return: 优先判定剧集，再判定电影；无匹配关键词时返回未知类型
         """
         name = name or ""
         path = path or ""
@@ -1009,8 +1006,6 @@ class Ugreen:
             return MediaType.TV.value
         if "电影" in path or "电影" in name:
             return MediaType.MOVIE.value
-        if any(key in name.lower() for key in ["music", "audio", "音乐"]):
-            return MediaType.MUSIC.value
         return MediaType.UNKNOWN.value
 
     def __is_library_blocked(self, library_id: str) -> bool:
@@ -1221,7 +1216,7 @@ class Ugreen:
 
     def get_medias_count(self) -> _SchemaStatistic:
         """
-        查询电影、电视剧和音乐数量，按服务能力提供分集统计。
+        查询电影和电视剧数量，按服务能力提供分集统计。
 
         :return: 统一统计对象；未认证或查询失败时对应计数为空或零，内部模式的分集总数固定为 None
         """
@@ -1236,23 +1231,18 @@ class Ugreen:
                 movie_count=int(counts.get("MovieCount") or 0),
                 tv_count=int(counts.get("SeriesCount") or 0),
                 episode_count=(int(episode_count) if episode_count is not None else None),
-                music_count=int(
-                    counts.get("MusicAlbumCount") or counts.get("AlbumCount") or counts.get("SongCount") or 0
-                ),
             )
         if not self.is_authenticated() or not self._api:
             return _SchemaStatistic()
 
         movie_data = self._api.video_all(classification=-102, page=1, page_size=1) or {}
         tv_data = self._api.video_all(classification=-103, page=1, page_size=1) or {}
-        music_data = self._api.video_all(classification=-104, page=1, page_size=1) or {}
 
         return _SchemaStatistic(
             movie_count=int(movie_data.get("total_num") or 0),
             tv_count=int(tv_data.get("total_num") or 0),
             # 绿联当前不统计剧集总数，返回 None 由前端展示“未获取”。
             episode_count=None,
-            music_count=int(music_data.get("total_num") or 0),
         )
 
     def authenticate(self, username: str, password: str) -> Optional[str]:
@@ -1345,38 +1335,6 @@ class Ugreen:
                 continue
             movies.append(media_item)
         return movies
-
-    def __get_media_service_music(
-        self,
-        title: Optional[str] = None,
-        artist: Optional[str] = None,
-        album: Optional[str] = None,
-    ) -> List[_SchemaMediaServerItem]:
-        """
-        通过媒体库服务用户条目接口查找音乐。
-        """
-        if not self.is_authenticated() or not self._media_api:
-            return []
-        query = " ".join(filter(None, [title, artist, album])).strip()
-        if not query:
-            return []
-        data = self._media_api.items(
-            include_item_types="MusicAlbum,Audio",
-            search_term=query,
-            limit=20,
-            fields=(
-                "Album,AlbumArtist,AlbumArtists,Artists,ArtistItems,ChildCount,"
-                "ProviderIds,OriginalTitle,ProductionYear,Path,ParentId"
-            ),
-        )
-        if not data:
-            return []
-        results: List[_SchemaMediaServerItem] = []
-        for item in data.get("Items") or []:
-            media_item = self.__format_media_service_item(item)
-            if media_item:
-                results.append(media_item)
-        return results
 
     def __search_media_service_tv_items(
         self,
@@ -1570,43 +1528,6 @@ class Ugreen:
             if media_item:
                 movies.append(media_item)
         return movies
-
-    def get_music(
-        self,
-        title: Optional[str] = None,
-        artist: Optional[str] = None,
-        album: Optional[str] = None,
-    ) -> List[_SchemaMediaServerItem]:
-        """
-        按专辑、歌曲或艺术家名称查询音乐候选。
-
-        :param title: 歌曲标题
-        :param artist: 艺术家名称
-        :param album: 专辑名称，内部模式优先作为搜索词
-        :return: 统一音乐候选列表；无查询词、未认证或请求失败时返回空列表
-        """
-        if self.__is_media_service_mode():
-            return self.__get_media_service_music(title, artist, album)
-        if not self.is_authenticated() or not self._api:
-            return []
-        query = album or title or artist
-        if not query:
-            return []
-
-        data = self._api.search(query)
-        if not data:
-            return []
-
-        # 绿联搜索按媒体类型分桶返回，音乐相关桶名在不同固件版本上并不统一
-        music_buckets = ("music_list", "audio_list", "album_list", "songs_list")
-        results: List[_SchemaMediaServerItem] = []
-        for bucket in music_buckets:
-            for info in self.__extract_video_info_list(data.get(bucket)):
-                media_item = self.__build_media_server_item(info)
-                if media_item:
-                    media_item.note = MusicMediaServerHelper.build_note(info)
-                    results.append(media_item)
-        return results
 
     def __search_tv_items(
         self,
@@ -2118,7 +2039,6 @@ class Ugreen:
     def get_stream_url(
         self,
         item_id: str,
-        item_type: Optional[str],
         media_source_id: Optional[str] = None,
         *,
         play_session_id: Optional[str] = None,
@@ -2130,7 +2050,6 @@ class Ugreen:
             emby_stream_url(
                 cfg,
                 item_id,
-                item_type,
                 media_source_id=media_source_id,
                 play_session_id=play_session_id,
                 user_token=user_token,
@@ -2203,7 +2122,7 @@ class Ugreen:
         limit: int,
         library_id: Optional[str] = None,
     ) -> List[_SchemaMediaServerPlayItem]:
-        """通过绿联搜索接口返回电影、电视剧与音乐库单曲。"""
+        """通过绿联搜索接口返回电影与电视剧。"""
         if not self.is_authenticated() or not keyword.strip():
             return []
         cfg = self._media_service_browse_config()
@@ -2310,7 +2229,7 @@ class Ugreen:
         limit: Optional[int] = -1,
     ) -> Generator[_SchemaMediaServerItem, None, None]:
         """
-        分页遍历媒体库服务用户可见的电影、剧集和音乐专辑。
+        分页遍历媒体库服务用户可见的电影和剧集。
 
         :raises ConnectionError: 未认证、分页失败或列表结构错误，调用方须保留旧缓存
         """
@@ -2325,15 +2244,14 @@ class Ugreen:
         offset = max(0, start_index or 0)
         fields = (
             "ProviderIds,OriginalTitle,ProductionYear,Path,ParentId,"
-            "BackdropImageTags,Album,AlbumArtist,AlbumArtists,Artists,"
-            "ArtistItems,ChildCount,UserDataPlayCount,UserDataLastPlayedDate"
+            "BackdropImageTags,UserDataPlayCount,UserDataLastPlayedDate"
         )
 
         while True:
             page_size = min(100, remaining) if remaining is not None else 100
             data = self._media_api.items(
                 parent_id=parent,
-                include_item_types="Movie,Series,MusicAlbum",
+                include_item_types="Movie,Series",
                 start_index=offset,
                 limit=page_size,
                 fields=fields,
@@ -2347,7 +2265,7 @@ class Ugreen:
             for raw_item in page_items:
                 if not isinstance(raw_item, Mapping):
                     continue
-                if raw_item.get("Type") not in {"Movie", "Series", "MusicAlbum"}:
+                if raw_item.get("Type") not in {"Movie", "Series"}:
                     continue
                 media_item = self.__format_media_service_item(raw_item)
                 if media_item:
@@ -2381,8 +2299,7 @@ class Ugreen:
             include_item_types = {
                 MediaType.MOVIE.value: "Movie",
                 MediaType.TV.value: "Series",
-                MediaType.MUSIC.value: "MusicAlbum,Audio",
-            }.get(library_type, "Movie,Series,MusicAlbum")
+            }.get(library_type, "Movie,Series")
             data = self._media_api.items(
                 parent_id=parent,
                 include_item_types=include_item_types,
@@ -2413,7 +2330,7 @@ class Ugreen:
         """
         按连接模式逐项遍历媒体库中可同步的媒体。
 
-        内部模式按目录遍历并只返回电影、剧集，媒体库模式还支持音乐专辑。
+        内部模式按目录遍历，媒体库模式按条目接口分页，两者都只返回电影、剧集。
         当前内部模式对 limit=0 仍可能产生首个条目，媒体库模式不产生条目。
         底层读取失败抛出异常，调用方不得清理未读取到的旧缓存。
 

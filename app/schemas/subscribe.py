@@ -9,7 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.schemas.common import JsonData
 from app.schemas.media import OptionalMediaIdentityMixin
-from app.schemas.types import MUSIC_ENTITY_ALBUM as _MUSIC_ENTITY_ALBUM
 from app.schemas.types import MediaSource, MediaType
 
 
@@ -79,43 +78,6 @@ def compute_subscribe_completed_episode(subscribe: "Subscribe") -> Optional[int]
         and priority == 100
     )
     return min(max(start_episode - 1, 0), total_episode) + priority_completed
-
-
-def compute_subscribe_completed_tracks(subscribe: Any) -> Optional[int]:
-    """
-    计算专辑订阅已累计曲目数，仅用于响应派生，不把内部音轨键暴露给客户端。
-
-    :param subscribe: 含下载曲目事实的订阅对象或字典
-    :return: 去重后的已下载曲目数，不超过总曲目数；不满足专辑进度条件时返回 None
-    """
-    def value(name: str) -> Any:
-        """
-        从快照、ORM 行或字典读取订阅字段。
-        """
-        if isinstance(subscribe, dict):
-            return subscribe.get(name)
-        return getattr(subscribe, name, None)
-
-    if isinstance(subscribe, dict):
-        has_track_facts = "downloaded_tracks" in subscribe
-    else:
-        has_track_facts = hasattr(subscribe, "downloaded_tracks")
-    if not has_track_facts:
-        return None
-
-    if value("type") != MediaType.MUSIC.value or value("music_type") != _MUSIC_ENTITY_ALBUM:
-        return None
-    try:
-        total_tracks = int(value("total_tracks") or 0)
-    except (TypeError, ValueError):
-        return None
-    if total_tracks <= 0:
-        return None
-    downloaded_tracks = value("downloaded_tracks") or []
-    if not isinstance(downloaded_tracks, (list, tuple, set, frozenset)):
-        return 0
-    completed_tracks = len({item for item in downloaded_tracks if isinstance(item, str) and item})
-    return min(completed_tracks, total_tracks)
 
 
 class SubscriptionExecutionStatus(BaseModel):
@@ -191,16 +153,13 @@ class Subscribe(OptionalMediaIdentityMixin, BaseModel):
 
     CLEARABLE_OPTIONAL_FIELDS: ClassVar[frozenset[str]] = frozenset({
         "filter", "include", "exclude", "quality", "resolution", "effect",
-        "audio_quality", "audio_format",
         "custom_words", "keyword", "save_path", "episode_group", "downloader",
-        "min_bitrate", "min_bit_depth", "min_sample_rate",
         "media_category_id", "media_category",
     })
 
     PUBLIC_WRITE_EXCLUDED_FIELDS: ClassVar[frozenset[str]] = frozenset({
-        "id", "poster", "backdrop", "vote", "description", "lack_episode", "completed_episode", "completed_tracks",
+        "id", "poster", "backdrop", "vote", "description", "lack_episode", "completed_episode",
         "note", "state", "last_update", "username", "current_priority", "episode_priority", "date",
-        "current_audio_format", "current_bitrate", "current_bit_depth", "current_sample_rate",
         "classification_rule_id", "classification_policy_revision", "classification_source",
         "execution_status", "last_search",
     })
@@ -214,9 +173,6 @@ class Subscribe(OptionalMediaIdentityMixin, BaseModel):
     keyword: Optional[str] = Field(default=None, description="搜索关键字")
     media_source: Optional[MediaSource] = Field(default=None, description="媒体数据源")
     media_id: Optional[str] = Field(default=None, description="数据源原生 ID")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
-    total_tracks: Optional[int] = Field(default=None, description="专辑预期总曲目数")
-    completed_tracks: Optional[int] = Field(default=None, description="已累计下载曲目数，仅由后端根据专辑音轨事实派生")
     season: Optional[int] = Field(default=None, description="季号")
     poster: Optional[str] = Field(default=None, description="海报")
     backdrop: Optional[str] = Field(default=None, description="背景图")
@@ -228,11 +184,6 @@ class Subscribe(OptionalMediaIdentityMixin, BaseModel):
     quality: Optional[str] = Field(default=None, description="质量")
     resolution: Optional[str] = Field(default=None, description="分辨率")
     effect: Optional[str] = Field(default=None, description="特效")
-    audio_quality: Optional[str] = Field(default=None, description="音乐音质等级，可用 | 组合 hires/lossless/lossy")
-    audio_format: Optional[str] = Field(default=None, description="音频格式正则，如 FLAC|ALAC")
-    min_bitrate: Optional[int] = Field(default=None, description="最低码率（bps）")
-    min_bit_depth: Optional[int] = Field(default=None, description="最低位深（bit）")
-    min_sample_rate: Optional[int] = Field(default=None, description="最低采样率（Hz）")
     total_episode: Optional[int] = Field(default=0, description="总集数")
     start_episode: Optional[int] = Field(default=0, description="开始集数")
     lack_episode: Optional[int] = Field(default=0, description="缺失集数")
@@ -246,10 +197,6 @@ class Subscribe(OptionalMediaIdentityMixin, BaseModel):
     best_version: Optional[int] = Field(default=None, description="是否洗版")
     best_version_full: Optional[int] = Field(default=None, description="是否只洗全集整包")
     current_priority: Optional[int] = Field(default=None, description="当前优先级")
-    current_audio_format: Optional[str] = Field(default=None, description="当前音乐版本格式")
-    current_bitrate: Optional[int] = Field(default=None, description="当前音乐版本码率（bps）")
-    current_bit_depth: Optional[int] = Field(default=None, description="当前音乐版本位深（bit）")
-    current_sample_rate: Optional[int] = Field(default=None, description="当前音乐版本采样率（Hz）")
     episode_priority: Optional[Dict[str, int]] = Field(default=None, description="洗版时已下载剧集的优先级状态")
     save_path: Optional[str] = Field(default=None, description="保存路径")
     search_imdbid: Optional[int] = Field(default=0, description="是否使用 imdbid 搜索")
@@ -294,7 +241,7 @@ class Subscribe(OptionalMediaIdentityMixin, BaseModel):
         """
         将前端清空输入框后残留的空字符串视为空值。
 
-        音乐等媒体类型的 season、total_episode、episode_priority 等数值或容器字段
+        season、total_episode、episode_priority 等数值或容器字段
         在表单中常以空字符串提交，而 Pydantic 不会把空字符串自动转为 None，会直接抛出
         校验异常导致接口返回 422。这里把空字符串键移除，等价于该字段未提供，从而复用字段
         默认值（如 ``total_episode`` 回退为 0、``sites`` 回退为空列表）。媒体身份键以及可清空
@@ -355,8 +302,6 @@ class SubscribeShare(OptionalMediaIdentityMixin, BaseModel):
     keyword: Optional[str] = Field(default=None, description="搜索关键字")
     media_source: Optional[MediaSource] = Field(default=None, description="媒体数据源")
     media_id: Optional[str] = Field(default=None, description="数据源原生 ID")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
-    total_tracks: Optional[int] = Field(default=None, description="专辑预期总曲目数")
     season: Optional[int] = Field(default=None, description="季号")
     poster: Optional[str] = Field(default=None, description="海报")
     backdrop: Optional[str] = Field(default=None, description="背景图")
@@ -367,11 +312,6 @@ class SubscribeShare(OptionalMediaIdentityMixin, BaseModel):
     quality: Optional[str] = Field(default=None, description="质量")
     resolution: Optional[str] = Field(default=None, description="分辨率")
     effect: Optional[str] = Field(default=None, description="特效")
-    audio_quality: Optional[str] = Field(default=None, description="音乐音质等级")
-    audio_format: Optional[str] = Field(default=None, description="音频格式")
-    min_bitrate: Optional[int] = Field(default=None, description="最低码率（bps）")
-    min_bit_depth: Optional[int] = Field(default=None, description="最低位深（bit）")
-    min_sample_rate: Optional[int] = Field(default=None, description="最低采样率（Hz）")
     total_episode: Optional[int] = Field(default=0, description="总集数")
     date: Optional[str] = Field(default=None, description="时间")
     custom_words: Optional[str] = Field(default=None, description="自定义识别词")

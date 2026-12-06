@@ -62,7 +62,7 @@ ci: improve docker build cache
 
 - Do not casually change version numbers in `version.py` or related files.
 - Version changes are part of the release workflow and are only made when the task explicitly involves a release.
-- The `FRONTEND_VERSION` field in `version.py` controls which frontend release the CLI and Docker build will download. Only update it as part of a coordinated frontend release.
+- The `FRONTEND_VERSION` field in `version.py` controls which frontend release the Docker build downloads. Only update it as part of a coordinated frontend release.
 
 ---
 
@@ -72,7 +72,7 @@ ci: improve docker build cache
 - Docker build and release are managed by CI. Do not manually trigger or alter the Docker release flow unless the task explicitly requires it.
 - If a Dockerfile change is needed, update `Dockerfile` and verify the build locally before submitting.
 - The image ends with a small system security update layer. CI rebuilds it at most once per ISO week; changing the ISO date in `docker/system-baseline` rebuilds it immediately and stamps the new date into `/etc/moviepilot/system-baseline`.
-- `MIN_SYSTEM_BASELINE` in `version.py` is the oldest image baseline that may install this release through the in-app or Dev updater. Raise it only for severe system-level vulnerabilities, and set it to the same date as `docker/system-baseline` in that release. Older Docker images then refuse the update and ask the user to pull the new image.
+- The application has no in-app, Dev, or CLI program updater: upgrading MoviePilot means pulling or rebuilding the Docker image. Only site resources (`jxxghp/MoviePilot-Resources`) are checked, downloaded, and installed at runtime.
 
 ---
 
@@ -128,18 +128,4 @@ When updating a dependency:
 
 ---
 
-## Local CLI Release
-
-The `moviepilot` CLI is the local-mode entrypoint. Its update path is:
-
-```bash
-# 同时更新后端、前端和资源
-moviepilot update all
-# 拉取后端代码并重新安装依赖
-moviepilot update backend
-moviepilot update frontend
-```
-
-Bootstrap installer changes live in `scripts/bootstrap-local.sh`. Only modify this script if the task explicitly involves the bootstrap flow.
-
-*Last Updated: 2026-08-19*
+*Last Updated: 2026-12-05*

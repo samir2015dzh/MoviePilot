@@ -6,7 +6,6 @@ import asyncio
 from typing import Awaitable, Callable, Optional
 
 from app.application.agenttask import AgentTaskRepository
-from app.application.image import WallpaperHelper
 from app.application.outbox import stop_outbox_recovery
 from app.application.scheduling import (
     get_scheduler,
@@ -14,11 +13,9 @@ from app.application.scheduling import (
     reset_scheduler_class,
 )
 from app.chain.mediaserver import MediaServerChain
-from app.chain.recommend import RecommendChain
 from app.chain.site import SiteChain
 from app.chain.subscribe.facade import SubscribeChain
 from app.chain.transfer.facade import TransferChain
-from app.chain.workflow import WorkflowChain
 from app.runtime.execution import run_in_threadpool_to_completion
 from app.scheduler.chain import SchedulerChain
 from app.scheduler.facade import Scheduler
@@ -67,8 +64,6 @@ def configure_scheduler_services() -> None:
     mediaserver_chain = MediaServerChain()
     subscribe_chain = SubscribeChain()
     transfer_chain = TransferChain()
-    recommend_chain = RecommendChain()
-    workflow_chain = WorkflowChain()
     Scheduler().configure_services(
         SchedulerServices(
             sync_cookies=site_chain.sync_cookies,
@@ -82,13 +77,8 @@ def configure_scheduler_services() -> None:
             clear_cache=scheduler_chain.clear_cache,
             cleanup_data=scheduler_chain.cleanup,
             run_modules=scheduler_chain.scheduler_job,
-            get_wallpapers=WallpaperHelper().get_wallpapers,
-            clear_wallpaper_cache=WallpaperHelper().clear_cache,
             refresh_site_data=site_chain.refresh_userdatas,
-            refresh_recommend=recommend_chain.refresh_recommend,
             cache_subscribe_calendar=subscribe_chain.cache_calendar,
-            list_workflows=workflow_chain.get_timer_workflows,
-            process_workflow=workflow_chain.process,
             put_message=scheduler_chain.messagehelper.put,
             post_message=scheduler_chain.post_message,
         )

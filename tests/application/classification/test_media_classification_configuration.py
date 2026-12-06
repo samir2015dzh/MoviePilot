@@ -158,7 +158,7 @@ def test_policy_schema_rejects_unknown_version_and_negative_revision() -> None:
 
 def test_initialize_publishes_valid_three_media_fallbacks() -> None:
     """
-    首次初始化发布 revision 1，且三种媒体类型都有稳定兜底。
+    首次初始化发布 revision 1，且两种媒体类型都有稳定兜底。
     """
     store = _MemoryPolicyStore()
     service = _service(store)
@@ -168,7 +168,7 @@ def test_initialize_publishes_valid_three_media_fallbacks() -> None:
 
     assert active.revision == 1
     assert active.updated_at == NOW
-    assert set(active.fallbacks) == {"电影", "电视剧", "音乐"}
+    assert set(active.fallbacks) == {"电影", "电视剧"}
     assert validation.valid is True
     assert service.history() == ()
     assert store.write_count == 1
@@ -302,7 +302,7 @@ def test_invalid_policy_does_not_change_storage_or_memory() -> None:
     service = _service(store)
     service.initialize()
     invalid = build_default_classification_policy()
-    invalid.fallbacks.pop("音乐")
+    invalid.fallbacks.pop("电视剧")
 
     with pytest.raises(ClassificationPolicyValidationError) as error:
         service.publish(invalid, expected_revision=1)

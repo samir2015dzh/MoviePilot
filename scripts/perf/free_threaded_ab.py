@@ -90,7 +90,6 @@ LAB_ENVIRONMENT = {
     "DEV": "false",
     "DEBUG": "false",
     "MOVIEPILOT_SAFE_MODE": "false",
-    "MOVIEPILOT_AUTO_UPDATE": "false",
     "AUTO_UPDATE_RESOURCE": "false",
     "PLUGIN_MARKET": "",
     "PLUGIN_AUTO_RELOAD": "false",
@@ -98,7 +97,6 @@ LAB_ENVIRONMENT = {
     "PLUGIN_STATISTIC_SHARE": "false",
     "SUBSCRIBE_STATISTIC_SHARE": "false",
     "USAGE_STATISTIC_SHARE": "false",
-    "WORKFLOW_STATISTIC_SHARE": "false",
     "MEDIA_RECOGNIZE_SHARE": "false",
     "MP_SERVER_HOST": "",
     "GITHUB_TOKEN": "",
@@ -526,7 +524,6 @@ def run_application(accelerator):
     """
     configure_recognition_runtime(
         media_extensions_provider=lambda: (),
-        audio_extensions_provider=lambda: (),
         accelerator=accelerator,
     )
     started = time.perf_counter()

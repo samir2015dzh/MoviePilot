@@ -405,7 +405,7 @@ def test_plugin_owned_sources_follow_registration_lifecycle(
             _field("rank", value_type="integer", operators=["contains"]),
             "不兼容的操作符",
         ),
-        (_field("music_only", media_types=["音乐"]), "媒体类型超出"),
+        (_field("tv_only", media_types=["电视剧"]), "媒体类型超出"),
     ],
 )
 def test_registry_rejects_invalid_namespace_operator_and_media_type(

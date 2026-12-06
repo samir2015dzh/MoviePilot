@@ -368,7 +368,7 @@ def resolve_server_sync_mode(
     :param server_type: 媒体服务器类型标识
     :param credential: 当前用户的有效媒体服务器凭据，未绑定或已失效时为 None
     :param config: 可选媒体服务器配置字典，用于识别绿联模式
-    :return: session 实时会话、userdata 仅进度同步、scrobble 音乐记录或 none
+    :return: session 实时会话、userdata 仅进度同步或 none
     """
     normalized = str(server_type or "").strip().casefold()
     if normalized in {"emby", "jellyfin"}:
@@ -379,8 +379,6 @@ def resolve_server_sync_mode(
         return "session"
     if normalized == "ugreen":
         return "session" if _is_ugreen_media_service_config(config) else "none"
-    if normalized == "navidrome":
-        return "scrobble"
     return "none"
 
 
@@ -414,7 +412,7 @@ def list_user_mediaserver_bindings(
                 status = "invalid"
             else:
                 status = "unbound"
-        elif sync_mode in {"session", "scrobble"}:
+        elif sync_mode == "session":
             status = "builtin"
         else:
             status = "unsupported"
@@ -690,7 +688,7 @@ class PlaybackSessionState:
     :param upstream_headers: 仅限发往源媒体服务器同源主机的拉流会话头
     :param started_reported: 是否已成功向上游发送起播事件
     :param stopped_reported: 停止事件是否已成功同步
-    :param scrobbled: 是否已向 Plex 或 Navidrome 提交完播标记
+    :param scrobbled: 是否已向 Plex 提交完播标记
     :param last_seq: 已接收的最大事件序号
     :param retry_failed_stop: 最大序号对应的停止事件失败后是否可补报
     :param last_userdata_write_at: 上次执行 API Key UserData 写入的单调时钟秒数

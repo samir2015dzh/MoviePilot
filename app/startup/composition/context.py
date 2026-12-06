@@ -45,7 +45,6 @@ from app.application.subscription.write import (
 )
 from app.application.system import SystemService
 from app.application.transfer.execution import TransferExecutionRepository
-from app.application.workflow import WorkflowCachePort, WorkflowQueryService
 from app.runtime.tasks import TaskRegistry
 from app.schemas.types import MediaSource
 
@@ -107,14 +106,12 @@ class RequestSubscriptionRepository(SessionSubscriptionPort, Protocol):
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: str | None = None,
     ) -> list[SubscriptionSnapshot]:
         """
         按规范媒体身份同步读取订阅快照。
 
         :param media_source: 媒体所属来源
         :param media_id: 来源内的媒体标识
-        :param music_type: 音乐媒体的细分类型；非音乐时为 None
         :return: 符合媒体身份的订阅快照列表
         """
         ...
@@ -125,7 +122,6 @@ class RequestSubscriptionRepository(SessionSubscriptionPort, Protocol):
         media_id: str,
         season: int | None = None,
         episode_group: str | None = None,
-        music_type: str | None = None,
         mtype: str | None = None,
     ) -> SubscriptionSnapshot | None:
         """
@@ -135,7 +131,6 @@ class RequestSubscriptionRepository(SessionSubscriptionPort, Protocol):
         :param media_id: 来源内的媒体标识
         :param season: 限定的季号；None 表示不按季过滤
         :param episode_group: 限定的剧集组；None 表示不按组过滤
-        :param music_type: 音乐媒体的细分类型；非音乐时为 None
         :param mtype: 媒体类型；None 表示不按类型过滤
         :return: 命中的订阅快照；不存在时为 None
         """
@@ -419,21 +414,6 @@ class SiteRuntime:
 
 
 @dataclass(frozen=True, slots=True)
-class WorkflowRuntime:
-    """
-    工作流定义、状态与缓存操作所需的数据工厂。
-
-    :param query: 工作流定义和运行结果查询服务
-    :param repository: 按请求会话构造工作流仓储的工厂
-    :param system_config: 构造工作流配置缓存端口的工厂
-    """
-
-    query: WorkflowQueryService
-    repository: RepositoryFactory
-    system_config: Callable[[], WorkflowCachePort]
-
-
-@dataclass(frozen=True, slots=True)
 class SubscriptionRuntime:
     """
     订阅 API 可见的请求级写事务运行时。
@@ -481,7 +461,6 @@ class HostRuntime:
     :param history: 下载、整理和媒体服务器历史数据端口
     :param site: 站点数据端口
     :param subscription: 订阅请求级事务端口
-    :param workflow: 工作流查询和配置端口
     :param classification: 媒体分类规则运行时
     :param classification_execution: 分类执行端口
     :param system: 系统配置和状态服务
@@ -498,7 +477,6 @@ class HostRuntime:
     history: HistoryRuntime
     site: SiteRuntime
     subscription: SubscriptionRuntime
-    workflow: WorkflowRuntime
     classification: ClassificationRuntime
     classification_execution: ClassificationExecutionPort
     system: SystemService

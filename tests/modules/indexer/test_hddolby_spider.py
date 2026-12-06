@@ -39,38 +39,25 @@ def hddolby_spider(monkeypatch):
     return HddolbySpider(_build_indexer())
 
 
-def test_music_search_uses_music_categories(hddolby_spider):
-    """
-    音乐搜索应提交杜比高品质音频和音乐视频分区。
-    """
-    params = hddolby_spider._HddolbySpider__get_params("张学友", MediaType.MUSIC, 0)
-
-    assert params["categories"] == HddolbySpider._music_category
-
-
 def test_movie_search_keeps_movie_categories(hddolby_spider):
     """
-    电影搜索行为不受音乐分类新增影响。
+    电影搜索应提交电影分区。
     """
     params = hddolby_spider._HddolbySpider__get_params("流浪地球", MediaType.MOVIE, 0)
 
     assert params["categories"] == HddolbySpider._movie_category
 
 
-def test_parse_result_marks_music_torrents(hddolby_spider):
+def test_parse_result_marks_video_torrents(hddolby_spider):
     """
-    高品质音频和音乐视频分区都应标记为音乐媒体类型。
+    电影和剧集分区应标记为对应媒体类型。
     """
     results = hddolby_spider._HddolbySpider__parse_result([
-        {"id": 1, "name": "VA - Chillout 2022 FLAC", "category": 408, "size": 1024},
-        {"id": 2, "name": "Epica Live 1080p Blu-ray", "category": 406, "size": 1024},
         {"id": 3, "name": "流浪地球 2160p", "category": 401, "size": 1024},
         {"id": 4, "name": "剧集 S01", "category": 402, "size": 1024},
     ])
 
     assert [torrent["category"] for torrent in results] == [
-        MediaType.MUSIC.value,
-        MediaType.MUSIC.value,
         MediaType.MOVIE.value,
         MediaType.TV.value,
     ]

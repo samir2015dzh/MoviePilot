@@ -310,8 +310,6 @@ class Emby:
                 continue
             if library.get("CollectionType") == "movies":
                 library_type = MediaType.MOVIE.value
-            elif library.get("CollectionType") in ("music", "musicvideos", "audio"):
-                library_type = MediaType.MUSIC.value
             elif library.get("CollectionType") == "tvshows":
                 library_type = MediaType.TV.value
             elif library.get("CollectionType") == "boxsets":
@@ -339,9 +337,7 @@ class Emby:
                     type=library_type,
                     item_count=self.get_items_count(
                         library.get("Id"),
-                        "MusicAlbum"
-                        if library_type == MediaType.MUSIC.value
-                        else ("BoxSet" if library_type == "合集" else "Movie,Series"),
+                        "BoxSet" if library_type == "合集" else "Movie,Series",
                         user_id=user if user_token else None,
                         user_token=user_token,
                     )
@@ -509,9 +505,9 @@ class Emby:
 
     def get_medias_count(self) -> _SchemaStatistic:
         """
-        统计电影、剧集、分集和音乐数量。
+        统计电影、剧集和分集数量。
 
-        :return: 统一统计对象；查询失败时返回空统计，音乐优先采用专辑数，再回退到歌曲数
+        :return: 统一统计对象；查询失败时返回空统计
         """
         if not self._host or not self._apikey:
             return _SchemaStatistic()
@@ -527,8 +523,6 @@ class Emby:
                     movie_count=result.get("MovieCount") or 0,
                     tv_count=result.get("SeriesCount") or 0,
                     episode_count=result.get("EpisodeCount") or 0,
-                    music_count=result.get("MusicAlbumCount") or result.get("AlbumCount")
-                    or result.get("SongCount") or 0,
                 )
             else:
                 logger.error("Items/Counts 未获取到返回数据")
@@ -632,49 +626,6 @@ class Emby:
             logger.error("连接Items出错：" + str(e))
             return None
         return None
-
-    def get_music(
-        self,
-        title: Optional[str] = None,
-        artist: Optional[str] = None,
-        album: Optional[str] = None,
-        *,
-        query: Optional[MediaServerQueryOptions] = None,
-    ) -> List[_SchemaMediaServerItem]:
-        """
-        按歌曲、艺术家和专辑关键词搜索音乐候选。
-
-        此方法负责候选搜索与统一模型转换，不执行歌曲或专辑名称的精确匹配。
-
-        :param title: 可选歌曲标题
-        :param artist: 可选艺术家名称
-        :param album: 可选专辑名称
-        :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        :return: 最多 20 个专辑或歌曲候选；查询词为空、配置不完整或请求失败时返回空列表
-        """
-        if not self._host or not self._apikey or not self.user:
-            return []
-        search_term = " ".join(filter(None, [title, artist, album])).strip()
-        if not search_term:
-            return []
-        url = f"{self._host}emby/Users/{self.user}/Items"
-        params = {
-            "IncludeItemTypes": "MusicAlbum,Audio",
-            "Fields": "Album,AlbumArtist,AlbumArtists,Artists,ArtistItems,ChildCount,"
-            "ProviderIds,OriginalTitle,ProductionYear,Path,ParentId",
-            "SearchTerm": search_term,
-            "Recursive": "true",
-            "Limit": 20,
-            "api_key": self._apikey,
-        }
-        try:
-            params.update(emby_query_params(query))
-            res = RequestUtils().get_res(url, params)
-            items = res.json().get("Items", []) if res and res.status_code == 200 else []
-            return [item for item in (self.__format_item_info(item) for item in items) if item]
-        except Exception as e:
-            logger.debug(f"查询Emby音乐出错：{e}")
-            return []
 
     def _browse_config(
         self,
@@ -970,13 +921,13 @@ class Emby:
         library_id: Optional[str] = None,
     ) -> List[_SchemaMediaServerPlayItem]:
         """
-        通过 Emby Items 搜索接口查询电影、电视剧和可播放音乐单曲。
+        通过 Emby Items 搜索接口查询电影和电视剧。
 
         :param keyword: 搜索关键词
         :param types: 需要搜索的业务类型
         :param limit: 最多返回的条目数量
         :param library_id: 可选媒体库标识限定
-        :return: 带封面、年份或音乐副标题的媒体服务器条目
+        :return: 带封面和年份副标题的媒体服务器条目
         """
         cfg = self._browse_config()
         if not cfg:
@@ -1396,7 +1347,7 @@ class Emby:
         读取媒体库条目并递归展开目录。
 
         读取失败时向上抛出异常，防止同步调用方将失败误判为媒体库清空。
-        Folder 展开为成员，只返回电影、电视剧和音乐专辑。
+        Folder 展开为成员，只返回电影和电视剧。
 
         :param parent: 媒体库标识，不接受空值
         :param start_index: 显式分页时本层原始条目的起始索引，全量枚举忽略此值
@@ -1414,8 +1365,7 @@ class Emby:
         params: dict[str, Union[str, int, None]] = {
             "ParentId": parent,
             "api_key": self._apikey,
-            "Fields": "Album,AlbumArtist,AlbumArtists,Artists,ArtistItems,ChildCount,"
-            "ProviderIds,OriginalTitle,ProductionYear,Path,UserDataPlayCount,"
+            "Fields": "ProviderIds,OriginalTitle,ProductionYear,Path,UserDataPlayCount,"
             "UserDataLastPlayedDate,ParentId",
         }
         try:
@@ -1428,7 +1378,7 @@ class Emby:
                     yield from self.get_items(
                         parent=item["Id"], **MediaServerQueryOptions.as_kwargs(query)
                     )
-                elif item_type in ["Movie", "Series", "MusicAlbum"]:
+                elif item_type in ["Movie", "Series"]:
                     yield self.__format_item_info(item)
         except Exception as e:
             logger.error(f"同步读取 Emby 媒体库 {parent} 出错：{str(e)}")
@@ -1443,7 +1393,7 @@ class Emby:
 
         :param form: 表单数据；优先解析 data 字段中的 JSON
         :param args: 表单无 data 时作为事件字段来源的查询参数
-        :return: 统一 Webhook 事件；输入为空、JSON 无法解析或缺少 Event 时返回 None
+        :return: 统一 Webhook 事件；输入为空、JSON 无法解析、缺少 Event 或为音频条目时返回 None
         """
         if not form and not args:
             return None
@@ -1460,6 +1410,9 @@ class Emby:
         if not eventType:
             return None
         logger.debug(f"接收到emby webhook：{message}")
+        if (message.get('Item') or {}).get('Type') == 'Audio':
+            # 自用版不处理音乐，音频条目事件直接忽略。
+            return None
         eventItem = _SchemaWebhookEventInfo(event=eventType, channel="emby")
         if message.get('Item'):
             eventItem.media_type = message.get('Item', {}).get('Type')
@@ -1484,13 +1437,6 @@ class Emby:
                 eventItem.item_id = message.get('Item', {}).get('SeriesId')
                 eventItem.season_id = message.get('Item', {}).get('ParentIndexNumber')
                 eventItem.episode_id = message.get('Item', {}).get('IndexNumber')
-            elif message.get('Item', {}).get('Type') == 'Audio':
-                eventItem.item_type = "AUD"
-                album = message.get('Item', {}).get('Album')
-                file_name = message.get('Item', {}).get('FileName')
-                eventItem.item_name = album
-                eventItem.overview = file_name
-                eventItem.item_id = message.get('Item', {}).get('AlbumId')
             else:
                 eventItem.item_type = "MOV"
                 eventItem.item_name = "%s %s" % (
@@ -1594,7 +1540,6 @@ class Emby:
     def get_stream_url(
         self,
         item_id: str,
-        item_type: Optional[str],
         media_source_id: Optional[str] = None,
         *,
         play_session_id: Optional[str] = None,
@@ -1604,7 +1549,6 @@ class Emby:
         为原生播放器构造支持 Range 的 Emby 静态文件流地址，支持指定多版本媒体源与会话标识。
 
         :param item_id: Emby 条目标识
-        :param item_type: 媒体服务器返回的条目类型
         :param media_source_id: 可选指定媒体源标识
         :param play_session_id: 可选官方播放会话标识
         :param user_token: 可选用户级访问令牌
@@ -1616,7 +1560,6 @@ class Emby:
         return emby_stream_url(
             cfg,
             item_id,
-            item_type,
             media_source_id=media_source_id,
             play_session_id=play_session_id,
             user_token=user_token,

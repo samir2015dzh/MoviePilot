@@ -25,7 +25,6 @@ from app.agent.policy import (
 from app.agent.policy.api import (
     API_EXTENDED_OPERATION_SPECS,
     API_FIRST_BATCH_OPERATION_SPECS,
-    API_MUSIC_OPERATION_SPECS,
     API_OPERATION_ROUTES,
     API_OPERATION_SPECS,
     API_PARITY_OPERATION_SPECS,
@@ -47,12 +46,11 @@ def test_api_operation_registry_matches_migration_batches() -> None:
     """
     API 操作注册表必须覆盖各迁移批次且每项具有固定路由。
     """
-    assert len(API_FIRST_BATCH_OPERATION_SPECS) == 54
+    assert len(API_FIRST_BATCH_OPERATION_SPECS) == 50
     assert len(API_PARITY_OPERATION_SPECS) == 17
-    assert len(API_MUSIC_OPERATION_SPECS) == 10
-    assert len(API_SYSTEM_OPERATION_SPECS) == 7
-    assert len(API_EXTENDED_OPERATION_SPECS) == 145
-    assert len(API_OPERATION_SPECS) == 233
+    assert len(API_SYSTEM_OPERATION_SPECS) == 6
+    assert len(API_EXTENDED_OPERATION_SPECS) == 131
+    assert len(API_OPERATION_SPECS) == 204
     assert {spec.operation_id for spec in API_OPERATION_SPECS} == set(API_OPERATION_ROUTES)
     assert {
         "download.list",
@@ -75,7 +73,6 @@ def test_api_operation_registry_matches_migration_batches() -> None:
         "system.update.download",
         "system.restart",
         "system.update.install",
-        "system.upgrade.dev",
         "dashboard.system",
         "media.sources",
         "search.title",
@@ -83,7 +80,6 @@ def test_api_operation_registry_matches_migration_batches() -> None:
         "subscription.get",
         "storage.rename",
         "transfer.manual_reviews",
-        "workflow.create",
         "torrent.cache.get",
         "database.backups.list",
         "system.module.list",
@@ -169,39 +165,6 @@ def test_api_tool_message_displays_secret_safe_major_parameters() -> None:
     assert "sk-secret-value" not in secret_message
 
 
-def test_music_operations_expose_bidirectional_artist_album_navigation() -> None:
-    """
-    音乐 Skill 必须完整暴露作品到作者、作者到作品及关联浏览合同。
-    """
-    schema = MoviePilotApiTool(session_id="session", user_id="api_user").get_mcp_input_schema()
-    branches = {
-        item["properties"]["operation_id"]["const"]: item
-        for item in schema["oneOf"]
-    }
-
-    assert {
-        "music.recognize",
-        "music.explore",
-        "music.album.get",
-        "music.album.related",
-        "music.artist.get",
-        "music.artist.albums",
-        "music.artist.related",
-        "music.cache.get",
-        "music.cache.delete",
-        "music.cache.clear",
-    }.issubset(branches)
-    album_path = branches["music.album.get"]["properties"]["path_params"]
-    assert album_path["required"] == ["album_id"]
-    artist_albums = branches["music.artist.albums"]
-    assert artist_albums["properties"]["path_params"]["required"] == ["artist_id"]
-    album_type = artist_albums["properties"]["query"]["properties"]["album_type"]
-    assert "single" in str(album_type)
-    assert branches["music.cache.delete"]["properties"]["path_params"]["required"] == [
-        "cache_key"
-    ]
-
-
 def test_mcp_tools_list_preserves_all_moviepilot_api_operation_branches() -> None:
     """
     外部 MCP tools/list 必须返回全部 operation 的精确 oneOf，而不是通用字典。
@@ -233,12 +196,7 @@ def test_local_agent_tool_restores_json_encoded_object_bodies() -> None:
     body_branches = body_schema["anyOf"]
     body_types = {branch.get("type") for branch in body_branches}
 
-    assert {"object", "array", "string", "null"}.issubset(body_types)
-    assert any(branch.get("const") == "dev" for branch in body_branches)
-    assert all(
-        branch.get("type") != "string" or branch.get("const") == "dev"
-        for branch in body_branches
-    )
+    assert body_types == {"object", "array", "null"}
 
     body = {
         "torrent_in": {
@@ -269,11 +227,9 @@ def test_local_agent_tool_restores_json_encoded_object_bodies() -> None:
     assert isinstance(restored_model.body, dict)
     assert restored_model.body["torrent_in"]["enclosure"] == body["torrent_in"]["enclosure"]
 
-    # 固定的 system.upgrade.dev 字面量继续作为唯一合法字符串请求体。
-    dev_model = MoviePilotApiInput.model_validate(
-        {"operation_id": "system.upgrade.dev", "body": "dev"}
-    )
-    assert dev_model.body == "dev"
+    # 不再存在任何合法的顶层字符串请求体。
+    with pytest.raises(ValueError):
+        MoviePilotApiInput.model_validate({"operation_id": "system.update.download", "body": "dev"})
 
     # 无法还原为对象/数组的非法字符串仍按合同报错。
     with pytest.raises(ValueError):
@@ -311,7 +267,7 @@ def test_operation_body_shapes_fit_local_agent_input_schema() -> None:
             else:
                 assert variant.get("type") in {"object", "array", "null"}
 
-    assert string_bodies == {("system.upgrade.dev", "dev")}
+    assert string_bodies == set()
 
 
 def test_local_api_schema_forbids_flattened_arguments_and_examples_match_contracts() -> None:
@@ -467,54 +423,6 @@ def test_plugin_operations_expose_discovery_before_precise_writes() -> None:
     )
     assert branches["plugin.source.change"]["properties"]["body"]["$ref"].endswith(
         "/PluginSourceChangeRequest"
-    )
-
-
-def test_dev_upgrade_mcp_schema_requires_exact_scalar_body() -> None:
-    """
-    Dev 更新必须暴露精确字符串 body，不能回退为任意 JSON。
-    """
-    schema = MoviePilotApiTool(
-        session_id="session",
-        user_id="api_user",
-    ).get_mcp_input_schema()
-    branch = next(
-        item
-        for item in schema["oneOf"]
-        if item["properties"]["operation_id"].get("const") == "system.upgrade.dev"
-    )
-
-    assert branch["properties"]["body"]["const"] == "dev"
-    assert branch["properties"]["body"]["type"] == "string"
-    assert "body" in branch["required"]
-
-
-def test_gateway_forwards_exact_scalar_body() -> None:
-    """
-    网关必须原样传递少数固定 operation 声明的 JSON 标量请求体。
-    """
-    executor = AsyncMock()
-    executor.execute.return_value = json.dumps({"success": True})
-    gateway = MoviePilotApiTool(
-        session_id="session",
-        user_id="api_user",
-        executor=executor,
-    )
-    gateway.set_agent_context({"is_admin": True})
-
-    result = asyncio.run(
-        gateway.run(
-            operation_id="system.upgrade.dev",
-            body="dev",
-        )
-    )
-
-    assert json.loads(result)["success"] is True
-    executor.execute.assert_awaited_once_with(
-        "system.upgrade.dev",
-        path_params=None,
-        query=None,
-        body="dev",
     )
 
 
@@ -943,18 +851,3 @@ def test_mcp_field_guidance_rejects_unknown_undocumented_fields() -> None:
     """
     with pytest.raises(ValueError, match="undocumented_field"):
         _apply_field_descriptions({"properties": {"undocumented_field": {"type": "string"}}})
-
-
-def test_workflow_plugin_actions_preserves_optional_nullable_plugin_filter() -> None:
-    """
-    插件动作列表的筛选参数可省略或为 null，生成契约应与既有端点签名一致。
-    """
-    schema = MoviePilotApiTool(session_id="session", user_id="api_user").get_mcp_input_schema()
-    branch = next(
-        item for item in schema["oneOf"]
-        if item["properties"]["operation_id"]["const"] == "workflow.plugin.actions"
-    )
-    query = branch["properties"]["query"]
-    assert "query" not in branch["required"]
-    assert "plugin_id" not in query.get("required", [])
-    assert query["properties"]["plugin_id"]["anyOf"] == [{"type": "string"}, {"type": "null"}]

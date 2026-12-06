@@ -588,24 +588,16 @@ def test_imdb_name_recognition_requires_imdb_selection(
     imdb_module.imdb_api.search_titles.assert_called_with("绝命毒师")
 
 
-def test_imdb_recognition_rejects_invalid_or_music_identity(
+def test_imdb_recognition_rejects_invalid_identity(
     imdb_module: ImdbModule,
 ) -> None:
     """
-    IMDb Module 不应接管非法 ID 或音乐识别请求。
+    IMDb Module 不应接管非法 ID 识别请求。
     """
     assert (
         imdb_module.recognize_media(
             media_source=MediaSource.IMDb,
             media_id="0903747",
-        )
-        is None
-    )
-    assert (
-        imdb_module.recognize_media(
-            mtype=MediaType.MUSIC,
-            media_source=MediaSource.IMDb,
-            media_id="tt0903747",
         )
         is None
     )

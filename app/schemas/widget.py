@@ -10,10 +10,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.schemas.common import JsonObject
 
 WidgetContent = Literal[
-    "overview", "downloads", "imports", "subscriptions", "movieSubscriptions", "tvSubscriptions", "musicSubscriptions"
+    "overview", "downloads", "imports", "subscriptions", "movieSubscriptions", "tvSubscriptions"
 ]
 WidgetIcon = Literal[
-    "movie", "television", "episodes", "music", "download", "upload", "storage", "items", "clock", "cpu", "memory"
+    "movie", "television", "episodes", "download", "upload", "storage", "items", "clock", "cpu", "memory"
 ]
 PluginWidgetKind = Literal["metrics", "list", "poster", "nowPlaying", "custom"]
 PluginWidgetTone = Literal["default", "primary", "secondary", "muted", "accent", "success", "warning", "danger"]

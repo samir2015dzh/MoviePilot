@@ -41,8 +41,6 @@ _PLEX_TYPE_MAP = {
     "season": "Season",
     "episode": "Episode",
     "collection": "BoxSet",
-    "album": "MusicAlbum",
-    "track": "Audio",
 }
 _PLEX_SUBTITLE_ID_RE = re.compile(r"^ms:plex:(\d+)\.([a-z0-9]{2,6})$", re.IGNORECASE)
 _PLEX_SUBTITLE_EXT_MAP = {"srt": "srt", "ass": "ass", "ssa": "ass", "vtt": "vtt", "smi": "smi"}
@@ -69,12 +67,10 @@ def _plex_media_type(plex_type: str) -> str:
     将 Plex 原始类型映射为 MoviePilot 业务媒体类型。
 
     :param plex_type: Plex 条目 type 字段
-    :return: `电影`、`电视剧`、`音乐` 或 `合集`
+    :return: `电影`、`电视剧` 或 `合集`
     """
     if plex_type in {"show", "season", "episode"}:
         return MediaType.TV.value
-    if plex_type in {"artist", "album", "track"}:
-        return MediaType.MUSIC.value
     if plex_type == "collection":
         return "合集"
     return MediaType.MOVIE.value
@@ -191,9 +187,6 @@ def _build_plex_browse_item(host: str, token: str, item: Any) -> Optional[MediaS
     subtitle: Optional[str] = None
     if raw_type == "episode" and season_num is not None and ep_num is not None:
         subtitle = f"S{int(season_num):02d}E{int(ep_num):02d}"
-    elif raw_type == "track":
-        parts = [p for p in (getattr(item, "grandparentTitle", None), getattr(item, "parentTitle", None)) if p]
-        subtitle = " · ".join(str(p) for p in parts) if parts else None
     elif getattr(item, "year", None):
         subtitle = str(item.year)
     avail = getattr(item, "originallyAvailableAt", None)
@@ -383,8 +376,6 @@ def plex_browse_items(
             mapped = {
                 "movie": "movie",
                 "series": "show",
-                "musicalbum": "album",
-                "audio": "track",
                 "boxset": "collection",
                 "collection": "collection",
                 "合集": "collection",
@@ -439,7 +430,7 @@ def plex_filter_options(plex: Any, library_id: Optional[str] = None) -> MediaSer
     return MediaServerFilterOptions(
         genres=genres,
         years=years,
-        item_types=["Movie", "Series", "MusicAlbum"],
+        item_types=["Movie", "Series"],
         sort_options=["date_created", "premiere_date", "rating", "name", "random"],
     )
 
@@ -518,7 +509,7 @@ def plex_item_detail(
         ),
         ratings=_build_plex_ratings(item, guids),
         play_url=play_url_builder(str(getattr(item, "key", "") or item_id)) if play_url_builder else None,
-        can_play=base.item_type in {"Movie", "Episode", "Audio"} or bool(sources),
+        can_play=base.item_type in {"Movie", "Episode"} or bool(sources),
     )
 
 

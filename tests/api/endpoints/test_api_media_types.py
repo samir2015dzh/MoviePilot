@@ -11,22 +11,19 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.endpoints import douban, media, mediaserver, subscribe, tmdb, transfer
+from app.schemas.context import MediaInfo
 from app.schemas.file import FileItem
 from app.schemas.subscribe import Subscribe
 from app.schemas.transfer import ManualTransferItem
 from app.schemas.types import MediaSource, MediaType
-from app.schemas.workflow import MediaInfo
 
 MEDIA_TYPES = [
     ("movie", MediaType.MOVIE),
     ("tv", MediaType.TV),
-    ("music", MediaType.MUSIC),
     ("电影", MediaType.MOVIE),
     ("电视剧", MediaType.TV),
-    ("音乐", MediaType.MUSIC),
     (" MOVIE ", MediaType.MOVIE),
     (" TV ", MediaType.TV),
-    (" MUSIC ", MediaType.MUSIC),
 ]
 METADATA_ENDPOINTS = [
     (douban, "DoubanChain", "douban_credits", "credits", "doubanid"),
@@ -43,7 +40,7 @@ def test_metadata_endpoints_route_media_types(
     monkeypatch, type_name, expected, module, chain_name, endpoint, operation, id_key,
 ) -> None:
     """
-    影视英文和中文类型选择相同方法，音乐类型保持空列表。
+    影视英文和中文类型选择相同方法。
     """
     movie_call = AsyncMock(return_value=[])
     tv_call = AsyncMock(return_value=[])
@@ -66,7 +63,7 @@ def test_metadata_endpoints_route_media_types(
 @pytest.mark.parametrize("type_name,expected", MEDIA_TYPES)
 def test_media_detail_forwards_normalized_type(monkeypatch, type_name, expected) -> None:
     """
-    详情入口应将三类中英文类型都转换成枚举再交给识别链。
+    详情入口应将两类中英文类型都转换成枚举再交给识别链。
     """
     recognize = AsyncMock(return_value=None)
     monkeypatch.setattr(media, "MediaChain", lambda: SimpleNamespace(

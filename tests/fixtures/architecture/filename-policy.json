@@ -139,16 +139,6 @@
       "mode": "public_facade",
       "path": "app/testing/__init__.py",
       "reason": "测试支持包保留 stub_modules 的便捷公开入口，不参与生产运行时。"
-    },
-    {
-      "mode": "implementation",
-      "path": "app/workflow/__init__.py",
-      "reason": "WorkflowManager 是历史工作流发现与执行 owner，拆分需保持运行时身份。"
-    },
-    {
-      "mode": "implementation",
-      "path": "app/workflow/actions/__init__.py",
-      "reason": "BaseAction 与 ActionChain 定义按动作文件名发现的工作流扩展合同。"
     }
   ],
   "reviewed_multiword_files": [
@@ -166,11 +156,6 @@
       "evidence": "多个消息 Chain 直接复用该私有 owner，不能仅改名制造另一个平级模块。",
       "path": "app/chain/_messaging.py",
       "reason": "历史 Chain 私有消息能力尚未完成同名包归属。"
-    },
-    {
-      "evidence": "MusicChain 及搜索流程共享该私有实现，需在音乐 Chain 包治理时迁移。",
-      "path": "app/chain/_music.py",
-      "reason": "历史音乐 Chain 私有能力暂未形成独立 owner 包。"
     },
     {
       "evidence": "媒体识别同步异步状态机已收敛，但当前由多条 Chain 共用此私有模块。",
@@ -223,11 +208,6 @@
       "kind": "indexer_parser_contract",
       "reason": "索引解析器文件名由 SiteUserInfo 类名和站点 schema 发现合同共同确定。",
       "root": "app/modules/indexer/parser"
-    },
-    {
-      "kind": "workflow_action_contract",
-      "reason": "工作流动作文件名是持久化动作类型的稳定发现标识，必须与 Action 类名逐项一致。",
-      "root": "app/workflow/actions"
     }
   ]
 }

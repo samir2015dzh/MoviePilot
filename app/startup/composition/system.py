@@ -19,8 +19,7 @@ from app.adapters.external.plugin.client import extract_plugin_market_repos_from
 from app.adapters.external.server import MoviePilotServerHelper
 from app.adapters.network.http import AsyncRequestUtils
 from app.adapters.system import rust as rust_accel
-from app.adapters.system.update import system_update_manager
-from app.application.community.medals import CommunityMedalService
+from app.adapters.system.update import site_resource_update_manager
 from app.application.configuration import RuntimeSettingsService, SystemConfigService
 from app.application.github_auth import GithubAuthService
 from app.application.plugin.runtime import plugin_system_config_mutation
@@ -35,17 +34,17 @@ from app.application.system import (
     ReleaseCatalogPort,
     RuntimeFeaturePort,
     ServerInfoPort,
+    SiteResourceUpdatePort,
     SystemControlPort,
     SystemLogPort,
     SystemService,
-    SystemUpdatePort,
 )
 from app.domain.metainfo import clear_rust_parse_options_cache
 from app.runtime.events import eventmanager
 from app.runtime.state import SystemHelper
 from app.runtime.stop import runtime_stop_state
 from app.schemas.event import ConfigChangeEventData
-from app.schemas.system import SystemUpdateStatus, SystemUpdateTarget
+from app.schemas.system import SiteResourceUpdateStatus
 from app.schemas.types import EventType, SystemConfigKey
 
 _LOG_DOWNLOAD_LIMIT = 10
@@ -57,7 +56,6 @@ _RUST_METAINFO_OPTION_SETTING_KEYS = frozenset({
     SystemConfigKey.ContentVariantRules.value,
     "RMT_MEDIAEXT",
     "RMT_SUBEXT",
-    "RMT_LYRICSEXT",
     "RMT_AUDIOEXT",
 })
 
@@ -280,44 +278,15 @@ class _ServerInfoAdapter(ServerInfoPort):
     适配 MoviePilot Server 的用户权限与统计接口。
     """
 
-    def __init__(self, settings: RuntimeSettingsService) -> None:
-        """
-        保存运行设置提供器，用于读取本机社区勋章开关。
-        """
-        self._settings = settings
-        # 组合根绑定同一勋章服务，用户设置只读后台已经完成的开关核验。
-        self.community: CommunityMedalService | None = None
-
     async def user_global(self) -> dict[str, Any]:
         """
-        合并用户 UUID、两项共享管理权限与社区勋章有效开关。
+        合并用户 UUID 与订阅共享管理权限。
         """
         is_admin = await MoviePilotServerHelper.async_is_admin_user()
         return {
             "USER_UNIQUE_ID": MoviePilotServerHelper.get_user_uuid(),
             "SUBSCRIBE_SHARE_MANAGE": is_admin,
-            "WORKFLOW_SHARE_MANAGE": is_admin,
-            "COMMUNITY_MEDALS_ENABLED": self.community.enabled if self.community else False,
-            "COMMUNITY_MEDALS_REFRESHING": self.community.refreshing if self.community else False,
         }
-
-    async def community_medals_enabled(self) -> bool:
-        """
-        社区勋章有效开关。
-
-        有效 = 本机 COMMUNITY_MEDALS_ENABLE 且（服务端 ``/user/features`` 的 community_medals
-        或已登录 GitHub 用户在服务端预览名单中，即权限的 community_medals_preview）。
-        本机关闭时不发任何勋章相关的服务端请求。未登录 GitHub 时只看全局开关，便于前端在
-        功能已开放时提示配置 Token。字段缺失、非 200 或服务端不可达均视为关闭。全局开关
-        单独短时缓存；预览判定与共享管理权限命中同一份按用户名缓存的权限结果。
-        """
-        if not self._settings.get("COMMUNITY_MEDALS_ENABLE"):
-            return False
-        features = await MoviePilotServerHelper.async_get_features()
-        if features.get("community_medals") is True:
-            return True
-        permissions = await MoviePilotServerHelper.async_get_user_permissions()
-        return permissions.get("community_medals_preview") is True
 
     async def usage(self) -> dict[str, Any]:
         """
@@ -344,7 +313,7 @@ class _ReleaseCatalogAdapter(ReleaseCatalogPort):
         response = await AsyncRequestUtils(
             proxies=self._settings.get("PROXY"),
             headers=self._settings.get("GITHUB_HEADERS"),
-        ).get_res("https://api.github.com/repos/jxxghp/MoviePilot/releases")
+        ).get_res("https://api.github.com/repos/samir2015dzh/MoviePilot/releases")
         if response is None or response.status_code != 200:
             return None
         payload = response.json()
@@ -370,7 +339,7 @@ class _RuntimeFeatureAdapter(RuntimeFeaturePort):
 
 class _SystemControlAdapter(SystemControlPort):
     """
-    适配宿主进程的重启与开发分支更新控制。
+    适配宿主进程的重启控制。
     """
 
     def can_restart(self) -> bool:
@@ -385,47 +354,41 @@ class _SystemControlAdapter(SystemControlPort):
         """
         return SystemHelper.restart()
 
-    def upgrade_dev(self) -> tuple[bool, str]:
-        """
-        执行开发分支更新。
-        """
-        return SystemHelper.upgrade_dev()
 
-
-class _SystemUpdateAdapter(SystemUpdatePort):
+class _SiteResourceUpdateAdapter(SiteResourceUpdatePort):
     """
-    适配后台 Release 更新状态机。
+    适配站点资源包后台更新状态机。
     """
 
-    def status(self) -> SystemUpdateStatus:
+    def status(self) -> SiteResourceUpdateStatus:
         """
-        读取当前更新状态。
+        读取后台更新状态。
         """
-        return system_update_manager.get_status()
+        return site_resource_update_manager.to_status(site_resource_update_manager.get_status())
 
-    def check(self) -> SystemUpdateStatus:
+    def check(self) -> SiteResourceUpdateStatus:
         """
-        管理员主动检查可用更高版本替换旧待安装目标，失败时保留原包。
+        手动检查可刷新已下载但尚未安装的旧资源包。
         """
-        return system_update_manager.check(refresh_ready=True)
+        return site_resource_update_manager.to_status(site_resource_update_manager.check(refresh_ready=True))
 
-    def download(self, target: SystemUpdateTarget = "application") -> SystemUpdateStatus:
+    def download(self) -> SiteResourceUpdateStatus:
         """
-        启动指定升级类型的后台下载。
+        启动资源包后台下载。
         """
-        return system_update_manager.start_download(target)
+        return site_resource_update_manager.to_status(site_resource_update_manager.start_download())
 
-    def prepare_install(self, target: SystemUpdateTarget = "application") -> tuple[bool, str]:
+    def prepare_install(self) -> tuple[bool, str]:
         """
-        确认指定升级类型的安装准备。
+        写入重启时消费的安装意图。
         """
-        return system_update_manager.request_install(target)
+        return site_resource_update_manager.request_install()
 
     def cancel_install(self, message: str) -> None:
         """
         撤销失败的安装请求。
         """
-        system_update_manager.cancel_install(message)
+        site_resource_update_manager.cancel_install(message)
 
 
 class _LlmCapabilityAdapter(LlmCapabilityPort):
@@ -466,35 +429,25 @@ def compose_system_service(
     """
     构造 System API 应用服务并注入全部具体外部能力。
     """
-    github_client = GithubAuthClient(settings)
     github_auth = GithubAuthService(
         settings=settings,
         system_config=system_config,
-        transport=github_client,
+        transport=GithubAuthClient(settings),
         client_id=GITHUB_DEVICE_CLIENT_ID,
     )
-    server_info = _ServerInfoAdapter(settings)
-    community = CommunityMedalService(
-        token_reader=github_auth.access_token,
-        token_snapshot=lambda: str(settings.get("GITHUB_TOKEN") or "").strip(),
-        local_enabled=lambda: bool(settings.get("COMMUNITY_MEDALS_ENABLE")),
-        transport=github_client, enabled_reader=server_info.community_medals_enabled,
-    )
-    server_info.community = community
     return SystemService(
         settings=settings,
         system_config=system_config,
         logs=_FileLogAdapter(settings),
         market=_PluginMarketAdapter(settings),
         events=_ConfigurationEventAdapter(),
-        server=server_info,
+        server=_ServerInfoAdapter(),
         releases=_ReleaseCatalogAdapter(settings),
         features=_RuntimeFeatureAdapter(),
         control=_SystemControlAdapter(),
-        updates=_SystemUpdateAdapter(),
+        resource_updates=_SiteResourceUpdateAdapter(),
         llm=_LlmCapabilityAdapter(),
         plugin_mutation=plugin_system_config_mutation,
         rule_group_mutation=rule_group_mutation,
         github_auth=github_auth,
-        github_community=community,
     )

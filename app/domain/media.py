@@ -1,42 +1,22 @@
 """
 媒体来源的领域策略。
 
-这里只留「按什么规则挑来源、什么算可订阅的音乐实体」这类策略——它们依赖运行期配置
+这里只留「按什么规则挑来源」这类策略——它们依赖运行期配置
 （注入的 SEARCH_SOURCE 提供者）与业务约定，会随产品决策变化。
 
 身份的**表示规则**（别名归一、ID 去空白拒零、成对写入、媒体键前缀）不随策略变化，
 已迁至 app/schemas/media.py，与两个身份 Mixin 作伴。持久化层因此不必为一条表示规则
 反向依赖领域层。本模块不做 re-export：同一个符号只应有一条 import 路径。
 """
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, Optional, Tuple
 
 from app.schemas.media import normalize_media_source
 from app.schemas.types import (
-    MUSIC_ENTITY_TYPES,
-    MUSIC_SUBSCRIBABLE_TYPES,
     MediaSource,
     MediaSourceSelection,
 )
 
-MUSIC_MEDIA_SOURCE_ORDER = (
-    MediaSource.MusicBrainz,
-    MediaSource.TheAudioDB,
-    MediaSource.DoubanMusic,
-)
-MUSIC_MEDIA_SOURCES = frozenset(MUSIC_MEDIA_SOURCE_ORDER)
 _search_source_provider: Callable[[], object] = lambda: None
-
-
-def music_recognition_sources(configured: str, primary: MediaSource = MediaSource.MusicBrainz) -> tuple[MediaSource, ...]:
-    """
-    只从混合搜索配置中选择内置音乐来源，保留用户顺序；无音乐配置兼容原主来源。
-    """
-    sources: list[MediaSource] = []
-    for value in str(configured or "").split(","):
-        source = normalize_media_source(value)
-        if source is not None and source in MUSIC_MEDIA_SOURCES and source not in sources:
-            sources.append(source)
-    return tuple(sources) or (primary,)
 
 
 def configure_search_source_provider(provider: Callable[[], object]) -> None:
@@ -45,28 +25,6 @@ def configure_search_source_provider(provider: Callable[[], object]) -> None:
     """
     global _search_source_provider
     _search_source_provider = provider
-
-
-def normalize_music_type(
-        value: Optional[object],
-        *,
-        allow_artist: bool = True,
-) -> Optional[str]:
-    """
-    规范化音乐实体类型，非法值返回 None。
-    """
-    normalized = str(value or "").strip().lower()
-    allowed = MUSIC_ENTITY_TYPES if allow_artist else MUSIC_SUBSCRIBABLE_TYPES
-    return normalized if normalized in allowed else None
-
-
-def is_music_media_source(
-        source: Optional[Union[MediaSource, str]],
-) -> bool:
-    """
-    判断单个请求级来源是否为内置音乐元数据源。
-    """
-    return normalize_media_source(source) in MUSIC_MEDIA_SOURCES
 
 
 def parse_media_source_selection(value: Optional[str]) -> Tuple[MediaSource, ...]:

@@ -92,7 +92,7 @@ class FakeMedia(MediaInfo):
     """
     与正式 MediaInfo 身份字段一致的测试媒体对象。
 
-    继承 MediaInfo 而非鸭子类型：TransferTask.mediainfo 已标注为 MusicInfo | MediaInfo，
+    继承 MediaInfo 而非鸭子类型：TransferTask.mediainfo 已标注为 MediaInfo，
     pydantic 会做 isinstance 校验。
     """
 
@@ -164,10 +164,9 @@ def make_transfer_chain() -> TransferChain:
     chain.jobview = JobManager()
     chain._media_exts = settings.RMT_MEDIAEXT
     chain._subtitle_exts = settings.RMT_SUBEXT
-    chain._lyrics_exts = settings.RMT_LYRICSEXT
     chain._audio_exts = settings.RMT_AUDIOEXT
     chain._allowed_exts = (
-        chain._media_exts + chain._audio_exts + chain._subtitle_exts + chain._lyrics_exts
+        chain._media_exts + chain._audio_exts + chain._subtitle_exts
     )
     chain._success_target_files = {}
     chain._scrape_batches = {}

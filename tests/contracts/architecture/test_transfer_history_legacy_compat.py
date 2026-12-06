@@ -48,7 +48,7 @@ def test_legacy_transfer_history_oper_preserves_exact_write_abi() -> None:
     assert str(inspect.signature(oper_type.add_success)) == (
         "(self, fileitem: app.schemas.file.FileItem, mode: str, "
         "meta: app.domain.meta.metabase.MetaBase, "
-        "mediainfo: app.domain.context.MediaInfo | app.domain.context.MusicInfo, "
+        "mediainfo: app.domain.context.MediaInfo, "
         "transferinfo: app.schemas.transfer.TransferInfo, "
         "downloader: str | None = None, download_hash: str | None = None) -> "
         "Any | None"
@@ -56,7 +56,7 @@ def test_legacy_transfer_history_oper_preserves_exact_write_abi() -> None:
     assert str(inspect.signature(oper_type.add_fail)) == (
         "(self, fileitem: app.schemas.file.FileItem, mode: str, "
         "meta: app.domain.meta.metabase.MetaBase, "
-        "mediainfo: app.domain.context.MediaInfo | app.domain.context.MusicInfo | "
+        "mediainfo: app.domain.context.MediaInfo | "
         "None = None, transferinfo: app.schemas.transfer.TransferInfo | None = None, "
         "downloader: str | None = None, download_hash: str | None = None) -> "
         "Any | None"

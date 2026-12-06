@@ -13,7 +13,6 @@ from pydantic import BaseModel, ValidationError
 import app.schemas.event as event_schemas
 from app.schemas.mediaserver import WebhookEventInfo
 from app.schemas.types import ChainEventType, EventType
-from app.schemas.workflow import ActionContext
 
 
 class EventDelivery(StrEnum):
@@ -147,7 +146,6 @@ _PAYLOAD_MODELS: dict[EventType | ChainEventType, type[BaseModel]] = {
     EventType.MetadataScrape: event_schemas.MetadataScrapeContractData,
     EventType.ModuleReload: event_schemas.EmptyEventData,
     EventType.MessageAction: event_schemas.MessageActionEventData,
-    EventType.WorkflowExecute: event_schemas.WorkflowExecuteEventData,
     ChainEventType.PluginDataReset: event_schemas.PluginDataResetEventData,
     ChainEventType.AuthVerification: event_schemas.AuthCredentials,
     ChainEventType.AuthIntercept: event_schemas.AuthInterceptCredentials,
@@ -159,19 +157,13 @@ _PAYLOAD_MODELS: dict[EventType | ChainEventType, type[BaseModel]] = {
     ChainEventType.ResourceSelection: event_schemas.ResourceSelectionContractData,
     ChainEventType.ResourceDownload: event_schemas.ResourceDownloadContractData,
     ChainEventType.ResourceSubmit: event_schemas.ResourceSubmitContractData,
-    ChainEventType.DiscoverSource: event_schemas.DiscoverSourceEventData,
     ChainEventType.MediaRecognizeConvert: event_schemas.MediaRecognizeConvertEventData,
-    ChainEventType.RecommendSource: event_schemas.RecommendSourceEventData,
     ChainEventType.StorageOperSelection: event_schemas.StorageOperSelectionEventData,
     ChainEventType.AgentLLMProvider: event_schemas.AgentLLMProviderEventData,
     ChainEventType.SubscribeEpisodesRefresh: event_schemas.SubscribeEpisodesRefreshEventData,
     ChainEventType.SubscribeCompletionCheck: event_schemas.SubscribeCompletionCheckContractData,
     ChainEventType.NameRecognize: event_schemas.NameRecognizeEventData,
-    ChainEventType.MusicNameRecognize: event_schemas.MusicNameRecognizeEventData,
     ChainEventType.MediaRecognize: event_schemas.MediaRecognizeEventData,
-    ChainEventType.MusicMediaRecognize: event_schemas.MusicMediaRecognizeEventData,
-    ChainEventType.MusicIdentityResolve: event_schemas.MusicIdentityResolveEventData,
-    ChainEventType.WorkflowExecution: ActionContext,
 }
 
 _SNAPSHOT_EVENTS = {

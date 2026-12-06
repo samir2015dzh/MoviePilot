@@ -1,5 +1,5 @@
 """
-验证媒体识别基准测试使用生产入口，并隔离视频与音乐输入。
+验证影视识别基准测试使用生产入口。
 """
 
 from contextlib import contextmanager
@@ -11,22 +11,14 @@ import pytest
 from scripts import benchmark_metainfo_rust as benchmark
 
 
-def test_build_inputs_separates_video_and_music_domains():
+def test_build_video_inputs_repeats_stably():
     """
-    影视与音乐输入应独立扩展，并按 repeat 稳定重复。
+    影视输入应按 repeat 稳定重复。
     """
     video_once = benchmark.build_video_inputs(1)
-    music_once = benchmark.build_music_inputs(1)
 
     assert benchmark.build_video_inputs(2) == video_once * 2
-    assert benchmark.build_music_inputs(2) == music_once * 2
-    assert {kind for kind, _value, _subtitle in music_once} == {
-        "music_query",
-        "title",
-        "path",
-    }
-    assert all(not value.lower().endswith(benchmark.get_audio_extensions())
-               for kind, value, _subtitle in music_once if kind == "music_query")
+    assert {kind for kind, _value, _subtitle in video_once} <= {"title", "path"}
 
 
 def test_configure_benchmark_runtime_injects_extensions_and_accelerator(monkeypatch):
@@ -41,45 +33,40 @@ def test_configure_benchmark_runtime_injects_extensions_and_accelerator(monkeypa
     kwargs = configure_runtime.call_args.kwargs
     assert kwargs["accelerator"] is benchmark.rust_accel
     assert ".mkv" in kwargs["media_extensions_provider"]()
-    assert ".flac" in kwargs["audio_extensions_provider"]()
 
 
 def test_parse_input_uses_public_production_entries(monkeypatch):
     """
-    输入分发应调用 MetaInfo、MetaInfoPath 和 MetaMusic.parse_query 公开入口。
+    输入分发应调用 MetaInfo 和 MetaInfoPath 公开入口，并拒绝未知类型。
     """
     title_result = object()
     path_result = object()
-    music_result = object()
     title_parser = Mock(return_value=title_result)
     path_parser = Mock(return_value=path_result)
-    music_parser = Mock(return_value=music_result)
     monkeypatch.setattr(benchmark, "MetaInfo", title_parser)
     monkeypatch.setattr(benchmark, "MetaInfoPath", path_parser)
-    monkeypatch.setattr(benchmark.MetaMusic, "parse_query", music_parser)
 
     assert benchmark.parse_input(("title", "Movie 2026", "subtitle")) is title_result
     assert benchmark.parse_input(("path", "/media/Movie 2026/movie.mkv", None)) is path_result
-    assert benchmark.parse_input(("music_query", "Artist - Track", None)) is music_result
+    with pytest.raises(ValueError, match="未知基准输入类型"):
+        benchmark.parse_input(("unknown", "Movie 2026", None))
     title_parser.assert_called_once_with(
         title="Movie 2026",
         subtitle="subtitle",
         custom_words=["#"],
     )
     path_parser.assert_called_once_with(benchmark.Path("/media/Movie 2026/movie.mkv"))
-    music_parser.assert_called_once_with("Artist - Track")
 
 
 def test_selected_meta_parser_disables_and_restores_all_fast_paths(monkeypatch):
     """
-    Python 对照上下文应屏蔽影视和音乐 Rust 入口，并完整恢复原函数。
+    Python 对照上下文应屏蔽影视 Rust 入口，并完整恢复原函数。
     """
     rust_accel = benchmark.rust_accel
     parser_names = (
         "parse_metainfo",
         "parse_metainfo_path",
         "find_metainfo",
-        "parse_metamusic",
     )
     originals = {}
     for name in parser_names:
@@ -137,9 +124,9 @@ def test_assert_projected_results_equal_reports_first_field_difference():
     """
     等价校验失败时应报告首个输入及稳定字段差异。
     """
-    inputs = [("music_query", "Artist - Track", None)]
-    rust_result = SimpleNamespace(title="Track", artists=["Artist"])
-    python_result = SimpleNamespace(title="Other", artists=["Artist"])
+    inputs = [("title", "Movie Track 2026", None)]
+    rust_result = SimpleNamespace(title="Track", year="2026")
+    python_result = SimpleNamespace(title="Other", year="2026")
 
     with pytest.raises(AssertionError) as error:
         benchmark.assert_projected_results_equal(
@@ -148,12 +135,12 @@ def test_assert_projected_results_equal_reports_first_field_difference():
             [python_result],
             lambda result: {
                 "title": result.title,
-                "artists": list(result.artists),
+                "year": result.year,
             },
         )
 
     message = str(error.value)
-    assert "Artist - Track" in message
+    assert "Movie Track 2026" in message
     assert "title" in message
     assert "Track" in message
     assert "Other" in message
@@ -195,9 +182,9 @@ def test_video_projection_covers_stable_path_merge_fields():
     assert projected["customization"] == "CUSTOM"
 
 
-def test_validate_rust_runtime_rejects_disabled_and_old_extensions(monkeypatch):
+def test_validate_rust_runtime_rejects_disabled_and_failed_probe(monkeypatch):
     """
-    运行前检查应拒绝关闭的 Rust 和缺少音乐入口的旧扩展。
+    运行前检查应拒绝关闭的 Rust 和实际回退 Python 的影视探针。
     """
     rust_accel = benchmark.rust_accel
     monkeypatch.setattr(rust_accel, "is_enabled", Mock(return_value=False))
@@ -207,67 +194,27 @@ def test_validate_rust_runtime_rejects_disabled_and_old_extensions(monkeypatch):
 
     monkeypatch.setattr(rust_accel, "is_enabled", Mock(return_value=True))
     monkeypatch.setattr(benchmark, "get_metainfo_accelerator", Mock(return_value=rust_accel))
-    monkeypatch.setattr(
-        rust_accel,
-        "parse_metainfo",
-        Mock(return_value={"en_name": "Benchmark Movie"}),
-    )
-    monkeypatch.setattr(rust_accel, "parse_metamusic", Mock(return_value={}), raising=False)
-    monkeypatch.setattr(rust_accel, "_moviepilot_rust", SimpleNamespace())
-
-    with pytest.raises(RuntimeError, match="版本过旧"):
-        benchmark.validate_rust_runtime()
-
-
-def test_validate_rust_runtime_requires_successful_music_probe(monkeypatch):
-    """
-    音乐 Rust 入口存在但实际回退 Python 时也必须拒绝执行基准。
-    """
-    rust_accel = benchmark.rust_accel
-    extension = SimpleNamespace(parse_metamusic_fast=Mock())
-    monkeypatch.setattr(rust_accel, "is_enabled", Mock(return_value=True))
-    monkeypatch.setattr(benchmark, "get_metainfo_accelerator", Mock(return_value=rust_accel))
-    monkeypatch.setattr(
-        rust_accel,
-        "parse_metainfo",
-        Mock(return_value={"en_name": "Benchmark Movie"}),
-    )
-    monkeypatch.setattr(rust_accel, "_moviepilot_rust", extension)
-    monkeypatch.setattr(rust_accel, "parse_metamusic", Mock(return_value=None), raising=False)
+    monkeypatch.setattr(rust_accel, "parse_metainfo", Mock(return_value=None))
 
     with pytest.raises(RuntimeError, match="探针"):
         benchmark.validate_rust_runtime()
 
 
-def test_main_outputs_independent_video_and_music_metrics(monkeypatch, capsys):
+def test_main_outputs_video_metrics(monkeypatch, capsys):
     """
-    主程序应分别输出影视和音乐等价状态、耗时及性能提升。
+    主程序应输出影视等价状态、耗时及性能提升。
     """
     monkeypatch.setattr(benchmark, "configure_benchmark_runtime", Mock())
     monkeypatch.setattr(benchmark, "validate_rust_runtime", Mock())
     monkeypatch.setattr(benchmark, "build_video_inputs", Mock(return_value=[("title", "V", None)]))
-    monkeypatch.setattr(
-        benchmark,
-        "build_music_inputs",
-        Mock(return_value=[("music_query", "M", None), ("title", "M.flac", None)]),
-    )
-    results = [
-        {
-            "rust_ms": 1.0,
-            "python_ms": 2.0,
-            "rust_count": 1,
-            "python_count": 1,
-            "speedup": 2.0,
-        },
-        {
-            "rust_ms": 2.0,
-            "python_ms": 6.0,
-            "rust_count": 2,
-            "python_count": 2,
-            "speedup": 3.0,
-        },
-    ]
-    monkeypatch.setattr(benchmark, "benchmark_suite", Mock(side_effect=results))
+    result = {
+        "rust_ms": 1.0,
+        "python_ms": 2.0,
+        "rust_count": 1,
+        "python_count": 1,
+        "speedup": 2.0,
+    }
+    monkeypatch.setattr(benchmark, "benchmark_suite", Mock(return_value=result))
     monkeypatch.setattr(
         benchmark.sys,
         "argv",
@@ -278,10 +225,7 @@ def test_main_outputs_independent_video_and_music_metrics(monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "video_equivalent=true" in output
     assert "video_speedup=2.00x" in output
-    assert "music_equivalent=true" in output
-    assert "music_speedup=3.00x" in output
     assert "video_rust_us_per_item=1000.000" in output
-    assert "music_rust_us_per_item=1000.000" in output
 
 
 def test_main_reports_runtime_failure_with_nonzero_exit(monkeypatch, capsys):

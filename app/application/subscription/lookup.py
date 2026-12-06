@@ -22,7 +22,7 @@ def subscription_identity(record: SubscriptionSnapshot) -> SubscriptionIdentity:
     从已持久化的订阅构造包含类型及季集边界的完整身份。
 
     :param record: 已脱离数据库会话的订阅快照
-    :return: 保留来源、类型、季、剧集组及音乐实体的身份
+    :return: 保留来源、类型、季及剧集组的身份
     :raises ValueError: 快照缺少成对的来源和媒体标识
     """
     source, media_id = resolve_media_identity(media=record)
@@ -34,7 +34,6 @@ def subscription_identity(record: SubscriptionSnapshot) -> SubscriptionIdentity:
         type=record.type,
         season=record.season,
         episode_group=record.episode_group,
-        music_type=record.music_type,
     )
 
 

@@ -139,11 +139,6 @@ AniList 直接访问官方 GraphQL 接口，不再探测 `trace.moe/anilist/`。
 API 连接失败或返回 HTTP 错误时，连通性提示指出实际接口主机；网页解析成功不能代替
 API 验证。错误提示和搜索告警不得输出地址中的账号、密码或查询令牌。测试不使用真实站点凭据。
 
-社区勋章使用 `tests/integration/community/test_community_medal_background.py` 验证启动主动预热、无人访问时的六小时
-更新、失败后的自动重试及 TaskRegistry 关闭。外部下载或远端开关被屏障阻塞时，查询必须在
-屏障释放前返回当前快照；冷启动通过 `refreshing` 表示后台尚未完成，不能把刷新锁或网络等待
-转移到页面请求。`tests/integration/community/test_community_medals.py` 保留凭据隔离、有效开关和名单协议覆盖。
-
 测试**禁止**发起任何真实外部请求，包括但不限于 TMDB（`api.themoviedb.org`）、LLM 目录（`models.dev`）、下载器、媒体服务器、MP 服务器（`movie-pilot.org` 的共享识别 API）、以及任意外链图片/资源。**验收标准是全量跑测零真实出站**。
 
 两种标准做法：
@@ -260,7 +255,7 @@ CloudDrive 的移动后改名失败，验证重新取得租约后仅补改名、
 从订阅计划一直传到下载器文件选择；目标集数不匹配或优先级未确认时不启动任务，不能写成功历史。
 启动结果未知时尝试确认暂停；无法确认则明确要求检查下载器，不能宣称任务已停止。
 已有下载任务只按原始种子 info 字节或磁力中的 v1/v2 哈希确认，名称与大小相同不能接管任务。
-同一 hash 已有任务时按 `app/domain/torrent.py` 的 `decide_existing_task` 核验能否受理：自动流程（订阅、工作流、
+同一 hash 已有任务时按 `app/domain/torrent.py` 的 `decide_existing_task` 核验能否受理：自动流程（订阅、
 插件）只把目标中尚未选中的文件设为下载，从不暂停、取消选择或删除；已暂停且目标未下完的任务拒绝，由订阅换种子；
 MP 曾确认选中（下载历史 note 中的 `confirmed_selection`）、现在被取消的目标主文件按“被别人取消”拒绝。用户手动指定
 种子（`download_single(user_specified=True)`）时重新选中被取消的目标，先追加再恢复暂停的任务。追加、恢复、移除
@@ -270,9 +265,9 @@ MP 曾确认选中（下载历史 note 中的 `confirmed_selection`）、现在�
 操作持有 `downloader_task_locks`，见 `tests/runtime/concurrency/test_runtime_keyed_locks.py` 与 `tests/integration/download/test_download_task_service.py`。
 
 只选中部分文件的任务进入下载器整理轮询时逐文件确认，附上下载器报告未下完的文件（相对任务内容路径），整理时跳过，
-蓝光原盘盘内有未完成文件时整盘跳过；音频同目录的 CUE 未下完时该目录的音频本轮延期，同时本轮不写“已整理”。读不到
+蓝光原盘盘内有未完成文件时整盘跳过，同时本轮不写“已整理”。读不到
 文件状态或路径对应不上时本轮不整理。打“已整理”前确认选中部分已下完、选中大小与交给整理时一致；移动整理后删除任务前
-确认任务目录里没有未整理的媒体文件。见 `tests/chain/transfer/test_transfer_downloader_storage.py`、`tests/integration/music/test_music_cue.py`、
+确认任务目录里没有未整理的媒体文件。见 `tests/chain/transfer/test_transfer_downloader_storage.py`、
 `tests/integration/transfer/test_transfer_mark_torrent_completed.py` 与 `tests/chain/transfer/test_transfer_torrent_cleanup.py`。rTorrent 按
 `d.is_partially_done` 合成完成标记（进度仍按全部数据计算），添加前按 hash 预查，校验期间按运行处理，恢复时补
 `d.resume`，见 `tests/modules/rtorrent/test_rtorrent_responses.py`；这些命令按文档实现，尚未在真实 rTorrent 实例上验证。
@@ -284,15 +279,7 @@ MP 曾确认选中（下载历史 note 中的 `confirmed_selection`）、现在�
 重复添加及响应丢失后的重试不会被宿主误当作可以暂停重选的新任务。
 
 `tests/integration/download/test_download_category.py` 从真实下载链经过 qBittorrent 模块和客户端，在 SDK 边界检查
-音乐缺分类时使用“音乐”、已有分类优先，以及自动管理开关和指定路径的传递。
-覆盖豆瓣音乐、MusicBrainz、无显式身份、专辑、单曲与艺术家合集，且下载器分类兜底不回写媒体信息。
-
-`tests/integration/music/test_music_bilingual_matching.py` 在 Python/Rust 解析、同步/异步/流式搜索和订阅复核中，
-验证双语作品名及艺人署名只有在括号两侧均属于同一实体的可信名称时才匹配；
-未知别名、副标题、不同录音版本及歌曲所属专辑继续保留各自的身份边界。
-
-`tests/application/music/test_artist_names.py` 和 `tests/db/adapters/test_music_artist_alias_repository.py`
-覆盖可选规范名解析、同名冲突、MusicBrainz ID 精确查询、别名持久化、每批查询预算及繁简处理顺序；未确认或服务不可用时保留原署名。
+已有分类优先，以及自动管理开关和指定路径的传递。
 
 `tests/chain/subscription/test_subscribe_media_id_conflict.py` 与 `tests/integration/subscription/test_subscribe_type_conflict.py` 验证
 订阅候选已识别出的媒体来源、ID 或类型冲突时直接拒绝，不以标题、别名或年份覆盖身份。
@@ -404,17 +391,8 @@ HTML `Request frequency limit, please try in N seconds` 按 N 秒冷却整个站
 以及完整包和拆包保留每日限流原因并采用 24 小时冷却。缓存不保存缺集判断，
 当前识别词和允许集数仍在每批重新应用。
 
-## CUE 内容签名回归
-
-`tests/integration/music/test_album_cue_cache_signature.py` 在同步及异步目录识别中等长改写真实 CUE 文件，
-恢复原 mtime，断言重新请求专辑匹配且使用新曲目。夹具使用不登记单例的专用真实 owner
-和私有目录缓存，不替换已有 MediaChain 实例或类缓存。
-
 ## 自隔离：用了什么，就还原什么
 
-`tests/integration/workflow/test_workflow_safety.py` 使用真实工作流 manager、执行器和节点线程模拟同 ID 重跑、
-终态事务阻塞与失败，确保准入之前没有 reset/start，真实结束和最终落盘之前不释放 owner。
-虚拟时钟验证普通同步动作超时、循环等待截止与协作取消；单节点无边图可执行，坏 DAG 保存和运行均拒绝。
 `tests/integration/security/test_security_user_boundaries.py` 覆盖管理权限、已有/未落库会话隔离、用户名回收、
 旧记录恢复、缓存授权以及管理员续聊保留原归属和实际执行人。
 图片代理测试通过真实组合根 HTTP Adapter 和 MockTransport 验证跳转在请求前拒绝，

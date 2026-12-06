@@ -15,8 +15,15 @@ from app.application.system import (
     SystemService,
 )
 from app.schemas.exception import PluginMutationRejectedError
-from app.schemas.system import SystemUpdateItemStatus, SystemUpdateStatus
+from app.schemas.system import SiteResourceUpdateItem, SiteResourceUpdateStatus
 from app.schemas.types import SystemConfigKey
+
+
+def _resource_status(**item) -> SiteResourceUpdateStatus:
+    """
+    构造只含站点资源条目的更新状态。
+    """
+    return SiteResourceUpdateStatus(updates=[SiteResourceUpdateItem(**item)])
 
 
 def _build_service() -> tuple[SystemService, SimpleNamespace]:
@@ -52,17 +59,10 @@ def _build_service() -> tuple[SystemService, SimpleNamespace]:
     control = Mock()
     control.can_restart.return_value = True
     control.restart.return_value = (True, "restarting")
-    control.upgrade_dev.return_value = (True, "upgrading")
     updates = Mock()
-    updates.status.return_value = SystemUpdateStatus(
-        state="idle", current_version="v3.0.0"
-    )
-    updates.check.return_value = SystemUpdateStatus(
-        state="available", current_version="v3.0.0", version="v3.1.0"
-    )
-    updates.download.return_value = SystemUpdateStatus(
-        state="downloading", current_version="v3.0.0"
-    )
+    updates.status.return_value = _resource_status(state="idle")
+    updates.check.return_value = _resource_status(state="available", version="10")
+    updates.download.return_value = _resource_status(state="downloading")
     updates.prepare_install.return_value = (True, "prepared")
     llm = Mock()
     llm.validate.return_value = None
@@ -99,7 +99,7 @@ def _build_service() -> tuple[SystemService, SimpleNamespace]:
         releases=releases,
         features=features,
         control=control,
-        updates=updates,
+        resource_updates=updates,
         llm=llm,
         plugin_mutation=lambda _key: nullcontext(),
         rule_group_mutation=rule_group_mutation,
@@ -122,8 +122,8 @@ async def test_system_service_delegates_read_only_queries() -> None:
     assert await service.usage() == {"count": 3}
     assert await service.releases() == [{"tag_name": "v3.1.0"}]
     assert service.runtime_features() == {"rust": True}
-    assert service.update_status().state == "idle"
-    assert service.check_update().state == "available"
+    assert service.resource_update_status().updates[0].state == "idle"
+    assert service.check_resource_update().updates[0].state == "available"
     dependencies.logs.follow.assert_awaited_once_with("app.log", 20, disconnected)
 
 
@@ -154,20 +154,25 @@ async def test_update_environment_rejects_validation_and_partial_failure() -> No
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("key", ["GITHUB_TOKEN", "COMMUNITY_MEDALS_ENABLE"])
-async def test_medal_configuration_change_wakes_background_without_waiting(key: str) -> None:
+@pytest.mark.parametrize(
+    ("key", "saved", "forgotten"),
+    [("GITHUB_TOKEN", True, True), ("GITHUB_TOKEN", False, False), ("PORT", True, False)],
+)
+async def test_github_token_change_forgets_oauth_metadata(key: str, saved: bool, forgotten: bool) -> None:
     """
-    勋章相关配置提交成功后立即失效并唤醒后台，不在保存路径执行外部核验。
+    仅在 GitHub Token 成功写入后清除旧 OAuth 元数据，其他配置或写入失败不影响授权状态。
 
-    :param key: 会影响勋章身份或本机可见性的部署设置项
+    :param key: 本次提交的部署设置项
+    :param saved: 设置写入是否成功
+    :param forgotten: 是否应清除已保存的 OAuth 元数据
     """
     service, ports = _build_service()
-    community = Mock()
-    service.github_community = community
-    ports.settings.update_many.return_value = {key: (True, "ok")}
-    result = await service.update_environment({key: "value"})
-    assert result.success
-    community.invalidate.assert_called_once_with()
+    github_auth = Mock()
+    github_auth.forget_oauth_metadata = AsyncMock()
+    service.github_auth = github_auth
+    ports.settings.update_many.return_value = {key: (saved, "ok" if saved else "rejected")}
+    await service.update_environment({key: "value"})
+    assert github_auth.forget_oauth_metadata.await_count == (1 if forgotten else 0)
 
 
 @pytest.mark.anyio
@@ -377,73 +382,48 @@ async def test_update_setting_applies_rule_groups_and_reports_mutation_rejection
 
 def test_system_control_operations_cover_supported_and_rejected_paths() -> None:
     """
-    重启与开发更新必须同时校验模式和受管运行环境。
+    重启与站点资源更新必须校验受管运行环境。
     """
     service, dependencies = _build_service()
 
     assert service.restart().success is True
-    assert service.upgrade("stable").success is False
-    assert service.upgrade("dev").success is True
+    assert service.download_resource_update().success is True
 
     dependencies.control.can_restart.return_value = False
     assert service.restart().success is False
-    assert service.upgrade("dev").success is False
-    assert service.download_update().success is False
-    assert service.install_update().success is False
+    assert service.download_resource_update().success is False
+    assert service.install_resource_update().success is False
+    dependencies.updates.download.assert_called_once_with()
+    dependencies.updates.prepare_install.assert_not_called()
 
 
-def test_update_download_and_install_report_state_machine_results() -> None:
+def test_resource_update_download_and_install_report_state_machine_results() -> None:
     """
     下载与安装应映射状态机失败，并在重启失败时撤销安装请求。
     """
     service, dependencies = _build_service()
-    dependencies.updates.download.return_value = SystemUpdateStatus(
-        state="failed", current_version="v3.0.0", error="download failed"
+    dependencies.updates.download.return_value = _resource_status(
+        state="failed", error="download failed"
     )
-    assert service.download_update().success is False
+    failed_download = service.download_resource_update()
+    assert failed_download.success is False
+    assert failed_download.message == "download failed"
+    assert failed_download.data.updates[0].type == "resources"
 
     dependencies.updates.prepare_install.return_value = (False, "not ready")
-    assert service.install_update().message == "not ready"
+    assert service.install_resource_update().message == "not ready"
+    dependencies.control.restart.assert_not_called()
 
     dependencies.updates.prepare_install.return_value = (True, "prepared")
     dependencies.control.restart.return_value = (False, "restart failed")
-    failed = service.install_update()
+    failed = service.install_resource_update()
     assert failed.success is False
     dependencies.updates.cancel_install.assert_called_once_with("restart failed")
 
     dependencies.control.restart.return_value = (True, "restarting")
-    installed = service.install_update()
+    installed = service.install_resource_update()
     assert installed.success is True
     assert installed.message == "prepared"
-
-
-def test_combined_install_requests_only_one_restart() -> None:
-    """
-    合并安装通过一个端口调用提交全部目标，只请求一次宿主重启。
-    """
-    service, dependencies = _build_service()
-    dependencies.updates.prepare_install.return_value = (True, "prepared all")
-    dependencies.control.restart.return_value = (True, "restarting")
-    assert service.install_update("all").success is True
-    dependencies.updates.prepare_install.assert_called_once_with("all")
-    dependencies.control.restart.assert_called_once()
-
-
-def test_combined_download_reports_resource_failure() -> None:
-    """
-    聚合主程序成功时仍必须把资源检查或下载失败反馈给调用方。
-    """
-    service, dependencies = _build_service()
-    dependencies.updates.download.return_value = SystemUpdateStatus(
-        state="ready", current_version="v3.0.0", updates=[
-            SystemUpdateItemStatus(type="application", state="ready"),
-            SystemUpdateItemStatus(type="resources", state="failed", error="resource failed"),
-        ],
-    )
-    result = service.download_update("all")
-    assert result.success is False
-    assert result.message == "resource failed"
-    assert service.download_update("application").success is True
 
 
 def test_system_service_normalizes_repository_and_rule_group_inputs() -> None:

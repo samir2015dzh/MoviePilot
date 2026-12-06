@@ -22,10 +22,6 @@ from app.application.directory import (
     configure_directory_classification_resolver,
     reset_directory_classification_resolver,
 )
-from app.application.image import (
-    configure_wallpaper_providers,
-    reset_wallpaper_providers,
-)
 from app.application.module import ModuleRuntime, configure_module_runtime
 from app.application.server.lookup import MediaMappingLookup, configure_media_mapping_lookup
 from app.application.server.mapping import configure_media_mapping_port
@@ -37,13 +33,11 @@ from app.chain._recognition import (
     reset_recognition_share_port,
 )
 from app.chain.media import MediaChain
-from app.chain.mediaserver import MediaServerChain
 from app.chain.subscribe.notify import (
     SubscriptionSharePort,
     configure_subscription_share_port,
     reset_subscription_share_port,
 )
-from app.chain.tmdb import TmdbChain
 from app.chain.transfer.filter import (
     NetworkFilesystemPort,
     configure_network_filesystem_port,
@@ -60,7 +54,7 @@ from app.db.adapters.transfer.admission import TransactionalTransferAdmissionRep
 from app.db.oper.message import MessageOper
 from app.db.oper.systemconfig import SystemConfigOper
 from app.db.session import SessionFactory, async_session_scope
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.runtime.cache import AsyncFileCache, FileCache
 from app.runtime.events import EventManager
@@ -70,7 +64,6 @@ from app.runtime.extensions.plugin.manager import PluginManager
 from app.runtime.stop import runtime_stop_state
 from app.schemas.common import JsonData
 from app.schemas.mapping import MediaMapping, MediaMappingMatchQuery
-from app.schemas.mediaserver import MediaServerField, MediaServerQueryOptions
 from app.schemas.types import MediaType
 from app.startup.composition.database import build_transactional_user_repository
 from app.startup.composition.runtime import RuntimeDependencies
@@ -85,34 +78,6 @@ from app.startup.composition.subscription import (
 )
 
 _event_manager_factory: Callable[[], EventManager] = EventManager
-
-
-class _LazyMusicArtistAliasRepository:
-    """
-    首次处理音乐归一请求时才加载艺人表适配器，避免增加普通启动导入。
-    """
-
-    def __init__(self) -> None:
-        """
-        延后创建数据库适配器实例。
-        """
-        self._repository: Any | None = None
-
-    def _get_repository(self) -> Any:
-        """
-        在首次仓储操作时导入并缓存具体适配器。
-        """
-        if self._repository is None:
-            from app.db.adapters.musicartistalias import TransactionalMusicArtistAliasRepository
-
-            self._repository = TransactionalMusicArtistAliasRepository()
-        return self._repository
-
-    def __getattr__(self, name: str) -> Any:
-        """
-        将仓储方法交给延迟初始化的事务适配器处理。
-        """
-        return getattr(self._get_repository(), name)
 
 
 def execute_legacy_transfer_command(**kwargs: Any) -> Any:
@@ -140,7 +105,6 @@ def build_chain_runtime_context(
         plugin_manager=PluginManager(),
         event_manager=_event_manager_factory(),
         message_oper=MessageOper(),
-        music_artist_alias_repository=cast(Any, _LazyMusicArtistAliasRepository()),
         message_helper=dependencies.message_helper,
         file_cache=FileCache(),
         async_file_cache=AsyncFileCache(),
@@ -178,23 +142,6 @@ def build_chain_runtime_context(
         durable_event_writer=TransactionalChainDurableEventWriter(SessionFactory),
         stop_state=runtime_stop_state,
         system_service=system_service,
-    )
-
-
-def configure_wallpaper_services() -> None:
-    """
-    把需要 Chain 编排的壁纸来源注入图片服务。
-    """
-    configure_wallpaper_providers(
-        tmdb_wallpaper=lambda: TmdbChain().get_random_wallpager(),
-        tmdb_wallpapers=lambda count: TmdbChain().get_trending_wallpapers(count),
-        mediaserver_wallpaper=lambda: MediaServerChain().get_latest_wallpaper(
-            query=MediaServerQueryOptions(fields=frozenset({MediaServerField.IMAGES})),
-        ),
-        mediaserver_wallpapers=lambda count: MediaServerChain().get_latest_wallpapers(
-            count=count,
-            query=MediaServerQueryOptions(fields=frozenset({MediaServerField.IMAGES})),
-        ),
     )
 
 
@@ -244,11 +191,10 @@ def configure_module_runtime_provider() -> None:
 
 def reset_chain_services() -> None:
     """
-    按发布逆序撤销 Chain 无参上下文和壁纸来源。
+    按发布逆序撤销 Chain 无参上下文和目录分类解析器。
     """
     configure_chain_runtime_context_provider(None)
     reset_directory_classification_resolver()
-    reset_wallpaper_providers()
 
 
 class _RecognitionShareAdapter:
@@ -259,7 +205,7 @@ class _RecognitionShareAdapter:
     def report_recognize_share(
             self,
             meta: Optional[MetaBase],
-            mediainfo: Optional[MediaInfo | MusicInfo],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> bool:
         """
@@ -272,7 +218,7 @@ class _RecognitionShareAdapter:
     async def async_report_recognize_share(
             self,
             meta: Optional[MetaBase],
-            mediainfo: Optional[MediaInfo | MusicInfo],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> bool:
         """
@@ -287,7 +233,6 @@ class _RecognitionShareAdapter:
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
         """
         同步查询共享识别结果。
@@ -296,7 +241,6 @@ class _RecognitionShareAdapter:
             meta=meta,
             mtype=mtype,
             keyword_meta=keyword_meta,
-            **({"music_type": music_type} if music_type is not None else {}),
         )
         return result
 
@@ -305,7 +249,6 @@ class _RecognitionShareAdapter:
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
         """
         异步查询共享识别结果。
@@ -314,7 +257,6 @@ class _RecognitionShareAdapter:
             meta=meta,
             mtype=mtype,
             keyword_meta=keyword_meta,
-            **({"music_type": music_type} if music_type is not None else {}),
         )
         return result
 

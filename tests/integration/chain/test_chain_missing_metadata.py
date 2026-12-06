@@ -11,7 +11,6 @@ import pytest
 
 from app.application.subscription.contract import SubscriptionSnapshot
 from app.application.torrent.download import TorrentHelper
-from app.chain import _music
 from app.chain._messaging import _render_notification_message
 from app.chain.interaction import MediaInteractionChain
 from app.chain.storage import StorageChain
@@ -23,7 +22,6 @@ from app.chain.torrents import TorrentsChain
 from app.chain.transfer.request import _TransferCandidatePlanner
 from app.chain.transfer.workflow import TransferWorkflowOwner
 from app.domain.context import Context, MediaInfo
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.metainfo import MetaInfo
 from app.schemas.file import FileItem
 from app.schemas.mediaserver import NotExistMediaInfo
@@ -160,19 +158,6 @@ def test_storage_and_transfer_require_source_path(monkeypatch):
     planner._continue_callback = None
     assert planner._is_allowed_transfer_item(item, False) is False
     lookup.assert_not_called()
-
-
-def test_music_subscription_missing_type_defaults_to_recording():
-    """
-    旧音乐订阅缺少实体类型时恢复为单曲，原名回写仍保留可空回退语义。
-    """
-    subscribe = SubscriptionSnapshot(id=1, name="歌名", type=MediaType.MUSIC.value, music_type=None)
-    assert _music._music_info_from_subscribe(subscribe).music_type == "recording"
-    meta = MetaMusic("原始歌名")
-    meta.original_name = "回写歌名"
-    assert meta.original_name == "回写歌名"
-    meta.original_name = None
-    assert meta.org_string is None
 
 
 @pytest.mark.parametrize("missing_key", ["url", "cookie", "rss"])

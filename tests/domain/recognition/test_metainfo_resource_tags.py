@@ -26,7 +26,6 @@ def recognition_backend(
     monkeypatch.setattr(rust_accel, "is_enabled", lambda: True)
     # 精确恢复原始 provider，避免把依赖配置的回调替换成一次读取的固定快照。
     monkeypatch.setattr(meta_runtime, "_media_extensions_provider", lambda: (".mkv",))
-    monkeypatch.setattr(meta_runtime, "_audio_extensions_provider", lambda: ())
     monkeypatch.setattr(meta_runtime, "_metainfo_accelerator", rust_accel if request.param else None)
     metainfo_module.clear_rust_parse_options_cache()
     try:
@@ -99,7 +98,6 @@ def test_crc32_checksum_does_not_become_episode(
     8 位十六进制 CRC32 校验码（如 [B7858E21]）不得被 Python 解析器误识别为集数。
     """
     monkeypatch.setattr(meta_runtime, "_media_extensions_provider", lambda: (".mkv",))
-    monkeypatch.setattr(meta_runtime, "_audio_extensions_provider", lambda: ())
     monkeypatch.setattr(meta_runtime, "_metainfo_accelerator", None)
     meta = MetaInfo(title)
     assert meta.begin_episode is None
@@ -113,7 +111,6 @@ def test_real_episodes_and_numeric_dates_survive_crc32_filter(
     排除 CRC32 校验码后，正常集数（含 S01E21）、年份和纯数字日期应继续保留。
     """
     monkeypatch.setattr(meta_runtime, "_media_extensions_provider", lambda: (".mkv",))
-    monkeypatch.setattr(meta_runtime, "_audio_extensions_provider", lambda: ())
     monkeypatch.setattr(meta_runtime, "_metainfo_accelerator", None)
     ep_meta = MetaInfo("Show S01E21 [B7858E21].mkv")
     assert ep_meta.type == MediaType.TV

@@ -96,29 +96,13 @@ def test_monthly_media_statistics_counts_successful_unique_media():
         TransferHistory(status=True, date=f"{month}02 10:00:00", type=MediaType.MOVIE.value, media_source=MediaSource.TMDB.value, media_id="1", title="电影"),
         TransferHistory(status=True, date=f"{month}03 10:00:00", type=MediaType.TV.value, media_source=MediaSource.TMDB.value, media_id="2", title="剧集", episodes="E01-E03"),
         TransferHistory(status=False, date=f"{month}04 10:00:00", type=MediaType.TV.value, media_source=MediaSource.TMDB.value, media_id="3", title="失败剧集"),
-        # 同一首歌多次整理只计一首，无媒体 ID 的曲目按记录计数
-        TransferHistory(status=True, date=f"{month}05 10:00:00", type=MediaType.MUSIC.value, title="晴天", media_source=MediaSource.MusicBrainz.value, media_id="r1"),
-        TransferHistory(status=True, date=f"{month}06 10:00:00", type=MediaType.MUSIC.value, title="晴天", media_source=MediaSource.MusicBrainz.value, media_id="r1"),
-        TransferHistory(status=True, date=f"{month}07 10:00:00", type=MediaType.MUSIC.value, title="未知曲目"),
-        TransferHistory(status=False, date=f"{month}08 10:00:00", type=MediaType.MUSIC.value, title="失败曲目"),
-        # 整专内不同目标曲目共享专辑 ID，但应分别计入音乐数量
-        TransferHistory(
-            status=True, date=f"{month}09 10:00:00", type=MediaType.MUSIC.value,
-            title="以父之名", media_source="musicbrainz", media_id="release-group-1",
-            music_type="album", dest="/music/叶惠美/01 - 以父之名.flac",
-        ),
-        TransferHistory(
-            status=True, date=f"{month}10 10:00:00", type=MediaType.MUSIC.value,
-            title="晴天", media_source="musicbrainz", media_id="release-group-1",
-            music_type="album", dest="/music/叶惠美/03 - 晴天.flac",
-        ),
     ]
     db = SessionFactory()
     try:
         db.add_all(histories)
         db.commit()
 
-        assert TransferHistory.monthly_media_statistics(db) == (1, 1, 3, 4)
+        assert TransferHistory.monthly_media_statistics(db) == (1, 1, 3)
     finally:
         history_ids = [history.id for history in histories if history.id is not None]
         if history_ids:
@@ -166,7 +150,7 @@ def test_monthly_media_statistics_uses_indexable_month_bounds_and_excludes_adjac
     try:
         db.add_all(histories)
         db.commit()
-        assert TransferHistory.monthly_media_statistics(db) == (1, 0, 0, 0)
+        assert TransferHistory.monthly_media_statistics(db) == (1, 0, 0)
     finally:
         history_ids = [history.id for history in histories if history.id is not None]
         if history_ids:

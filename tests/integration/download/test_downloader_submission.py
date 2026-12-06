@@ -1458,10 +1458,10 @@ def test_rejection_is_notified_again_after_record_expires():
     assert record.next_retry_at > "2000-01-01 00:00:00"
 
 
-@pytest.mark.parametrize("source", [None, "Workflow|7", "插件名"])
+@pytest.mark.parametrize("source", [None, "插件名"])
 def test_other_automated_sources_are_deduplicated_too(source):
     """
-    工作流、插件等非订阅的自动流程也会定时重复提交（工作流失败时不写缓存，下一次照样提交）：同一原因、同一范围
+    插件等非订阅的自动流程也会定时重复提交：同一原因、同一范围
     在静默期内只通知一次，与订阅共用同一份记录。
     """
     chain = _ledger_chain()

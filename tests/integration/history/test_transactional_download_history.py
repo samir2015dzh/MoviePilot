@@ -54,7 +54,6 @@ def _history_write(
         year="2026",
         media_source=MediaSource.TMDB,
         media_id="7001",
-        music_type=None,
         seasons="S01",
         episodes="E01-E02",
         image="https://example.test/backdrop.jpg",

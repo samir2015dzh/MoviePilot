@@ -20,7 +20,6 @@ from app.domain.meta.metabase import MetaBase
 from app.schemas.common import JsonData
 from app.schemas.media import resolve_media_identity
 from app.schemas.subscribe import Subscribe as SubscribeView
-from app.schemas.subscribe import compute_subscribe_completed_tracks
 from app.schemas.types import MediaSource, MediaType
 
 
@@ -36,7 +35,6 @@ class SubscriptionQueryService:
         "season",
         "media_source",
         "media_id",
-        "music_type",
         "episode_group",
     }
     _LEGACY_ID_FIELDS: tuple[tuple[str, MediaSource], ...] = (
@@ -68,12 +66,9 @@ class SubscriptionQueryService:
     @staticmethod
     def _to_public_view(record: Any) -> SubscribeView:
         """
-        把活动订阅内部快照投影为公开 DTO，并派生专辑曲目进度。
+        把活动订阅内部快照投影为公开 DTO。
         """
-        payload = record.to_dict()
-        payload["completed_tracks"] = compute_subscribe_completed_tracks(record)
-        payload.pop("downloaded_tracks", None)
-        return SubscribeView.model_validate(payload)
+        return SubscribeView.model_validate(record.to_dict())
 
     async def list_public(
         self,
@@ -128,23 +123,17 @@ class SubscriptionQueryService:
         self,
         media_source: MediaSource,
         media_id: str,
-        music_type: Optional[str] = None,
     ) -> list[SubscribeView]:
         """
-        按媒体身份读取订阅 DTO，并兼容旧音乐记录。
+        按媒体身份读取订阅 DTO。
         """
         if self._async_repository is None:
             raise RuntimeError("异步订阅查询端口未注册")
         records = await self._async_repository.async_list_by_media_identity(
             media_source=media_source,
             media_id=media_id,
-            music_type=music_type,
         )
-        return [
-            self._to_public_view(record)
-            for record in records
-            if self._matches_music_type(record, music_type)
-        ]
+        return [self._to_public_view(record) for record in records]
 
     async def list_by_projected_identity(
         self,
@@ -246,26 +235,13 @@ class SubscriptionQueryService:
             )
         return await self._history_repository.async_count_by_type(mtype)
 
-    @staticmethod
-    def _matches_music_type(
-        record: SubscriptionSnapshot,
-        music_type: Optional[str],
-    ) -> bool:
-        """
-        把迁移前未标注音乐类型的记录兼容为单曲。
-        """
-        if not music_type:
-            return True
-        value = record.music_type
-        return value == music_type or (music_type == "recording" and value is None)
-
     def exists(
         self,
         mediainfo: MediaInfo,
         meta: Optional[MetaBase] = None,
     ) -> bool:
         """
-        按媒体身份、季、剧集组和音乐实体类型判断订阅是否存在。
+        按媒体身份、季和剧集组判断订阅是否存在。
         """
         media_source, media_id = resolve_media_identity(media=mediainfo)
         if media_source is None or media_id is None:
@@ -275,7 +251,6 @@ class SubscriptionQueryService:
                 media_source=media_source,
                 media_id=str(media_id),
                 type=mediainfo.type.value if mediainfo.type else None,
-                music_type=getattr(mediainfo, "music_type", None) if mediainfo.type == MediaType.MUSIC else None,
                 season=meta.begin_season if meta else None,
                 episode_group=mediainfo.episode_group,
             )
@@ -334,7 +309,6 @@ class SubscriptionQueryService:
         if not isinstance(raw_id, (str, int)) or not isinstance(raw_type, str):
             return None
         raw_season = identity.get("season")
-        raw_music_type = identity.get("music_type")
         raw_episode_group = identity.get("episode_group")
         return self._repository.get_by(
             SubscriptionIdentity(
@@ -343,16 +317,7 @@ class SubscriptionQueryService:
                 type=raw_type,
                 episode_group=raw_episode_group if isinstance(raw_episode_group, str) else None,
                 season=raw_season if isinstance(raw_season, int) else None,
-                music_type=raw_music_type if isinstance(raw_music_type, str) else None,
             )
-        )
-
-    def has_music(self, searchable_states: str) -> bool:
-        """
-        判断给定可搜索状态内是否至少存在一个音乐订阅。
-        """
-        return any(
-            subscribe.type == MediaType.MUSIC.value for subscribe in self._repository.list(searchable_states) or []
         )
 
 

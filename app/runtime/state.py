@@ -1,5 +1,5 @@
 """
-系统、工作流和整理任务的停止状态兼容门面。
+系统和整理任务的停止状态兼容门面。
 """
 
 import json
@@ -39,11 +39,9 @@ class SystemHelper(ConfigReloadMixin):
     __local_restart_log_file = (
         get_runtime_setting('LOG_PATH') / "moviepilot.restart.stdout.log"
     )
-    __one_shot_dev_update_flag_file: Path = (
-        get_runtime_setting('TEMP_PATH') / "moviepilot.pending_dev_update"
-    )
-    __prepared_update_manifest = (
-        get_runtime_setting('TEMP_PATH') / "moviepilot-update/install.json"
+    # 站点资源安装意图，由资源更新状态机写入、重启流程消费
+    __resource_install_manifest = (
+        get_runtime_setting('TEMP_PATH') / "site-resource-update/install.json"
     )
     __supervisor_config = Path("/etc/supervisor/supervisord.conf")
     __supervisorctl = Path("/usr/bin/supervisorctl")
@@ -126,57 +124,11 @@ class SystemHelper(ConfigReloadMixin):
             return False
 
     @staticmethod
-    def queue_one_shot_dev_update() -> Tuple[bool, str]:
-        """
-        写入一次性 Dev 更新标记，供本次重启的启动流程消费。
-        """
-        try:
-            SystemHelper.__one_shot_dev_update_flag_file.parent.mkdir(
-                parents=True, exist_ok=True
-            )
-            SystemHelper.__one_shot_dev_update_flag_file.write_text(
-                "dev", encoding="utf-8"
-            )
-            return True, ""
-        except OSError as err:
-            logger.error(f"写入一次性 Dev 更新标记失败: {err}")
-            return False, f"写入一次性 Dev 更新标记失败：{err}"
-
-    @staticmethod
-    def consume_one_shot_dev_update() -> bool:
-        """
-        读取并删除一次性 Dev 更新标记，确保普通重启不会重复更新。
-        """
-        path = SystemHelper.__one_shot_dev_update_flag_file
-        if not path.exists():
-            return False
-        try:
-            mode = path.read_text(encoding="utf-8", errors="replace").strip().lower()
-            path.unlink(missing_ok=True)
-        except OSError as err:
-            logger.warning(f"消费一次性 Dev 更新标记失败: {err}")
-            return False
-        return mode == "dev"
-
-    @staticmethod
-    def clear_one_shot_dev_update() -> None:
-        """
-        重启失败时撤销尚未消费的一次性 Dev 更新。
-        """
-        try:
-            SystemHelper.__one_shot_dev_update_flag_file.unlink(missing_ok=True)
-        except OSError as err:
-            logger.warning(f"清理一次性 Dev 更新标记失败: {err}")
-
-    @staticmethod
     def _spawn_local_restart_helper() -> None:
         """
         启动脱离当前进程的本地 CLI 重启助手。
         """
-        apply_update = (
-            SystemHelper.__prepared_update_manifest.is_file()
-            or SystemHelper.__one_shot_dev_update_flag_file.is_file()
-        )
+        apply_update = SystemHelper.__resource_install_manifest.is_file()
         helper_code = (
             "import os, subprocess, sys, time;"
             "time.sleep(1.0);"
@@ -209,18 +161,11 @@ class SystemHelper(ConfigReloadMixin):
     @staticmethod
     def _schedule_supervisor_restart() -> None:
         """
-        延迟只重启 Nginx 和后端，避免按需更新 worker 被普通重启拉起。
+        延迟只重启 Nginx 和后端，避免按需启动的资源更新 worker 被普通重启拉起。
         """
         SystemHelper._schedule_supervisor_command(
             "restart", ("moviepilot-nginx", "moviepilot-backend")
         )
-
-    @staticmethod
-    def _schedule_supervisor_shutdown() -> None:
-        """
-        延迟关闭 supervisor，让容器入口重新执行更新和启动准备流程。
-        """
-        SystemHelper._schedule_supervisor_command("shutdown")
 
     @staticmethod
     def _schedule_supervisor_command(
@@ -309,32 +254,15 @@ class SystemHelper(ConfigReloadMixin):
             and SystemHelper.__supervisor_socket.exists()
         ):
             return False, "容器内 supervisor 未安装"
-        if SystemHelper.__prepared_update_manifest.is_file():
-            logger.info("检测到已确认的更新包，请求 root 更新 worker 替换程序目录")
+        if SystemHelper.__resource_install_manifest.is_file():
+            logger.info("检测到已确认的站点资源包，请求 root 更新 worker 替换站点资源")
             SystemHelper._schedule_supervisor_command(
                 "start", SystemHelper.__supervisor_update_worker
             )
-        elif SystemHelper.__one_shot_dev_update_flag_file.is_file():
-            logger.info("检测到一次性 Dev 更新，请求 supervisor 关闭并重新执行容器启动流程")
-            SystemHelper._schedule_supervisor_shutdown()
         else:
             logger.info("请求容器内 supervisor 重启前后端服务")
             SystemHelper._schedule_supervisor_restart()
         return True, ""
-
-    @staticmethod
-    def upgrade_dev() -> Tuple[bool, str]:
-        """
-        保留原 Dev 模式：重启后跟踪当前 v3 开发分支。
-        """
-        queued, message = SystemHelper.queue_one_shot_dev_update()
-        if not queued:
-            return False, message
-        ret, message = SystemHelper.restart()
-        if not ret:
-            SystemHelper.clear_one_shot_dev_update()
-            return False, message
-        return True, "已安排 Dev 更新并重启"
 
     def set_system_modified(self) -> None:
         """

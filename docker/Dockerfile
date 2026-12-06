@@ -248,6 +248,8 @@ RUN rm -rf /app/frontend-dist
 # 准备前端制品
 FROM prepare_payload AS prepare_frontend
 
+# 自用版前端取自 fork 仓的 Release（已删除音乐等裁剪功能），不使用上游前端制品。
+ARG MOVIEPILOT_FRONTEND_REPO="samir2015dzh/MoviePilot-Frontend"
 ARG MOVIEPILOT_FRONTEND_VERSION=""
 ARG MOVIEPILOT_FRONTEND_SHA256=""
 
@@ -262,7 +264,7 @@ RUN set -eu; \
     else \
         frontend_version="${MOVIEPILOT_FRONTEND_VERSION:-$(sed -n "s/^FRONTEND_VERSION[[:space:]]*=[[:space:]]*'\([^']*\)'/\1/p" /tmp/moviepilot-version.py)}"; \
         test -n "${frontend_version}"; \
-        curl -fsSL "https://github.com/jxxghp/MoviePilot-Frontend/releases/download/${frontend_version}/dist.zip" -o /tmp/frontend.zip; \
+        curl -fsSL "https://github.com/${MOVIEPILOT_FRONTEND_REPO}/releases/download/${frontend_version}/dist.zip" -o /tmp/frontend.zip; \
         if [ -n "${MOVIEPILOT_FRONTEND_SHA256}" ]; then \
             printf '%s  %s\n' "${MOVIEPILOT_FRONTEND_SHA256}" /tmp/frontend.zip | sha256sum -c -; \
         fi; \
@@ -371,7 +373,7 @@ RUN mkdir -p ${HOME} \
 # 系统安全更新层：放在所有大层之后、--link 载荷层之前，刷新时只重建这一小层。
 # CI 传入 "<ISO 年-周>-<系统基线>" 作为刷新键，每周最多重建一次；docker/system-baseline
 # 变化时 COPY 内容变化，同样立即重建。未传键的本地构建按普通缓存规则复用。
-# 基线文件写入镜像，供应用内更新判断当前镜像是否满足目标版本的 MIN_SYSTEM_BASELINE。
+# 基线文件写入镜像，便于排查镜像系统软件包刷新到的安全基线。
 ARG MOVIEPILOT_SYSTEM_REFRESH_ID=""
 COPY docker/system-baseline /etc/moviepilot/system-baseline
 RUN set -eu; \

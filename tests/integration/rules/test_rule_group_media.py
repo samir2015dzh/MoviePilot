@@ -15,13 +15,12 @@ from app.application.classification.reference import (
     reset_classification_category_resolver,
 )
 from app.application.classification.runtime import ClassificationRuntime
-from app.application.filtering import normalize_media_type
 from app.application.rules import BUILTIN_RULE_SET, RuleHelper
 
 # 由惰性稳定入口导出，Pylint 无法静态解析。
 # pylint: disable=no-name-in-module  # SubscribeChain
 from app.chain.subscribe import SubscribeChain
-from app.domain.context import MediaInfo, MusicInfo, TorrentInfo
+from app.domain.context import MediaInfo, TorrentInfo
 from app.modules.filter import FilterModule
 from app.runtime.events import Event
 from app.schemas.category import ClassificationCategory, ClassificationPolicy, ClassificationSelection
@@ -42,9 +41,8 @@ def named_classification() -> Iterator[ClassificationRuntime]:
             ClassificationCategory(id="tv.default", media_type="电视剧", name="电视剧", path=["TV"]),
             ClassificationCategory(id="tv.favorite", media_type="电视剧", name="收藏剧集", path=["TV", "Favorites"]),
             ClassificationCategory(id="tv.disabled", media_type="电视剧", name="停用剧集", path=["Disabled"], enabled=False),
-            ClassificationCategory(id="music.default", media_type="音乐", name="专辑", path=["Music"]),
         ],
-        fallbacks={"电影": "movie.default", "电视剧": "tv.default", "音乐": "music.default"},
+        fallbacks={"电影": "movie.default", "电视剧": "tv.default"},
     )
     service = MagicMock()
     service.active.return_value = policy
@@ -56,16 +54,12 @@ def named_classification() -> Iterator[ClassificationRuntime]:
         reset_classification_category_resolver(previous)
 
 
-@pytest.mark.parametrize("media_type", [MediaType.MOVIE, MediaType.TV, MediaType.MUSIC])
+@pytest.mark.parametrize("media_type", [MediaType.MOVIE, MediaType.TV])
 def test_rule_group_matches_category_name_from_api(named_classification, monkeypatch, media_type) -> None:
     """
     分类接口提供的显示名称应匹配真实分类结果，不能直接与目录路径比较。
     """
-    source = (
-        MusicInfo(title="Album", media_source="musicbrainz", media_id="release-1")
-        if media_type == MediaType.MUSIC
-        else MediaInfo(type=media_type, title="Show", media_source="themoviedb", media_id="300146")
-    )
+    source = MediaInfo(type=media_type, title="Show", media_source="themoviedb", media_id="300146")
     media = ClassificationExecutionService(named_classification).finalize(source, allow_enrichment=False)
     category = named_classification.media_categories().root[media_type.value][0]
     assert category != media.category
@@ -173,55 +167,6 @@ def test_named_category_matches_legacy_media_path(named_classification, monkeypa
     matched = helper.get_rule_group_by_media(media=MediaInfo(type=MediaType.TV, category="TV"))
 
     assert matched == ([group] if expected else [])
-
-
-def test_agent_rule_group_media_type_accepts_music_aliases():
-    """
-    Agent 规则组写入入口应统一接受中英文音乐类型。
-    """
-    assert normalize_media_type("music") == MediaType.MUSIC.value
-    assert normalize_media_type("音乐") == MediaType.MUSIC.value
-
-
-def test_music_rule_group_matches_music_media(monkeypatch):
-    """
-    音乐规则组应在音乐搜索和订阅的过滤上下文中生效。
-    """
-    helper = RuleHelper()
-    groups = [
-        FilterRuleGroup(name="music", rule_string="FLAC", media_type=MediaType.MUSIC.value),
-        FilterRuleGroup(name="movie", rule_string="BLURAY", media_type=MediaType.MOVIE.value),
-    ]
-    monkeypatch.setattr(helper, "get_rule_groups", lambda: groups)
-
-    matched = helper.get_rule_group_by_media(
-        media=MusicInfo(title="Example"),
-        group_names=["music", "movie"],
-    )
-
-    assert [group.name for group in matched] == ["music"]
-
-
-def test_music_rule_group_filters_music_torrents(monkeypatch):
-    """
-    音乐专属规则组被选中后应实际过滤音乐资源。
-    """
-    helper = RuleHelper()
-    groups = [FilterRuleGroup(name="music", rule_string="FLAC", media_type=MediaType.MUSIC.value)]
-    monkeypatch.setattr(helper, "get_rule_groups", lambda: groups)
-    module = FilterModule()
-    module.rulehelper = helper
-    module.rule_set = {"FLAC": {"include": "FLAC"}}
-    lossless = TorrentInfo(title="Artist Album FLAC", description="")
-    lossy = TorrentInfo(title="Artist Album MP3 320kbps", description="")
-
-    filtered = module.filter_torrents(
-        rule_groups=["music"],
-        torrent_list=[lossless, lossy],
-        mediainfo=MusicInfo(title="Album"),
-    )
-
-    assert filtered == [lossless]
 
 
 def test_rule_group_category_cannot_cross_media_types(monkeypatch):

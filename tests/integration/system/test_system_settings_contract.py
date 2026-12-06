@@ -309,3 +309,60 @@ async def test_app_resource_search_enable_default_and_user_global_exposure(
         response = await get_user_global_setting(_=MagicMock(), runtime=runtime)
         assert response.success is True
         assert response.data["APP_RESOURCE_SEARCH_ENABLE"] is enabled
+
+
+@pytest.mark.parametrize("dev", [False, True])
+def test_login_global_settings_only_expose_whitelisted_fields(
+    monkeypatch: pytest.MonkeyPatch,
+    dev: bool,
+) -> None:
+    """
+    登录前全局设置只下发图片展示白名单与版本信息，开发标记仅在 DEV 模式出现。
+    """
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from app.api.endpoints import system as system_endpoint
+
+    values = {
+        "BANGUMI_PROXY_ENABLE": True,
+        "BANGUMI_IMAGE_DOMAIN": "lain.bgm.tv",
+        "TMDB_IMAGE_DOMAIN": "image.tmdb.org",
+        "GLOBAL_IMAGE_CACHE": False,
+        "API_TOKEN": "secret-token",
+        "DEV": dev,
+    }
+    requested: list[set[str]] = []
+
+    def _snapshot(*, include: set[str]) -> dict[str, object]:
+        requested.append(set(include))
+        return {key: value for key, value in values.items() if key in include}
+
+    runtime_settings = SimpleNamespace(snapshot=_snapshot, get=values.get)
+    monkeypatch.setattr(system_endpoint, "get_runtime_settings", lambda: runtime_settings)
+    monkeypatch.setattr(system_endpoint, "get_frontend_version", lambda: "v3-frontend")
+    monkeypatch.setattr(system_endpoint, "get_app_version", lambda: "v3-backend")
+
+    with pytest.raises(HTTPException) as denied:
+        system_endpoint.get_global_setting("wrong-token")
+    assert denied.value.status_code == 403
+    assert requested == []
+
+    response = system_endpoint.get_global_setting("moviepilot")
+
+    expected = {
+        "BANGUMI_PROXY_ENABLE": True,
+        "BANGUMI_IMAGE_DOMAIN": "lain.bgm.tv",
+        "TMDB_IMAGE_DOMAIN": "image.tmdb.org",
+        "GLOBAL_IMAGE_CACHE": False,
+        "FRONTEND_VERSION": "v3-frontend",
+        "BACKEND_VERSION": "v3-backend",
+    }
+    if dev:
+        expected["BACKEND_DEV"] = True
+    assert response.success is True
+    assert response.data == expected
+    assert requested == [
+        {"BANGUMI_PROXY_ENABLE", "BANGUMI_IMAGE_DOMAIN", "TMDB_IMAGE_DOMAIN", "GLOBAL_IMAGE_CACHE"}
+    ]

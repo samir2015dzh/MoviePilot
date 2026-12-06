@@ -61,8 +61,8 @@ def select_media_categories(category: Optional[JsonDict], mtype: Optional[MediaT
     """
     根据媒体类型选择站点索引配置中的分类列表。
 
-    :param category: 按 movie、tv、music 分组的站点分类配置
-    :param mtype: 目标媒体类型；未指定或未知时合并三类配置
+    :param category: 按 movie、tv 分组的站点分类配置
+    :param mtype: 目标媒体类型；未指定或未知时合并两类配置
     :return: 匹配的分类项列表；无配置时返回空列表
     """
     if not category:
@@ -71,18 +71,15 @@ def select_media_categories(category: Optional[JsonDict], mtype: Optional[MediaT
         return category.get("tv") or []
     if mtype == MediaType.MOVIE:
         return category.get("movie") or []
-    if mtype == MediaType.MUSIC:
-        return category.get("music") or []
     return (
         (category.get("movie") or [])
         + (category.get("tv") or [])
-        + (category.get("music") or [])
     )
 
 
 def resolve_category_media_type(category_value: Any, category: Optional[JsonDict]) -> MediaType:
     """
-    将站点分类 ID 映射为统一的电影、电视剧或音乐类型。
+    将站点分类 ID 映射为统一的电影或电视剧类型。
 
     :param category_value: 从种子记录读取的分类 ID，比较时转换为字符串
     :param category: 按媒体类型分组的站点分类配置
@@ -96,7 +93,6 @@ def resolve_category_media_type(category_value: Any, category: Optional[JsonDict
         for media_type, key in (
             (MediaType.MOVIE, "movie"),
             (MediaType.TV, "tv"),
-            (MediaType.MUSIC, "music"),
         )
         if category_id in {
             str(item.get("id"))
@@ -262,7 +258,6 @@ class SiteSpider:
             expected_type = {
                 MediaType.MOVIE: "movie",
                 MediaType.TV: "tv",
-                MediaType.MUSIC: "music",
             }.get(self.mtype or MediaType.UNKNOWN)
             for path in paths:
                 path_type = path.get("type")
@@ -356,7 +351,7 @@ class SiteSpider:
                                 params.update({
                                     "cat%s" % cat.get("id"): 1
                                 })
-                        # 分类项可以附带站点要求的额外开关，例如音乐专用展示模式。
+                        # 分类项可以附带站点要求的额外开关，例如分区专用展示模式。
                         if isinstance(cat, dict) and cat.get("params"):
                             params.update(cast(JsonDict, cat.get("params")))
                 searchurl = UrlUtils.combine_url(domain, torrentspath, params)
@@ -378,7 +373,7 @@ class SiteSpider:
                 "page": str(self.page or 0),
                 "keyword": ""
             }
-            # 有单独浏览路径；指定了媒体类型专用路径时不覆盖，确保音乐等专用入口可达
+            # 有单独浏览路径；指定了媒体类型专用路径时不覆盖，确保专用入口可达
             if self.browse and not typed_path_selected:
                 torrentspath = str(self.browse.get("path") or "")
                 if self.browse.get("start"):

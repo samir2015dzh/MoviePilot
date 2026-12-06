@@ -17,7 +17,6 @@ from app.db.oper.query import (
     enum_values,
     execute_page,
     media_identity_conditions,
-    music_type_condition,
 )
 from app.db.oper.subscribeactivity import SubscribeActivityOper
 from app.schemas.common import JsonData
@@ -72,7 +71,6 @@ class SubscribeHistoryOper(DbOper):
         media_id: str,
         season: Optional[int] = None,
         episode_group: Optional[str] = None,
-        music_type: Optional[str] = None,
     ) -> bool:
         """
         同步判断完整媒体身份是否已有订阅历史。
@@ -85,7 +83,6 @@ class SubscribeHistoryOper(DbOper):
                     media_id=media_id,
                     season=season,
                     episode_group=episode_group,
-                    music_type=music_type,
                 )
             )
         )
@@ -133,12 +130,6 @@ class SubscribeHistoryOper(DbOper):
                 conditions.append(SubscribeHistory.season == filters.season)
             if filters.episode_group is not None:
                 conditions.append(SubscribeHistory.episode_group == filters.episode_group)
-            music_condition = music_type_condition(
-                SubscribeHistory.music_type,
-                filters.music_type,
-            )
-            if music_condition is not None:
-                conditions.append(music_condition)
 
             count_statement = select(func.count(SubscribeHistory.id))
             page_statement = select(SubscribeHistory)

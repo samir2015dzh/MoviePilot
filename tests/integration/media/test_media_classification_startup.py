@@ -16,7 +16,6 @@ from app.application.classification.analysis import ClassificationAnalysisServic
 from app.application.classification.configuration import (
     ClassificationPolicyConfigurationService,
     build_default_classification_policy,
-    with_default_music_classification,
 )
 from app.application.classification.contract import ClassificationPolicyConflictError
 from app.application.classification.legacy import migrate_legacy_category_config
@@ -124,7 +123,7 @@ def _published_default_state() -> ClassificationPolicyState:
 
 def _published_legacy_default_state() -> ClassificationPolicyState:
     """
-    构造旧版本仅含三个未分类兜底的 revision 1 状态。
+    构造旧版本仅含电影与电视剧未分类兜底的 revision 1 状态。
     """
     policy = build_default_classification_policy()
     policy.categories = [
@@ -140,18 +139,11 @@ def _published_legacy_default_state() -> ClassificationPolicyState:
             name="未分类",
             path=["未分类"],
         ),
-        ClassificationCategory(
-            id="music.uncategorized",
-            media_type="音乐",
-            name="未分类",
-            path=["未分类"],
-        ),
     ]
     policy.rules = []
     policy.fallbacks = {
         "电影": "movie.uncategorized",
         "电视剧": "tv.uncategorized",
-        "音乐": "music.uncategorized",
     }
     return ClassificationPolicyState(active=policy.model_copy(update={"revision": 1}))
 
@@ -207,7 +199,7 @@ async def test_deleted_legacy_rules_keep_validation_and_impact_analysis_working(
             "tv": {},
         }
     )
-    policy = with_default_music_classification(migrated.policy).model_copy(
+    policy = migrated.policy.model_copy(
         deep=True,
         update={"rules": []},
     )
@@ -247,140 +239,6 @@ async def test_deleted_legacy_rules_keep_validation_and_impact_analysis_working(
 
 # pytest 动态装饰器的类型无法由当前检查配置完整推断。
 @pytest.mark.asyncio  # type: ignore[misc]
-async def test_untouched_legacy_default_policy_gains_music_rules_once(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """
-    旧版未编辑默认策略应幂等升级，用户已发布的其它策略不得被误判。
-    """
-    state = _published_legacy_default_state()
-    store = _MemoryPolicyStore(state)
-    system_config = _SystemConfig(
-        {
-            SystemConfigKey.MediaClassificationPolicy.value: state.model_dump(
-                mode="json"
-            )
-        }
-    )
-    monkeypatch.setattr(
-        classification_composition,
-        "SystemConfigClassificationPolicyStore",
-        lambda *_args: store,
-    )
-
-    composition = await classification_composition.compose_classification(
-        executor=cast(Any, _InlineExecutor()),
-        settings=cast(Any, SimpleNamespace(CONFIG_PATH=tmp_path)),
-        system_config=cast(Any, system_config),
-    )
-
-    policy = composition.runtime.require_policy()
-    assert composition.migrated is True
-    assert policy.revision == 2
-    assert [
-        category.path
-        for category in policy.categories
-        if category.media_type == "音乐"
-    ] == [
-        ["未分类"],
-        ["Album"],
-        ["Album", "Compilation"],
-        ["EP"],
-        ["Single"],
-    ]
-    assert [rule.id for rule in policy.rules] == [
-        "music.compilation.default",
-        "music.ep.default",
-        "music.single.default",
-        "music.album.default",
-    ]
-    assert store.write_count == 1
-
-    assert store.state is not None
-    system_config.publish_many(
-        {
-            SystemConfigKey.MediaClassificationPolicy: store.state.model_dump(
-                mode="json"
-            )
-        }
-    )
-    reloaded = await classification_composition.compose_classification(
-        executor=cast(Any, _InlineExecutor()),
-        settings=cast(Any, SimpleNamespace(CONFIG_PATH=tmp_path)),
-        system_config=cast(Any, system_config),
-    )
-
-    assert reloaded.migrated is False
-    assert reloaded.runtime.require_policy() == policy
-    assert store.write_count == 1
-
-
-# pytest 动态装饰器的类型无法由当前检查配置完整推断。
-@pytest.mark.asyncio  # type: ignore[misc]
-async def test_custom_movie_policy_with_legacy_music_fallback_gains_music_rules(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """
-    其它媒体已自定义时，仍应只升级完全未编辑的旧版音乐兜底。
-    """
-    state = _published_legacy_default_state()
-    categories = [
-        category.model_copy(
-            deep=True,
-            update={"name": "我的电影", "path": ["我的电影"]},
-        )
-        if category.id == "movie.uncategorized"
-        else category.model_copy(deep=True)
-        for category in state.active.categories
-    ]
-    state = ClassificationPolicyState(
-        active=state.active.model_copy(
-            deep=True,
-            update={"categories": categories},
-        )
-    )
-    store = _MemoryPolicyStore(state)
-    system_config = _SystemConfig(
-        {
-            SystemConfigKey.MediaClassificationPolicy.value: state.model_dump(
-                mode="json"
-            )
-        }
-    )
-    monkeypatch.setattr(
-        classification_composition,
-        "SystemConfigClassificationPolicyStore",
-        lambda *_args: store,
-    )
-
-    composition = await classification_composition.compose_classification(
-        executor=cast(Any, _InlineExecutor()),
-        settings=cast(Any, SimpleNamespace(CONFIG_PATH=tmp_path)),
-        system_config=cast(Any, system_config),
-    )
-
-    policy = composition.runtime.require_policy()
-    assert composition.migrated is True
-    assert policy.revision == 2
-    assert next(
-        category for category in policy.categories if category.id == "movie.uncategorized"
-    ).path == ["我的电影"]
-    assert [
-        category.id for category in policy.categories if category.media_type == "音乐"
-    ] == [
-        "music.uncategorized",
-        "music.album",
-        "music.compilation",
-        "music.ep",
-        "music.single",
-    ]
-    assert store.write_count == 1
-
-
-# pytest 动态装饰器的类型无法由当前检查配置完整推断。
-@pytest.mark.asyncio  # type: ignore[misc]
 async def test_edited_legacy_default_policy_is_not_automatically_changed(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -392,9 +250,9 @@ async def test_edited_legacy_default_policy_is_not_automatically_changed(
     categories = [
         category.model_copy(
             deep=True,
-            update={"name": "自定义音乐", "path": ["自定义音乐"]},
+            update={"name": "自定义电影", "path": ["自定义电影"]},
         )
-        if category.id == "music.uncategorized"
+        if category.id == "movie.uncategorized"
         else category.model_copy(deep=True)
         for category in state.active.categories
     ]
@@ -469,11 +327,6 @@ async def test_fresh_environment_initializes_builtin_default_policy(
         "tv.western",
         "tv.asian",
         "tv.uncategorized",
-        "music.uncategorized",
-        "music.album",
-        "music.compilation",
-        "music.ep",
-        "music.single",
     ]
     assert [rule.id for rule in policy.rules] == [
         "movie.animation.default",
@@ -488,15 +341,10 @@ async def test_fresh_environment_initializes_builtin_default_policy(
         "tv.chinese.default",
         "tv.western.default",
         "tv.asian.default",
-        "music.compilation.default",
-        "music.ep.default",
-        "music.single.default",
-        "music.album.default",
     ]
     assert policy.fallbacks == {
         "电影": "movie.uncategorized",
         "电视剧": "tv.uncategorized",
-        "音乐": "music.uncategorized",
     }
     assert store.state is not None
     assert store.state.active == policy
@@ -564,10 +412,8 @@ async def test_large_legacy_enumerations_migrate_and_reload_without_losing_value
     assert composition.migrated is True
     policy = composition.runtime.require_policy()
     assert policy.revision == 1
-    legacy_rules = [rule for rule in policy.rules if "音乐" not in rule.media_types]
-    assert len(policy.rules) == 6
-    assert len(legacy_rules) == 2
-    for rule in legacy_rules:
+    assert len(policy.rules) == 2
+    for rule in policy.rules:
         assert isinstance(rule.when, ClassificationConditionGroup)
         assert rule.when.all is not None and len(rule.when.all) == 2
     assert store.state is not None
@@ -649,9 +495,9 @@ async def test_invalid_legacy_config_keeps_runtime_uninitialized_and_writes_noth
     assert store.write_count == 0
 
 
-def test_runtime_compat_projection_is_read_only_and_includes_music_categories() -> None:
+def test_runtime_compat_projection_is_read_only() -> None:
     """
-    运行时兼容门面只投影旧结构，并让分类列表包含音乐。
+    运行时兼容门面只投影旧结构，分类列表只包含电影与电视剧。
     """
     store = _MemoryPolicyStore()
     service = ClassificationPolicyConfigurationService(store)
@@ -660,13 +506,7 @@ def test_runtime_compat_projection_is_read_only_and_includes_music_categories() 
 
     categories = runtime.media_categories().root
 
-    assert categories["音乐"] == [
-        "未分类",
-        "Album",
-        "Album / Compilation",
-        "EP",
-        "Single",
-    ]
+    assert set(categories) == {"电影", "电视剧"}
     assert runtime.legacy_config().movie == {}
     assert store.write_count == 1
 
@@ -701,7 +541,7 @@ async def test_legacy_category_get_endpoints_use_classification_runtime_only(
             for category in default_policy.categories
             if category.media_type == media_type and category.enabled
         ]
-        for media_type in ("电影", "电视剧", "音乐")
+        for media_type in ("电影", "电视剧")
     }
     assert categories.root == {
         **expected_categories,

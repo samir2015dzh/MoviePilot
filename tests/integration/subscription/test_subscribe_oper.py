@@ -20,7 +20,6 @@ from app.application.subscription.write import add_subscribe, async_add_subscrib
 from app.db.models.subscribe import Subscribe
 from app.db.oper.subscribe import SubscribeOper
 from app.db.oper.subscribehistory import SubscribeHistoryOper
-from app.domain.context import MusicInfo
 from app.schemas.types import MediaSource, MediaType
 
 
@@ -291,111 +290,6 @@ def test_async_add_reports_existing_subscription_without_creating():
     subscribe_model.assert_not_called()
 
 
-def test_music_subscribe_persists_release_cover_as_poster_and_backdrop():
-    """
-    音乐订阅应把 MusicBrainz 发行封面写入订阅海报和背景字段。
-    """
-    persisted = SimpleNamespace(id=92)
-    created = SimpleNamespace(create=MagicMock())
-    media = MusicInfo(
-        media_source=MediaSource.MusicBrainz,
-        media_id="977e6978-139d-425c-bb98-6b0c62d1e45e",
-        title="晴天",
-        cover_url="https://coverartarchive.org/release-group/example/front-500",
-    )
-
-    with patch("app.db.oper.subscribe.Subscribe") as subscribe_model:
-        subscribe_model.exists.side_effect = [None, persisted]
-        subscribe_model.return_value = created
-
-        sid, _ = _add(mediainfo=media, season=None)
-
-    assert sid == 92
-    payload = subscribe_model.call_args.kwargs
-    assert payload["poster"] == media.cover_url
-    assert payload["backdrop"] == media.cover_url
-
-
-def test_music_subscribe_persists_numeric_year_as_string():
-    """
-    音乐识别链路的年份可能是数字，写库前必须转字符串避免 PostgreSQL 类型错误。
-    """
-    persisted = SimpleNamespace(id=93)
-    created = SimpleNamespace(create=MagicMock())
-    media = MusicInfo(
-        media_source=MediaSource.MusicBrainz,
-        media_id="2af54891-e954-40e8-8b90-b7e98c740f21",
-        title="心愿",
-        year=2025,
-        cover_url="https://coverartarchive.org/release/example/front-500",
-    )
-
-    with patch("app.db.oper.subscribe.Subscribe") as subscribe_model:
-        subscribe_model.exists.side_effect = [None, persisted]
-        subscribe_model.return_value = created
-
-        sid, _ = _add(mediainfo=media, season=None)
-
-    assert sid == 93
-    payload = subscribe_model.call_args.kwargs
-    assert payload["year"] == "2025"
-
-
-def test_music_album_subscription_persists_entity_and_track_count():
-    """
-    专辑订阅必须保存实体类型和总曲目数，供搜索校验与完成判定复用。
-    """
-    persisted = SimpleNamespace(id=94)
-    created = SimpleNamespace(create=MagicMock())
-    media = MusicInfo(
-        media_source=MediaSource.MusicBrainz,
-        media_id="release-group-1",
-        music_type="album",
-        title="叶惠美",
-        album="叶惠美",
-        total_tracks=11,
-    )
-
-    with patch("app.db.oper.subscribe.Subscribe") as subscribe_model:
-        subscribe_model.exists.side_effect = [None, persisted]
-        subscribe_model.return_value = created
-
-        sid, _ = _add(mediainfo=media, season=None)
-
-    assert sid == 94
-    payload = subscribe_model.call_args.kwargs
-    assert payload["music_type"] == "album"
-    assert payload["total_tracks"] == 11
-
-
-def test_music_recording_subscription_drops_album_track_count_and_scopes_identity():
-    """
-    单曲只持久化实体类型，重复查询也必须携带实体，不能与专辑身份串用。
-    """
-    persisted = SimpleNamespace(id=95)
-    created = SimpleNamespace(create=MagicMock())
-    media = MusicInfo(
-        media_source=MediaSource.MusicBrainz,
-        media_id="recording-1",
-        music_type="recording",
-        title="晴天",
-        album="叶惠美",
-        total_tracks=11,
-    )
-
-    with patch("app.db.oper.subscribe.Subscribe") as subscribe_model:
-        subscribe_model.exists.side_effect = [None, persisted]
-        subscribe_model.return_value = created
-
-        sid, _ = _add(mediainfo=media, season=None)
-
-    assert sid == 95
-    payload = subscribe_model.call_args.kwargs
-    assert payload["music_type"] == "recording"
-    assert payload["total_tracks"] is None
-    assert all(call.kwargs["music_type"] == "recording" for call in subscribe_model.exists.call_args_list)
-
-
 @pytest.mark.parametrize("episode_group", [None, "eg-1"])
 def test_async_add_scopes_duplicate_lookup_by_episode_group(episode_group):
     """
@@ -566,51 +460,6 @@ def test_subscribe_exists_distinguishes_same_season_episode_groups(db):
     )
 
 
-def test_subscribe_exists_distinguishes_music_entities_with_same_source_id(db):
-    """
-    统一来源 ID 相同时，单曲与专辑仍是两条独立订阅身份。
-    """
-    db.watermark(Subscribe)
-    media_id = f"music-shared-{os.getpid()}"
-    rows = [
-        Subscribe(
-            name="同名单曲",
-            type=MediaType.MUSIC.value,
-            state="N",
-            media_source="musicbrainz",
-            media_id=media_id,
-            music_type="recording",
-        ),
-        Subscribe(
-            name="同名专辑",
-            type=MediaType.MUSIC.value,
-            state="N",
-            media_source="musicbrainz",
-            media_id=media_id,
-            music_type="album",
-            total_tracks=10,
-        ),
-    ]
-    for row in rows:
-        row.create(db.session)
-    db.session.commit()
-
-    recording = Subscribe.exists(
-        db.session,
-        media_source="musicbrainz",
-        media_id=media_id,
-        music_type="recording",
-    )
-    album = Subscribe.exists(
-        db.session,
-        media_source="musicbrainz",
-        media_id=media_id,
-        music_type="album",
-    )
-    assert recording.name == "同名单曲"
-    assert album.name == "同名专辑"
-
-
 def test_subscribe_chain_exists_forwards_episode_group():
     """
     订阅前置存在性检查必须查询当前剧集组，不能退回主季范围。
@@ -633,7 +482,6 @@ def test_subscribe_chain_exists_forwards_episode_group():
             media_source=MediaSource.TMDB,
             media_id=media.media_id,
             type=MediaType.TV.value,
-            music_type=None,
             season=1,
             episode_group="eg-1",
         )

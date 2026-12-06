@@ -129,7 +129,7 @@ def test_rss_match_keeps_cumulative_subscription_scope(numbering, monkeypatch, m
     execution = SimpleNamespace(should_stop=lambda: False, report_phase=Mock())
 
     assert chain._execute_match(
-        subscribe=subscribe, processed_torrents=torrents, candidate_index=None,
+        subscribe=subscribe, candidate_index=None,
         fresh_fact_lease=None, execution_context=execution,
     ) == "completed"
 

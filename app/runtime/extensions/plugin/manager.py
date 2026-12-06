@@ -1160,17 +1160,6 @@ class PluginManager(ConfigReloadMixin, metaclass=Singleton):
         """
         return self._plugin_classification.facts(media)
 
-    def get_plugin_actions(self, pid: Optional[str] = None) -> List[Dict[str, Any]]:
-        """
-        收集插件声明的工作流动作。
-
-        动作记录包含标识、中文名称、执行函数以及需要附加传入的 kwargs。
-
-        :param pid: 限定的插件实例标识；为 None 时收集全部运行插件
-        :return: 工作流动作声明列表
-        """
-        return self._plugin_projection().actions(pid)
-
     @staticmethod
     def _copy_plugin_agent_tools(
         tools_info: List[Dict[str, Any]]

@@ -50,7 +50,6 @@ CHANNEL_OPERATION_SCOPES = {
     "media.recognize": "search",
     "search.torrents": "search",
     "download.add": "download",
-    "download.artist_collection": "download",
     "download.history.list": "download",
     "download.tasks.active": "download",
     "download.clients": "download",
@@ -83,14 +82,6 @@ CHANNEL_PUBLIC_OPERATIONS = frozenset(
         "media.episode_groups",
         "media.episode_group.seasons",
         "media.seasons",
-        "music.recognize",
-        "music.explore",
-        "music.album.get",
-        "music.album.related",
-        "music.artist.get",
-        "music.artist.albums",
-        "music.artist.related",
-        "recommendation.list",
         "subscription.shares",
         "subscription.popular",
         "subscription.share.statistics",
@@ -99,27 +90,22 @@ CHANNEL_PUBLIC_OPERATIONS = frozenset(
 )
 
 # 网页普通用户支持的顶层权限分类；admin 标记不能授予超级管理员身份。
-WEB_PERMISSION_CATEGORIES = ("discovery", "search", "subscribe", "manage")
+WEB_PERMISSION_CATEGORIES = ("search", "subscribe", "manage")
 
 # 网页权限分类的中文名称，用于向模型说明当前用户具备的真实边界。
 WEB_PERMISSION_CATEGORY_LABELS = {
-    "discovery": "发现（推荐/探索）",
-    "search": "资源搜索",
+    "search": "资源搜索与媒体资料",
     "subscribe": "订阅管理",
-    "manage": "系统管理（站点/下载/历史/文件/工作流等受托管理项）",
+    "manage": "系统管理（站点/下载/历史/文件等受托管理项）",
 }
 
 # 网页功能级权限键的中文名称，与前端权限配置保持一致。
 WEB_PERMISSION_FEATURE_LABELS = {
-    "discovery.recommend": "推荐",
-    "discovery.explore": "探索",
     "search.resource": "资源搜索",
     "subscribe.movie": "电影订阅",
     "subscribe.tv": "电视剧订阅",
-    "subscribe.music": "音乐订阅",
     "subscribe.calendar": "订阅日历",
     "subscribe.share": "订阅分享",
-    "manage.workflow": "工作流",
     "manage.downloading": "正在下载",
     "manage.history": "历史记录",
     "manage.filemanager": "文件管理",
@@ -132,8 +118,6 @@ _SUBSCRIBE_MEDIA_TYPE_FEATURES = {
     "电影": "subscribe.movie",
     "tv": "subscribe.tv",
     "电视剧": "subscribe.tv",
-    "music": "subscribe.music",
-    "音乐": "subscribe.music",
 }
 
 # 网页登录用户调用白名单业务 API 的最小权限要求。
@@ -144,51 +128,36 @@ WEB_OPERATION_REQUIREMENTS: dict[str, tuple[WebPermissionRequirement, ...]] = {
     # 基础登录配置
     "config.user.get": (),
     "config.public.get": (),
-    # 发现与探索
-    "recommendation.list": (("discovery", "discovery.recommend"),),
-    "music.explore": (("discovery", "discovery.explore"),),
-    "library.latest": (("discovery", None),),
-    # 媒体资料查询（发现、搜索、订阅流程均依赖基础识别与详情）
-    "media.search": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "media.person.search": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "media.person.credits": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "media.recognize": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
+    # 媒体资料与媒体库查询（搜索、订阅流程均依赖基础识别与详情）
+    "library.latest": (("search", None),),
+    "media.search": (("search", None), ("subscribe", None)),
+    "media.person.search": (("search", None), ("subscribe", None)),
+    "media.person.credits": (("search", None), ("subscribe", None)),
+    "media.recognize": (("search", None), ("subscribe", None)),
     "media.recognize_file": (
-        ("discovery", None),
-        ("search", "search.resource"),
+        ("search", None),
         ("subscribe", None),
         ("manage", "manage.filemanager"),
     ),
     "media.episode_schedule": (
-        ("discovery", None),
+        ("search", None),
         ("subscribe", "subscribe.calendar"),
         ("subscribe", None),
     ),
-    "media.detail": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "media.sources": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "media.episode_groups": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "media.episode_group.seasons": (
-        ("discovery", None),
-        ("search", "search.resource"),
-        ("subscribe", None),
-    ),
-    "media.seasons": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "library.exists": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "music.recognize": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "music.album.get": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "music.album.related": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "music.artist.get": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "music.artist.albums": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
-    "music.artist.related": (("discovery", None), ("search", "search.resource"), ("subscribe", None)),
+    "media.detail": (("search", None), ("subscribe", None)),
+    "media.sources": (("search", None), ("subscribe", None)),
+    "media.episode_groups": (("search", None), ("subscribe", None)),
+    "media.episode_group.seasons": (("search", None), ("subscribe", None)),
+    "media.seasons": (("search", None), ("subscribe", None)),
+    "library.exists": (("search", None), ("subscribe", None)),
     # 搜索、下载与规则读取
     "search.torrents": (("search", "search.resource"),),
     "search.results": (("search", "search.resource"),),
     "search.title": (("search", "search.resource"),),
-    "search.recommend": (("discovery", "discovery.recommend"), ("search", "search.resource")),
+    "search.recommend": (("search", "search.resource"),),
     "subtitle.search.title": (("search", "search.resource"),),
     "subtitle.search.media": (("search", "search.resource"),),
     "download.add": (("search", "search.resource"), ("subscribe", None)),
-    "download.artist_collection": (("search", "search.resource"), ("subscribe", "subscribe.music")),
     "download.clients": (
         ("search", "search.resource"),
         ("subscribe", None),
@@ -282,23 +251,6 @@ WEB_OPERATION_REQUIREMENTS: dict[str, tuple[WebPermissionRequirement, ...]] = {
     "storage.delete": (("manage", "manage.filemanager"),),
     "transfer.file": (("manage", "manage.filemanager"),),
     "media.scrape": (("manage", "manage.filemanager"),),
-    # 受托管理：工作流
-    "workflow.list": (("manage", "manage.workflow"),),
-    "workflow.run": (("manage", "manage.workflow"),),
-    "workflow.create": (("manage", "manage.workflow"),),
-    "workflow.get": (("manage", "manage.workflow"),),
-    "workflow.update": (("manage", "manage.workflow"),),
-    "workflow.delete": (("manage", "manage.workflow"),),
-    "workflow.actions": (("manage", "manage.workflow"),),
-    "workflow.event_types": (("manage", "manage.workflow"),),
-    "workflow.plugin.actions": (("manage", "manage.workflow"),),
-    "workflow.start": (("manage", "manage.workflow"),),
-    "workflow.pause": (("manage", "manage.workflow"),),
-    "workflow.reset": (("manage", "manage.workflow"),),
-    "workflow.shares": (("manage", "manage.workflow"),),
-    "workflow.share": (("manage", "manage.workflow"),),
-    "workflow.share.delete": (("manage", "manage.workflow"),),
-    "workflow.fork": (("manage", "manage.workflow"),),
 }
 
 

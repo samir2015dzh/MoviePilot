@@ -39,7 +39,7 @@ class MediaServerConf(BaseModel):
     """
 
     name: Optional[str] = Field(default=None, description="名称")
-    type: Optional[str] = Field(default=None, description="类型 emby/zspace/jellyfin/plex/trimemedia/ugreen/navidrome")
+    type: Optional[str] = Field(default=None, description="类型 emby/zspace/jellyfin/plex/trimemedia/ugreen")
     config: Optional[dict[str, Any]] = Field(default_factory=dict, description="配置")
     enabled: Optional[bool] = Field(default=False, description="是否启用")
     sync_libraries: Optional[list[str]] = Field(default_factory=list, description="同步媒体体库列表")
@@ -210,16 +210,12 @@ class CustomIdentifiersUpdateRequest(BaseModel):
     )
 
 
-SystemUpdateType = Literal["application", "resources"]
-SystemUpdateTarget = Literal["application", "resources", "all"]
-
-
-class SystemUpdateItemStatus(BaseModel):
+class SiteResourceUpdateItem(BaseModel):
     """
-    单类升级的可恢复状态快照。
+    站点资源包后台更新条目；站点资源是唯一的在线更新目标。
     """
 
-    type: SystemUpdateType = Field(description="类型标识")
+    type: Literal["resources"] = Field(default="resources", description="更新目标，固定为站点资源")
     state: Literal[
         "idle",
         "available",
@@ -228,67 +224,35 @@ class SystemUpdateItemStatus(BaseModel):
         "installing",
         "failed",
     ] = Field(default="idle", description="当前业务状态")
-    current_version: Optional[str] = Field(default=None, description="当前已安装版本")
-    version: Optional[str] = Field(default=None, description="待安装的目标版本")
-    frontend_version: Optional[str] = Field(default=None, description="发布包中的前端版本")
-    current_auth_version: Optional[str] = Field(default=None, description="当前已安装的认证资源版本")
-    auth_version: Optional[str] = Field(default=None, description="发布包中的站点认证资源版本")
-    current_indexer_version: Optional[str] = Field(default=None, description="当前已安装的索引资源版本")
-    indexer_version: Optional[str] = Field(default=None, description="发布包中的站点索引资源版本")
-    release_name: Optional[str] = Field(default=None, description="版本发布名称")
-    release_notes: Optional[str] = Field(default=None, description="版本更新说明")
-    published_at: Optional[str] = Field(default=None, description="版本发布时间")
-    checked_at: Optional[str] = Field(default=None, description="最近检查此类更新的时间")
-    downloaded_bytes: int = Field(default=0, description="已下载的更新包字节数")
-    total_bytes: int = Field(default=0, description="更新包总字节数")
-    progress: int = Field(default=0, description="当前完成百分比")
+    current_auth_version: Optional[str] = Field(default=None, description="当前已加载的站点认证资源版本")
+    current_indexer_version: Optional[str] = Field(default=None, description="当前已加载的站点索引资源版本")
+    version: Optional[str] = Field(default=None, description="待安装的资源包版本")
+    auth_version: Optional[str] = Field(default=None, description="资源包中较新的站点认证资源版本，无变化时为空")
+    indexer_version: Optional[str] = Field(default=None, description="资源包中较新的站点索引资源版本，无变化时为空")
+    checked_at: Optional[str] = Field(default=None, description="最近检查资源更新的时间")
+    downloaded_bytes: int = Field(default=0, description="已下载的资源包字节数")
+    total_bytes: int = Field(default=0, description="资源包总字节数")
+    progress: int = Field(default=0, description="当前下载完成百分比")
     error: Optional[str] = Field(default=None, description="错误摘要")
     can_update: bool = Field(default=False, description="是否允许下载或重试更新；失败阶段以 state 和 error 为准")
-    can_install: bool = Field(default=False, description="当前版本是否可以安装")
+    can_install: bool = Field(default=False, description="资源包是否已就绪可安装")
 
 
-class SystemUpdateRequest(BaseModel):
+class SiteResourceUpdateStatus(BaseModel):
     """
-    单类或合并升级动作的请求体，all 在一次重启中安装全部已准备更新。
-    """
-
-    target: SystemUpdateTarget = Field(
-        default="application",
-        description="升级目标：application 为后端及配套前端，resources 为站点资源，all 为合并升级",
-    )
-
-
-class SystemUpdateStatus(BaseModel):
-    """
-    主程序与站点资源后台更新的聚合状态快照。
+    站点资源后台更新状态快照，条目列表只包含站点资源。
     """
 
-    supports_batch_update: bool = Field(default=False, description="是否支持全部下载和一次重启合并安装")
-    auto_update: bool = Field(default=False, description="是否启用主程序自动检查及升级提醒")
-    auto_update_resource: bool = Field(default=True, description="是否启用站点资源自动检查及升级提醒")
+    auto_update_resource: bool = Field(default=True, description="是否启用站点资源自动检查及更新提醒")
+    updates: list[SiteResourceUpdateItem] = Field(default_factory=list, description="更新条目，仅含站点资源")
 
-    state: Literal[
-        "idle",
-        "available",
-        "downloading",
-        "ready",
-        "installing",
-        "failed",
-    ] = Field(default="idle", description="当前业务状态")
-    current_version: str = Field(description="当前已安装版本")
-    version: Optional[str] = Field(default=None, description="待安装的目标版本")
-    frontend_version: Optional[str] = Field(default=None, description="发布包中的前端版本")
-    release_name: Optional[str] = Field(default=None, description="版本发布名称")
-    release_notes: Optional[str] = Field(default=None, description="版本更新说明")
-    published_at: Optional[str] = Field(default=None, description="版本发布时间")
-    checked_at: Optional[str] = Field(default=None, description="最近检查更新的时间")
-    downloaded_bytes: int = Field(default=0, description="已下载的更新包字节数")
-    total_bytes: int = Field(default=0, description="更新包总字节数")
-    progress: int = Field(default=0, description="当前完成百分比")
-    error: Optional[str] = Field(default=None, description="错误摘要")
-    can_update: bool = Field(default=False, description="是否允许下载或重试更新；失败阶段以 state 和 error 为准")
-    can_install: bool = Field(default=False, description="当前版本是否可以安装")
-    updates: list[SystemUpdateItemStatus] = Field(default_factory=list, description="可用的更新项列表")
+
+class SiteResourceUpdateRequest(BaseModel):
+    """
+    站点资源下载或安装请求；目标只能是站点资源。
+    """
+
+    target: Literal["resources"] = Field(default="resources", description="更新目标，只支持 resources")
 
 
 class PluginMarketSyncData(BaseModel):
@@ -340,8 +304,8 @@ class SystemModuleInfo(BaseModel):
 
     id: str = Field(description="记录标识")
     name: str = Field(description="显示名称")
-    name_i18n: str = Field(description="多语言名称")
-    name_key: str = Field(description="显示名称的本地化键")
+    name_i18n: str = Field(description="界面显示名称")
+    name_key: str = Field(description="显示名称的界面文本键")
 
 
 class SystemModuleListData(BaseModel):
@@ -359,10 +323,10 @@ class SystemModuleSettingInfo(BaseModel):
 
     id: str = Field(description="记录标识")
     name: str = Field(description="显示名称")
-    name_i18n: str = Field(description="多语言名称")
-    name_key: str = Field(description="显示名称的本地化键")
-    description_i18n: str = Field(description="按语言组织的描述文本")
-    description_key: str = Field(description="描述文本的本地化键")
+    name_i18n: str = Field(description="界面显示名称")
+    name_key: str = Field(description="显示名称的界面文本键")
+    description_i18n: str = Field(description="界面显示的职责说明")
+    description_key: str = Field(description="职责说明的界面文本键")
     enabled: bool = Field(description="是否启用")
 
 
@@ -381,10 +345,10 @@ class SystemModuleCatalogInfo(BaseModel):
 
     id: str = Field(description="记录标识")
     name: str = Field(description="显示名称")
-    name_i18n: str = Field(description="多语言名称")
-    name_key: str = Field(description="显示名称的本地化键")
-    description_i18n: str = Field(description="按语言组织的描述文本")
-    description_key: str = Field(description="描述文本的本地化键")
+    name_i18n: str = Field(description="界面显示名称")
+    name_key: str = Field(description="显示名称的界面文本键")
+    description_i18n: str = Field(description="界面显示的职责说明")
+    description_key: str = Field(description="职责说明的界面文本键")
     type: str = Field(description="类型标识")
     subtype: str = Field(description="模块能力的子类型")
     option_value: Optional[str] = Field(default=None, description="前端选项使用的实际值")

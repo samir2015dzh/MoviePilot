@@ -11,8 +11,7 @@ from app.schemas.common import JsonData
 from app.schemas.context import MediaInfo, MetaInfo
 from app.schemas.file import FileItem
 from app.schemas.media import OptionalMediaIdentityMixin
-from app.schemas.music import MusicInfo, MusicMeta
-from app.schemas.types import MediaSource, MusicTargetEntityType
+from app.schemas.types import MediaSource
 
 
 class DownloaderTorrent(BaseModel):
@@ -82,7 +81,7 @@ class DownloaderFile(BaseModel):
 
 class DownloadTaskMedia(OptionalMediaIdentityMixin, BaseModel):
     """
-    下载任务关联的影视或音乐媒体摘要。
+    下载任务关联的影视媒体摘要。
     """
 
     type: Optional[str] = Field(default=None, description="类型标识")
@@ -94,12 +93,6 @@ class DownloadTaskMedia(OptionalMediaIdentityMixin, BaseModel):
     backdrop: Optional[str] = Field(default=None, description="背景图")
     media_source: Optional[MediaSource] = Field(default=None, description="媒体数据源")
     media_id: Optional[str] = Field(default=None, description="数据源原生 ID")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
-    artists: list[str] = Field(default_factory=list, description="艺术家列表")
-    album: Optional[str] = Field(default=None, description="专辑")
-    album_id: Optional[str] = Field(default=None, description="专辑 ID")
-    total_tracks: Optional[int] = Field(default=None, description="专辑预期总曲目数")
-    track_number: Optional[int] = Field(default=None, description="曲目号")
 
 
 class TransferTorrent(DownloaderTorrent):
@@ -123,7 +116,7 @@ class TransferJobTask(BaseModel):
     文件整理作业任务。
     """
     fileitem: Optional[FileItem] = Field(default=None, description="待整理的源文件或目录条目")
-    meta: Optional[Union[MusicMeta, MetaInfo]] = Field(default=None, description="文件名解析对象")
+    meta: Optional[MetaInfo] = Field(default=None, description="文件名解析对象")
     state: Optional[str] = Field(default=None, description="当前业务状态")
     downloader: Optional[str] = Field(default=None, description="下载器")
     download_hash: Optional[str] = Field(default=None, description="下载任务 hash")
@@ -133,7 +126,7 @@ class TransferJob(BaseModel):
     """
     文件整理作业。
     """
-    media: Optional[Union[MusicInfo, MediaInfo]] = Field(default=None, description="关联媒体信息")
+    media: Optional[MediaInfo] = Field(default=None, description="关联媒体信息")
     season: Optional[int] = Field(default=None, description="季号")
     tasks: Optional[List[TransferJobTask]] = Field(default_factory=list, description="任务列表")
 
@@ -374,31 +367,6 @@ class ManualTransferItem(OptionalMediaIdentityMixin, BaseModel):
     target_path: Optional[str] = Field(default=None, description="目标路径")
     media_source: Optional[MediaSource] = Field(default=None, description="媒体数据源")
     media_id: Optional[str] = Field(default=None, description="数据源原生ID")
-    music_type: Optional[MusicTargetEntityType] = Field(default=None, description="音乐实体类型")
-    musicbrainz_release_id: Optional[str] = Field(
-        default=None,
-        pattern=r"^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
-        description="显式选择具体发行版；media_id 仍为 Release Group，不能互换",
-    )
-    music_release_regions: Optional[List[str]] = Field(
-        default=None,
-        max_length=3,
-        description="本次手动整理的 MusicBrainz 发行地区优先级；空值继承系统设置",
-    )
-    music_release_scripts: Optional[List[str]] = Field(
-        default=None,
-        max_length=3,
-        description="本次手动整理的 MusicBrainz 文字字形优先级；空值继承系统设置",
-    )
-    music_cue_enable: Optional[bool] = Field(default=None, strict=True, description="本次手动整理是否识别 CUE；空值继承系统设置")
-    music_track_match: Literal["strict", "ignore_duration", "sequential"] = Field(
-        default="strict",
-        description="本次手选专辑曲目对齐方式，支持严格校验、忽略时长或按源路径自然顺序套用。顺序模式要求曲目数一致",
-    )
-    music_target_path: Optional[str] = Field(
-        default=None,
-        description="本次音乐最终目录。填写后只应用文件名模板，类型、分类及专辑目录层级由此路径确定",
-    )
     type_name: Optional[str] = Field(default=None, description="类型")
     season: Optional[int] = Field(default=None, description="季号")
     transfer_type: Optional[str] = Field(default=None, description="整理方式")
@@ -418,59 +386,6 @@ class ManualTransferItem(OptionalMediaIdentityMixin, BaseModel):
     preview: Optional[bool] = Field(default=False, description="仅预览，不执行整理")
     reorganize: Optional[bool] = Field(default=False, description="重新整理，清理命中的成功历史及其旧目标")
     skip_success: bool = Field(default=False, description="跳过成功历史，优先于重新整理；预览与执行使用相同过滤范围")
-
-    @model_validator(mode="after")
-    def validate_music_manual_options(self) -> "ManualTransferItem":
-        """
-        限定音乐专用选项并规范最终目录，拒绝相对路径和上级目录跳转。
-        """
-        if self.music_track_match == "strict" and not self.music_target_path:
-            return self
-        if (self.type_name or "").strip().lower() not in {"", "自动", "auto", "none", "音乐", "music"}:
-            raise ValueError("音乐手动整理选项不能用于影视整理")
-        if self.music_track_match != "strict" and self.music_type != "album":
-            raise ValueError("调整曲目对齐方式需要选择音乐专辑")
-        if self.music_target_path is not None:
-            path = Path(self.music_target_path.strip())
-            if not path.is_absolute() or ".." in path.parts:
-                raise ValueError("音乐最终目录必须为不含上级跳转的绝对路径")
-            self.music_target_path = path.as_posix()
-        return self
-
-    @model_validator(mode="after")
-    def validate_music_release_selection(self) -> "ManualTransferItem":
-        """
-        具体发行只用于明确的 MusicBrainz 专辑，禁止混用录音或其它来源身份。
-        """
-        if self.musicbrainz_release_id is None:
-            return self
-        if self.media_source != MediaSource.MusicBrainz or not self.media_id or self.music_type != "album":
-            raise ValueError("指定音乐发行版需要 MusicBrainz 专辑来源、Release Group ID 和 music_type=album")
-        if (self.type_name or "").strip().lower() not in {"", "自动", "auto", "none", "音乐"}:
-            raise ValueError("音乐发行版不能用于影视整理")
-        self.musicbrainz_release_id = self.musicbrainz_release_id.lower()
-        return self
-
-    @model_validator(mode="after")
-    def normalize_music_release_preferences(self) -> "ManualTransferItem":
-        """
-        规范手动发行偏好并拒绝重复或非法 ISO 代码。
-        """
-        if self.music_release_regions is not None:
-            regions = [str(value).strip().upper() for value in self.music_release_regions]
-            if any(len(value) != 2 or not value.isascii() or not value.isalpha() for value in regions):
-                raise ValueError("音乐发行地区必须使用两位代码")
-            if len(set(regions)) != len(regions):
-                raise ValueError("音乐发行地区优先级不能重复")
-            self.music_release_regions = regions
-        if self.music_release_scripts is not None:
-            scripts = [str(value).strip().title() for value in self.music_release_scripts]
-            if any(len(value) != 4 or not value.isascii() or not value.isalpha() for value in scripts):
-                raise ValueError("音乐文字字形必须使用四位 ISO 15924 代码")
-            if len(set(scripts)) != len(scripts):
-                raise ValueError("音乐文字字形优先级不能重复")
-            self.music_release_scripts = scripts
-        return self
 
 
 class ManualTransferHistoryInfo(BaseModel):
@@ -505,65 +420,6 @@ class ManualTransferPreviewSummary(BaseModel):
     failed: int = Field(default=0, description="失败条目数量")
 
 
-class MusicTransferCandidate(BaseModel):
-    """
-    待确认候选的最小身份摘要；录音、发行组和发行ID保持各自语义。
-    """
-
-    media_source: Optional[str] = Field(default=None, description="媒体数据源")
-    media_id: Optional[str] = Field(default=None, description="数据源原生 ID")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
-    release_id: Optional[str] = Field(default=None, description="音乐发行版标识")
-    album_id: Optional[str] = Field(default=None, description="专辑 ID")
-    title: Optional[str] = Field(default=None, description="标题")
-    artist: Optional[str] = Field(default=None, description="艺术家")
-    year: Optional[str] = Field(default=None, description="媒体发行年份")
-
-
-class MusicTransferPreview(BaseModel):
-    """
-    音乐识别证据与当前扫描分组；与文件执行成功状态相互独立。
-    """
-
-    status: Literal["local_tags", "local_cue", "matched", "manual", "metadata", "not_found",
-                    "ambiguous", "conflict", "service_error", "budget_exhausted", "unsupported"] = Field(
-        description=(
-            "识别结论：local_tags 本地标签、local_cue 本地曲目表、matched 在线确认、manual 手工指定、"
-            "metadata 仅元数据、not_found 未匹配、ambiguous 有歧义、conflict 证据冲突、"
-            "service_error 服务失败、budget_exhausted 预算耗尽、unsupported 不支持"
-        ),
-    )
-    online_confirmed: bool = Field(default=False, description="是否已通过在线元数据确认身份")
-    music_type: Optional[str] = Field(default=None, description="音乐实体类型：recording 单曲、album 专辑")
-    media_source: Optional[str] = Field(default=None, description="媒体数据源")
-    media_id: Optional[str] = Field(default=None, description="数据源原生 ID")
-    title: Optional[str] = Field(default=None, description="标题")
-    album: Optional[str] = Field(default=None, description="专辑")
-    artists: list[str] = Field(default_factory=list, description="艺术家列表")
-    album_artist: Optional[str] = Field(default=None, description="专辑级艺人署名")
-    year: Optional[int] = Field(default=None, description="媒体发行年份")
-    musicbrainz_release_id: Optional[str] = Field(default=None, description="具体发行版 MBID")
-    musicbrainz_release_group_id: Optional[str] = Field(default=None, description="发行组 MBID")
-    disc_number: Optional[int] = Field(default=None, description="碟号")
-    track_number: Optional[int] = Field(default=None, description="曲目号")
-    total_discs: Optional[int] = Field(default=None, description="专辑总碟数")
-    total_tracks: Optional[int] = Field(default=None, description="专辑预期总曲目数")
-    layout: Optional[str] = Field(default=None, description="音乐资源布局")
-    field_sources: dict[str, str] = Field(
-        default_factory=dict,
-        description="字段的 tag/album_tags/stream/filename/directory/torrent/remote/manual 证据来源",
-    )
-    candidates: list[MusicTransferCandidate] = Field(default_factory=list, description="需要用户确认的音乐身份候选列表")
-    read_status: Literal["tags", "stream_only", "unreadable", "name_only", "companion", "unknown"] = Field(
-        default="unknown",
-        description="读取状态：tags 有音频标签、stream_only 仅流信息、unreadable 无法读取、name_only 仅文件名、companion 配套文件、unknown 未知",
-    )
-    file_role: Literal["audio", "companion"] = Field(default="audio", description="音乐文件在资源组中的角色")
-    group_id: Optional[str] = Field(default=None, description="标识只供当前已预览文件分组；不授予权限，也不授权展开该目录")
-    group_directory: Optional[str] = Field(default=None, description="音乐资源组所在目录")
-    group_size: int = Field(default=0, description="音乐资源组的文件数量")
-
-
 class ManualTransferPreviewItem(BaseModel):
     """
     单个文件的手动整理预览。
@@ -572,7 +428,6 @@ class ManualTransferPreviewItem(BaseModel):
     source: Optional[str] = Field(default=None, description="待整理的源文件路径")
     source_storage: Optional[str] = Field(default=None, description="源文件所在存储实例 ID 或兼容旧类型别名")
     source_item: Optional[FileItem] = Field(default=None, description="源文件信息，即待整理的文件信息")
-    music: Optional[MusicTransferPreview] = Field(default=None, description="音乐识别证据与资源分组预览")
     target: Optional[str] = Field(default=None, description="预览生成的目标文件路径")
     target_dir: Optional[str] = Field(default=None, description="整理目标目录")
     success: bool = Field(default=False, description="操作是否成功")

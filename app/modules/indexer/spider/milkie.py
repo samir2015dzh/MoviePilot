@@ -29,14 +29,11 @@ class MilkieSpider:
     _movie_category = "1"
     # 电视剧分类
     _tv_category = "2"
-    # 音乐分类
-    _music_category = "3"
 
     # 站点分类到媒体类型的映射，未覆盖的分类不输出媒体类型
     _category_mapping = {
         1: MediaType.MOVIE,
         2: MediaType.TV,
-        3: MediaType.MUSIC,
     }
 
     def __init__(self, indexer: dict[str, Any]):
@@ -105,8 +102,6 @@ class MilkieSpider:
                 params["categories"] = self._movie_category
             elif mtype == MediaType.TV:
                 params["categories"] = self._tv_category
-            elif mtype == MediaType.MUSIC:
-                params["categories"] = self._music_category
         return params
 
     def __parse_created_at(self, created_at: str) -> str:

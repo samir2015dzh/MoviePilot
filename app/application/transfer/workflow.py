@@ -2,7 +2,7 @@
 整理任务：整理链的进程内工作项。
 
 TransferTask 此前住在 app/schemas/transfer.py，但它不是出网的 DTO——meta 装的是领域侧
-的 MetaBase 子类，mediainfo 装的是领域侧的 MediaInfo / MusicInfo，都带行为而非纯数据。
+的 MetaBase 子类，mediainfo 装的是领域侧的 MediaInfo，都带行为而非纯数据。
 放在 app.schemas 的代价是它没法命名自己真正装的类型：app.schemas 一旦 import 领域类型，
 app.schemas -> app.schemas.transfer -> app.domain.* -> app.schemas.types -> app.schemas
 就闭环，仓库自己的 test_migrated_modules_are_not_in_import_cycles 会红（已实测）。于是

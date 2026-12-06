@@ -47,7 +47,7 @@ def test_structural_metrics_cover_all_host_packages_and_ignore_only_plugins(tmp_
     """
     packages = (
         "adapters", "agent", "api/endpoints", "application", "chain", "db", "domain",
-        "foundation", "modules", "runtime", "scheduler", "startup", "workflow", "sdk",
+        "foundation", "modules", "runtime", "scheduler", "startup", "sdk",
         "runtime/compat", "testing",
     )
     for package in packages:

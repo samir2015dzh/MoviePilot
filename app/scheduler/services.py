@@ -3,9 +3,8 @@
 """
 
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable
+from typing import Any, Callable
 
-from app.application.workflow import WorkflowSnapshot
 from app.schemas.message import Message
 
 JobCallable = Callable[..., Any]
@@ -27,15 +26,10 @@ class SchedulerServices:
     :param clear_cache: 清理过期缓存的任务入口
     :param cleanup_data: 清理保留期外数据的任务入口
     :param run_modules: 执行模块定时任务的入口
-    :param get_wallpapers: 获取并缓存壁纸的任务入口
     :param refresh_site_data: 刷新站点资料的任务入口
-    :param refresh_recommend: 刷新推荐资料的任务入口
     :param cache_subscribe_calendar: 缓存订阅日历的任务入口
-    :param list_workflows: 返回当前可执行工作流快照的入口
-    :param process_workflow: 执行指定工作流的任务入口
     :param put_message: 将消息放入异步队列的任务入口
     :param post_message: 发送指定消息的任务入口
-    :param clear_wallpaper_cache: 可选的壁纸缓存清理入口；None 表示未装配
     """
 
     sync_cookies: JobCallable
@@ -49,12 +43,7 @@ class SchedulerServices:
     clear_cache: JobCallable
     cleanup_data: JobCallable
     run_modules: JobCallable
-    get_wallpapers: JobCallable
     refresh_site_data: JobCallable
-    refresh_recommend: JobCallable
     cache_subscribe_calendar: JobCallable
-    list_workflows: Callable[[], Iterable[WorkflowSnapshot]]
-    process_workflow: JobCallable
     put_message: JobCallable
     post_message: Callable[[Message], Any]
-    clear_wallpaper_cache: Callable[[], None] | None = None

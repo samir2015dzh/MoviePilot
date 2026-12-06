@@ -11,6 +11,8 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.interval import IntervalTrigger
 
 from app.application.storage import StorageHelper, StorageModuleCallPolicy, normalize_storage_configurations
 from app.foundation.singleton import SingletonClass
@@ -302,6 +304,44 @@ def test_recovery_start_and_registration_are_atomic(monkeypatch) -> None:
     assert executor.running_threads() == ()
 
 
+def test_recovery_close_keeps_blocked_thread_until_it_really_finishes() -> None:
+    """
+    恢复线程仍阻塞时，close 只等到截止时间并保留句柄，线程真正结束后才能重新开放提交。
+    """
+    executor = RecoveryExecutor()
+    release = threading.Event()
+
+    def blocked_action() -> None:
+        """
+        模拟悬挂在 block 型挂载上的恢复动作，直到测试显式放行。
+        """
+        assert release.wait(timeout=5)
+
+    assert executor.run({"blocked": blocked_action}, timeout=0.01) == {
+        "blocked": RecoveryState.TIMEOUT
+    }
+    (blocked_thread,) = executor.running_threads()
+
+    try:
+        assert executor.close(deadline=time.monotonic() + 0.05) is False
+        assert executor.running_threads() == (blocked_thread,)
+        assert executor.reopen() is False
+        assert executor.run({"late": lambda: None}, timeout=0.01) == {
+            "late": RecoveryState.BUSY
+        }
+    finally:
+        release.set()
+        blocked_thread.join(timeout=5)
+
+    assert not blocked_thread.is_alive()
+    assert executor.close(deadline=time.monotonic() + 1) is True
+    assert executor.running_threads() == ()
+    assert executor.reopen() is True
+    assert executor.run({"after": lambda: None}, timeout=1) == {
+        "after": RecoveryState.COMPLETED
+    }
+
+
 def test_close_tracks_compensation_and_blocks_post_seal_dispatch(tmp_path) -> None:
     """
     补偿扫描解冻后不得在旧 lifespan 中继续把文件送入整理链。
@@ -463,3 +503,18 @@ async def test_constructor_failure_publishes_started_watcher_to_cleanup(
 
     assert await stop_monitor(timeout=1) is True
     assert watchers[0].is_alive() is False
+
+
+def test_monitor_interval_change_uses_real_scheduler(monkeypatch):
+    """
+    文件数增长后真实 APScheduler 的下轮触发间隔随之调整。
+    """
+    monitor = Monitor.__new__(Monitor)
+    monitor._scheduler = BackgroundScheduler()
+    monitor._scheduler.add_job(lambda: None, IntervalTrigger(minutes=1), id="monitor_remote")
+    monitor._poller = SimpleNamespace(poll=lambda **_kwargs: 1001)
+    monkeypatch.setattr(monitor, "_Monitor__accepting_work", lambda: True)
+    monitor.polling_observer("remote", [Path("/library")])
+    assert monitor._scheduler.get_job("monitor_remote").trigger.interval.total_seconds() == (
+        SnapshotStore.adjust_interval(1001) * 60
+    )

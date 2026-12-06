@@ -1,5 +1,5 @@
 """
-Bangumi 模块，提供番剧识别、搜索、每日放送、人物和刮削接口。
+Bangumi 模块，提供番剧识别、搜索、人物和刮削接口。
 """
 
 from dataclasses import dataclass
@@ -203,13 +203,10 @@ class BangumiModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         meta: Optional[MetaBase],
         media_source: Optional[MediaSource],
         media_id: Optional[str],
-        requested_type: Optional[MediaType],
     ) -> Optional[_BangumiRecognitionPlan]:
         """
-        统一校验来源、媒体类型和显式 Bangumi ID。
+        统一校验来源和显式 Bangumi ID。
         """
-        if requested_type == MediaType.MUSIC or getattr(meta, "type", None) == MediaType.MUSIC:
-            return None
         if media_source and media_source != MediaSource.Bangumi:
             return None
         if media_id is not None:
@@ -316,11 +313,11 @@ class BangumiModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         :param meta: 标题、年份、媒体类型和可选季号线索
         :param media_source: 明确来源；其他来源不处理，标题搜索缺省时使用识别来源配置
         :param media_id: Bangumi 正整数标识，仅在明确选择 Bangumi 时接受
-        :param kwargs: mtype 指定请求媒体类型，音乐请求不处理，其他参数不使用
+        :param kwargs: 统一识别接口的额外参数，当前不使用
         :return: 带配音人物的统一媒体信息；请求不适用、查询失败或无匹配时为 None
         """
         plan = self._recognition_plan(
-            meta, media_source, media_id, kwargs.get("mtype")
+            meta, media_source, media_id
         )
         if not plan:
             return None
@@ -355,11 +352,11 @@ class BangumiModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         :param meta: 标题、年份、媒体类型和可选季号线索
         :param media_source: 明确来源；其他来源不处理，标题搜索缺省时使用识别来源配置
         :param media_id: Bangumi 正整数标识，仅在明确选择 Bangumi 时接受
-        :param kwargs: mtype 指定请求媒体类型，音乐请求不处理，其他参数不使用
+        :param kwargs: 统一识别接口的额外参数，当前不使用
         :return: 带配音人物的统一媒体信息；请求不适用、查询失败或无匹配时为 None
         """
         plan = self._recognition_plan(
-            meta, media_source, media_id, kwargs.get("mtype")
+            meta, media_source, media_id
         )
         if not plan:
             return None
@@ -526,23 +523,6 @@ class BangumiModule(MediaAuxiliaryProviderMixin, _ModuleBase):
             return None
         return self._require_scraper().get_metadata_img(mediainfo, season=season, episode=episode)
 
-    def bangumi_calendar(self) -> Optional[List[MediaInfo]]:
-        """
-        读取每日放送的统一媒体列表。
-
-        :return: 媒体列表；没有放送内容或请求失败时为空列表
-        """
-        return self._project_media_list(self._require_api().calendar())
-
-    async def async_bangumi_calendar(self) -> Optional[List[MediaInfo]]:
-        """
-        异步读取每日放送的统一媒体列表。
-
-        :return: 媒体列表；没有放送内容或请求失败时为空列表
-        """
-        infos = await self._require_api().async_calendar()
-        return self._project_media_list(infos)
-
     def bangumi_credits(self, bangumiid: int) -> List[_SchemaMediaPerson]:
         """
         按 Bangumi 条目标识查询角色配音人物。
@@ -660,25 +640,6 @@ class BangumiModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         """
         credits_info = await self._require_api().async_person_credits(person_id=person_id)
         return self._project_media_list(credits_info)
-
-    def bangumi_discover(self, **kwargs: Any) -> Optional[List[MediaInfo]]:
-        """
-        按筛选条件发现 Bangumi 番剧。
-
-        :param kwargs: 原样传入 API 的筛选和分页参数
-        :return: 统一媒体列表；无结果或请求失败时为空列表
-        """
-        return self._project_media_list(self._require_api().discover(**kwargs))
-
-    async def async_bangumi_discover(self, **kwargs: Any) -> Optional[List[MediaInfo]]:
-        """
-        异步按筛选条件发现 Bangumi 番剧。
-
-        :param kwargs: 原样传入 API 的筛选和分页参数
-        :return: 统一媒体列表；无结果或请求失败时为空列表
-        """
-        infos = await self._require_api().async_discover(**kwargs)
-        return self._project_media_list(infos)
 
     def clear_cache(self) -> None:
         """

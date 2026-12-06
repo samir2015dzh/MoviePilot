@@ -163,14 +163,13 @@ class TransferQueueOwner(_TransferOwnerBase):
 
     def _refresh_file_extensions(self) -> None:
         """
-        按最新运行配置更新整理允许的媒体、字幕、歌词和音频后缀。
+        按最新运行配置更新整理允许的媒体、字幕和外挂音轨后缀。
         """
         self._media_exts = self.runtime_config.video_extensions
         self._subtitle_exts = self.runtime_config.subtitle_extensions
-        self._lyrics_exts = getattr(self.runtime_config, "lyrics_extensions", ())
         self._audio_exts = self.runtime_config.audio_extensions
-        self._allowed_exts = self._media_exts + self._audio_exts + self._subtitle_exts + self._lyrics_exts + (
-            ".txt", ".yaml", ".jpg", ".jpeg", ".png", ".webp",
+        self._allowed_exts = self._media_exts + self._audio_exts + self._subtitle_exts + (
+            ".jpg", ".jpeg", ".png", ".webp",
         )
 
     def _TransferChain__init(self) -> bool:
@@ -1176,7 +1175,7 @@ class TransferQueueOwner(_TransferOwnerBase):
         task.bind_admission_task_id(admission.task_id)
         self._TransferChain__bind_claimed_admission(task, admission)
         task.bind_planning_input(planning_input)
-        if planning_input.mediainfo or planning_input.options.get("music_recognition_scope"):
+        if planning_input.mediainfo:
             task.mark_planning_context_restored()
         return self.put_to_queue(task)
 
@@ -1766,7 +1765,6 @@ class TransferQueueOwner(_TransferOwnerBase):
                             mtype=mtype,
                             media_source=downloadhis.media_source,
                             media_id=downloadhis.media_id,
-                            music_type=self._download_history_music_type(downloadhis),
                             episode_group=downloadhis.episode_group,
                         )
                         if mediainfo:

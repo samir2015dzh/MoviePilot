@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Optional
 
 from app.application.transfer.feedback import TransferFailureNotification
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.runtime.log import logger
 from app.schemas.media import resolve_media_identity
@@ -53,7 +53,7 @@ class TransferSuccessNotification:
     """
 
     meta: MetaBase
-    mediainfo: MediaInfo | MusicInfo
+    mediainfo: MediaInfo
     transferinfo: TransferInfo
     episodes_info: Optional[list[TmdbEpisode]]
     username: Optional[str]
@@ -61,7 +61,7 @@ class TransferSuccessNotification:
 
 def build_transfer_success_group_key(task: TransferTask, result: TransferInfo) -> str:
     """
-    按下载来源、媒体目录、季和用户隔离成功通知，避免跨专辑或用户混发。
+    按下载来源、媒体目录、季和用户隔离成功通知，避免跨媒体目录或用户混发。
     """
     directory = result.target_diritem
     destination = (directory.storage, directory.path) if directory else (task.target_storage, str(task.target_path))

@@ -117,7 +117,6 @@ async def _resolve_history_facts(
             media_source=source,
             media_id=media_id,
             mtype=media_type,
-            music_type=str(getattr(history, "music_type", None) or "").strip() or None,
         )
         if media is None:
             return None
@@ -139,8 +138,6 @@ def _history_media_type(value: object) -> MediaType | None:
         "电视剧": MediaType.TV,
         "tv": MediaType.TV,
         "电视": MediaType.TV,
-        "音乐": MediaType.MUSIC,
-        "music": MediaType.MUSIC,
     }
     return aliases.get(normalized)
 

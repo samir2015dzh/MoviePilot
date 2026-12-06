@@ -166,8 +166,7 @@ class DeleteSubscribeCommand:
             )
         else:
             await self._publish_deleted(effects.event_payload)
-        # 上报适配器会自行白名单过滤公开字段；传完整删除前快照可保留音乐实体维度，
-        # 避免 Agent 与 API 入口收敛后丢失 music_type / total_tracks。
+        # 上报适配器会自行白名单过滤公开字段，这里直接传完整删除前快照。
         try:
 
             async def report() -> object:

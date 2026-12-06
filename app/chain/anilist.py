@@ -1,5 +1,5 @@
 """
-AniList 动漫详情、发现、推荐与演职人员能力的模块调度入口。
+AniList 动漫详情、推荐与演职人员能力的模块调度入口。
 """
 
 from typing import Any, Optional, cast
@@ -11,7 +11,7 @@ from app.schemas.context import MediaPerson as _SchemaMediaPerson
 
 class AniListChain(ChainBase):
     """
-    AniList 榜单、探索与深度浏览处理链
+    AniList 详情与深度浏览处理链
     """
 
     def info(self, anilist_id: int) -> Optional[dict[str, Any]]:
@@ -33,62 +33,6 @@ class AniListChain(ChainBase):
         """
         result = await self.async_run_module("async_anilist_info", anilist_id=anilist_id)
         return result if isinstance(result, dict) else None
-
-    def trending(self, page: int = 1, count: int = 20) -> list[MediaInfo]:
-        """
-        获取 AniList 当前趋势榜。
-
-        :return: 统一媒体信息列表
-        """
-        return self.run_module("anilist_trending", page=page, count=count) or []
-
-    async def async_trending(self, page: int = 1, count: int = 20) -> list[MediaInfo]:
-        """
-        异步获取 AniList 当前趋势榜。
-
-        :return: 统一媒体信息列表
-        """
-        return await self.async_run_module(
-            "async_anilist_trending", page=page, count=count
-        ) or []
-
-    def popular_this_season(self, page: int = 1, count: int = 20) -> list[MediaInfo]:
-        """
-        获取 AniList 本季热门榜。
-
-        :return: 统一媒体信息列表
-        """
-        return self.run_module(
-            "anilist_popular_this_season", page=page, count=count
-        ) or []
-
-    async def async_popular_this_season(
-        self, page: int = 1, count: int = 20
-    ) -> list[MediaInfo]:
-        """
-        异步获取 AniList 本季热门榜。
-
-        :return: 统一媒体信息列表
-        """
-        return await self.async_run_module(
-            "async_anilist_popular_this_season", page=page, count=count
-        ) or []
-
-    def discover(self, **kwargs: Any) -> list[MediaInfo]:
-        """
-        按组合条件探索 AniList 动画。
-
-        :return: 统一媒体信息列表
-        """
-        return self.run_module("anilist_discover", **kwargs) or []
-
-    async def async_discover(self, **kwargs: Any) -> list[MediaInfo]:
-        """
-        异步按组合条件探索 AniList 动画。
-
-        :return: 统一媒体信息列表
-        """
-        return await self.async_run_module("async_anilist_discover", **kwargs) or []
 
     def credits(
         self, anilist_id: int, page: int = 1, count: int = 20

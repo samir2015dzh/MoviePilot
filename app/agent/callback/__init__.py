@@ -781,7 +781,6 @@ class StreamingHandler:
                 "media.person.search",
                 "search.torrents",
                 "search.results",
-                "recommendation.list",
             }:
                 query = tool_kwargs.get("query")
                 target = query.get("title") if isinstance(query, dict) else None

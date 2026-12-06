@@ -4,7 +4,7 @@
 
 import asyncio
 from datetime import timedelta
-from typing import Annotated, Any, List, cast
+from typing import Annotated, Any, cast
 
 from fastapi import Depends, Form, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
@@ -15,12 +15,9 @@ from app.api.context import get_api_runtime_config, resolve_api_runtime_config
 from app.api.dependencies.auth import get_user_service
 from app.api.response import (
     RAW_RESPONSE_OPENAPI_KEY,
-    CompatibleCountParam,
-    CompatiblePageParam,
     ResponseAPIRouter,
 )
 from app.application.configuration import ApiRuntimeConfig, get_runtime_settings
-from app.application.image import WallpaperHelper
 from app.application.security.throttle import build_login_throttle_key, get_login_throttle
 from app.application.security.token import PasswordTooLongError, create_access_token, get_password_hash
 from app.application.security.user import UserNameConflictError, UserService
@@ -243,26 +240,3 @@ def login_access_token(
         level=level,
         permissions=cast(UserPermissions, user.permissions or {}),
     )
-
-
-@router.get(
-    "/wallpaper",
-    summary="登录页面电影海报",
-    response_model=_SchemaResponse[str],
-)
-def wallpaper() -> Any:
-    """
-    获取登录页面电影海报
-    """
-    url = WallpaperHelper().get_wallpaper()
-    if url:
-        return _SchemaResponse(success=True, data=url)
-    return _SchemaResponse(success=False)
-
-
-@router.get("/wallpapers", summary="登录页面电影海报列表", response_model=List[str])
-def wallpapers(page: CompatiblePageParam = None, count: CompatibleCountParam = None) -> Any:
-    """
-    获取登录页面电影海报
-    """
-    return WallpaperHelper().get_wallpapers()

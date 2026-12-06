@@ -77,6 +77,20 @@ def test_isolate_config_cleanup_uses_loaded_db_module_without_late_import(monkey
     assert import_calls == []
 
 
+def test_isolate_config_dir_reuses_caller_config_dir(monkeypatch, tmp_path):
+    """
+    调用方已设置 CONFIG_DIR 时直接复用，后续调用返回同一目录且不注册清理。
+    """
+    register = []
+    monkeypatch.setattr(bootstrap, "_isolated_config_dir", None)
+    monkeypatch.setenv("CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(bootstrap.atexit, "register", register.append)
+
+    assert bootstrap.isolate_config_dir() == str(tmp_path)
+    assert bootstrap.isolate_config_dir() == str(tmp_path)
+    assert register == []
+
+
 def test_mark_plugin_generation_prefers_pathlib_item_path():
     """
     pytest 新版 item.path 可独立驱动 v1/v2 marker 标记。

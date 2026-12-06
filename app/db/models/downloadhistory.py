@@ -31,7 +31,7 @@ class DownloadHistory(Base):
     id = get_id_column()
     # 保存路径
     path: Mapped[str] = mapped_column(String, nullable=False, index=True)
-    # 类型 电影/电视剧/音乐
+    # 类型 电影/电视剧
     type: Mapped[str] = mapped_column(String, nullable=False)
     # 标题
     title: Mapped[str] = mapped_column(String, nullable=False)
@@ -39,8 +39,6 @@ class DownloadHistory(Base):
     year: Mapped[Optional[str]] = mapped_column(String)
     media_source: Mapped[Optional[str]] = mapped_column(String, index=True)
     media_id: Mapped[Optional[str]] = mapped_column(String, index=True)
-    # 音乐实体类型：recording 单曲、album 专辑
-    music_type: Mapped[Optional[str]] = mapped_column(String)
     # 下载资源的季范围文本，使用 Sxx 格式。
     seasons: Mapped[Optional[str]] = mapped_column(String)
     # 下载资源的集范围文本，使用 Exx 格式。
@@ -151,7 +149,6 @@ class DownloadHistory(Base):
     @classmethod
     def get_by_media_identity(
             cls, db: Session, media_source: MediaSource, media_id: str,
-            music_type: Optional[str] = None,
     ) -> list["DownloadHistory"]:
         """
         按规范媒体身份查询下载历史。
@@ -162,8 +159,6 @@ class DownloadHistory(Base):
             DownloadHistory.media_source == str(media_source),
             DownloadHistory.media_id == str(media_id).strip(),
         )
-        if music_type:
-            statement = statement.where(DownloadHistory.music_type == music_type)
         return list(db.execute(statement).scalars().all())
 
     @classmethod

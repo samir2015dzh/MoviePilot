@@ -66,15 +66,13 @@ _TITLES: dict[WidgetContent, str] = {
     "subscriptions": "订阅",
     "movieSubscriptions": "电影订阅",
     "tvSubscriptions": "剧集订阅",
-    "musicSubscriptions": "音乐订阅",
 }
 _MEDIA_TYPES: dict[WidgetContent, MediaType] = {
     "movieSubscriptions": MediaType.MOVIE,
     "tvSubscriptions": MediaType.TV,
-    "musicSubscriptions": MediaType.MUSIC,
 }
 _FEATURE_TYPES = {
-    "subscribe.movie": MediaType.MOVIE, "subscribe.tv": MediaType.TV, "subscribe.music": MediaType.MUSIC,
+    "subscribe.movie": MediaType.MOVIE, "subscribe.tv": MediaType.TV,
 }
 
 
@@ -253,9 +251,7 @@ class WidgetSnapshotService:
             completed = min(max(view.completed_episode, 0), row.total_episode)
             details.append(f"{completed}/{row.total_episode} 集")
             progress = completed / row.total_episode
-        elif row.type == MediaType.MUSIC.value and row.total_tracks:
-            details.append(f"{row.total_tracks} 首曲目")
-        details.extend([row.quality, row.resolution, row.audio_quality, row.audio_format])
+        details.extend([row.quality, row.resolution])
         details.append({"N": "未开始", "R": "订阅中", "S": "已暂停", "P": "待定"}.get(row.state or "", "状态未知"))
         return WidgetItem(
             id=f"subscription-{row.id}", title=_text(row.name, 240, "未命名订阅"),
@@ -277,7 +273,7 @@ class WidgetSnapshotService:
         ]
         section = self._ready("imports", page.total, items)
         types: tuple[tuple[MediaType, WidgetIcon], ...] = (
-            (MediaType.MOVIE, "movie"), (MediaType.TV, "television"), (MediaType.MUSIC, "music")
+            (MediaType.MOVIE, "movie"), (MediaType.TV, "television")
         )
         for media_type, icon in types:
             counted = await self._data.async_list_transfer_history(

@@ -4,6 +4,7 @@
 测试只使用本地替身，不连接真实飞牛服务。
 """
 
+import importlib
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -402,3 +403,38 @@ def test_verify_access_code_failure_log_omits_access_code(monkeypatch):
     message = logs.error.call_args[0][0]
     assert "device-access-code" not in message
     assert "https://trimemedia.example" in message
+
+
+@pytest.fixture
+def trimemedia_package():
+    """
+    提供清空惰性导出缓存的飞牛包，并在用例结束后恢复类的反射路径与缓存。
+
+    :return: 尚未缓存模块类导出的飞牛包对象
+    """
+    package = importlib.import_module("app.modules.trimemedia")
+    original_module = TrimeMediaModule.__module__
+    cached = vars(package).pop("TrimeMediaModule", None)
+    yield package
+    TrimeMediaModule.__module__ = original_module
+    vars(package).pop("TrimeMediaModule", None)
+    if cached is not None:
+        vars(package)["TrimeMediaModule"] = cached
+
+
+def test_package_lazy_export_resolves_module_class(trimemedia_package):
+    """
+    包级惰性导出返回实现类，改写为历史反射路径并缓存，未知名称仍报 AttributeError。
+
+    :param trimemedia_package: 已清空导出缓存的飞牛包
+    """
+    assert "TrimeMediaModule" in dir(trimemedia_package)
+    assert "TrimeMediaModule" not in vars(trimemedia_package)
+
+    exported = trimemedia_package.TrimeMediaModule
+
+    assert exported is TrimeMediaModule
+    assert exported.__module__ == "app.modules.trimemedia"
+    assert vars(trimemedia_package)["TrimeMediaModule"] is TrimeMediaModule
+    with pytest.raises(AttributeError, match="MissingModule"):
+        getattr(trimemedia_package, "MissingModule")

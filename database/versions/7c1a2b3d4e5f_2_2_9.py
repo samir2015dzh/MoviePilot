@@ -26,9 +26,11 @@ def _has_column(inspector: sa.Inspector, table_name: str, column_name: str) -> b
 
 def _add_json_column_if_missing(table_name: str, column_name: str) -> None:
     """
-    缺失时为数据表新增 JSON 列。
+    缺失时为数据表新增 JSON 列；数据表不存在时跳过（工作流功能删除后全新安装不再建 workflow 表）。
     """
     inspector = sa.inspect(op.get_bind())
+    if table_name not in inspector.get_table_names():
+        return
     if not _has_column(inspector, table_name, column_name):
         op.add_column(table_name, sa.Column(column_name, sa.JSON(), nullable=True))
 

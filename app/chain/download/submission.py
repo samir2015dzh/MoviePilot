@@ -41,7 +41,6 @@ from app.domain import torrent as torrent_rules
 from app.domain.context import (
     Context,
     MediaInfo,
-    MusicInfo,
     TorrentInfo,
 )
 from app.domain.meta.metabase import MetaBase
@@ -490,7 +489,7 @@ class _PreparedDownload:
     下载器调用前已经验证并规范化的本地提交事实。
 
     :param torrent: 已补齐来源凭据并规范化地址的种子信息
-    :param media: 已识别的影视或音乐目标信息
+    :param media: 已识别的影视目标信息
     :param meta: 下载资源自身的标题解析元数据
     :param torrent_content: 可交给下载器的磁力链接、下载地址或种子字节内容
     :param folder_name: 种子内容对应的顶层目录名称
@@ -502,7 +501,7 @@ class _PreparedDownload:
     """
 
     torrent: TorrentInfo
-    media: Union[MediaInfo, MusicInfo]
+    media: MediaInfo
     meta: MetaBase
     torrent_content: Union[str, bytes]
     folder_name: str
@@ -1095,7 +1094,7 @@ class DownloadSubmissionOwner(_DownloadResourceOwner):
 
         :param user_specified: 用户明确指定了这个种子（Web 界面、接口、智能助手，或消息交互中选中了具体资源）。
             同一种子已在下载器中、本次目标文件之前被取消选择时，按用户这次的明确要求重新选中；
-            自动流程（订阅、工作流、插件）保持默认值 False，尊重之前的取消
+            自动流程（订阅、插件）保持默认值 False，尊重之前的取消
         """
         return self._execute_download_single(
             context=context,
@@ -1154,12 +1153,6 @@ class DownloadSubmissionOwner(_DownloadResourceOwner):
             if governance:
                 governance.report(context, "rejected", "资源准备失败或未满足下载提交条件")
             return (None, error_msg) if return_detail else None
-        if self._has_completed_music_download(prepared, source):
-            reason = "音乐资源的全部音频已成功整理，跳过重复提交"
-            logger.info(f"{prepared.torrent.title} {reason}")
-            if governance:
-                governance.report(context, "rejected", reason)
-            return (None, reason) if return_detail else None
         task_hashes = torrent_rules.download_hashes(prepared.torrent_content)
         submit_error = self._apply_resource_submit_event(
             prepared=prepared,
@@ -1206,73 +1199,11 @@ class DownloadSubmissionOwner(_DownloadResourceOwner):
                 governance.report(context, "failed", "下载器未接受该资源，未提交成功")
         return (download_hash, error_msg) if return_detail else download_hash
 
-    def _has_completed_music_download(self, prepared: _PreparedDownload, source: Optional[str]) -> bool:
-        """
-        按真实 hash 核验整包音频是否已成功整理交付；失败或部分整理可重试。
-
-        交付事实来自整理历史本身：单曲被移出媒体库不再触发整包重投，仅当全部整理
-        目标都已消失（专辑删除或整体迁移）时才视为交付失效。
-        """
-        if prepared.media.type != MediaType.MUSIC or not self._is_subscribe_source(source):
-            return False
-        download_hash = cast(Any, TorrentHelper)().get_torrent_hash(prepared.torrent_content)
-        if not download_hash:
-            return False
-        history = self.download_history_repository.get_by_hash(download_hash)
-        if not history or resolve_media_identity(media=history) != resolve_media_identity(media=prepared.media):
-            return False
-        files = self.download_history_repository.get_files_by_hash(download_hash)
-        extensions = get_chain_runtime_config_snapshot().audio_extensions
-        audio_files = [FileURI.from_uri(item.fullpath) for item in files
-                       if item.fullpath and Path(item.fullpath).suffix.lower() in extensions]
-        audio_paths = {(item.storage, item.path) for item in audio_files}
-        if not audio_paths:
-            return False
-        delivered = self._music_delivered_audio_keys(download_hash, history.downloader)
-        if not delivered:
-            return False
-        retained = sum(1 for alive in delivered.values() if alive)
-        if not retained:
-            logger.info(f"{prepared.torrent.title} 媒体库已无该批整理目标，视为交付失效并允许重新提交")
-            return False
-        if not audio_paths.issubset(delivered):
-            return False
-        if retained < len(delivered):
-            # 下载器对同一 hash 只会复用任务，重投整包补不回被删单曲，只会重复记录历史。
-            logger.info(
-                f"{prepared.torrent.title} 媒体库缺失 {len(delivered) - retained} 首已整理曲目，沿用历史交付不重投整包"
-            )
-        return True
-
-    def _music_delivered_audio_keys(
-            self,
-            download_hash: str,
-            expected_downloader: Optional[str],
-    ) -> Dict[Tuple[str, str], bool]:
-        """
-        按整理历史汇总该种子音频的交付事实，并标记每条目标当前是否仍在媒体库。
-
-        :param download_hash: 种子真实 hash
-        :param expected_downloader: 下载历史记录的下载器，用于排除跨下载器的历史记录
-        :return: 下载源路径标识到“整理目标是否仍存在”的映射
-        """
-        delivered: Dict[Tuple[str, str], bool] = {}
-        for item in self.transfer_history_repository.list_by_hash(download_hash):
-            if not (item.status and item.dest
-                    and item.type == MediaType.MUSIC.value
-                    and item.downloader == expected_downloader
-                    and item.dest_storage == "local"):
-                continue
-            # 同一曲目可能有多条整理记录，任一目标仍在媒体库即视为已交付。
-            key = (item.src_storage or "local", str(item.src or ""))
-            delivered[key] = delivered.get(key, False) or Path(item.dest).is_file()
-        return delivered
-
     @staticmethod
     def _sync_context_after_download_event(
         context: Context,
         torrent: TorrentInfo,
-    ) -> Optional[tuple[TorrentInfo, Union[MediaInfo, MusicInfo], MetaBase]]:
+    ) -> Optional[tuple[TorrentInfo, MediaInfo, MetaBase]]:
         """
         在 ``ResourceDownload`` 事件返回后重新读取上下文，保证插件替换后的媒体与元数据生效。
 
@@ -1281,7 +1212,7 @@ class DownloadSubmissionOwner(_DownloadResourceOwner):
         :return: 同步后的 ``(种子, 媒体, 元数据)``；上下文缺失有效媒体或元数据时返回 None
         """
         media, meta = context.media_info, context.meta_info
-        if not isinstance(media, (MediaInfo, MusicInfo)) or meta is None:
+        if not isinstance(media, MediaInfo) or meta is None:
             return None
         updated_torrent = context.torrent_info if context.torrent_info is not None else torrent
         return updated_torrent, media, meta
@@ -1307,7 +1238,7 @@ class DownloadSubmissionOwner(_DownloadResourceOwner):
         if torrent is None or media is None or meta is None:
             return None, "下载上下文缺少媒体、元数据或种子信息"
         supplemented_media = MediaChain().supplement_tmdb_info(media, meta)
-        if not isinstance(supplemented_media, (MediaInfo, MusicInfo)):
+        if not isinstance(supplemented_media, MediaInfo):
             return None, "媒体信息补全失败"
         media = supplemented_media
         context.media_info = media
@@ -1363,7 +1294,6 @@ class DownloadSubmissionOwner(_DownloadResourceOwner):
         folder_name, file_list = cast(Any, TorrentHelper)().get_fileinfo_from_torrent_content(
             torrent_content
         )
-        self._record_music_album_track_keys(context, file_list)
         storage, download_dir, error_msg = self._resolve_media_download_dir(
             media_info=media,
             save_path=save_path,
@@ -1428,9 +1358,6 @@ class DownloadSubmissionOwner(_DownloadResourceOwner):
         if submission_label:
             logger.info(f"开始下载【{submission_label}】{prepared.torrent.title} ...")
         category = prepared.media.category
-        # 音乐尚无目录分类时仍提供稳定的下载器分类，不回写媒体的目录或元数据分类。
-        if not category and prepared.media.type == MediaType.MUSIC:
-            category = MediaType.MUSIC.value
         resolved_hashes = (
             task_hashes
             if task_hashes is not None
@@ -1801,7 +1728,7 @@ class DownloadSubmissionOwner(_DownloadResourceOwner):
         按普通失败合同记录下载器明确拒绝并通知原调用渠道。
 
         已有任务的拒绝不会让订阅跳过候选，每一轮都交给下载器按实时状态重新判断（用户在下载器里恢复任务、
-        重新勾选文件后下一轮就能接着用）。自动流程（订阅、工作流、插件）在同一原因的通知静默期内重复遇到时
+        重新勾选文件后下一轮就能接着用）。自动流程（订阅、插件）在同一原因的通知静默期内重复遇到时
         只记日志，不再通知、不顺延记录，见 ``_existing_task_rejection_noted``；用户手动指定种子时每次都通知。
         当失败源于下载器实例缺失而非资源本身问题时，调用方传入 ``record_failure=False``，避免把正常种子
         写入资源级冷却台账，修正配置后即可立即重试。

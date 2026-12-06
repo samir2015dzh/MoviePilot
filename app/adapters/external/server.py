@@ -23,7 +23,6 @@ from typing import (
     Protocol,
     Tuple,
     TypeVar,
-    Union,
     cast,
 )
 from urllib.parse import parse_qs, quote, urlparse, urlsplit, urlunsplit
@@ -33,8 +32,7 @@ from requests import Response
 
 from app.adapters.network.http import AsyncRequestUtils, RequestUtils
 from app.adapters.system.host import SystemUtils
-from app.domain.context import MediaInfo, MusicInfo
-from app.domain.media import normalize_music_type
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.runtime.cache import cached
 from app.runtime.log import logger
@@ -45,7 +43,6 @@ from app.runtime.tasks import get_task_registry
 from app.runtime.version import get_app_version, get_frontend_version
 from app.schemas.media import resolve_media_identity
 from app.schemas.types import (
-    MUSIC_ENTITY_RECORDING,
     MediaType,
     SystemConfigKey,
     media_type_to_agent,
@@ -54,7 +51,6 @@ from app.schemas.types import (
 if TYPE_CHECKING:
     from app.application.server.report import ServerReportService
     from app.application.server.share import ServerSharingService
-    from app.application.workflow import WorkflowSnapshot
 
 
 # 中心服务适配器只通过 runtime 读取端口消费组合根的最新配置。
@@ -125,9 +121,9 @@ def _cached_server_lookup(
     Callable[_LookupParams, Awaitable[Dict[str, Any]]],
 ]:
     """
-    为中心服务开关与权限查询提供保留签名的短时进程内缓存。
+    为中心服务权限查询提供保留签名的短时进程内缓存。
 
-    成功结果缓存 60 秒，使服务端开关与名单变更在一分钟内生效；不可达或非 200 得到的
+    成功结果缓存 60 秒，使服务端权限与名单变更在一分钟内生效；不可达或非 200 得到的
     空结果只缓存 15 秒，故障恢复后尽快重新判定。结果随本实例身份变化，不共享到 Redis。
     """
 
@@ -196,12 +192,8 @@ class MoviePilotServerHelper:
     _SUBSCRIBE_SHARES_PATH = "/subscribe/shares"
     _SUBSCRIBE_SHARE_STATISTICS_PATH = "/subscribe/share/statistics"
     _SUBSCRIBE_FORK_PATH = "/subscribe/fork"
-    _WORKFLOW_SHARE_PATH = "/workflow/share"
-    _WORKFLOW_SHARES_PATH = "/workflow/shares"
-    _WORKFLOW_FORK_PATH = "/workflow/fork"
     _RECOGNIZE_SHARE_PATH = "/recognize/share"
     _USER_PERMISSIONS_PATH = "/user/permissions"
-    _USER_FEATURES_PATH = "/user/features"
     _LOCAL_REPO_PREFIX = "local://"
     # 共享识别上报进程内 LRU 去重缓存上限与 24 小时有效期（秒）。
     _RECOGNIZE_REPORT_CACHE_MAXSIZE = 4096
@@ -288,7 +280,7 @@ class MoviePilotServerHelper:
     @classmethod
     def _sharing_service(cls) -> ServerSharingService:
         """
-        返回启动组合根注入的订阅和工作流分享应用服务。
+        返回启动组合根注入的订阅分享应用服务。
         """
         if _server_sharing_service is None:
             raise RuntimeError("中心服务分享用例尚未由启动组合根装配")
@@ -435,32 +427,6 @@ class MoviePilotServerHelper:
         )
 
     @classmethod
-    async def async_user_features(cls) -> Any:
-        """
-        异步查询服务端对所有实例相同的全局功能开关。
-        """
-        return await cls._async_get(
-            cls._server_url(cls._USER_FEATURES_PATH),
-            include_user_uid=False,
-            timeout=5,
-        )
-
-    @classmethod
-    @_cached_server_lookup(maxsize=1)
-    async def async_get_features(cls) -> Dict[str, Any]:
-        """
-        获取服务端全局功能开关（如 ``community_medals``），失败时返回空对象。
-
-        结果与实例身份无关，用单一键缓存：成功 60 秒，使开关变更在一分钟内生效；服务端
-        不可达或非 200 得到的空结果只缓存 15 秒。仅缓存于进程内存。
-        """
-        try:
-            return cls._handle_mapping_response(await cls.async_user_features())
-        except Exception as err:
-            logger.debug(f"获取服务端全局功能开关失败：{str(err)}")
-        return {}
-
-    @classmethod
     def get_user_permissions(cls) -> Dict[str, Any]:
         """
         获取当前用户在服务端配置中的权限。
@@ -490,11 +456,11 @@ class MoviePilotServerHelper:
         """
         按 GitHub 用户名查询并短时缓存服务端权限。
 
-        前端每次加载会同时请求 ``/system/global/user`` 与 ``/github/community``，两者都依赖
-        此结果（共享管理权限与社区勋章预览），短时缓存避免每次页面加载向服务端重复往返。
-        缓存键为用户名，换账号后不沿用旧结论。成功结果缓存 60 秒，使服务端开关与管理员名单变更在一分钟内生效；服务端
-        不可达或非 200 得到的空权限只缓存 15 秒，故障恢复后尽快重新判定。仅缓存于进程内存，
-        权限随本实例 GitHub 身份变化，不共享到 Redis。
+        前端每次加载都会请求 ``/system/global/user`` 读取共享管理权限，短时缓存避免每次
+        页面加载向服务端重复往返。缓存键为用户名，换账号后不沿用旧结论。成功结果缓存 60 秒，
+        使服务端权限与管理员名单变更在一分钟内生效；服务端不可达或非 200 得到的空权限只缓存
+        15 秒，故障恢复后尽快重新判定。仅缓存于进程内存，权限随本实例 GitHub 身份变化，
+        不共享到 Redis。
         """
         try:
             return cls._handle_mapping_response(
@@ -528,7 +494,6 @@ class MoviePilotServerHelper:
         return bool(
             permissions.get("is_admin")
             or permissions.get("subscribe_share_manage")
-            or permissions.get("workflow_share_manage")
         )
 
     @classmethod
@@ -1531,225 +1496,6 @@ class MoviePilotServerHelper:
         return cls._handle_list_response(await cls.async_subscribe_share_statistics())
 
     @classmethod
-    def workflow_share(cls, payload: Dict[str, Any]) -> Optional[Response]:
-        """
-        分享工作流数据。
-        """
-        return cls._post_json(cls._server_url(cls._WORKFLOW_SHARE_PATH), payload, timeout=10)
-
-    @classmethod
-    async def async_workflow_share(cls, payload: Dict[str, Any]) -> Optional[AsyncResponse]:
-        """
-        异步分享工作流数据。
-        """
-        return await cls._async_post_json(cls._server_url(cls._WORKFLOW_SHARE_PATH), payload, timeout=10)
-
-    @classmethod
-    def workflow_share_delete(cls, share_id: int, share_uid: str) -> Optional[Response]:
-        """
-        删除工作流分享数据。
-        """
-        return cls._delete(
-            f"{cls._server_url(cls._WORKFLOW_SHARE_PATH)}/{share_id}",
-            params={"share_uid": share_uid},
-            timeout=5,
-        )
-
-    @classmethod
-    async def async_workflow_share_delete(cls, share_id: int, share_uid: str) -> Optional[AsyncResponse]:
-        """
-        异步删除工作流分享数据。
-        """
-        return await cls._async_delete(
-            f"{cls._server_url(cls._WORKFLOW_SHARE_PATH)}/{share_id}",
-            params={"share_uid": share_uid},
-            timeout=5,
-        )
-
-    @classmethod
-    def workflow_fork(cls, share_id: int) -> Optional[Response]:
-        """
-        复用工作流分享数据。
-        """
-        return cls._get(f"{cls._server_url(cls._WORKFLOW_FORK_PATH)}/{share_id}", timeout=5)
-
-    @classmethod
-    async def async_workflow_fork(cls, share_id: int) -> Optional[AsyncResponse]:
-        """
-        异步复用工作流分享数据。
-        """
-        return await cls._async_get(f"{cls._server_url(cls._WORKFLOW_FORK_PATH)}/{share_id}", timeout=5)
-
-    @classmethod
-    def workflow_shares(cls, params: Dict[str, Any]) -> Optional[Response]:
-        """
-        获取工作流分享数据。
-        """
-        return cls._get(cls._server_url(cls._WORKFLOW_SHARES_PATH), params=params, timeout=15)
-
-    @classmethod
-    async def async_workflow_shares(cls, params: Dict[str, Any]) -> Optional[AsyncResponse]:
-        """
-        异步获取工作流分享数据。
-        """
-        return await cls._async_get(cls._server_url(cls._WORKFLOW_SHARES_PATH), params=params, timeout=15)
-
-    @classmethod
-    def _prepare_workflow_data(cls, workflow: WorkflowSnapshot) -> dict[str, Any]:
-        """
-        准备工作流分享数据。
-        """
-        return cls._sharing_service().prepare_workflow(workflow)
-
-    @staticmethod
-    def _build_workflow_query_plan(
-            name: Optional[str],
-            page: Optional[int],
-            count: Optional[int],
-    ) -> Optional[Dict[str, Any]]:
-        """
-        在工作流分享已启用时生成列表查询计划。
-        """
-        if not get_runtime_setting('WORKFLOW_STATISTIC_SHARE'):
-            return None
-        return {"name": name, "page": page, "count": count}
-
-    @classmethod
-    def workflow_share_by_id(
-            cls,
-            workflow_id: int,
-            share_title: str,
-            share_comment: str,
-            share_user: str,
-    ) -> Tuple[bool, str]:
-        """
-        分享工作流。
-        """
-        return cls._sharing_service().share_workflow(
-            enabled=get_runtime_setting('WORKFLOW_STATISTIC_SHARE'),
-            workflow_id=workflow_id,
-            share_title=share_title,
-            share_comment=share_comment,
-            share_user=share_user,
-        )
-
-    @classmethod
-    async def async_workflow_share_by_id(
-            cls,
-            workflow_id: int,
-            share_title: str,
-            share_comment: str,
-            share_user: str,
-    ) -> Tuple[bool, str]:
-        """
-        异步分享工作流。
-        """
-        return await cls._sharing_service().async_share_workflow(
-            enabled=get_runtime_setting('WORKFLOW_STATISTIC_SHARE'),
-            workflow_id=workflow_id,
-            share_title=share_title,
-            share_comment=share_comment,
-            share_user=share_user,
-        )
-
-    @classmethod
-    def workflow_share_delete_by_id(cls, share_id: int) -> Tuple[bool, str]:
-        """
-        删除工作流分享。
-        """
-        disabled = cls._feature_disabled_result(
-            'WORKFLOW_STATISTIC_SHARE',
-            "当前没有开启工作流数据共享功能",
-        )
-        if disabled:
-            return disabled
-        return cls._handle_response(
-            cls.workflow_share_delete(share_id, cls.get_user_uuid()),
-            cls._clear_workflow_share_cache,
-        )
-
-    @classmethod
-    async def async_workflow_share_delete_by_id(cls, share_id: int) -> Tuple[bool, str]:
-        """
-        异步删除工作流分享。
-        """
-        disabled = cls._feature_disabled_result(
-            'WORKFLOW_STATISTIC_SHARE',
-            "当前没有开启工作流数据共享功能",
-        )
-        if disabled:
-            return disabled
-        return cls._handle_response(
-            await cls.async_workflow_share_delete(share_id, cls.get_user_uuid()),
-            cls._clear_workflow_share_cache,
-        )
-
-    @classmethod
-    def workflow_fork_by_id(cls, share_id: int) -> Tuple[bool, str]:
-        """
-        复用工作流分享。
-        """
-        disabled = cls._feature_disabled_result(
-            'WORKFLOW_STATISTIC_SHARE',
-            "当前没有开启工作流数据共享功能",
-        )
-        if disabled:
-            return disabled
-        return cls._handle_response(cls.workflow_fork(share_id))
-
-    @classmethod
-    async def async_workflow_fork_by_id(cls, share_id: int) -> Tuple[bool, str]:
-        """
-        异步复用工作流分享。
-        """
-        disabled = cls._feature_disabled_result(
-            'WORKFLOW_STATISTIC_SHARE',
-            "当前没有开启工作流数据共享功能",
-        )
-        if disabled:
-            return disabled
-        return cls._handle_response(await cls.async_workflow_fork(share_id))
-
-    @classmethod
-    @_cached_server_result(region="workflow_share", maxsize=32, ttl=60, skip_empty=True)
-    def get_workflow_shares(
-            cls,
-            name: Optional[str] = None,
-            page: Optional[int] = 1,
-            count: Optional[int] = 30,
-    ) -> List[dict[str, Any]]:
-        """
-        获取工作流分享数据。
-        """
-        params = cls._build_workflow_query_plan(name, page, count)
-        if params is None:
-            return []
-        return cls._handle_list_response(cls.workflow_shares(params))
-
-    @classmethod
-    @_cached_server_result(region="workflow_share", maxsize=32, ttl=60, skip_empty=True)
-    async def async_get_workflow_shares(
-            cls,
-            name: Optional[str] = None,
-            page: Optional[int] = 1,
-            count: Optional[int] = 30,
-    ) -> List[dict[str, Any]]:
-        """
-        异步获取工作流分享数据。
-        """
-        params = cls._build_workflow_query_plan(name, page, count)
-        if params is None:
-            return []
-        return cls._handle_list_response(await cls.async_workflow_shares(params))
-
-    @classmethod
-    def _validate_workflow(cls, workflow: Optional[WorkflowSnapshot]) -> Tuple[bool, str]:
-        """
-        验证工作流是否可以分享。
-        """
-        return cls._sharing_service().validate_workflow(workflow)
-
-    @classmethod
     def recognize_share_url(cls) -> Optional[str]:
         """
         获取共享识别服务端地址。
@@ -1781,7 +1527,6 @@ class MoviePilotServerHelper:
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[Tuple[Dict[str, Any], Optional[str]]]:
         """
         在共享识别已启用且关键字有效时生成查询计划。
@@ -1792,7 +1537,6 @@ class MoviePilotServerHelper:
             meta=meta,
             mtype=mtype,
             keyword_meta=keyword_meta,
-            music_type=music_type,
         )
         if not params:
             return None
@@ -1802,7 +1546,7 @@ class MoviePilotServerHelper:
     def _build_recognize_report_plan(
             cls,
             meta: Optional[MetaBase],
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> Optional[Dict[str, Any]]:
         """
@@ -1880,7 +1624,6 @@ class MoviePilotServerHelper:
             str(payload.get("type") or "").strip().lower(),
             str(payload.get("year") or "").strip(),
             payload.get("season"),
-            str(payload.get("music_type") or "").strip().lower(),
             media_source,
             media_id,
         )
@@ -1950,7 +1693,6 @@ class MoviePilotServerHelper:
             "type": params.get("type") or item.get("type"),
             "year": params.get("year") or item.get("year"),
             "season": params.get("season") if params.get("season") is not None else item.get("season"),
-            "music_type": params.get("music_type") or item.get("music_type"),
             "media_source": str(media_source),
             "media_id": media_id,
         })
@@ -2038,7 +1780,6 @@ class MoviePilotServerHelper:
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
         """
         查询共享识别结果。
@@ -2047,7 +1788,6 @@ class MoviePilotServerHelper:
             meta=meta,
             mtype=mtype,
             keyword_meta=keyword_meta,
-            music_type=music_type,
         )
         if not plan:
             return None
@@ -2063,7 +1803,6 @@ class MoviePilotServerHelper:
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
         """
         异步查询共享识别结果。
@@ -2072,7 +1811,6 @@ class MoviePilotServerHelper:
             meta=meta,
             mtype=mtype,
             keyword_meta=keyword_meta,
-            music_type=music_type,
         )
         if not plan:
             return None
@@ -2086,11 +1824,11 @@ class MoviePilotServerHelper:
     def report_recognize_share(
             cls,
             meta: Optional[MetaBase],
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> bool:
         """
-        上报共享识别结果，电影、电视剧、音乐共用。
+        上报共享识别结果，电影、电视剧共用。
         """
         payload = cls._build_recognize_report_plan(
             meta=meta,
@@ -2110,11 +1848,11 @@ class MoviePilotServerHelper:
     async def async_report_recognize_share(
             cls,
             meta: Optional[MetaBase],
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> bool:
         """
-        异步上报共享识别结果，电影、电视剧、音乐共用。
+        异步上报共享识别结果，电影、电视剧共用。
         """
         payload = cls._build_recognize_report_plan(
             meta=meta,
@@ -2148,8 +1886,6 @@ class MoviePilotServerHelper:
             "mtype": mtype,
             "media_source": media_source,
             "media_id": media_id,
-            "music_type": normalize_music_type(item.get("music_type"))
-            or (MUSIC_ENTITY_RECORDING if mtype == MediaType.MUSIC else None),
             "season": item.get("season"),
         }
 
@@ -2178,15 +1914,13 @@ class MoviePilotServerHelper:
         统一媒体类型，兼容枚举、中文值和 agent 风格字符串。
         """
         normalized = media_type_to_agent(media_type)
-        if normalized in {"movie", "tv", "music"}:
+        if normalized in {"movie", "tv"}:
             return normalized
         if isinstance(media_type, str):
             if media_type == MediaType.MOVIE.value:
                 return "movie"
             if media_type == MediaType.TV.value:
                 return "tv"
-            if media_type == MediaType.MUSIC.value:
-                return "music"
         return None
 
     @staticmethod
@@ -2206,7 +1940,7 @@ class MoviePilotServerHelper:
             cls,
             meta: Optional[MetaBase] = None,
             mtype: Optional[MediaType] = None,
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+            mediainfo: Optional[MediaInfo] = None,
     ) -> Optional[str]:
         """
         提取媒体类型。
@@ -2214,7 +1948,7 @@ class MoviePilotServerHelper:
         media_type = cls._normalize_media_type(mtype)
         if media_type:
             return media_type
-        shareable_types = {MediaType.MOVIE, MediaType.TV, MediaType.MUSIC}
+        shareable_types = {MediaType.MOVIE, MediaType.TV}
         if mediainfo and mediainfo.type in shareable_types:
             return mediainfo.type.to_agent()
         if meta and meta.type in shareable_types:
@@ -2228,7 +1962,7 @@ class MoviePilotServerHelper:
             cls,
             media_type: Optional[str],
             meta: Optional[MetaBase] = None,
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+            mediainfo: Optional[MediaInfo] = None,
     ) -> Optional[int]:
         """
         提取季信息，仅电视剧使用。
@@ -2246,7 +1980,7 @@ class MoviePilotServerHelper:
     @staticmethod
     def _extract_year(
             meta: Optional[MetaBase] = None,
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+            mediainfo: Optional[MediaInfo] = None,
     ) -> Optional[str]:
         """
         提取年份。
@@ -2263,7 +1997,6 @@ class MoviePilotServerHelper:
             meta: Optional[MetaBase],
             mtype: Optional[MediaType] = None,
             keyword_meta: Optional[MetaBase] = None,
-            music_type: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
         """
         组装共享识别查询参数。
@@ -2279,11 +2012,6 @@ class MoviePilotServerHelper:
             "keyword": keyword,
             "type": media_type,
         }
-        if media_type == "music":
-            params["music_type"] = (
-                normalize_music_type(music_type)
-                or MUSIC_ENTITY_RECORDING
-            )
         if year := cls._extract_year(meta=meta):
             params["year"] = year
         season = cls._extract_season(media_type=media_type, meta=meta)
@@ -2295,11 +2023,11 @@ class MoviePilotServerHelper:
     def _build_recognize_report_payload(
             cls,
             meta: Optional[MetaBase],
-            mediainfo: Optional[Union[MediaInfo, MusicInfo]],
+            mediainfo: Optional[MediaInfo],
             keyword_meta: Optional[MetaBase] = None,
     ) -> Optional[dict[str, Any]]:
         """
-        组装共享识别上报载荷，电影、电视剧、音乐共用同一结构。
+        组装共享识别上报载荷，电影、电视剧共用同一结构。
         """
         if not meta or not mediainfo:
             return None
@@ -2324,10 +2052,6 @@ class MoviePilotServerHelper:
             ),
             "media_source": str(media_source),
             "media_id": media_id,
-            "music_type": (
-                normalize_music_type(getattr(mediainfo, "music_type", None))
-                if media_type == "music" else None
-            ),
         }
 
     @classmethod
@@ -2453,13 +2177,6 @@ class MoviePilotServerHelper:
         _clear_server_cache(cls.get_subscribe_shares)
         _clear_server_cache(cls.get_subscribe_statistic)
         _clear_server_cache(cls.get_subscribe_share_statistics)
-
-    @classmethod
-    def _clear_workflow_share_cache(cls) -> None:
-        """
-        清理工作流共享相关缓存。
-        """
-        _clear_server_cache(cls.get_workflow_shares)
 
     @classmethod
     def _has_header(cls, headers: dict[str, Any], name: str) -> bool:

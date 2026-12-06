@@ -2,39 +2,10 @@
 
 Transfer queue, history, file, naming, manual review, retry, and target-path operations.
 
-## Music preview evidence
+## Preview source evidence
 
-Manual previews optionally return `source_storage`, `source_item` and `music` on each item.
+Manual previews optionally return `source_storage` and `source_item` on each item.
 `source_item` preserves opaque storage IDs but omits download URLs, thumbnails and child trees.
-Music recognition is independent of file `success`: `local_tags` and `local_cue` use local
-evidence; `matched` means online confirmation; `manual` means an explicit selection;
-`metadata` has existing information without confirmed online provenance. Other states are
-`not_found`, `ambiguous`, `conflict`, `service_error`, `budget_exhausted`, and `unsupported`.
-Only `matched` sets `online_confirmed=true`; a tag containing an MBID is insufficient.
-`field_sources` preserves field provenance and `candidates` contains at most five identity
-summaries, with Recording, Release Group and Release IDs kept separate and no confidence probability.
-`read_status` is `tags`, `stream_only`, `unreadable`, `name_only`, `companion`, or `unknown`.
-Use `group_id` to aggregate the actual scanned release members, including CUE/lyrics
-companions (`file_role=companion`). `group_size` counts audio members. The identifier is
-neither authorization nor a persistent media identity. Correct only the group's returned
-source items and preview again; never expand `group_directory` or apply a selection to
-other albums with the same display name. Unsupported packages appear as failed items.
-
-- To select one MusicBrainz edition, pair the album Release Group `media_id` with
-  `music_type=album` and `musicbrainz_release_id` (Release UUID). The backend checks
-  membership and refuses unavailable or conflicting editions instead of choosing
-  a default. Preview and execute with identical IDs and source items; this path
-  requires local audio for track alignment. Do not place a Release ID in `media_id`.
-
-For a manually chosen album, `music_track_match` defaults to `strict`.
-`ignore_duration` removes duration evidence while retaining unique track matching.
-`sequential` pairs naturally sorted full source paths (2 before 10) with release tracks
-and requires equal logical track counts, including CUE tracks. These modes require local audio.
-Preview and execute using the same source scope and options, and inspect sequential mappings.
-`music_target_path` is an optional absolute final music directory. It applies only the
-filename template and places tracks and companions in that directory. The task freezes
-this choice for recovery. With no online album, omit the media ID to use complete local tags.
-Automatic transfer inherits the matched directory policy and defaults to copying if no directory matches.
 
 
 ## Durable AI recognition correction
@@ -68,7 +39,7 @@ Purpose: 执行手动文件转移与整理流程。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
 - `query`: `background` (boolean|null; default `False`): 是否异步执行整理，并在完成前返回。
-- `body`: `episode_detail` (string|null): 指定集数; `episode_format` (string|null): 自定义格式; `episode_group` (string|null): 剧集组; `episode_offset` (string|null): 集数偏移; `episode_part` (string|null): 指定PART; `fileitem` (FileItem-Input|null): 文件项; `fileitems` (array<FileItem-Input>|null): 文件项列表（前端多选时传入）; `from_history` (boolean|null; default `False`): 复用历史识别信息; `library_category_folder` (boolean|null): 媒体库类别子目录; `library_type_folder` (boolean|null): 媒体库类型子目录; `logid` (integer|null): 日志ID; `logids` (array<integer>|null): 日志ID列表（前端多选历史记录时传入）; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `min_filesize` (integer|null; default `0`): 最低文件大小阈值，单位为 MiB；0 不限制，启用时仅保留严格大于阈值的文件; `music_cue_enable` (boolean|null): 本次手动整理是否识别 CUE；空值继承系统设置; `music_release_regions` (array<string>|null): 本次手动整理的 MusicBrainz 发行地区优先级；空值继承系统设置; `music_release_scripts` (array<string>|null): 本次手动整理的 MusicBrainz 文字字形优先级；空值继承系统设置; `music_target_path` (string|null): 本次音乐最终目录。填写后只应用文件名模板，类型、分类及专辑目录层级由此路径确定; `music_track_match` (string(strict,ignore_duration,sequential); default `strict`): 本次手选专辑曲目对齐方式，支持严格校验、忽略时长或按源路径自然顺序套用。顺序模式要求曲目数一致; `music_type` (string(recording,album)|null): 音乐实体类型; `musicbrainz_release_id` (string|null): 显式选择具体发行版；media_id 仍为 Release Group，不能互换; `preview` (boolean|null; default `False`): 仅预览，不执行整理; `reorganize` (boolean|null; default `False`): 重新整理，清理命中的成功历史及其旧目标; `scrape` (boolean|null): 刮削；为空时跟随目标目录的刮削设置; `season` (integer|null): 季号; `skip_success` (boolean; default `False`): 跳过成功历史，优先于重新整理；预览与执行使用相同过滤范围; `target_path` (string|null): 目标路径; `target_storage` (string|null): 目标存储; `transfer_type` (string|null): 整理方式; `type_name` (string|null): 类型
+- `body`: `episode_detail` (string|null): 指定集数; `episode_format` (string|null): 自定义格式; `episode_group` (string|null): 剧集组; `episode_offset` (string|null): 集数偏移; `episode_part` (string|null): 指定PART; `fileitem` (FileItem-Input|null): 文件项; `fileitems` (array<FileItem-Input>|null): 文件项列表（前端多选时传入）; `from_history` (boolean|null; default `False`): 复用历史识别信息; `library_category_folder` (boolean|null): 媒体库类别子目录; `library_type_folder` (boolean|null): 媒体库类型子目录; `logid` (integer|null): 日志ID; `logids` (array<integer>|null): 日志ID列表（前端多选历史记录时传入）; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `min_filesize` (integer|null; default `0`): 最低文件大小阈值，单位为 MiB；0 不限制，启用时仅保留严格大于阈值的文件; `preview` (boolean|null; default `False`): 仅预览，不执行整理; `reorganize` (boolean|null; default `False`): 重新整理，清理命中的成功历史及其旧目标; `scrape` (boolean|null): 刮削；为空时跟随目标目录的刮削设置; `season` (integer|null): 季号; `skip_success` (boolean; default `False`): 跳过成功历史，优先于重新整理；预览与执行使用相同过滤范围; `target_path` (string|null): 目标路径; `target_storage` (string|null): 目标存储; `transfer_type` (string|null): 整理方式; `type_name` (string|null): 类型
 
 ### `transfer.history`
 `GET /api/v1/history/transfer`; policy effect: `safe_read`.
@@ -93,7 +64,7 @@ Purpose: 删除一条整理历史，并可选择同时删除文件。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
 - `query`: `deletedest` (boolean|null; default `False`): 删除整理历史时是否同时删除整理后的目标文件。; `deletesrc` (boolean|null; default `False`): 删除整理历史时是否同时删除记录中的源文件。
-- `body`: `audio_format` (string|null): 实际音频格式; `audio_lossless` (boolean|null): 是否无损音频; `auto_paused` (boolean; default `False`): 是否因反复失败而自动暂停; `bit_depth` (integer|null): 实际位深（bit）; `bitrate` (integer|null): 实际码率（bps）; `category` (string|null): 实际媒体类别兼容路径快照; `classification_policy_revision` (integer|null): 执行时分类策略版本; `classification_rule_id` (string|null): 命中的分类规则标识; `classification_source` (string|null): 最终分类来源; `cleanup_error` (string|null): 下载器清理失败的原因; `cleanup_status` (string|null): 下载器清理独立于媒体入库结果; `date` (string|null): 日期; `dest` (string|null): 目的目录; `dest_fileitem` (JsonData-Input|null): 目标文件项; `dest_storage` (string|null): 目标存储类型; `download_hash` (string|null): 下载器Hash; `episode_group` (string|null): 自定义剧集组; `episodes` (string|null): 集Exx; `errmsg` (string|null): 失败原因; `failure_stage` (string|null): 从失败原因和失败计数派生的用户可操作状态; `files` (JsonData-Input|null): 文件清单; `id*` (integer): 记录标识; `image` (string|null): 海报; `media_category_id` (string|null): 实际媒体类别稳定标识; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `mode` (string|null): 转移模式; `music_type` (string|null): 音乐实体类型：recording 单曲、album 专辑; `origin` (string=external|null): external 为外部登记；旧行未记录来源; `recovery_action` (string|null): 当前失败状态下可执行的恢复操作; `registration` (TransferRegistrationAudit|null): 外部登记审计与核验说明; `retry_count` (integer|null): 已执行的重试次数; `retry_exhausted` (boolean; default `False`): 是否已耗尽重试次数; `sample_rate` (integer|null): 实际采样率（Hz）; `seasons` (string|null): 季Sxx; `src` (string|null): 源目录; `src_fileitem` (JsonData-Input|null): 源文件项（含文件大小等运行时字段，与 to_dict 直出保持一致）; `src_storage` (string|null): 源存储类型; `status` (boolean; default `True`): 状态 1-成功，0-失败; `title` (string|null): 标题; `total_tracks` (integer|null): 专辑预期总曲目数; `transfer_settlement_revision` (integer|null): 宿主 AI 接管使用的结算版本，不属于公开历史响应; `transfer_task_id` (string|null): durable 整理任务标识仅供宿主入口选择重试协议，不属于公开历史响应; `type` (string|null): 类型：电影、电视剧、音乐; `year` (string|null): 年份
+- `body`: `auto_paused` (boolean; default `False`): 是否因反复失败而自动暂停; `category` (string|null): 实际媒体类别兼容路径快照; `classification_policy_revision` (integer|null): 执行时分类策略版本; `classification_rule_id` (string|null): 命中的分类规则标识; `classification_source` (string|null): 最终分类来源; `cleanup_error` (string|null): 下载器清理失败的原因; `cleanup_status` (string|null): 下载器清理独立于媒体入库结果; `date` (string|null): 日期; `dest` (string|null): 目的目录; `dest_fileitem` (JsonData-Input|null): 目标文件项; `dest_storage` (string|null): 目标存储实例 ID 或兼容旧类型别名; `download_hash` (string|null): 下载器Hash; `episode_group` (string|null): 自定义剧集组; `episodes` (string|null): 集Exx; `errmsg` (string|null): 失败原因; `failure_stage` (string|null): 从失败原因和失败计数派生的用户可操作状态; `files` (JsonData-Input|null): 文件清单; `id*` (integer): 记录标识; `image` (string|null): 海报; `media_category_id` (string|null): 实际媒体类别稳定标识; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `mode` (string|null): 转移模式; `origin` (string=external|null): external 为外部登记；旧行未记录来源; `recovery_action` (string|null): 当前失败状态下可执行的恢复操作; `registration` (TransferRegistrationAudit|null): 外部登记审计与核验说明; `retry_count` (integer|null): 已执行的重试次数; `retry_exhausted` (boolean; default `False`): 是否已耗尽重试次数; `seasons` (string|null): 季Sxx; `src` (string|null): 源目录; `src_fileitem` (JsonData-Input|null): 源文件项（含文件大小等运行时字段，与 to_dict 直出保持一致）; `src_storage` (string|null): 源存储实例 ID 或兼容旧类型别名; `status` (boolean; default `True`): 状态 1-成功，0-失败; `title` (string|null): 标题; `transfer_settlement_revision` (integer|null): 宿主 AI 接管使用的结算版本，不属于公开历史响应; `transfer_task_id` (string|null): durable 整理任务标识仅供宿主入口选择重试协议，不属于公开历史响应; `type` (string|null): 类型：电影、电视剧; `year` (string|null): 年份
 - 失败历史的目标路径与目标快照均为空时，勾选目标删除会返回 `already_missing` 并继续删除记录；源文件仅在 `deletesrc=true` 时处理。持久失败任务仍须通过终态和结算版本校验，独立结算回执保留。
 
 ### `transfer.history.redo`
@@ -142,7 +113,7 @@ Purpose: 检查给定存储项目是否已有成功整理历史。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
 - `query`: none
-- `body`: `episode_detail` (string|null): 指定集数; `episode_format` (string|null): 自定义格式; `episode_group` (string|null): 剧集组; `episode_offset` (string|null): 集数偏移; `episode_part` (string|null): 指定PART; `fileitem` (FileItem-Input|null): 文件项; `fileitems` (array<FileItem-Input>|null): 文件项列表（前端多选时传入）; `from_history` (boolean|null; default `False`): 复用历史识别信息; `library_category_folder` (boolean|null): 媒体库类别子目录; `library_type_folder` (boolean|null): 媒体库类型子目录; `logid` (integer|null): 日志ID; `logids` (array<integer>|null): 日志ID列表（前端多选历史记录时传入）; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `min_filesize` (integer|null; default `0`): 最低文件大小阈值，单位为 MiB；0 不限制，启用时仅保留严格大于阈值的文件; `music_cue_enable` (boolean|null): 本次手动整理是否识别 CUE；空值继承系统设置; `music_release_regions` (array<string>|null): 本次手动整理的 MusicBrainz 发行地区优先级；空值继承系统设置; `music_release_scripts` (array<string>|null): 本次手动整理的 MusicBrainz 文字字形优先级；空值继承系统设置; `music_target_path` (string|null): 本次音乐最终目录。填写后只应用文件名模板，类型、分类及专辑目录层级由此路径确定; `music_track_match` (string(strict,ignore_duration,sequential); default `strict`): 本次手选专辑曲目对齐方式，支持严格校验、忽略时长或按源路径自然顺序套用。顺序模式要求曲目数一致; `music_type` (string(recording,album)|null): 音乐实体类型; `musicbrainz_release_id` (string|null): 显式选择具体发行版；media_id 仍为 Release Group，不能互换; `preview` (boolean|null; default `False`): 仅预览，不执行整理; `reorganize` (boolean|null; default `False`): 重新整理，清理命中的成功历史及其旧目标; `scrape` (boolean|null): 刮削；为空时跟随目标目录的刮削设置; `season` (integer|null): 季号; `skip_success` (boolean; default `False`): 跳过成功历史，优先于重新整理；预览与执行使用相同过滤范围; `target_path` (string|null): 目标路径; `target_storage` (string|null): 目标存储; `transfer_type` (string|null): 整理方式; `type_name` (string|null): 类型
+- `body`: `episode_detail` (string|null): 指定集数; `episode_format` (string|null): 自定义格式; `episode_group` (string|null): 剧集组; `episode_offset` (string|null): 集数偏移; `episode_part` (string|null): 指定PART; `fileitem` (FileItem-Input|null): 文件项; `fileitems` (array<FileItem-Input>|null): 文件项列表（前端多选时传入）; `from_history` (boolean|null; default `False`): 复用历史识别信息; `library_category_folder` (boolean|null): 媒体库类别子目录; `library_type_folder` (boolean|null): 媒体库类型子目录; `logid` (integer|null): 日志ID; `logids` (array<integer>|null): 日志ID列表（前端多选历史记录时传入）; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `min_filesize` (integer|null; default `0`): 最低文件大小阈值，单位为 MiB；0 不限制，启用时仅保留严格大于阈值的文件; `preview` (boolean|null; default `False`): 仅预览，不执行整理; `reorganize` (boolean|null; default `False`): 重新整理，清理命中的成功历史及其旧目标; `scrape` (boolean|null): 刮削；为空时跟随目标目录的刮削设置; `season` (integer|null): 季号; `skip_success` (boolean; default `False`): 跳过成功历史，优先于重新整理；预览与执行使用相同过滤范围; `target_path` (string|null): 目标路径; `target_storage` (string|null): 目标存储; `transfer_type` (string|null): 整理方式; `type_name` (string|null): 类型
 
 ### `transfer.manual_review`
 `GET /api/v1/transfer/tasks/{task_id}/manual-review`; policy effect: `safe_read`.
@@ -192,7 +163,7 @@ Purpose: 从实例整理队列移除一个精确存储项目，并停止其整�
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
 - `query`: none
-- `body`: `basename` (string|null): 不含扩展名的文件基本名称; `change_time_ns` (integer|null): 本地状态变化时间的 Unix 纳秒值，JSON 使用十进制字符串；用于同路径清理核验，未提供时为 None; `children` (array<FileItem-Input>|null): 子节点; `drive_id` (string|null): 云盘驱动器标识; `extension` (string|null): 文件后缀; `fileid` (string|null): 存储服务分配的文件标识; `modify_time` (number|null): 文件修改时间的 Unix 时间戳，单位为秒，未提供时为 None; `modify_time_ns` (integer|null): 本地修改时间的 Unix 纳秒值，JSON 使用十进制字符串避免精度丢失；旧快照或远端未提供时为 None; `name` (string|null): 文件名; `parent_fileid` (string|null): 父ID; `path` (string|null; default `/`): 文件路径; `pickcode` (string|null): 115 文件下载提取码; `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None; `storage` (string|null; default `local`): 存储类型，默认 local 表示本地存储; `thumbnail` (string|null): 缩略图; `type` (string|null): 条目类型，dir 表示目录，file 表示文件; `url` (string|null): 访问地址
+- `body`: `basename` (string|null): 不含扩展名的文件基本名称; `change_time_ns` (integer|null): 本地状态变化时间的 Unix 纳秒值，JSON 使用十进制字符串；用于同路径清理核验，未提供时为 None; `children` (array<FileItem-Input>|null): 子节点; `drive_id` (string|null): 云盘驱动器标识; `extension` (string|null): 文件后缀; `fileid` (string|null): 存储服务分配的文件标识; `modify_time` (number|null): 文件修改时间的 Unix 时间戳，单位为秒，未提供时为 None; `modify_time_ns` (integer|null): 本地修改时间的 Unix 纳秒值，JSON 使用十进制字符串避免精度丢失；旧快照或远端未提供时为 None; `name` (string|null): 文件名; `parent_fileid` (string|null): 父ID; `path` (string|null; default `/`): 文件路径; `pickcode` (string|null): 115 文件下载提取码; `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None; `storage` (string|null; default `local`): 存储实例 ID 或旧类型别名，默认 local 表示本地存储; `thumbnail` (string|null): 缩略图; `type` (string|null): 条目类型，dir 表示目录，file 表示文件; `url` (string|null): 访问地址
 
 ### `transfer.target_path`
 `POST /api/v1/transfer/manual/target-path`; policy effect: `safe_read`.
@@ -200,7 +171,7 @@ Purpose: 根据给定源存储项目解析已配置的整理目标。
 Identity scope: `admin`; required role: `system_admin`.
 - `path_params`: none
 - `query`: none
-- `body`: `episode_detail` (string|null): 指定集数; `episode_format` (string|null): 自定义格式; `episode_group` (string|null): 剧集组; `episode_offset` (string|null): 集数偏移; `episode_part` (string|null): 指定PART; `fileitem` (FileItem-Input|null): 文件项; `fileitems` (array<FileItem-Input>|null): 文件项列表（前端多选时传入）; `from_history` (boolean|null; default `False`): 复用历史识别信息; `library_category_folder` (boolean|null): 媒体库类别子目录; `library_type_folder` (boolean|null): 媒体库类型子目录; `logid` (integer|null): 日志ID; `logids` (array<integer>|null): 日志ID列表（前端多选历史记录时传入）; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `min_filesize` (integer|null; default `0`): 最低文件大小阈值，单位为 MiB；0 不限制，启用时仅保留严格大于阈值的文件; `music_cue_enable` (boolean|null): 本次手动整理是否识别 CUE；空值继承系统设置; `music_release_regions` (array<string>|null): 本次手动整理的 MusicBrainz 发行地区优先级；空值继承系统设置; `music_release_scripts` (array<string>|null): 本次手动整理的 MusicBrainz 文字字形优先级；空值继承系统设置; `music_target_path` (string|null): 本次音乐最终目录。填写后只应用文件名模板，类型、分类及专辑目录层级由此路径确定; `music_track_match` (string(strict,ignore_duration,sequential); default `strict`): 本次手选专辑曲目对齐方式，支持严格校验、忽略时长或按源路径自然顺序套用。顺序模式要求曲目数一致; `music_type` (string(recording,album)|null): 音乐实体类型; `musicbrainz_release_id` (string|null): 显式选择具体发行版；media_id 仍为 Release Group，不能互换; `preview` (boolean|null; default `False`): 仅预览，不执行整理; `reorganize` (boolean|null; default `False`): 重新整理，清理命中的成功历史及其旧目标; `scrape` (boolean|null): 刮削；为空时跟随目标目录的刮削设置; `season` (integer|null): 季号; `skip_success` (boolean; default `False`): 跳过成功历史，优先于重新整理；预览与执行使用相同过滤范围; `target_path` (string|null): 目标路径; `target_storage` (string|null): 目标存储; `transfer_type` (string|null): 整理方式; `type_name` (string|null): 类型
+- `body`: `episode_detail` (string|null): 指定集数; `episode_format` (string|null): 自定义格式; `episode_group` (string|null): 剧集组; `episode_offset` (string|null): 集数偏移; `episode_part` (string|null): 指定PART; `fileitem` (FileItem-Input|null): 文件项; `fileitems` (array<FileItem-Input>|null): 文件项列表（前端多选时传入）; `from_history` (boolean|null; default `False`): 复用历史识别信息; `library_category_folder` (boolean|null): 媒体库类别子目录; `library_type_folder` (boolean|null): 媒体库类型子目录; `logid` (integer|null): 日志ID; `logids` (array<integer>|null): 日志ID列表（前端多选历史记录时传入）; `media_id` (string|null): 数据源原生ID; `media_source` (MediaSource|null): 媒体数据源; `min_filesize` (integer|null; default `0`): 最低文件大小阈值，单位为 MiB；0 不限制，启用时仅保留严格大于阈值的文件; `preview` (boolean|null; default `False`): 仅预览，不执行整理; `reorganize` (boolean|null; default `False`): 重新整理，清理命中的成功历史及其旧目标; `scrape` (boolean|null): 刮削；为空时跟随目标目录的刮削设置; `season` (integer|null): 季号; `skip_success` (boolean; default `False`): 跳过成功历史，优先于重新整理；预览与执行使用相同过滤范围; `target_path` (string|null): 目标路径; `target_storage` (string|null): 目标存储; `transfer_type` (string|null): 整理方式; `type_name` (string|null): 类型
 
 ## Body Models
 
@@ -212,7 +183,6 @@ This category document is self-contained: the shared models below are included s
 - `field_sources` (object): 跨来源补充事实到实际 provider 的映射
 - `identity*` (ClassificationIdentityFacts): 分类事实使用的稳定来源原生媒体身份。
 - `media*` (ClassificationMediaFacts): 分类预览使用的媒体元数据输入。
-- `music` (ClassificationMusicFacts|null): 音乐专用事实
 
 ### `ClassificationFactsPreviewInput`
 直接提供给分类预览的规范化事实。
@@ -244,17 +214,6 @@ This category document is self-contained: the shared models below are included s
 - `kind` (string=media; default `media`): 预览输入类型
 - `media*` (object): 从媒体搜索结果选择的媒体信息
 
-### `ClassificationMusicFacts`
-自动分类规则使用的音乐专用事实。
-- `album_type` (string|null): 专辑主类型
-- `artist_country` (string|null): 艺术家国家或地区
-- `artists` (array<string>|null): 艺术家名称
-- `entity_type` (string|null): 音乐实体类型
-- `genres` (array<string>|null): 标准化音乐流派
-- `release_status` (string|null): 发行状态
-- `secondary_types` (array<string>|null): 专辑副类型
-- `tags` (array<string>|null): 数据源音乐标签
-
 ### `ClassificationPolicy-Input`
 完整且带版本的自动媒体分类策略。
 - `categories` (array<ClassificationCategory>): 稳定分类定义列表
@@ -282,7 +241,7 @@ This category document is self-contained: the shared models below are included s
 - `path` (string|null; default `/`): 文件路径
 - `pickcode` (string|null): 115 文件下载提取码
 - `size` (integer|null): 文件大小，单位为字节；目录或来源未提供时可为 None
-- `storage` (string|null; default `local`): 存储类型，默认 local 表示本地存储
+- `storage` (string|null; default `local`): 存储实例 ID 或旧类型别名，默认 local 表示本地存储
 - `thumbnail` (string|null): 缩略图
 - `type` (string|null): 条目类型，dir 表示目录，file 表示文件
 - `url` (string|null): 访问地址
@@ -315,7 +274,7 @@ This runtime model has no directly writable fields.
 
 ### `TorrentInfo`
 搜索返回的一个候选种子。
-- `category` (string|null): 种子分类 电影/电视剧/音乐
+- `category` (string|null): 种子分类 电影/电视剧
 - `date_elapsed` (string|null): 已过时间
 - `description` (string|null): 种子副标题
 - `downloadvolumefactor` (number|null): 下载统计倍率，例如 0 表示免费下载、0.5 表示按一半下载量计入统计
@@ -351,24 +310,3 @@ This runtime model has no directly writable fields.
 - `registered_at*` (string): 服务器生成的 UTC ISO 登记时间
 - `source_state*` (string(present,absent)): 核验时源文件存在或确认不存在
 - `verification*` (string(matching_sizes,native_hardlink,destination_only)): 两端大小匹配、本地硬链接或仅目标存在；均不代表内容校验和
-
-### `WorkflowExecutionConfig`
-工作流并发、汇合、分支和失败策略。
-- `max_workers` (integer|null): 最大并发动作数
-
-### `WorkflowExecutionState-Input`
-可恢复的持久化工作流执行状态。
-- `errors` (object): 按动作标识保存的执行错误
-- `nodes` (object): 按动作标识组织的持久化执行快照
-- `outputs` (object): 按动作标识保存的输出数据
-- `runtime` (WorkflowRuntimeState): 用于安全恢复的持久化工作流运行时元数据。
-- `version` (integer; default `1`): 执行快照的数据结构版本
-
-### `WorkflowRuntimeState`
-完整的持久化工作流运行和进度状态。
-- `attempts` (object): 按动作标识记录的执行尝试次数
-- `errors` (object): 按动作标识组织的执行错误
-- `finished_actions` (integer; default `0`): 已完成的工作流动作数量
-- `node_states` (object): 按动作标识组织的运行状态
-- `progress` (integer; default `0`): 当前完成百分比
-- `running_tasks` (integer; default `0`): 当前运行中的工作流任务数量

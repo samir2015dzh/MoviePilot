@@ -384,6 +384,22 @@ def storage_service(configuration):
     )
 
 
+def test_configuration_service_returns_other_keys_unchanged():
+    """
+    非存储配置项按仓储原值返回，不套用存储身份规范化。
+    """
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    value = [{"name": "qb"}]
+    service = storage_module.StorageAwareSystemConfigService(
+        repository=SimpleNamespace(get=lambda key=None: value),
+        async_executor=SimpleNamespace(run=AsyncMock()),
+    )
+
+    assert service.get(SystemConfigKey.Downloaders) is value
+
+
 def test_configuration_service_reads_ids_without_persisting(storage_service, configuration):
     """
     单项和整表读取返回同一稳定身份，不改变旧数据库内容或无关键。

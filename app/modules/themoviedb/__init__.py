@@ -374,8 +374,6 @@ class TheMovieDbModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         """
         统一验证识别身份并生成不含客户端状态的执行计划。
         """
-        if mtype == MediaType.MUSIC or getattr(meta, "type", None) == MediaType.MUSIC:
-            return None
         if media_source and media_source != MediaSource.TMDB:
             return None
         if media_id is not None and (media_source != MediaSource.TMDB or not str(media_id).isdigit()):
@@ -1528,80 +1526,6 @@ class TheMovieDbModule(MediaAuxiliaryProviderMixin, _ModuleBase):
             return None
         return self.scraper.get_metadata_img(mediainfo=mediainfo, season=season, episode=episode)
 
-    def tmdb_discover(
-        self,
-        mtype: MediaType,
-        sort_by: str,
-        with_genres: str,
-        with_original_language: str,
-        with_keywords: str,
-        with_watch_providers: str,
-        vote_average: float,
-        vote_count: int,
-        release_date: str,
-        page: Optional[int] = 1,
-    ) -> Optional[List[MediaInfo]]:
-        """
-        按类型、语言、评分和日期组合条件发现媒体。
-
-        :param mtype: 电影或电视剧类型；可选入口使用 None 表示未限定
-        :param sort_by: TMDB 排序字段及方向，如 popularity.desc
-        :param with_genres: 类型标识筛选字符串，分隔语义由 TMDB 定义
-        :param with_original_language: 原始语言代码筛选
-        :param with_keywords: 关键词标识筛选字符串
-        :param with_watch_providers: 流媒体服务商标识筛选字符串
-        :param vote_average: 最低平均评分，包含此边界
-        :param vote_count: 最低评分人数，包含此边界
-        :param release_date: 最早上映或整剧首播日期，格式 YYYY-MM-DD，包含边界
-        :param page: 请求页码，从 1 开始
-        :return: 当前请求的结果列表；无结果或查询失败时为空列表
-        """
-        if mtype == MediaType.MOVIE:
-            infos = self.tmdb.discover_movies(
-                {
-                    "sort_by": sort_by,
-                    "with_genres": with_genres,
-                    "with_original_language": with_original_language,
-                    "with_keywords": with_keywords,
-                    "with_watch_providers": with_watch_providers,
-                    "vote_average.gte": vote_average,
-                    "vote_count.gte": vote_count,
-                    "release_date.gte": release_date,
-                    "page": page,
-                }
-            )
-        elif mtype == MediaType.TV:
-            infos = self.tmdb.discover_tvs(
-                {
-                    "sort_by": sort_by,
-                    "with_genres": with_genres,
-                    "with_original_language": with_original_language,
-                    "with_keywords": with_keywords,
-                    "with_watch_providers": with_watch_providers,
-                    "vote_average.gte": vote_average,
-                    "vote_count.gte": vote_count,
-                    "first_air_date.gte": release_date,
-                    "page": page,
-                }
-            )
-        else:
-            return []
-        if infos:
-            return [MediaInfo(tmdb_info=info) for info in infos]
-        return []
-
-    def tmdb_trending(self, page: Optional[int] = 1) -> List[MediaInfo]:
-        """
-        查询周趋势榜并转换为标准媒体对象。
-
-        :param page: 请求页码，从 1 开始
-        :return: 当前请求的结果列表；无结果或查询失败时为空列表
-        """
-        trending = self.tmdb.discover_trending(page=page)
-        if trending:
-            return [MediaInfo(tmdb_info=info) for info in trending]
-        return []
-
     def tmdb_seasons(self, tmdbid: int) -> List[_SchemaTmdbSeason]:
         """
         根据TMDBID查询themoviedb所有季信息。
@@ -2001,90 +1925,6 @@ class TheMovieDbModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         # 将搜索词中的季写入标题中
         return self._build_search_medias_result(meta, results)
 
-    async def async_tmdb_discover(
-        self,
-        mtype: MediaType,
-        sort_by: str,
-        with_genres: str,
-        with_original_language: str,
-        with_keywords: str,
-        with_watch_providers: str,
-        vote_average: float,
-        vote_count: int,
-        release_date: str,
-        page: Optional[int] = 1,
-        raise_exception: bool = False,
-    ) -> Optional[List[MediaInfo]]:
-        """
-        按类型、语言、评分和日期组合条件发现媒体。
-
-        :param mtype: 电影或电视剧类型；可选入口使用 None 表示未限定
-        :param sort_by: TMDB 排序字段及方向，如 popularity.desc
-        :param with_genres: 类型标识筛选字符串，分隔语义由 TMDB 定义
-        :param with_original_language: 原始语言代码筛选
-        :param with_keywords: 关键词标识筛选字符串
-        :param with_watch_providers: 流媒体服务商标识筛选字符串
-        :param vote_average: 最低平均评分，包含此边界
-        :param vote_count: 最低评分人数，包含此边界
-        :param release_date: 最早上映或整剧首播日期，格式 YYYY-MM-DD，包含边界
-        :param page: 请求页码，从 1 开始
-        :param raise_exception: True 时重新抛出查询异常，False 时记录日志并返回空列表
-        :return: 当前请求的结果列表；无结果或查询失败时为空列表
-        :raises Exception: 开启异常传播且底层查询失败
-        """
-        if mtype == MediaType.MOVIE:
-            infos = await self.tmdb.async_discover_movies(
-                {
-                    "sort_by": sort_by,
-                    "with_genres": with_genres,
-                    "with_original_language": with_original_language,
-                    "with_keywords": with_keywords,
-                    "with_watch_providers": with_watch_providers,
-                    "vote_average.gte": vote_average,
-                    "vote_count.gte": vote_count,
-                    "release_date.gte": release_date,
-                    "page": page,
-                },
-                raise_exception=raise_exception,
-            )
-        elif mtype == MediaType.TV:
-            infos = await self.tmdb.async_discover_tvs(
-                {
-                    "sort_by": sort_by,
-                    "with_genres": with_genres,
-                    "with_original_language": with_original_language,
-                    "with_keywords": with_keywords,
-                    "with_watch_providers": with_watch_providers,
-                    "vote_average.gte": vote_average,
-                    "vote_count.gte": vote_count,
-                    "first_air_date.gte": release_date,
-                    "page": page,
-                },
-                raise_exception=raise_exception,
-            )
-        else:
-            return []
-        if infos:
-            return [MediaInfo(tmdb_info=info) for info in infos]
-        return []
-
-    async def async_tmdb_trending(self, page: Optional[int] = 1, raise_exception: bool = False) -> List[MediaInfo]:
-        """
-        查询周趋势榜并转换为标准媒体对象。
-
-        :param page: 请求页码，从 1 开始
-        :param raise_exception: True 时重新抛出查询异常，False 时记录日志并返回空列表
-        :return: 当前请求的结果列表；无结果或查询失败时为空列表
-        :raises Exception: 开启异常传播且底层查询失败
-        """
-        trending = await self.tmdb.async_discover_trending(
-            page=page,
-            raise_exception=raise_exception,
-        )
-        if trending:
-            return [MediaInfo(tmdb_info=info) for info in trending]
-        return []
-
     async def async_tmdb_collection(self, collection_id: int) -> Optional[List[MediaInfo]]:
         """
         根据合集ID查询集合（异步版本）。
@@ -2257,7 +2097,7 @@ class TheMovieDbModule(MediaAuxiliaryProviderMixin, _ModuleBase):
 
     def clear_cache(self) -> None:
         """
-        清理发现结果缓存和同步 HTTP 响应缓存。
+        清理 TMDB 接口缓存和识别缓存。
         """
         logger.info("开始清除TMDB缓存 ...")
         self.tmdb.clear_cache()

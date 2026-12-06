@@ -47,7 +47,7 @@ class Vyo:
     Vyo 媒体服务客户端。
 
     只使用 Muvyo 管理端口的原生接口，凭据是 Muvyo 管理面板的长效 API Key；
-    Vyo 没有音乐库，也不主动外发 Webhook，相关能力在模块层显式留空。
+    Vyo 不主动外发 Webhook，相关能力在模块层显式留空。
     """
 
     # Vyo 单次列表请求的最大条数，与服务端 page_size 上限一致

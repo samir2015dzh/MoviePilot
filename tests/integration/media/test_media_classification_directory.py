@@ -24,7 +24,7 @@ from app.chain.transfer.workflow import TransferWorkflowOwner
 from app.domain.classification.validation import (
     validate_classification_category_path,
 )
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.modules.filemanager.transhandler import TransHandler
 from app.schemas.category import (
     ClassificationCategory,
@@ -121,7 +121,7 @@ def directory_resolver() -> ClassificationCategoryResolver:
             _policy(
                 _category("tv.anime.jp", "电视剧", ["动漫", "日番"]),
                 _category("movie.animation", "电影", ["动画"]),
-                _category("music.live", "音乐", ["音乐", "现场"]),
+                _category("movie.cn", "电影", ["电影", "华语"]),
             )
         )
     )
@@ -288,6 +288,15 @@ def test_directory_normalizer_leaves_other_system_config_unchanged() -> None:
     value = [{"name": "qb"}]
 
     assert normalize_directory_system_config_value(SystemConfigKey.Downloaders, value) is value
+
+
+def test_directory_system_config_value_is_normalized_by_key() -> None:
+    """
+    以字符串键写入目录配置时同样经过目录规范化，非法值被拒绝。
+    """
+    assert normalize_directory_system_config_value(SystemConfigKey.Directories.value, None) is None
+    with pytest.raises(ValueError, match="目录配置必须是数组或 null"):
+        normalize_directory_system_config_value(SystemConfigKey.Directories.value, {"name": "x"})
 
 
 def test_invalid_stable_id_is_excluded_from_automatic_directory_selection() -> None:
@@ -466,7 +475,7 @@ def test_directory_media_type_aliases_match_consistently(
     directory_resolver: ClassificationCategoryResolver,
 ) -> None:
     """
-    中文媒体类型和 movie/tv/music 读侧别名应使用相同匹配语义。
+    中文媒体类型和 movie/tv 读侧别名应使用相同匹配语义。
     """
     helper = DirectoryHelper(directory_resolver)
     media = _media(media_type=MediaType.TV)
@@ -480,31 +489,24 @@ def test_library_path_uses_current_multilevel_path_without_duplicate_type_root(
     directory_resolver: ClassificationCategoryResolver,
 ) -> None:
     """
-    音乐旧快照含类型首段时，开启类型目录也只能生成一个音乐根。
+    分类路径首段与类型目录同名时，开启类型目录也只能生成一个类型根。
     """
-    media = MusicInfo(
-        media_source="musicbrainz",
-        media_id="release-1",
-        title="现场专辑",
-        classification=ClassificationResult(
-            effective=ClassificationSelection(
-                category_id="music.live",
-                category_path=["旧音乐", "现场"],
-                source="automatic",
-            )
-        ),
+    media = _media(
+        media_type=MediaType.MOVIE,
+        category_id="movie.cn",
+        category_path=["旧电影", "华语"],
     )
     directory = TransferDirectoryConf(
         library_path="/library",
-        media_category_id="music.live",
-        media_category="旧音乐/现场",
+        media_category_id="movie.cn",
+        media_category="旧电影/华语",
         library_type_folder=True,
         library_category_folder=True,
     )
 
     target = TransHandler.get_dest_dir(media, directory)
 
-    assert target == Path("/library/音乐/现场")
+    assert target == Path("/library/电影/华语")
 
 
 def test_download_path_uses_safe_multilevel_automatic_category(
@@ -526,35 +528,6 @@ def test_download_path_uses_safe_multilevel_automatic_category(
     )
 
     assert target == Path("/downloads/电视剧/动漫/日番")
-
-
-def test_artist_collection_download_uses_dedicated_source_category(
-    directory_resolver: ClassificationCategoryResolver,
-) -> None:
-    """
-    大合集作为一个种子只追加一层源目录分类，不伪装为单张 Album。
-    """
-    directory = TransferDirectoryConf(
-        download_path="/downloads/Musics",
-        media_type="音乐",
-        download_category_folder=True,
-    )
-    media = MusicInfo(
-        media_source="musicbrainz",
-        media_id="artist-1",
-        music_type="artist",
-        title="许嵩 艺术家合集",
-        artists=["许嵩"],
-        library_category="Artist Collection",
-    )
-
-    target = DownloadSubtitleOwner._append_download_classification(
-        root_path=Path("/downloads/Musics"),
-        dir_info=directory,
-        media_info=media,
-    )
-
-    assert target == Path("/downloads/Musics/Artist Collection")
 
 
 def test_fixed_download_category_does_not_append_duplicate_folder(
@@ -585,7 +558,7 @@ def test_shared_download_roots_follow_policy_path_and_type_root_deduplication(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
-    历史回查边界必须与音乐真实下载目录的多级路径完全一致。
+    历史回查边界必须与真实下载目录的多级路径完全一致。
     """
     directory = TransferDirectoryConf(
         download_path="/downloads",
@@ -599,9 +572,9 @@ def test_shared_download_roots_follow_policy_path_and_type_root_deduplication(
     )
 
     roots = TransferWorkflowOwner._get_shared_download_roots(
-        Path("/downloads/音乐/现场/Concert.flac")
+        Path("/downloads/电影/华语/Movie.mkv")
     )
 
-    assert "/downloads/音乐" in roots
-    assert "/downloads/音乐/现场" in roots
-    assert "/downloads/音乐/音乐" not in roots
+    assert "/downloads/电影" in roots
+    assert "/downloads/电影/华语" in roots
+    assert "/downloads/电影/电影" not in roots

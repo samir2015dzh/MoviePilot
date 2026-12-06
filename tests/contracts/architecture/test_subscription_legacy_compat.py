@@ -123,7 +123,6 @@ def test_legacy_subscription_facade_unwraps_typed_write_contract(monkeypatch) ->
             "media_id": "12",
             "season": 1,
             "episode_group": None,
-            "music_type": None,
             "type": None,
         },
         "payload": {"name": "兼容订阅"},

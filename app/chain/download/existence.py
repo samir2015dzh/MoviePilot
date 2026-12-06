@@ -2,7 +2,7 @@
 媒体存在性计算与缺失集投影 owner。
 """
 
-from typing import Any, Dict, Optional, Tuple, cast
+from typing import Any, Dict, Optional, Tuple
 
 from app.application.mediaserver import (
     MEDIA_SERVER_EXISTENCE_QUERY,
@@ -13,7 +13,6 @@ from app.chain.download.contract import _DownloadOwnerBase
 from app.chain.media import MediaChain
 from app.domain.context import (
     MediaInfo,
-    MusicInfo,
 )
 from app.domain.meta.metabase import MetaBase
 from app.runtime.log import logger
@@ -31,7 +30,7 @@ class DownloadExistenceOwner(_DownloadOwnerBase):
     """
 
     def get_no_exists_info(self, meta: MetaBase,
-                           mediainfo: MediaInfo | MusicInfo,
+                           mediainfo: MediaInfo,
                            no_exists: Optional[Dict[str, Dict[int, NotExistMediaInfo]]] = None,
                            totals: Optional[Dict[int, int]] = None,
                            *,
@@ -39,7 +38,7 @@ class DownloadExistenceOwner(_DownloadOwnerBase):
                            raise_on_query_failure: bool = False,
                            ) -> Tuple[bool, Dict[str, Dict[int, NotExistMediaInfo]]]:
         """
-        检查媒体库，查询电影或音乐是否存在；对于剧集同时返回不存在的季集信息
+        检查媒体库，查询电影是否存在；对于剧集同时返回不存在的季集信息
 
         :param meta: 元数据
         :param mediainfo: 已识别的媒体信息，指定剧集组时重新识别对应的季集结构
@@ -64,7 +63,7 @@ class DownloadExistenceOwner(_DownloadOwnerBase):
 
         if mediainfo.type == MediaType.MOVIE:
             exists_movies = self._media_exists_with_server_cache(
-                mediainfo=cast(MediaInfo, mediainfo),
+                mediainfo=mediainfo,
                 query={
                     "mtype": (mediainfo.type.value if mediainfo.type else ""),
                     "title": mediainfo.title,
@@ -77,23 +76,7 @@ class DownloadExistenceOwner(_DownloadOwnerBase):
                 logger.info(f"媒体库中已存在电影：{mediainfo.title_year}")
                 return True, {}
             return False, {}
-        if mediainfo.type == MediaType.MUSIC:
-            # 专辑在媒体库中按一个集合条目判断；单曲则由具体音乐服务器继续按曲名检索。
-            exists_music = self._media_exists_with_server_cache(
-                mediainfo=cast(MediaInfo, mediainfo),
-                query={
-                    "mtype": (mediainfo.type.value if mediainfo.type else ""),
-                    "title": mediainfo.title,
-                    "year": mediainfo.year,
-                },
-            )
-            if exists_music:
-                logger.info(f"媒体库中已存在音乐：{mediainfo.title_year}")
-                return True, {}
-            return False, {}
         else:
-            if not isinstance(mediainfo, MediaInfo):
-                return False, {}
             # 请求中的季信息可能来自默认排序，选择剧集组后必须按该组重新识别。
             if not mediainfo.seasons or mediainfo.episode_group:
                 recognized_media = MediaChain().recognize_media(

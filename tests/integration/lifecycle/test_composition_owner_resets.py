@@ -194,7 +194,7 @@ def test_server_owner_reset_is_symmetric_and_idempotent(monkeypatch) -> None:
 
 def test_chain_owner_reset_is_symmetric_and_idempotent(monkeypatch) -> None:
     """
-    Chain owner 撤销无参上下文，并把壁纸来源恢复为空结果。
+    Chain owner 撤销无参上下文，重复撤销不报错。
     """
     monkeypatch.setattr(
         chain_provider,
@@ -202,23 +202,12 @@ def test_chain_owner_reset_is_symmetric_and_idempotent(monkeypatch) -> None:
         chain_provider._unconfigured_chain_runtime_context,
     )
     chain_provider.configure_chain_runtime_context_provider(lambda: object())
-    image_provider.configure_wallpaper_providers(
-        tmdb_wallpaper=lambda: "tmdb",
-        tmdb_wallpapers=lambda _count: ["tmdb"],
-        mediaserver_wallpaper=lambda: "media",
-        mediaserver_wallpapers=lambda _count: ["media"],
-    )
 
     chain_composition.reset_chain_services()
     chain_composition.reset_chain_services()
 
     with pytest.raises(RuntimeError, match="Chain 运行上下文尚未由启动组合根配置"):
         chain_provider.get_chain_runtime_context()
-    wallpaper = image_provider.WallpaperHelper()
-    assert wallpaper.get_tmdb_wallpaper() is None
-    assert wallpaper.get_tmdb_wallpapers() == []
-    assert wallpaper.get_mediaserver_wallpaper() is None
-    assert wallpaper.get_mediaserver_wallpapers() == []
 
 
 def test_chain_port_owner_publishes_and_releases_mapping_lookup(monkeypatch) -> None:
@@ -292,7 +281,7 @@ def test_composition_owner_resets_run_in_reverse_publication_order(monkeypatch) 
             chain_composition,
             (
                 "configure_chain_runtime_context_provider",
-                "reset_wallpaper_providers",
+                "reset_directory_classification_resolver",
             ),
         ),
     ):
@@ -323,5 +312,5 @@ def test_composition_owner_resets_run_in_reverse_publication_order(monkeypatch) 
         "reset_image_ports",
         "reset_network_test_service",
         "configure_chain_runtime_context_provider",
-        "reset_wallpaper_providers",
+        "reset_directory_classification_resolver",
     ]

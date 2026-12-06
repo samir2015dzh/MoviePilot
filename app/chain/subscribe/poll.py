@@ -116,8 +116,7 @@ class SubscriptionRefreshPoll:
                 break
             if site_id in active_ids or site_id not in by_id:
                 continue
-            future = ThreadHelper().submit(self.torrents.refresh_site, by_id[site_id], "spider",
-                                           self.owner.has_music_subscribe())
+            future = ThreadHelper().submit(self.torrents.refresh_site, by_id[site_id], "spider")
             self.pending[future] = site_id, now
         self._save()
 

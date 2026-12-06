@@ -17,7 +17,6 @@ CANONICAL_CONSUMER_PATHS = (
     APP_ROOT / "modules",
     APP_ROOT / "monitor",
     APP_ROOT / "startup",
-    APP_ROOT / "workflow",
     APP_ROOT / "scheduler.py",
 )
 

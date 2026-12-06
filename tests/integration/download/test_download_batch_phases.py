@@ -116,7 +116,6 @@ def test_batch_preserves_phase_order_and_submission_options(batch):
     labelled = _context("labelled", media_id="2", episodes=(2,))
     whole = _context("whole")
     movie = _context("movie", media_type=MediaType.MOVIE)
-    music = _context("music", media_type=MediaType.MUSIC)
     missing = {
         "tmdb:3": {1: _missing((3,))},
         "tmdb:2": {1: _missing((2,))},
@@ -133,10 +132,10 @@ def test_batch_preserves_phase_order_and_submission_options(batch):
         "governance": object(),
     }
     result, remaining = batch.chain.batch_download(
-        [partial, labelled, whole, movie, music], missing, **options,
+        [partial, labelled, whole, movie], missing, **options,
     )
 
-    assert result == [movie, music, whole, labelled, partial]
+    assert result == [movie, whole, labelled, partial]
     assert _submitted(batch.chain) == result
     assert remaining is missing
     assert remaining == {}
@@ -147,9 +146,9 @@ def test_batch_preserves_phase_order_and_submission_options(batch):
         assert {key: call.kwargs[key] for key in options} == options
     calls = batch.chain.download_single.call_args_list
     assert "torrent_content" not in calls[0].kwargs
-    assert calls[2].kwargs["torrent_content"] == b"torrent"
-    assert "torrent_content" not in calls[3].kwargs
-    assert calls[4].kwargs["episodes"] == {3}
+    assert calls[1].kwargs["torrent_content"] == b"torrent"
+    assert "torrent_content" not in calls[2].kwargs
+    assert calls[3].kwargs["episodes"] == {3}
     assert all(
         call.kwargs["custom_words"] == ["first", "second"]
         for call in batch.helper.get_torrent_episodes.call_args_list
@@ -406,6 +405,10 @@ def test_keyword_support_follows_entry_point_signature():
     assert download_batch._accepts_keyword(detailed, "return_detail") is True
     assert download_batch._accepts_keyword(flexible, "return_detail") is True
     assert download_batch._accepts_keyword(Unreadable(), "return_detail") is False
+    assert download_selection._accepts_return_detail(legacy) is False
+    assert download_selection._accepts_return_detail(detailed) is True
+    assert download_selection._accepts_return_detail(flexible) is True
+    assert download_selection._accepts_return_detail(Unreadable()) is False
 
 
 @pytest.mark.parametrize("missing", [None, {}])
@@ -675,3 +678,50 @@ def test_labelled_pack_magnet_only_selects_subscribed_episodes(batch):
     assert remaining == {}
     assert batch.chain.download_single.call_args.kwargs["episodes"] == {5, 6}
     assert labelled.confirmed_full_coverage is True
+
+
+def test_batch_preparation_excludes_pending_confirmation_candidates(batch):
+    """
+    待人工确认的候选不得参与自动批量下载；全部待确认时不发送资源选择事件，
+    插件替换回的待确认候选同样被排除。
+    """
+    pending = _context("Pending")
+    pending.match_status = "pending"
+    exact = _context("Exact", media_id="2")
+    exact.match_status = "exact"
+    replaced_pending = _context("Replaced", media_id="3")
+    replaced_pending.match_status = "pending"
+    send_event = batch.chain.eventmanager.send_event
+
+    assert batch.chain._prepare_batch_download_contexts([pending], "qb", "Subscribe") == ([], {})
+    send_event.assert_not_called()
+
+    send_event.return_value = SimpleNamespace(
+        event_data=SimpleNamespace(
+            updated=True,
+            updated_contexts=[replaced_pending, exact],
+            source="plugin",
+        )
+    )
+    contexts, failures = batch.chain._prepare_batch_download_contexts(
+        [pending, exact], "qb", "Subscribe",
+    )
+
+    assert contexts == [exact]
+    assert failures == {}
+    assert send_event.call_args.args[1].contexts == [exact]
+
+
+def test_media_identity_match_rejects_missing_media_or_key():
+    """
+    缺少媒体或身份键时不得视为同一目标。
+    """
+    media = _context("Movie", media_id="9").media_info
+
+    keys = DownloadChain._media_identity_keys(media)
+
+    assert keys
+    assert all(DownloadChain._matches_media_identity(media, key) for key in keys)
+    assert DownloadChain._matches_media_identity(None, next(iter(keys))) is False
+    assert DownloadChain._matches_media_identity(media, None) is False
+    assert DownloadChain._media_identity_keys(None) == set()

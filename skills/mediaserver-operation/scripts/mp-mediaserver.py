@@ -45,7 +45,6 @@ ALL_PROVIDERS = (
     "zspace",
     "ugreen",
     "trimemedia",
-    "navidrome",
     "mediavault",
 )
 PROVIDER_CLASSES = {
@@ -55,7 +54,6 @@ PROVIDER_CLASSES = {
     "zspace": "app.modules.zspace.zspace:ZSpace",
     "ugreen": "app.modules.ugreen.ugreen:Ugreen",
     "trimemedia": "app.modules.trimemedia.trimemedia:TrimeMedia",
-    "navidrome": "app.modules.navidrome.navidrome:Navidrome",
     "mediavault": "app.modules.vyo.vyo:Vyo",
 }
 _UNSET = object()
@@ -145,7 +143,7 @@ class ActionSpec:
 
 
 ITEM_ID = ArgumentSpec("item_id", "string", "所选媒体服务器返回的原生条目标识。")
-PARENT = ArgumentSpec("parent", "string|integer", "媒体库或父条目标识；Navidrome 可省略并使用 music。")
+PARENT = ArgumentSpec("parent", "string|integer", "媒体库或父条目标识。")
 OFFSET = ArgumentSpec("offset", "integer", "列表偏移量，从 0 开始。", default=0)
 LIMIT = ArgumentSpec("limit", "integer", "返回条目数量，范围为 1 至 200。", default=DEFAULT_LIMIT)
 QUERY = ArgumentSpec(
@@ -174,7 +172,7 @@ ACTIONS: dict[str, ActionSpec] = {
     "server.users.count": ActionSpec(
         "读取服务用户数量。",
         "safe_read",
-        ("emby", "jellyfin", "zspace", "ugreen", "trimemedia", "navidrome", "mediavault"),
+        ("emby", "jellyfin", "zspace", "ugreen", "trimemedia", "mediavault"),
     ),
     "server.user.library_folders": ActionSpec(
         "读取当前用户可见的媒体库目录。",
@@ -194,13 +192,13 @@ ACTIONS: dict[str, ActionSpec] = {
         "分页读取指定媒体库或父条目下的内容。",
         "safe_read",
         arguments=(PARENT, OFFSET, LIMIT, QUERY),
-        argument_rules=("除 Navidrome 外必须提供 parent；Navidrome 忽略该参数。",),
+        argument_rules=("必须提供 parent。",),
     ),
     "items.count": ActionSpec(
         "统计指定媒体库或父条目下的内容数量。",
         "safe_read",
         arguments=(PARENT,),
-        argument_rules=("除 Navidrome 外必须提供 parent；Navidrome 默认使用 music。",),
+        argument_rules=("必须提供 parent。",),
     ),
     "items.detail": ActionSpec(
         "按服务原生标识读取单个媒体条目。",
@@ -216,18 +214,6 @@ ACTIONS: dict[str, ActionSpec] = {
             ArgumentSpec("year", "string|integer", "可选的发行年份。"),
             QUERY,
         ),
-    ),
-    "items.music.search": ActionSpec(
-        "按标题、艺术家或专辑搜索服务中的音乐。",
-        "safe_read",
-        ("emby", "jellyfin", "plex", "zspace", "ugreen", "navidrome"),
-        (
-            ArgumentSpec("title", "string", "曲目、专辑或音乐条目标题。"),
-            ArgumentSpec("artist", "string", "艺术家名称。"),
-            ArgumentSpec("album", "string", "专辑名称；须提供 title、artist 或 album。"),
-            QUERY,
-        ),
-        ("Provide at least one of title, artist, and album.",),
     ),
     "items.season_episodes": ActionSpec(
         "读取指定剧集及可选季的现有分集信息。",
@@ -451,7 +437,7 @@ def _validate_refresh_items(items: Any) -> list[str]:
         return []
     errors: list[str] = []
     allowed_fields = {"title", "year", "type", "category", "target_path"}
-    allowed_types = {"电影", "电视剧", "音乐"}
+    allowed_types = {"电影", "电视剧"}
     for index, item in enumerate(items):
         if not isinstance(item, Mapping):
             continue
@@ -459,7 +445,7 @@ def _validate_refresh_items(items: Any) -> list[str]:
         if unknown:
             errors.append(f"items[{index}] 未知字段: {', '.join(unknown)}")
         if item.get("type") is not None and item.get("type") not in allowed_types:
-            errors.append(f"items[{index}].type 仅支持: 电影、电视剧、音乐")
+            errors.append(f"items[{index}].type 仅支持: 电影、电视剧")
         for name in ("title", "category", "target_path"):
             if item.get(name) is not None and not isinstance(item.get(name), str):
                 errors.append(f"items[{index}].{name} 必须是 string")
@@ -490,8 +476,6 @@ def _validate_action_arguments(action: str, spec: ActionSpec, arguments: Mapping
         if value is not None and argument.enum and value not in argument.enum:
             errors.append(f"参数 {name} 仅支持: {', '.join(map(str, argument.enum))}")
 
-    if action == "items.music.search" and not any(arguments.get(name) for name in ("title", "artist", "album")):
-        errors.append("title、artist、album 至少提供一项")
     if action == "items.season_episodes" and not any(arguments.get(name) for name in ("item_id", "title")):
         errors.append("item_id 与 title 至少提供一项")
     if action == "metadata.refresh":
@@ -507,9 +491,9 @@ def _validate_provider_arguments(action: str, provider: str, arguments: Mapping[
     校验需要知道服务实现后才能确定的条件参数。
     """
     errors: list[str] = []
-    if arguments.get("query") is not None and provider not in {"emby", "jellyfin", "plex", "navidrome"}:
+    if arguments.get("query") is not None and provider not in {"emby", "jellyfin", "plex"}:
         errors.append(f"{provider} 暂不支持参数: query")
-    if action in {"items.list", "items.count"} and provider != "navidrome" and not arguments.get("parent"):
+    if action in {"items.list", "items.count"} and not arguments.get("parent"):
         errors.append(f"{provider} 的 {action} 必须提供 parent")
     username_providers = {"emby", "jellyfin", "zspace"}
     if (
@@ -556,27 +540,22 @@ def _call_supported(method: Any, **kwargs: Any) -> Any:
     return method(**supported)
 
 
-def _items_list(client: Any, provider: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
+def _items_list(client: Any, arguments: Mapping[str, Any]) -> dict[str, Any]:
     """
     按服务实现签名列出媒体条目。
     """
     start = max(0, int(arguments.get("offset", 0)))
     limit = _limit(arguments)
-    if provider == "navidrome":
-        items = client.get_items(start_index=start, limit=limit, **_query_kwargs(arguments))
-    else:
-        parent = _require(arguments, "parent")
-        items = client.get_items(parent=parent, start_index=start, limit=limit, **_query_kwargs(arguments))
+    parent = _require(arguments, "parent")
+    items = client.get_items(parent=parent, start_index=start, limit=limit, **_query_kwargs(arguments))
     materialized = list(items or [])
     return {"offset": start, "limit": limit, "items": _jsonable(materialized)}
 
 
-def _items_count(client: Any, provider: str, arguments: Mapping[str, Any]) -> Any:
+def _items_count(client: Any, arguments: Mapping[str, Any]) -> Any:
     """
     按服务实现签名统计媒体条目。
     """
-    if provider == "navidrome":
-        return client.get_items_count(str(arguments.get("parent") or "music"))
     return client.get_items_count(_require(arguments, "parent"))
 
 
@@ -589,19 +568,6 @@ def _activity(client: Any, action: str, arguments: Mapping[str, Any]) -> Any:
     return _call_supported(
         method, num=limit, count=limit, username=arguments.get("username"), **_query_kwargs(arguments)
     )
-
-
-def _search_music(client: Any, provider: str, arguments: Mapping[str, Any]) -> Any:
-    """
-    按服务实现公共接口查询原生音乐条目。
-    """
-    title = arguments.get("title")
-    artist = arguments.get("artist")
-    album = arguments.get("album")
-    if not any((title, artist, album)):
-        raise ValueError("title、artist、album 至少提供一项")
-    method = client.search_music if provider == "navidrome" else client.get_music
-    return method(title=title, artist=artist, album=album, **_query_kwargs(arguments))
 
 
 def _season_episodes(client: Any, arguments: Mapping[str, Any]) -> Any:
@@ -668,17 +634,15 @@ def _dispatch(client: Any, provider: str, action: str, arguments: Mapping[str, A
             **_query_kwargs(arguments),
         )
     if action == "items.list":
-        return _items_list(client, provider, arguments)
+        return _items_list(client, arguments)
     if action == "items.count":
-        return _items_count(client, provider, arguments)
+        return _items_count(client, arguments)
     if action == "items.detail":
         return client.get_iteminfo(str(_require(arguments, "item_id")), **_query_kwargs(arguments))
     if action == "items.movies.search":
         return client.get_movies(
             title=str(_require(arguments, "title")), year=arguments.get("year"), **_query_kwargs(arguments)
         )
-    if action == "items.music.search":
-        return _search_music(client, provider, arguments)
     if action == "items.season_episodes":
         return _season_episodes(client, arguments)
     if action in {"activity.latest", "activity.resume"}:

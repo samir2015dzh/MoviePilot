@@ -29,7 +29,7 @@ router = ResponseAPIRouter()
 _MODULE_DESCRIPTION_FALLBACKS = {
     "downloader": "下载器适配器，负责创建和管理下载任务。",
     "indexer": "站点索引模块，负责搜索站点资源并解析结果。",
-    "mediarecognize": "媒体数据源，负责媒体识别、搜索或探索数据。",
+    "mediarecognize": "媒体数据源，负责媒体识别、搜索与详情资料。",
     "mediaserver": "媒体服务器适配器，负责同步媒体库并执行媒体操作。",
     "notification": "消息通知通道，负责发送系统事件和任务结果。",
     "other": "媒体处理或运行基础模块。",
@@ -38,7 +38,7 @@ _MODULE_DESCRIPTION_FALLBACKS = {
 
 def _module_description(module_id: str, name: str, module_type: str) -> str:
     """
-    读取模块的本地化职责说明，并为新增模块按类型提供可读兜底。
+    读取模块的界面职责说明，并为新增模块按类型提供可读兜底。
     """
     fallback = _MODULE_DESCRIPTION_FALLBACKS.get(module_type, f"{name} 模块。")
     return LocaleHelper.translate(

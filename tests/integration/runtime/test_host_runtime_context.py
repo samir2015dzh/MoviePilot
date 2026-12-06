@@ -36,7 +36,6 @@ from app.startup.composition.context import (
     PersistenceRuntime,
     SiteRuntime,
     SubscriptionRuntime,
-    WorkflowRuntime,
 )
 
 PROJECT_ROOT = Path(__file__).parents[3]
@@ -253,11 +252,6 @@ def _runtime() -> HostRuntime:
             async_rule_group_mutation_scope=SimpleNamespace(),
             site_reference_mutation_scope=SimpleNamespace(),
         ),
-        workflow=WorkflowRuntime(
-            query=SimpleNamespace(),
-            repository=_Repository,
-            system_config=lambda: _Repository(object()),
-        ),
         classification=SimpleNamespace(),
         classification_execution=SimpleNamespace(),
         system=SimpleNamespace(),
@@ -302,7 +296,6 @@ def test_host_runtime_is_frozen_slotted_and_covers_all_api_domains() -> None:
     assert runtime.history.download_repository is _Repository
     assert runtime.site.repository is _Repository
     assert runtime.subscription.repository is _Repository
-    assert runtime.workflow.repository is _Repository
     with pytest.raises(FrozenInstanceError):
         runtime.agent_chat = runtime.agent_chat
 

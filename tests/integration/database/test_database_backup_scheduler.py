@@ -71,7 +71,6 @@ def _config(**changes) -> SchedulerRuntimeConfig:
         ai_agent_job_interval=None,
         usage_statistic_share=False,
         site_link=None,
-        auto_update=False,
         auto_update_resource=False,
     )
     return replace(config, **changes)
@@ -93,46 +92,10 @@ def test_database_backup_schedule_only_watches_job_shape() -> None:
 
 def test_auto_update_setting_is_hot_reloadable() -> None:
     """
-    主程序或资源开关变更时均应触发 Scheduler 重建。
+    站点资源开关变更时应触发 Scheduler 重建，已删除的主程序更新开关不再监听。
     """
-    assert "MOVIEPILOT_AUTO_UPDATE" in Scheduler.CONFIG_WATCH
+    assert "MOVIEPILOT_AUTO_UPDATE" not in Scheduler.CONFIG_WATCH
     assert "AUTO_UPDATE_RESOURCE" in Scheduler.CONFIG_WATCH
-
-
-def test_wallpaper_settings_are_hot_reloadable() -> None:
-    """
-    壁纸来源或地址变化时必须重建调度器并清理缓存。
-    """
-    assert Scheduler.CONFIG_WATCH.issuperset({
-        "WALLPAPER",
-        "WALLPAPER_IMAGE_URL",
-        "CUSTOMIZE_WALLPAPER_API_URL",
-    })
-
-
-@pytest.mark.parametrize("wallpaper", ["", "tmdb"])
-def test_wallpaper_schedule_follows_wallpaper_setting(monkeypatch, wallpaper) -> None:
-    """
-    无壁纸时不注册缓存任务，启用来源后恢复注册。
-    """
-    scheduler = _scheduler()
-    scheduler._services = Mock()
-    background_scheduler = Mock()
-    monkeypatch.setattr(scheduler_catalog, "BackgroundScheduler", lambda **_kwargs: background_scheduler)
-    monkeypatch.setattr(scheduler_catalog, "get_plugin_manager", lambda: Mock())
-    monkeypatch.setattr(scheduler_catalog, "get_mediaserver_configs", lambda **_kwargs: [])
-    monkeypatch.setattr(scheduler, "init_workflow_jobs", lambda: None)
-    monkeypatch.setattr(scheduler, "init_agent_task_jobs", lambda: None)
-    monkeypatch.setattr(scheduler, "init_plugin_jobs", lambda: None)
-
-    scheduler._initialize_catalog(_config(wallpaper=wallpaper))
-
-    registered = wallpaper != ""
-    assert ("random_wallpager" in scheduler._jobs) is registered
-    assert any(
-        call.kwargs.get("id") == "random_wallpager"
-        for call in background_scheduler.add_job.call_args_list
-    ) is registered
 
 
 def test_disabled_database_backup_does_not_register_job() -> None:
@@ -172,13 +135,12 @@ def test_enabled_database_backup_registers_single_replaceable_job(monkeypatch) -
     assert scheduler._scheduler.jobs["database_backup"]["replace_existing"] is True
 
 
-@pytest.mark.parametrize("auto_update", [False, True])
 @pytest.mark.parametrize("auto_update_resource", [False, True])
-def test_auto_update_check_is_registered_only_when_enabled(
-    monkeypatch, auto_update, auto_update_resource
+def test_resource_update_check_is_registered_only_when_enabled(
+    monkeypatch, auto_update_resource
 ) -> None:
     """
-    任一开关开启即注册检查任务，均关闭则不注册。
+    站点资源开关开启才注册检查任务，主程序更新检查不再注册。
     """
     scheduler = _scheduler()
     scheduler._services = Mock()
@@ -186,18 +148,17 @@ def test_auto_update_check_is_registered_only_when_enabled(
     monkeypatch.setattr(scheduler_catalog, "BackgroundScheduler", lambda **_kwargs: background_scheduler)
     monkeypatch.setattr(scheduler_catalog, "get_plugin_manager", lambda: Mock())
     monkeypatch.setattr(scheduler_catalog, "get_mediaserver_configs", lambda **_kwargs: [])
-    monkeypatch.setattr(scheduler, "init_workflow_jobs", lambda: None)
     monkeypatch.setattr(scheduler, "init_agent_task_jobs", lambda: None)
     monkeypatch.setattr(scheduler, "init_plugin_jobs", lambda: None)
 
     scheduler_catalog.SchedulerCatalogOwner._initialize_catalog(
-        scheduler, _config(auto_update=auto_update, auto_update_resource=auto_update_resource)
+        scheduler, _config(auto_update_resource=auto_update_resource)
     )
-    assert any(
-        call.kwargs.get("id") == "system_update_check"
-        for call in background_scheduler.add_job.call_args_list
-    ) is (auto_update or auto_update_resource)
-    assert ("system_update_check" in scheduler._jobs) is (auto_update or auto_update_resource)
+    job_ids = {call.kwargs.get("id") for call in background_scheduler.add_job.call_args_list}
+    # 任务 ID 保持 system_update_check，前端服务页据此在执行后刷新更新提示。
+    assert ("system_update_check" in job_ids) is auto_update_resource
+    assert ("system_update_check" in scheduler._jobs) is auto_update_resource
+    assert scheduler._jobs.get("system_update_check", {"name": "检查站点资源更新"})["name"] == "检查站点资源更新"
 
 
 def test_scheduled_backup_uses_registered_database_governance(monkeypatch) -> None:
@@ -224,7 +185,6 @@ def test_subscription_search_scans_due_items_only_when_enabled(monkeypatch, enab
     monkeypatch.setattr(scheduler_catalog, "BackgroundScheduler", lambda **_kwargs: background_scheduler)
     monkeypatch.setattr(scheduler_catalog, "get_plugin_manager", lambda: Mock())
     monkeypatch.setattr(scheduler_catalog, "get_mediaserver_configs", lambda **_kwargs: [])
-    monkeypatch.setattr(scheduler, "init_workflow_jobs", lambda: None)
     monkeypatch.setattr(scheduler, "init_agent_task_jobs", lambda: None)
     monkeypatch.setattr(scheduler, "init_plugin_jobs", lambda: None)
 
@@ -281,7 +241,6 @@ def test_cookiecloud_schedule_requires_configuration(monkeypatch, configured) ->
     monkeypatch.setattr(scheduler_catalog, "BackgroundScheduler", lambda **_kwargs: background_scheduler)
     monkeypatch.setattr(scheduler_catalog, "get_plugin_manager", lambda: Mock())
     monkeypatch.setattr(scheduler_catalog, "get_mediaserver_configs", lambda **_kwargs: [])
-    monkeypatch.setattr(scheduler, "init_workflow_jobs", lambda: None)
     monkeypatch.setattr(scheduler, "init_agent_task_jobs", lambda: None)
     monkeypatch.setattr(scheduler, "init_plugin_jobs", lambda: None)
 

@@ -315,27 +315,6 @@ class TrimeMediaModule(_MediaServerModuleBase[TrimeMedia]):
             return None
         return server_obj.get_latest(num=count)
 
-    def mediaserver_latest_images(
-        self,
-        server: Optional[str] = None,
-        count: Optional[int] = 20,
-        remote: Optional[bool] = False,
-        **kwargs: object,
-    ) -> List[str]:
-        """
-        查询最新媒体的背景图或海报地址。
-
-        :param server: 媒体服务器配置名称，空值使用默认实例
-        :param count: 最多返回图片数
-        :param remote: 是否优先使用外网播放地址
-        :param kwargs: 兼容统一媒体服务器接口的额外参数，当前不使用
-        :return: 图片 URL 列表；实例不可用或无可用图片时返回空列表，访问可能需要认证 Cookie
-        """
-        server_obj: Optional[TrimeMedia] = self.get_instance(server)
-        if not server_obj:
-            return []
-        return server_obj.get_latest_backdrops(num=count, remote=remote) or []
-
     def mediaserver_image_cookies(
         self,
         server: Optional[str] = None,

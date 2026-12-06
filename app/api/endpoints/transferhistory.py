@@ -62,10 +62,6 @@ def restore_manual_transfer_history_batch(
         transer_item.media_id = (
             _common_history_value(histories, "media_id") or transer_item.media_id
         )
-        transer_item.music_type = (
-            _common_history_value(histories, "music_type")
-            or transer_item.music_type
-        )
         transer_item.episode_group = (
             _common_history_value(histories, "episode_group")
             or transer_item.episode_group
@@ -90,9 +86,6 @@ def restore_manual_transfer_history_metadata(
     )
     transer_item.media_id = (
         history.media_id or transer_item.media_id
-    )
-    transer_item.music_type = (
-        getattr(history, "music_type", None) or transer_item.music_type
     )
     transer_item.season = (
         int(str(history.seasons).replace("S", ""))

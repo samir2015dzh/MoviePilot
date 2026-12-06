@@ -2,16 +2,14 @@
 GitHub Token 授权接口及首次初始化专用授权接口。
 """
 
-from dataclasses import asdict
 from typing import Literal, cast
 
 from fastapi import Depends, HTTPException
 
 from app.api.dependencies.auth import get_current_active_superuser_async, get_user_service
-from app.api.dependencies.github import get_community_medal_service, get_github_auth_service
+from app.api.dependencies.github import get_github_auth_service
 from app.api.principal import ApiPrincipal
 from app.api.response import ResponseAPIRouter
-from app.application.community.medals import CommunityMedalService
 from app.application.github_auth import (
     GithubAuthError,
     GithubAuthService,
@@ -19,7 +17,6 @@ from app.application.github_auth import (
 )
 from app.application.security.user import UserService
 from app.schemas.github import (
-    GithubCommunityProfile,
     GithubDeviceAuthPoll,
     GithubDeviceAuthPollRequest,
     GithubDeviceAuthStart,
@@ -30,23 +27,6 @@ from app.schemas.response import Response as _SchemaResponse
 
 router = ResponseAPIRouter()
 initialization_router = ResponseAPIRouter()
-
-
-@router.get(
-    "/community",
-    summary="查询当前 GitHub 用户的社区勋章",
-    response_model=_SchemaResponse[GithubCommunityProfile],
-)
-async def get_community_profile(
-    refresh: bool = False,
-    _: ApiPrincipal = Depends(get_current_active_superuser_async),
-    community: CommunityMedalService = Depends(get_community_medal_service),
-) -> _SchemaResponse[GithubCommunityProfile]:
-    """
-    仅向管理此实例凭据的超级管理员展示其 GitHub 身份的勋章，不继承给普通用户。
-    """
-    profile = await community.profile(refresh=refresh)
-    return _SchemaResponse(success=True, data=GithubCommunityProfile.model_validate(asdict(profile)))
 
 
 def _status_model(status: GithubAuthStatus) -> GithubTokenStatus:

@@ -321,30 +321,6 @@ class UgreenModule(_MediaServerModuleBase[Ugreen]):
             return None
         return server_obj.get_latest(num=count if count is not None else 20)
 
-    def mediaserver_latest_images(
-        self,
-        server: Optional[str] = None,
-        count: Optional[int] = 20,
-        remote: Optional[bool] = False,
-        **kwargs: object,
-    ) -> List[str]:
-        """
-        获取最新媒体的背景图或主封面。
-
-        :param server: 媒体服务器配置名称，空值使用默认实例
-        :param count: 期望图片数量
-        :param remote: 媒体库服务模式是否优先使用外网图片地址
-        :param kwargs: 为统一媒体服务器接口保留，当前不使用
-        :return: 图片 URL 列表；实例不可用或没有可用图片时返回空列表
-        """
-        server_obj: Optional[Ugreen] = self.get_instance(server)
-        if not server_obj:
-            return []
-        return server_obj.get_latest_backdrops(
-            num=count if count is not None else 20,
-            remote=remote if remote is not None else False,
-        ) or []
-
     def mediaserver_image_cookies(
         self,
         server: Optional[str] = None,

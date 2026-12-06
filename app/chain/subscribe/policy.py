@@ -578,7 +578,6 @@ class SubscribePolicyOwner(_SubscribePriorityPolicyOwner):
             "type",
             "media_source",
             "media_id",
-            "music_type",
             "season",
             "episode_group",
             "keyword",
@@ -588,11 +587,6 @@ class SubscribePolicyOwner(_SubscribePriorityPolicyOwner):
             "quality",
             "resolution",
             "effect",
-            "audio_quality",
-            "audio_format",
-            "min_bitrate",
-            "min_bit_depth",
-            "min_sample_rate",
             "filter_groups",
             "custom_words",
         )
@@ -682,7 +676,6 @@ class SubscribePolicyOwner(_SubscribePriorityPolicyOwner):
             "episode_group": subscribe.episode_group,
             "media_source": subscribe.media_source,
             "media_id": subscribe.media_id,
-            "music_type": getattr(subscribe, "music_type", None),
         }
         return f"Subscribe|{json.dumps(source_keyword, ensure_ascii=False)}"
 

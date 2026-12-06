@@ -66,7 +66,7 @@ def test_mediaserver_mcp_schema_exposes_nested_refresh_item_fields() -> None:
     item_schema = arguments["properties"]["items"]["items"]
 
     assert arguments["required"] == ["items"]
-    assert item_schema["properties"]["type"]["enum"] == ["电影", "电视剧", "音乐"]
+    assert item_schema["properties"]["type"]["enum"] == ["电影", "电视剧"]
     assert item_schema["properties"]["year"]["anyOf"] == [
         {"type": "string"},
         {"type": "integer"},

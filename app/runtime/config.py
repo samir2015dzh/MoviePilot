@@ -21,7 +21,6 @@ from typing import (
     Callable,
     Dict,
     List,
-    Literal,
     Optional,
     Tuple,
     Union,
@@ -61,9 +60,7 @@ from app.runtime.webpush import WebPushRegistry, webpush_registry
 from app.schemas.types import MediaType
 
 SettingConverter = Callable[[Any, Any], Tuple[Any, bool]]
-SettingMigration = Callable[[Dict[str, Any]], Dict[str, Tuple[Any, Any]]]
 SettingValidator = Callable[[Any], Optional[str]]
-SettingSerializer = Callable[[Any], str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,19 +68,13 @@ class SettingPolicy:
     """
     部署配置字段的专属处理策略，供通用更新流程按字段声明执行。
 
-    :param before_convert: 通用类型转换前的值归一化函数；为 None 时不预处理
     :param converter: 替代通用转换的专用函数，返回转换值及是否需要更新；为 None 时使用通用规则
-    :param migrate: 旧配置迁移函数，可修改输入字典并返回字段变更；为 None 时不迁移
     :param validate: 字段校验函数，返回错误说明或 None；为 None 时不额外校验
-    :param serialize: 写入环境文件前的序列化函数；为 None 时使用通用格式
     :param sensitive: 是否在变更日志中隐藏字段原值
     """
 
-    before_convert: Optional[Callable[[Any], Any]] = None
     converter: Optional[SettingConverter] = None
-    migrate: Optional[SettingMigration] = None
     validate: Optional[SettingValidator] = None
-    serialize: Optional[SettingSerializer] = None
     sensitive: bool = False
 
 
@@ -99,31 +90,6 @@ def _get_setting_policy(field_info: Any) -> Optional[SettingPolicy]:
         ),
         None,
     )
-
-
-def _normalize_legacy_update_mode(value: Any) -> Any:
-    """
-    将旧自动更新模式转换为布尔开关。
-    """
-    if isinstance(value, str) and value.strip().lower() in {"dev", "release"}:
-        return True
-    return value
-
-
-def _migrate_legacy_update_mode(
-    data: Dict[str, Any],
-) -> Dict[str, Tuple[Any, Any]]:
-    """
-    迁移旧自动更新配置中的开发分支跟踪偏好。
-    """
-    if (
-        str(data.get("MOVIEPILOT_AUTO_UPDATE", "")).strip().lower() != "dev"
-        or "MOVIEPILOT_UPDATE_DEV" in data
-    ):
-        return {}
-
-    data["MOVIEPILOT_UPDATE_DEV"] = True
-    return {"MOVIEPILOT_UPDATE_DEV": (None, True)}
 
 
 def _normalize_api_token(value: Any, original_value: Any) -> Tuple[Any, bool]:
@@ -175,52 +141,6 @@ def _validate_site_user_agent(value: Any) -> Optional[str]:
     return None
 
 
-# 自动整理音乐专辑允许的曲目对齐策略集合。
-_AUTO_MUSIC_TRACK_MATCH_MODES = frozenset(
-    {"strict", "fallback_ignore_duration", "ignore_duration"}
-)
-
-
-def normalize_music_track_match_setting(
-    value: Any,
-) -> Literal["strict", "fallback_ignore_duration", "ignore_duration"]:
-    """
-    将部署配置中的自动整理音乐曲目对齐值归一化为合法策略，未知值安全回退为严格校验。
-    """
-    cleaned = str(value or "").strip().lower()
-    if cleaned == "ignore_duration":
-        return "ignore_duration"
-    if cleaned == "fallback_ignore_duration":
-        return "fallback_ignore_duration"
-    return "strict"
-
-
-def _normalize_music_track_match(value: Any) -> Any:
-    """
-    规范化自动整理音乐曲目对齐配置，去空白、转小写并将空值回退为严格校验。
-    """
-    if isinstance(value, str):
-        cleaned = value.strip().lower()
-        return cleaned or "strict"
-    return value
-
-
-def _validate_music_track_match(value: Any) -> Optional[str]:
-    """
-    校验自动整理音乐曲目对齐配置，拒绝顺序盲套或未知策略。
-    """
-    if value not in _AUTO_MUSIC_TRACK_MATCH_MODES:
-        return "自动整理音乐曲目对齐方式仅支持 strict、fallback_ignore_duration 或 ignore_duration"
-    return None
-
-
-def _serialize_bool(value: Any) -> str:
-    """
-    将布尔配置按启动脚本兼容的形式持久化。
-    """
-    return str(value).lower()
-
-
 class SystemConfModel(BaseModel):
     """
     系统关键资源大小配置。
@@ -234,9 +154,6 @@ class SystemConfModel(BaseModel):
     anilist: int = Field(default=0, description='AniList请求缓存数量')
     imdb: int = Field(default=0, description='IMDb请求缓存数量')
     fanart: int = Field(default=0, description='Fanart请求缓存数量')
-    musicbrainz: int = Field(default=0, description='MusicBrainz请求缓存数量')
-    theaudiodb: int = Field(default=0, description='TheAudioDB请求缓存数量')
-    listenbrainz: int = Field(default=0, description='ListenBrainz请求缓存数量')
     meta: int = Field(default=0, description='元数据缓存过期时间（秒）')
     scheduler: int = Field(default=0, description='调度器数量')
     threadpool: int = Field(default=0, description='线程池大小')
@@ -261,7 +178,7 @@ class ConfigModel(BaseModel):
     PORT: int = Field(default=3001, description='API监听端口')
     NGINX_PORT: int = Field(default=3000, description='前端监听端口')
     CONFIG_DIR: Optional[str] = Field(default=None, description='配置文件目录')
-    MOVIEPILOT_SAFE_MODE: bool = Field(default=False, description='安全模式，仅保留核心 API，跳过插件、调度器、监控、命令和工作流等扩展启动项')
+    MOVIEPILOT_SAFE_MODE: bool = Field(default=False, description='安全模式，仅保留核心 API，跳过插件、调度器、监控和命令等扩展启动项')
     BTRFS_FSID_DEDUP: bool = Field(default=False, description='是否启用 Btrfs FSID 子卷容量去重（仅 Linux amd64/arm64）')
     DEBUG: bool = Field(default=False, description='是否调试模式')
     DEV: bool = Field(default=False, description='是否开发模式')
@@ -390,15 +307,15 @@ class ConfigModel(BaseModel):
     MODULE_ENABLE: Dict[str, bool] = Field(default_factory=dict, description='无独立配置项的内置模块开关；未列出的模块默认开启。')
     SEARCH_SOURCE: str = Field(
         default="themoviedb",
-        description='媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb/musicbrainz/theaudiodb/doubanmusic，多个用,分隔',
+        description='媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb，多个用,分隔',
     )
     RECOGNIZE_SOURCE: str = Field(
         default="themoviedb",
-        description='媒体识别来源 themoviedb/douban/bangumi/anilist/imdb/musicbrainz/theaudiodb/doubanmusic',
+        description='媒体识别来源 themoviedb/douban/bangumi/anilist/imdb',
     )
     SCRAP_SOURCE: str = Field(
         default="themoviedb",
-        description='刮削来源 themoviedb/douban/bangumi/anilist/imdb/musicbrainz/theaudiodb/doubanmusic',
+        description='刮削来源 themoviedb/douban/bangumi/anilist/imdb',
     )
     SCRAP_SEASON_IMAGE_TO_ROOT: bool = Field(
         default=True,
@@ -427,52 +344,6 @@ class ConfigModel(BaseModel):
     BANGUMI_API_DOMAIN: str = Field(default="", description='Bangumi API代理地址，留空使用官方地址')
     BANGUMI_IMAGE_DOMAIN: str = Field(default="", description='Bangumi图片代理地址，非空时把响应里的官方图片域名替换为该地址，留空则由后端代理端点直接拉取原始图片')
 
-    # 音乐配置
-    MUSIC_COVER_PROXY: str = Field(
-        default="",
-        description='音乐封面代理地址（用于解决 coverartarchive.org 无法访问导致的封面不显示问题，留空则使用官方地址）',
-    )
-    MUSIC_LOCAL_COVER_ENABLE: bool = Field(default=True, description='是否同步整理同目录音乐封面，并在在线封面不可用时用于内嵌回退')
-    MUSIC_COVER_FILE_PATTERNS: str = Field(
-        default="cover.jpg,cover.jpeg,cover.png,folder.jpg,folder.jpeg,folder.png,front.jpg,front.jpeg,front.png,*.png",
-        description='同目录音乐封面匹配规则，按顺序选择，逗号分隔、大小写不敏感；留空禁用本地封面',
-    )
-    ACOUSTID_API_KEY: str = Field(default="b1auxfOzAg", description='AcoustID 应用 API Key，用于查询本地音频的 Chromaprint 指纹')
-    MUSIC_METADATA_TO_SIMPLIFIED: bool = Field(default=True, description='是否将识别到的音乐标题、艺术家、专辑等标准元数据转换为简体中文')
-    MUSIC_ARTIST_CANONICAL_NAME: bool = Field(default=False, description='是否在音乐整理前按 MusicBrainz 规范艺名统一艺术家和专辑艺术家')
-    MUSIC_ARTIST_NAME_FALLBACK: Literal["none", "zh_then_latin", "latin_then_zh"] = Field(
-        default="zh_then_latin",
-        description='MusicBrainz 规范名为非汉字、非拉丁文字时的别名显示策略：zh_then_latin先中文、latin_then_zh先拉丁、none保留规范名',
-    )
-    MUSIC_LYRICS_TO_SIMPLIFIED: bool = Field(
-        default=False,
-        description='是否将写入 LRC/TXT 的歌词正文转为简体中文；保留时间轴、LRC 标签和来源 Lyricsfile',
-    )
-    MUSIC_CUE_ENABLE: bool = Field(default=True, description='是否读取关联 CUE；已分轨音频可关闭以忽略错误索引，整轨专辑应保持开启')
-    MUSIC_TRACK_MATCH: Annotated[
-        str,
-        SettingPolicy(
-            before_convert=_normalize_music_track_match,
-            validate=_validate_music_track_match,
-        ),
-    ] = Field(
-        default="strict",
-        description='自动整理音乐专辑时的曲目对齐方式：strict 严格校验、fallback_ignore_duration 严格校验失败时回落忽略时长、ignore_duration 忽略时长校验',
-    )
-    MUSIC_RELEASE_REGION_PRIORITY: str = Field(
-        default="CN,TW,HK",
-        description='MusicBrainz 发行地区优先级，按 ISO 3166-1 两位代码从高到低排列',
-    )
-    MUSIC_RELEASE_SCRIPT_PRIORITY: str = Field(
-        default="Hans,Hant,Latn",
-        description='MusicBrainz 发行文字字形优先级，按 ISO 15924 四位代码从高到低排列',
-    )
-    THEAUDIODB_API_KEY: str = Field(default="123", description='TheAudioDB API Key，默认使用官方公开的免费 V1 Key，可通过环境变量覆盖')
-    LRCLIB_BASE_URL: str = Field(default="https://lrclib.net", description='LRCLIB 服务地址，可指向兼容官方 API 的自建实例')
-    AMLL_BASE_URL: str = Field(default="https://api.amll.dev", description='AMLL TTML 歌词 API 地址，可指向兼容原生接口的自建实例')
-    LYRICS_BATCH_TIMEOUT: int = Field(default=120, description='单次音乐刮削批次用于在线歌词查询的总预算（秒）')
-    LYRICS_PROVIDER_RETRY_MAX_WAIT: int = Field(default=5, description='供应商要求的重试等待超过该值时进入冷却，不阻塞整个批次')
-
     # TVDB配置
     TVDB_V4_API_KEY: str = Field(default="ed2aa66b-7899-4677-92a7-67bc9ce3d93a", description='TVDB 接口访问密钥')
     TVDB_V4_API_PIN: str = Field(default="", description='TVDB V4 订阅 PIN')
@@ -487,18 +358,7 @@ class ConfigModel(BaseModel):
     U115_AUTH_SERVER: str = Field(default="https://movie-pilot.org", description='115 OAuth2 Server 地址')
     ALIPAN_APP_ID: str = Field(default="ac1bf04dc9fd4d9aaabb65b4a668d403", description='阿里云盘开放平台应用标识')
 
-    # 系统升级配置
-    MOVIEPILOT_AUTO_UPDATE: Annotated[
-        bool,
-        SettingPolicy(
-            before_convert=_normalize_legacy_update_mode,
-            migrate=_migrate_legacy_update_mode,
-            serialize=_serialize_bool,
-        ),
-    ] = Field(default=False, description='自动检查稳定版本并提示升级，不自动下载或安装。')
-    MOVIEPILOT_UPDATE_DEV: Annotated[
-        bool, SettingPolicy(serialize=_serialize_bool)
-    ] = Field(default=False, description='Docker 启动时跟踪开发分支；本地 CLI 仅在手动 update 时默认使用 DEV 模式。')
+    # 站点资源更新配置
     AUTO_UPDATE_RESOURCE: bool = Field(default=True, description='后台检查站点资源包，确认后由启动器在进程拉起前应用')
 
     # 媒体文件格式配置
@@ -524,7 +384,6 @@ class ConfigModel(BaseModel):
                 ".f4v",
             ], description='支持的视频文件后缀格式')
     RMT_SUBEXT: list[str] = Field(default_factory=lambda: [".srt", ".ass", ".ssa", ".sup"], description='支持的字幕文件后缀格式')
-    RMT_LYRICSEXT: list[str] = Field(default_factory=lambda: [".lrc"], description='支持的歌词文件后缀格式')
     RMT_AUDIOEXT: list[str] = Field(
             default_factory=lambda: [
                 ".aac",
@@ -697,10 +556,6 @@ class ConfigModel(BaseModel):
         ),
         description='电视剧重命名格式',
     )
-    MUSIC_RENAME_FORMAT: str = Field(default="{{album_artist or artist or 'Unknown Artist'}}"
-            "/{{album or 'Unknown Album'}}{% if year %} ({{year}}){% endif %}"
-            "{% if total_discs and total_discs > 1 %}/Disc {{disc_number or 1}}{% endif %}"
-            "/{% if track %}{{track}} - {% endif %}{{title}}{{fileExt}}", description='音乐重命名格式')
     RENAME_FORMAT_S0_NAMES: list[str] = Field(default=["Specials", "SPs"], description='重命名时支持的S0别名')
     DEFAULT_SUB: Optional[str] = Field(default="zh-cn", description='为指定默认字幕添加.default后缀')
     SCRAP_FOLLOW_TMDB: bool = Field(default=True, description='新增已入库媒体是否跟随TMDB信息变化')
@@ -716,12 +571,6 @@ class ConfigModel(BaseModel):
         default=None,
         description='共享媒体识别API地址，留空时默认拼接为 MP_SERVER_HOST + /recognize/share',
     )
-
-    # 个性化
-    WALLPAPER: str = Field(default="", description='登录页面壁纸来源：空字符串表示无壁纸，另支持 tmdb/bing/mediaserver/customize/static')
-    WALLPAPER_ROTATION_INTERVAL: int = Field(default=15, description='壁纸轮换间隔（秒），0 表示不轮换')
-    WALLPAPER_IMAGE_URL: Optional[str] = Field(default=None, description='静态壁纸地址，可使用前端可访问的本地路径或 URL')
-    CUSTOMIZE_WALLPAPER_API_URL: Optional[str] = Field(default=None, description='自定义壁纸api地址')
 
     # 插件配置
     PLUGIN_MARKET: str = Field(
@@ -761,10 +610,6 @@ class ConfigModel(BaseModel):
     REPO_GITHUB_TOKEN: Optional[str] = Field(
         default=None,
         description='指定的仓库Github token，多个仓库使用,分隔，格式：{user1}/{repo1}:ghp_****,{user2}/{repo2}:github_pat_****',
-    )
-    COMMUNITY_MEDALS_ENABLE: bool = Field(
-        default=True,
-        description='社区勋章：关闭后不查询服务端开关、不拉取勋章名单；开启时仍需 MoviePilot 服务端开放该功能',
     )
 
     # 飞书通知配置
@@ -816,8 +661,6 @@ class ConfigModel(BaseModel):
                 "upload.wikimedia.org",
             ], description='允许的图片缓存域名')
     IMAGE_PROXY_ALLOWED_PRIVATE_RANGES: list[str] = Field(default=[], description='图片代理允许访问的非公网 IP/CIDR，默认不放行任何非公网解析结果')
-    SECURITY_IMAGE_SUFFIXES: list[str] = Field(
-            default=[".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg", ".avif"], description='允许的图片文件后缀格式')
     PASSKEY_REQUIRE_UV: bool = Field(default=True, description='PassKey 是否强制用户验证（生物识别等）')
     PASSKEY_NATIVE_IOS_ORIGIN: str = Field(
         default='https://movie-pilot.org',
@@ -854,9 +697,6 @@ class ConfigModel(BaseModel):
         default=None,
         description='Web Push VAPID 联系主体（mailto: 或 https:// 地址），留空时默认使用超级管理员邮箱地址',
     )
-
-    # 工作流配置
-    WORKFLOW_STATISTIC_SHARE: bool = Field(default=True, description='工作流数据共享')
 
     # 存储配置
     RCLONE_SNAPSHOT_CHECK_FOLDER_MODTIME: bool = Field(default=True, description='对rclone进行快照对比时，是否检查文件夹的修改时间')
@@ -916,7 +756,7 @@ class ConfigModel(BaseModel):
     AI_AGENT_VERBOSE: bool = Field(default=False, description='AI智能体啰嗦模式，开启后会回复工具调用过程')
     AI_AGENT_RETRY_TRANSFER: bool = Field(default=False, description='AI智能体自动重试整理失败记录开关')
     TRANSFER_FAILURE_NOTIFICATION_AGGREGATION: bool = Field(default=True, description='是否按媒体聚合整理失败通知，关闭时保持逐条发送')
-    TRANSFER_SUCCESS_NOTIFICATION_AGGREGATION: bool = Field(default=True, description='是否按批次聚合电影、电视剧和音乐的整理成功通知')
+    TRANSFER_SUCCESS_NOTIFICATION_AGGREGATION: bool = Field(default=True, description='是否按批次聚合电影和电视剧的整理成功通知')
 
     AUDIO_INPUT_PROVIDER: str = Field(default="openai", description='音频输入提供商：openai/openai_chat_audio/mimo/minimax')
     AUDIO_INPUT_API_KEY: Optional[str] = Field(default=None, description='音频输入 API 密钥')
@@ -1104,11 +944,8 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
 
         field = Settings.model_fields.get(field_name)
         policy = _get_setting_policy(field)
-        if policy:
-            if policy.before_convert:
-                value = policy.before_convert(value)
-            if policy.converter:
-                return policy.converter(value, original_value)
+        if policy and policy.converter:
+            return policy.converter(value, original_value)
 
         # 如果 value 是 None，仍需要检查与 original_value 是否不一致
         if value is None:
@@ -1198,19 +1035,10 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
     @classmethod
     def generic_type_validator(cls, data: Any) -> object:  # noqa
         """
-        通用校验器，迁移旧 Dev 跟踪偏好后将配置值转换为期望的类型。
+        通用校验器，将配置值转换为期望的类型。
         """
         if not isinstance(data, dict):
             return data
-
-        # 字段策略负责兼容迁移，公共校验器只负责执行并持久化迁移结果。
-        for field_info in cls.model_fields.values():
-            policy = _get_setting_policy(field_info)
-            if not policy or not policy.migrate:
-                continue
-            updates = policy.migrate(data)
-            for field_name, (original_value, converted_value) in updates.items():
-                cls.update_env_config(field_name, original_value, converted_value)
 
         for field_name, field in cls.model_fields.items():
             if field_name not in data:
@@ -1267,9 +1095,7 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
                 )
                 logger.info(f"配置项 '{field_name}' 已清空，从 'app.env' 中移除")
                 return True, message
-            if policy and policy.serialize:
-                value_to_write = policy.serialize(converted_value)
-            elif isinstance(converted_value, (list, dict, set)):
+            if isinstance(converted_value, (list, dict, set)):
                 value_to_write = json.dumps(converted_value)
             else:
                 value_to_write = str(converted_value)
@@ -1462,9 +1288,6 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
                 bangumi=512,
                 imdb=512,
                 fanart=512,
-                musicbrainz=512,
-                theaudiodb=512,
-                listenbrainz=256,
                 meta=(self.META_CACHE_EXPIRE or 72) * 3600,
                 scheduler=100,
                 threadpool=100,
@@ -1477,9 +1300,6 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
             bangumi=256,
             imdb=256,
             fanart=128,
-            musicbrainz=256,
-            theaudiodb=256,
-            listenbrainz=128,
             meta=(self.META_CACHE_EXPIRE or 24) * 3600,
             scheduler=50,
             threadpool=50,
@@ -1682,13 +1502,11 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
         """
         获取指定类型的重命名格式。
 
-        :param media_type: 电影、电视剧或音乐媒体类型
+        :param media_type: 电影或电视剧媒体类型
         :return: 重命名格式
         """
         if media_type == MediaType.TV:
             rename_format = self.TV_RENAME_FORMAT
-        elif media_type == MediaType.MUSIC:
-            rename_format = self.MUSIC_RENAME_FORMAT
         else:
             rename_format = self.MOVIE_RENAME_FORMAT
         # 规范重命名格式
@@ -1720,8 +1538,6 @@ class GlobalVar(object):
     保留旧调用方使用的全局运行标识，停止状态统一转发给进程状态服务。
     """
 
-    # 需应急停止的工作流
-    EMERGENCY_STOP_WORKFLOWS: List[int] = []
     # 需应急停止文件整理
     EMERGENCY_STOP_TRANSFER: List[str] = []
 
@@ -1816,24 +1632,6 @@ class GlobalVar(object):
         根据 endpoint 移除webpush订阅，返回是否实际删除。
         """
         return self._push_registry.remove(subscription)
-
-    def stop_workflow(self, workflow_id: int) -> None:
-        """
-        停止工作流。
-        """
-        runtime_stop_state.stop_workflow(workflow_id)
-
-    def workflow_resume(self, workflow_id: int) -> None:
-        """
-        恢复工作流。
-        """
-        runtime_stop_state.resume_workflow(workflow_id)
-
-    def is_workflow_stopped(self, workflow_id: int) -> bool:
-        """
-        是否停止工作流。
-        """
-        return runtime_stop_state.is_workflow_stopped(workflow_id)
 
     def stop_transfer(self, path: str) -> None:
         """

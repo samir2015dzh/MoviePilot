@@ -85,7 +85,6 @@ def test_transfer_resolves_complete_identity_before_building_tasks(monkeypatch) 
         "mtype": MediaType.MOVIE,
         "media_source": MediaSource.TMDB,
         "media_id": "1234",
-        "music_type": None,
     }]
 
 
@@ -139,9 +138,6 @@ def test_transfer_stops_when_automatic_category_has_no_tmdb_result(monkeypatch) 
             supplement_tmdb_info=lambda media, _meta: media,
         ),
     )
-    monkeypatch.setattr("app.chain.transfer.filter.MediaChain", lambda: SimpleNamespace(
-        supplement_tmdb_info=lambda media, _meta: media,
-    ))
     task = TransferTask(
         fileitem=FileItem(
             storage="local",

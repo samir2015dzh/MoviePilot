@@ -188,12 +188,6 @@ MODULE_ALIASES: Dict[str, ModuleAlias] = {
         introduced="v3.0.0",
         owner="db",
     ),
-    "app.db.workflow_oper": ModuleAlias(
-        target="app.sdk._legacy.workflow",
-        replacement="app.application.workflow.WorkflowExecutionPort",
-        introduced="v3.0.0",
-        owner="sdk",
-    ),
     "app.utils.crypto": ModuleAlias(
         target="app.foundation.crypto",
         replacement="app.sdk.utilities",
@@ -422,12 +416,6 @@ MODULE_ALIASES: Dict[str, ModuleAlias] = {
         introduced="v3.0.0",
         owner="domain",
     ),
-    "app.core.meta.metamusic": ModuleAlias(
-        target="app.domain.meta.metamusic",
-        replacement="app.sdk.media",
-        introduced="v3.0.0",
-        owner="domain",
-    ),
     "app.core.meta.metavideo": ModuleAlias(
         target="app.domain.meta.metavideo",
         replacement="app.sdk.media",
@@ -478,10 +466,6 @@ MODULE_ALIASES: Dict[str, ModuleAlias] = {
     ),
     "app.helper.agent": ModuleAlias(
         target="app.application.messaging.agent", replacement="app.application.messaging.agent",
-        introduced="v3.0.0", owner="application",
-    ),
-    "app.helper.audio": ModuleAlias(
-        target="app.application.audio", replacement="app.application.audio",
         introduced="v3.0.0", owner="application",
     ),
     "app.helper.browser": ModuleAlias(
@@ -654,10 +638,6 @@ MODULE_ALIASES: Dict[str, ModuleAlias] = {
         target="app.api.endpoints.message", replacement="app.api.endpoints.message",
         introduced="v3.0.0", owner="api",
     ),
-    "app.helper.wallpaper": ModuleAlias(
-        target="app.application.image", replacement="app.application.image",
-        introduced="v3.0.0", owner="application",
-    ),
     "app.helper.llm": ModuleAlias(
         target="app.agent.llm.helper",
         replacement="app.agent.llm.helper",
@@ -703,41 +683,6 @@ PACKAGE_EXPORTS: Dict[str, Dict[str, SymbolAlias]] = {
             target_module="app.domain.meta.metaanime",
             target_name="MetaAnime",
             replacement="app.sdk.media.MetaAnime",
-        ),
-        "MetaMusic": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MetaMusic",
-            replacement="app.sdk.media.MetaMusic",
-        ),
-        "MusicNameContext": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MusicNameContext",
-            replacement="app.sdk.media.MusicNameContext",
-        ),
-        "MusicNameParseResult": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MusicNameParseResult",
-            replacement="app.sdk.media.MusicNameParseResult",
-        ),
-        "MusicNameParser": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MusicNameParser",
-            replacement="app.sdk.media.MusicNameParser",
-        ),
-        "MusicNamePattern": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MusicNamePattern",
-            replacement="app.sdk.media.MusicNamePattern",
-        ),
-        "MusicNamePatternMatch": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MusicNamePatternMatch",
-            replacement="app.sdk.media.MusicNamePatternMatch",
-        ),
-        "MusicNameRegistry": SymbolAlias(
-            target_module="app.domain.meta.metamusic",
-            target_name="MusicNameRegistry",
-            replacement="app.sdk.media.MusicNameRegistry",
         ),
     },
 }
@@ -890,18 +835,6 @@ SYMBOL_ALIASES: Dict[str, Dict[str, SymbolAlias]] = {
             target_module="app.sdk._legacy.history",
             target_name="TransferHistoryOper",
             replacement="app.application.history.TransferHistoryRepository",
-        ),
-        "WorkflowOper": SymbolAlias(
-            target_module="app.sdk._legacy.workflow",
-            target_name="WorkflowOper",
-            replacement="app.application.workflow.WorkflowExecutionPort",
-        ),
-    },
-    "app.workflow": {
-        "WorkFlowManager": SymbolAlias(
-            target_module="app.workflow",
-            target_name="WorkflowManager",
-            replacement="app.workflow.WorkflowManager",
         ),
     },
     "app.application.transfer": {

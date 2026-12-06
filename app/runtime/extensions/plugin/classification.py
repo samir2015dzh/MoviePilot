@@ -354,6 +354,6 @@ def _classification_media_type(value: object) -> ClassificationMediaType | None:
     把运行时媒体类型转换为分类协议支持的中文枚举值。
     """
     normalized = _enum_text(value)
-    if normalized not in {"电影", "电视剧", "音乐"}:
+    if normalized not in {"电影", "电视剧"}:
         return None
     return cast(ClassificationMediaType, normalized)

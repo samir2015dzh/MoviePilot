@@ -21,9 +21,9 @@ class DownloadPending(Base):
     id = get_id_column()
     # 单条待确认提交的稳定唯一键，保证并发幂等写入和精确删除
     pending_key: Mapped[str] = mapped_column(String, nullable=False)
-    # 媒体级目标键，用于按电影、音乐或电视剧作品批量查询活跃待确认记录
+    # 媒体级目标键，用于按电影或电视剧作品批量查询活跃待确认记录
     target_key: Mapped[str] = mapped_column(String, nullable=False)
-    # 媒体类型（电影/电视剧/音乐）
+    # 媒体类型（电影/电视剧）
     type: Mapped[Optional[str]] = mapped_column(String)
     # 识别出的标准媒体标题
     title: Mapped[Optional[str]] = mapped_column(String)
@@ -32,7 +32,7 @@ class DownloadPending(Base):
     # 标准媒体数据源与原生 ID
     media_source: Mapped[Optional[str]] = mapped_column(String)
     media_id: Mapped[Optional[str]] = mapped_column(String)
-    # 电视剧单季季号；电影、音乐或多季整包为 None
+    # 电视剧单季季号；电影或多季整包为 None
     season: Mapped[Optional[int]] = mapped_column(Integer)
     # 目标集号列表；整季或非剧集为 None
     episodes: Mapped[Optional[List[int]]] = mapped_column(JSON)

@@ -57,47 +57,6 @@ def test_anilist_probe_uses_post_graphql_request() -> None:
     }
 
 
-def test_theaudiodb_probe_uses_configured_key_and_module_health_endpoint() -> None:
-    """
-    TheAudioDB 探针应使用模块配置的 Key 和相同的艺术家搜索接口。
-    """
-    configured_key = "custom-audio-key"
-    captured = {}
-    response = SimpleNamespace(
-        status_code=200,
-        headers={},
-        text='{"artists":[]}',
-        aclose=AsyncMock(),
-    )
-
-    async def respond(method, url, **options):
-        """
-        记录 TheAudioDB 探测请求并返回成功响应。
-        """
-        captured.update(method=method, url=url, **options)
-        return response
-
-    transport = SimpleNamespace(request=AsyncMock(side_effect=respond))
-    service = _network_test_service(
-        transport,
-        THEAUDIODB_API_KEY=configured_key,
-    )
-
-    public_target = next(
-        target for target in service.list_targets() if target.id == "theaudiodb_api"
-    )
-    result = asyncio.run(service.execute(target_id="theaudiodb_api"))
-
-    assert result.success
-    assert public_target.address == "https://www.theaudiodb.com"
-    assert configured_key not in public_target.address
-    assert captured["method"] == "GET"
-    assert captured["url"] == (
-        "https://www.theaudiodb.com/api/v1/json/"
-        "custom-audio-key/search.php?s=coldplay"
-    )
-
-
 @pytest.mark.parametrize("github_headers", [None, {"Authorization": "Bearer github-token"}])
 def test_network_proxy_probe_uses_configured_github_identity(github_headers) -> None:
     """

@@ -44,11 +44,6 @@ from app.api.dependencies.subscription import (
     get_subscription_mutation_service,
     get_subscription_query_service,
 )
-from app.api.dependencies.workflow import (
-    get_workflow_definition_command,
-    get_workflow_mutation_command,
-    get_workflow_query_service,
-)
 
 # 兼容聚合入口只显式列出既有 FastAPI 依赖，不向插件制造新的动态导出规则。
 __all__ = [
@@ -81,7 +76,4 @@ __all__ = [
     "get_transfer_history_lookup_service",
     "get_transfer_history_mutation_command",
     "get_user_service",
-    "get_workflow_definition_command",
-    "get_workflow_mutation_command",
-    "get_workflow_query_service",
 ]

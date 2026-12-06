@@ -130,13 +130,6 @@ def project_transfer_history(record: object) -> TransferHistorySnapshot:
         year=getattr(record, "year", None),
         media_source=media_source,
         media_id=media_id,
-        music_type=getattr(record, "music_type", None),
-        total_tracks=getattr(record, "total_tracks", None),
-        audio_format=getattr(record, "audio_format", None),
-        audio_lossless=getattr(record, "audio_lossless", None),
-        bit_depth=getattr(record, "bit_depth", None),
-        sample_rate=getattr(record, "sample_rate", None),
-        bitrate=getattr(record, "bitrate", None),
         seasons=getattr(record, "seasons", None),
         episodes=getattr(record, "episodes", None),
         image=getattr(record, "image", None),
@@ -159,7 +152,7 @@ def project_transfer_history(record: object) -> TransferHistorySnapshot:
 
 class TransactionalTransferHistoryRepository:
     """
-    为整理、Agent、工作流和历史接口创建短生命周期 Session。
+    为整理、Agent 和历史接口创建短生命周期 Session。
     """
 
     def __init__(
@@ -465,16 +458,15 @@ class TransactionalTransferHistoryRepository:
 
     def monthly_media_statistics(self) -> TransferHistoryMonthlyStatistics:
         """
-        返回本月电影、剧集、单集和音乐整理数量。
+        返回本月电影、剧集和单集整理数量。
         """
-        movies, tv_shows, episodes, music = self._read(
+        movies, tv_shows, episodes = self._read(
             lambda repository: repository.monthly_media_statistics()
         )
         return TransferHistoryMonthlyStatistics(
             movies=movies,
             tv_shows=tv_shows,
             episodes=episodes,
-            music=music,
         )
 
     def replace(self, history: TransferHistoryWrite) -> TransferHistorySnapshot:

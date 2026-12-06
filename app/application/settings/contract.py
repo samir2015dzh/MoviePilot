@@ -84,11 +84,6 @@ class SubscribeDefaultParams(TypedDict, total=False):
     :ivar quality: 默认视频质量筛选
     :ivar resolution: 默认视频分辨率筛选
     :ivar effect: 默认视频特效筛选
-    :ivar audio_quality: 默认音频质量筛选
-    :ivar audio_format: 默认音频编码格式筛选
-    :ivar min_bitrate: 最低音频码率，单位为比特每秒
-    :ivar min_bit_depth: 最低音频位深，单位为位
-    :ivar min_sample_rate: 最低音频采样率，单位为赫兹
     :ivar tv_size: 电视剧资源大小范围配置
     :ivar movie_size: 电影资源大小范围配置
     :ivar min_seeders: 要求的最少做种人数
@@ -100,18 +95,13 @@ class SubscribeDefaultParams(TypedDict, total=False):
     quality: str
     resolution: str
     effect: str
-    audio_quality: str
-    audio_format: str
-    min_bitrate: int
-    min_bit_depth: int
-    min_sample_rate: int
     tv_size: str
     movie_size: str
     min_seeders: int
     min_seeders_time: int
 
 
-ScrapingPolicyValue = bool | Literal["skip", "missingOnly", "always", "upgrade"]
+ScrapingPolicyValue = bool | Literal["skip", "missingOnly", "always"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -428,7 +418,6 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
     SystemConfigKey.SubscribeReport: _internal_contract(
         "telemetry", Optional[dict[str, JsonData]]
     ),
-    SystemConfigKey.UserCustomCSS: _contract("personalization", Optional[str]),
     SystemConfigKey.UserInstalledPlugins: _managed_contract(
         "plugins",
         Optional[list[str]],
@@ -461,9 +450,6 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
         "subscribe_defaults", Optional[Subscribe], operations=_OBJECT_OPERATIONS
     ),
     SystemConfigKey.DefaultTvSubscribeConfig: _contract(
-        "subscribe_defaults", Optional[Subscribe], operations=_OBJECT_OPERATIONS
-    ),
-    SystemConfigKey.DefaultMusicSubscribeConfig: _contract(
         "subscribe_defaults", Optional[Subscribe], operations=_OBJECT_OPERATIONS
     ),
     SystemConfigKey.UserSiteAuthParams: _managed_contract(
@@ -586,8 +572,6 @@ def _runtime_dependencies(key: str) -> tuple[str, ...]:
         return ("DOH_ENABLE",)
     if key in {"BANGUMI_API_DOMAIN", "BANGUMI_IMAGE_DOMAIN"}:
         return ("BANGUMI_PROXY_ENABLE",)
-    if key in {"WALLPAPER_IMAGE_URL", "CUSTOMIZE_WALLPAPER_API_URL"}:
-        return ("WALLPAPER",)
     return ()
 
 

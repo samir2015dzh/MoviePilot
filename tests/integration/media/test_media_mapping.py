@@ -301,7 +301,7 @@ def test_unavailable_shared_tmdb_detail_falls_back_to_original_conversion(monkey
     assert port.share.call_args.args[0] == relation(tmdb_id=789, tmdb_season=2)
 
 
-@pytest.mark.parametrize("result", [{"id": 0, "media_type": "tv"}, {"id": 789, "media_type": "music"}, {"id": 789}])
+@pytest.mark.parametrize("result", [{"id": 0, "media_type": "tv"}, {"id": 789, "media_type": "person"}, {"id": 789}])
 def test_incomplete_plugin_result_is_returned_without_polluting_shared_relations(monkeypatch, result):
     """
     旧插件不提供完整 TMDB 类型或有效 ID 时保持兼容结果，但禁止写入公共关系。

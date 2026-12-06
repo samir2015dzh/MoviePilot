@@ -45,7 +45,6 @@ from app.application.messaging.chat import (
 )
 from app.application.messaging.interaction.agent import parse_agent_choice_callback
 from app.runtime.events import eventmanager
-from app.runtime.localization import LocaleHelper
 from app.runtime.log import logger
 from app.schemas.agent import AgentChatDisplaySaveRequest as _SchemaAgentChatDisplaySaveRequest
 from app.schemas.agent import AgentChatSessionDetail as _SchemaAgentChatSessionDetail
@@ -203,22 +202,17 @@ async def test_agent_mcp_server(
 def _build_web_agent_sse(
     event_type: str,
     data: Optional[dict[str, Any]] = None,
-    locale: Optional[str] = None,
 ) -> str:
     """
     构建 Web Agent SSE 消息。
 
     :param event_type: 前端事件类型
     :param data: 事件数据
-    :param locale: 当前请求语言
     :return: 符合 SSE 格式的字符串
     """
     if event_type == "interaction-protected":
         return f"event: interaction-protected\ndata: {json.dumps(data or {}, ensure_ascii=False)}\n\n"
     payload = {"type": event_type, **(data or {})}
-    message = payload.get("message")
-    if event_type == "error" and isinstance(message, str):
-        payload["message_i18n"] = LocaleHelper.translate_text(message, locale=locale)
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
@@ -665,7 +659,6 @@ async def _web_agent_stream_impl(
         service=service,
         persistence=persistence,
     )
-    locale = LocaleHelper.get_locale_from_request(request)
 
     async def sse_events() -> AsyncIterator[str]:
         """
@@ -680,7 +673,6 @@ async def _web_agent_stream_impl(
             yield _build_web_agent_sse(
                 event_type,
                 event_payload,
-                locale=locale,
             )
 
     return build_sse_response(

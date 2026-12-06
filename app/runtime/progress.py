@@ -7,7 +7,6 @@ from enum import Enum
 from typing import Optional, TypedDict, Union
 
 from app.runtime.cache import AsyncTTLCache, TTLCache
-from app.runtime.localization import LocaleHelper
 from app.schemas.types import ProgressKey
 
 
@@ -18,14 +17,12 @@ class ProgressSnapshot(TypedDict, total=False):
     :ivar enable: 进度显示是否启用；未提供时由读取方按缺省值处理
     :ivar value: 当前进度百分比；键缺失表示尚无该项快照
     :ivar text: 当前步骤的中文说明；键缺失表示尚无文本
-    :ivar text_i18n: 供前端翻译的步骤说明；键缺失时使用普通文本
     :ivar data: 步骤携带的附加业务数据；允许缺失
     """
 
     enable: bool
     value: float
     text: str
-    text_i18n: str
     data: dict[str, object]
 
 
@@ -119,36 +116,19 @@ class ProgressHelper:
             current['data'].update(data)
         self._progress[self._key] = current
 
-    def get(self, locale: Optional[str] = None) -> Optional[ProgressSnapshot]:
+    def get(self) -> Optional[ProgressSnapshot]:
         """
-        获取当前进度，并按语言补充前端展示字段。
+        获取当前进度快照的副本，调用方修改返回值不会影响缓存中的快照。
 
-        :param locale: 目标语言，未传入时使用当前请求上下文语言
-        :return: 当前进度字典
+        :return: 当前进度字典；尚无快照时返回空值
         """
         current: ProgressSnapshot | None = self._progress.get(self._key)
         if not current:
             return current
-
         detail = current.copy()
-        text = detail.get("text")
-        if isinstance(text, str):
-            detail["text_i18n"] = LocaleHelper.translate_text(text, locale=locale)
-
         data = detail.get("data")
         if isinstance(data, dict):
-            localized_data = data.copy()
-            error = localized_data.get("error")
-            message = localized_data.get("message")
-            if isinstance(error, str):
-                localized_data["error_i18n"] = LocaleHelper.translate_text(
-                    error, locale=locale
-                )
-            if isinstance(message, str):
-                localized_data["message_i18n"] = LocaleHelper.translate_text(
-                    message, locale=locale
-                )
-            detail["data"] = localized_data
+            detail["data"] = data.copy()
         return detail
 
 
@@ -250,34 +230,17 @@ class AsyncProgressHelper:
             current['data'].update(data)
         await self._progress.set(self._key, current)
 
-    async def get(self, locale: Optional[str] = None) -> Optional[ProgressSnapshot]:
+    async def get(self) -> Optional[ProgressSnapshot]:
         """
-        获取当前进度，并按语言补充前端展示字段。
+        获取当前进度快照的副本，调用方修改返回值不会影响缓存中的快照。
 
-        :param locale: 目标语言，未传入时使用当前请求上下文语言
-        :return: 当前进度字典
+        :return: 当前进度字典；尚无快照时返回空值
         """
         current: ProgressSnapshot | None = await self._progress.get(self._key)
         if not current:
             return current
-
         detail = current.copy()
-        text = detail.get("text")
-        if isinstance(text, str):
-            detail["text_i18n"] = LocaleHelper.translate_text(text, locale=locale)
-
         data = detail.get("data")
         if isinstance(data, dict):
-            localized_data = data.copy()
-            error = localized_data.get("error")
-            message = localized_data.get("message")
-            if isinstance(error, str):
-                localized_data["error_i18n"] = LocaleHelper.translate_text(
-                    error, locale=locale
-                )
-            if isinstance(message, str):
-                localized_data["message_i18n"] = LocaleHelper.translate_text(
-                    message, locale=locale
-                )
-            detail["data"] = localized_data
+            detail["data"] = data.copy()
         return detail

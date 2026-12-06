@@ -1,5 +1,5 @@
 """
-AniList 动画识别、榜单浏览、人物关系与媒体刮削模块。
+AniList 动画识别、详情、人物关系与媒体刮削模块。
 """
 
 from dataclasses import dataclass
@@ -168,13 +168,10 @@ class AniListModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         meta: Optional[MetaBase],
         media_source: Optional[MediaSource],
         media_id: Optional[str],
-        requested_type: Optional[MediaType],
     ) -> Optional[_AniListRecognitionPlan]:
         """
-        统一校验来源、媒体类型和显式 AniList ID。
+        统一校验来源和显式 AniList ID。
         """
-        if requested_type == MediaType.MUSIC or getattr(meta, "type", None) == MediaType.MUSIC:
-            return None
         if media_source and media_source != MediaSource.AniList:
             return None
         if media_id is not None:
@@ -404,11 +401,11 @@ class AniListModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         :param meta: 标题、类型、年份和可选季号线索
         :param media_source: 明确来源；省略时标题识别使用全局来源配置
         :param media_id: AniList 正整数标识，仅在明确选择 AniList 时接受
-        :param kwargs: mtype 指定请求媒体类型，音乐请求不处理；其他参数不使用
+        :param kwargs: 统一识别接口的额外参数，当前不使用
         :return: 统一媒体模型；请求不适用、无匹配或查询失败时为 None
         """
         plan = self._recognition_plan(
-            meta, media_source, media_id, kwargs.get("mtype")
+            meta, media_source, media_id
         )
         if not plan:
             return None
@@ -439,11 +436,11 @@ class AniListModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         :param meta: 标题、类型、年份和可选季号线索
         :param media_source: 明确来源；省略时标题识别使用全局来源配置
         :param media_id: AniList 正整数标识，仅在明确选择 AniList 时接受
-        :param kwargs: mtype 指定请求媒体类型，音乐请求不处理；其他参数不使用
+        :param kwargs: 统一识别接口的额外参数，当前不使用
         :return: 统一媒体模型；请求不适用、无匹配或查询失败时为 None
         """
         plan = self._recognition_plan(
-            meta, media_source, media_id, kwargs.get("mtype")
+            meta, media_source, media_id
         )
         if not plan:
             return None
@@ -534,73 +531,6 @@ class AniListModule(MediaAuxiliaryProviderMixin, _ModuleBase):
         :return: 原始详情映射；标识为空或请求失败时为 None
         """
         return await self._require_api().async_detail(anilist_id) if anilist_id else None
-
-    def anilist_trending(self, page: int = 1, count: int = 20) -> List[MediaInfo]:
-        """
-        查询当前动画趋势榜。
-
-        :param page: 从 1 开始的页码，原样传入服务端
-        :param count: 每页条数，原样传入服务端，不在本地截断范围
-        :return: 统一媒体列表；请求失败时为空列表
-        """
-        return self._project_media_list(
-            self._require_api().trending(page=page, count=count)
-        )
-
-    async def async_anilist_trending(self, page: int = 1, count: int = 20) -> List[MediaInfo]:
-        """
-        异步查询当前动画趋势榜。
-
-        :param page: 从 1 开始的页码，原样传入服务端
-        :param count: 每页条数，原样传入服务端，不在本地截断范围
-        :return: 统一媒体列表；请求失败时为空列表
-        """
-        infos = await self._require_api().async_trending(page=page, count=count)
-        return self._project_media_list(infos)
-
-    def anilist_popular_this_season(self, page: int = 1, count: int = 20) -> List[MediaInfo]:
-        """
-        查询本地当前季度的动画人气榜。
-
-        :param page: 从 1 开始的页码，原样传入服务端
-        :param count: 每页条数，原样传入服务端，不在本地截断范围
-        :return: 统一媒体列表；请求失败时为空列表
-        """
-        return self._project_media_list(
-            self._require_api().popular_this_season(page=page, count=count)
-        )
-
-    async def async_anilist_popular_this_season(
-        self, page: int = 1, count: int = 20
-    ) -> List[MediaInfo]:
-        """
-        异步查询本地当前季度的动画人气榜。
-
-        :param page: 从 1 开始的页码，原样传入服务端
-        :param count: 每页条数，原样传入服务端，不在本地截断范围
-        :return: 统一媒体列表；请求失败时为空列表
-        """
-        infos = await self._require_api().async_popular_this_season(page=page, count=count)
-        return self._project_media_list(infos)
-
-    def anilist_discover(self, **kwargs: Any) -> List[MediaInfo]:
-        """
-        按组合条件探索动画。
-
-        :param kwargs: 传入客户端的分页与筛选条件，如 page、count、genre、season_year
-        :return: 统一媒体列表；无结果或请求失败时为空列表
-        """
-        return self._project_media_list(self._require_api().discover(**kwargs))
-
-    async def async_anilist_discover(self, **kwargs: Any) -> List[MediaInfo]:
-        """
-        异步按组合条件探索动画。
-
-        :param kwargs: 传入客户端的分页与筛选条件，如 page、count、genre、season_year
-        :return: 统一媒体列表；无结果或请求失败时为空列表
-        """
-        infos = await self._require_api().async_discover(**kwargs)
-        return self._project_media_list(infos)
 
     def anilist_credits(
         self, anilist_id: int, page: int = 1, count: int = 20

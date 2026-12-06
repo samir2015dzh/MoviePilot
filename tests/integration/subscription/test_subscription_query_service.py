@@ -8,9 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 from app.application.subscription.contract import (
-    SubscriptionHistorySnapshot,
     SubscriptionIdentity,
-    SubscriptionSnapshot,
 )
 from app.application.subscription.query import SubscriptionQueryService
 from app.chain.subscribe.facade import SubscribeChain
@@ -48,7 +46,7 @@ async def test_subscription_history_count_preserves_owner_scope() -> None:
 
 def test_subscription_query_service_builds_complete_exists_identity() -> None:
     """
-    存在性查询必须保留媒体、音乐实体、季和剧集组全部身份维度。
+    存在性查询必须保留媒体、季和剧集组全部身份维度。
     """
     repository = Mock()
     repository.exists.return_value = True
@@ -73,17 +71,13 @@ def test_subscription_query_service_builds_complete_exists_identity() -> None:
     )
 
 
-def test_subscription_query_service_filters_source_and_music_state() -> None:
+def test_subscription_query_service_filters_source_fields() -> None:
     """
-    来源查询不透传展示字段，音乐状态查询保持 R/P 联合列表语义。
+    来源查询不透传展示字段。
     """
     repository = Mock()
     expected = SimpleNamespace(id=1)
     repository.get_by.return_value = expected
-    repository.list.return_value = [
-        SimpleNamespace(type=MediaType.MOVIE.value),
-        SimpleNamespace(type=MediaType.MUSIC.value),
-    ]
     service = SubscriptionQueryService(repository)
 
     result = service.get_by_source({
@@ -93,7 +87,6 @@ def test_subscription_query_service_filters_source_and_music_state() -> None:
         "season": 1,
         "media_source": MediaSource.TMDB,
         "media_id": "123",
-        "music_type": None,
     })
 
     assert result is expected
@@ -105,8 +98,6 @@ def test_subscription_query_service_filters_source_and_music_state() -> None:
             season=1,
         )
     )
-    assert service.has_music("R,P") is True
-    repository.list.assert_called_once_with("R,P")
 
 
 def test_get_by_source_upgrades_legacy_tmdbid_identity() -> None:
@@ -154,14 +145,13 @@ def test_get_by_source_skips_incomplete_legacy_identity() -> None:
     repository.get_by.assert_not_called()
 
 
-def test_subscribe_chain_facade_delegates_three_query_slices() -> None:
+def test_subscribe_chain_facade_delegates_query_slices() -> None:
     """
-    SubscribeChain 保持三个公开方法签名并仅负责来源解析和结果转发。
+    SubscribeChain 保持公开方法签名并仅负责来源解析和结果转发。
     """
     service = Mock()
     service.exists.return_value = True
     service.get_by_source.return_value = SimpleNamespace(id=7)
-    service.has_music.return_value = True
     media = MediaInfo(
         type=MediaType.MOVIE,
         title="Demo",
@@ -177,7 +167,6 @@ def test_subscribe_chain_facade_delegates_three_query_slices() -> None:
         chain = object.__new__(SubscribeChain)
         assert chain.exists(media) is True
         assert chain.get_subscribe_by_source(source).id == 7
-        assert chain.has_music_subscribe() is True
 
     service.exists.assert_called_once_with(media, None)
     service.get_by_source.assert_called_once_with({
@@ -186,54 +175,3 @@ def test_subscribe_chain_facade_delegates_three_query_slices() -> None:
         "media_source": "themoviedb",
         "media_id": "123",
     })
-    service.has_music.assert_called_once_with("R,P")
-
-
-@pytest.mark.asyncio
-async def test_public_subscription_view_derives_album_progress_without_track_keys() -> None:
-    """
-    公开订阅响应应返回累计曲目数，但不能泄漏内部音轨稳定键。
-    """
-    record = SubscriptionSnapshot(
-        id=31,
-        name="叶惠美",
-        type=MediaType.MUSIC.value,
-        media_source=MediaSource.MusicBrainz,
-        media_id="release-group-31",
-        music_type="album",
-        total_tracks=3,
-        downloaded_tracks=["[1,1]", "[1,1]", "[1,2]", ""],
-    )
-    repository = Mock()
-    repository.async_list = AsyncMock(return_value=[record])
-    service = SubscriptionQueryService(repository, async_repository=repository)
-
-    [result] = await service.list_public()
-
-    assert result.completed_tracks == 2
-    assert "downloaded_tracks" not in result.model_dump()
-
-
-@pytest.mark.asyncio
-async def test_public_subscription_history_does_not_invent_album_progress() -> None:
-    """
-    不含活动音轨事实的订阅历史不能伪造为零首进度。
-    """
-    record = SubscriptionHistorySnapshot(
-        id=32,
-        name="叶惠美",
-        type=MediaType.MUSIC.value,
-        music_type="album",
-        total_tracks=3,
-    )
-    repository = Mock()
-    history_repository = Mock()
-    history_repository.async_list_by_type = AsyncMock(return_value=[record])
-    service = SubscriptionQueryService(
-        repository,
-        history_repository=history_repository,
-    )
-
-    [result] = await service.list_history(MediaType.MUSIC.value)
-
-    assert result.completed_tracks is None

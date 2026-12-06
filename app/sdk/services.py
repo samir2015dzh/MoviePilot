@@ -3,11 +3,7 @@
 """
 
 from app.application.downloader import DownloaderHelper
-from app.application.mediaserver import (
-    MediaServerHelper,
-    MediaServerIdentityHelper,
-    MusicMediaServerHelper,
-)
+from app.application.mediaserver import MediaServerHelper, MediaServerIdentityHelper
 from app.application.notification import NotificationHelper
 from app.application.rules import RuleHelper
 from app.application.service import ServiceBaseHelper
@@ -22,7 +18,6 @@ __all__ = [
     "MediaServerIdentityHelper",
     "MediaServerField",
     "MediaServerQueryOptions",
-    "MusicMediaServerHelper",
     "NotificationHelper",
     "RuleHelper",
     "ServiceBaseHelper",

@@ -16,16 +16,14 @@ from app.runtime.settings import get_runtime_setting
 @dataclass(frozen=True, slots=True)
 class _BangumiRequestPlan:
     """
-    Bangumi 同步与异步请求共用的地址、查询参数和响应字段选择。
+    Bangumi 同步与异步请求共用的地址和查询参数。
 
     :param url: 包含代理路径的完整请求地址
     :param params: 发送到服务端的查询参数
-    :param key: 从响应映射提取的字段，None 表示保留完整响应
     """
 
     url: str
     params: dict[str, Any]
-    key: Optional[str] = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,9 +45,7 @@ class BangumiApi:
     """
 
     _urls = {
-        "discover": "v0/subjects",
         "search": "search/subjects/%s?type=2",
-        "calendar": "calendar",
         "detail": "v0/subjects/%s",
         "credits": "v0/subjects/%s/persons",
         "subjects": "v0/subjects/%s/subjects",
@@ -188,7 +184,6 @@ class BangumiApi:
     def _request_plan(
             self,
             path: str,
-            key: Optional[str] = None,
             **params: Any,
     ) -> _BangumiRequestPlan:
         """
@@ -197,25 +192,21 @@ class BangumiApi:
         return _BangumiRequestPlan(
             url=f"{self._base_url}{path}",
             params=dict(params),
-            key=key,
         )
 
     @staticmethod
     def _project_response(
             status_code: Optional[int],
             payload: Any,
-            key: Optional[str],
     ) -> Any:
         """
-        按统一状态码与字段规则投影 Bangumi 响应。
+        按统一状态码规则投影 Bangumi 响应。
         """
         if status_code != 200:
             return None
-        if key:
-            return payload.get(key) if isinstance(payload, dict) else None
         return payload
 
-    def _decode_response(self, response: Any, key: Optional[str]) -> Any:
+    def _decode_response(self, response: Any) -> Any:
         """
         解析 HTTP 响应，并把格式错误统一映射为空结果。
         """
@@ -227,7 +218,7 @@ class BangumiApi:
             logger.warning(f"Bangumi 响应解析失败：{str(err)}")
             return None
         return self._normalize_images(
-            self._project_response(response.status_code, payload, key)
+            self._project_response(response.status_code, payload)
         )
 
     def _normalize_images(self, payload: Any) -> Any:
@@ -277,21 +268,19 @@ class BangumiApi:
     def _cached_invoke(
             self,
             url: str,
-            key: Optional[str] = None,
             _cache_token: str = "",
             **kwargs: Any,
     ) -> Any:
         """
         执行带配置身份的同步 HTTP 请求，并复用统一响应解码。
         """
-        plan = self._request_plan(url, key=key, **kwargs)
+        plan = self._request_plan(url, **kwargs)
         response = self._req.get_res(url=plan.url, params=plan.params)
-        return self._decode_response(response, plan.key)
+        return self._decode_response(response)
 
     def __invoke(
             self,
             url: str,
-            key: Optional[str] = None,
             **kwargs: Any,
     ) -> Any:
         """
@@ -299,7 +288,6 @@ class BangumiApi:
         """
         return self._cached_invoke(
             url,
-            key=key,
             _cache_token=self._cache_token,
             **kwargs,
         )
@@ -312,21 +300,19 @@ class BangumiApi:
     async def _cached_async_invoke(
             self,
             url: str,
-            key: Optional[str] = None,
             _cache_token: str = "",
             **kwargs: Any,
     ) -> Any:
         """
         执行带配置身份的异步 HTTP 请求，并复用统一响应解码。
         """
-        plan = self._request_plan(url, key=key, **kwargs)
+        plan = self._request_plan(url, **kwargs)
         response = await self._async_req.get_res(url=plan.url, params=plan.params)
-        return self._decode_response(response, plan.key)
+        return self._decode_response(response)
 
     async def __async_invoke(
             self,
             url: str,
-            key: Optional[str] = None,
             **kwargs: Any,
     ) -> Any:
         """
@@ -334,7 +320,6 @@ class BangumiApi:
         """
         return await self._cached_async_invoke(
             url,
-            key=key,
             _cache_token=self._cache_token,
             **kwargs,
         )
@@ -357,42 +342,12 @@ class BangumiApi:
         return result.get("list") or [] if isinstance(result, dict) else []
 
     @staticmethod
-    def _calendar_items(result: Any) -> list[dict[str, Any]]:
+    def _normalize_image_url(url: Any, image_proxy: _BangumiImageProxy) -> Any:
         """
-        按星期顺序展开每日放送条目，并规范化其封面地址。
-        """
-        items = [
-            item
-            for weekday in result or []
-            if isinstance(weekday, dict)
-            for item in weekday.get("items") or []
-        ]
-        normalized_items = []
-        for item in items:
-            if not isinstance(item, dict):
-                normalized_items.append(item)
-                continue
-            normalized_item = dict(item)
-            images = item.get("images")
-            if isinstance(images, dict):
-                normalized_item["images"] = {
-                    size: BangumiApi._normalize_image_url(url)
-                    for size, url in images.items()
-                }
-            if "image" in item:
-                normalized_item["image"] = BangumiApi._normalize_image_url(
-                    item["image"]
-                )
-            normalized_items.append(normalized_item)
-        return normalized_items
-
-    @staticmethod
-    def _normalize_image_url(url: Any, image_proxy: Optional[_BangumiImageProxy] = None) -> Any:
-        """
-        升级官方图片域名的 HTTP 地址为 HTTPS，并按代理配置改写图片地址。
+        按代理配置改写官方图片域名的图片地址。
 
         :param url: 响应中的图片地址
-        :param image_proxy: 图片代理地址与拼接方式；None 时只做官方域名的 HTTPS 升级
+        :param image_proxy: 图片代理地址与拼接方式
         :return: 规范化后的地址；非官方图片主机和非字符串值保持原样
         """
         if not isinstance(url, str):
@@ -403,10 +358,6 @@ class BangumiApi:
             return url
         if parsed.hostname != BangumiApi._image_host:
             return url
-        if image_proxy is None:
-            if parsed.scheme != "http":
-                return url
-            return parsed._replace(scheme="https").geturl()
         if image_proxy.mode == "query":
             encoded = quote(url, safe="!'()*-._~")
             return f"{image_proxy.prefix}{encoded}"
@@ -459,26 +410,6 @@ class BangumiApi:
         :return: 原始候选列表；请求失败或缺少结果列表时为空
         """
         return self._search_results(await self.__async_invoke(f"search/subject/{name}"))
-
-    def calendar(self) -> list[dict[str, Any]]:
-        """
-        读取每日放送，并按响应顺序展开各星期的条目。
-
-        :return: 原始媒体条目列表，图片地址已完成 HTTPS 升级与图片代理域名替换；无结果时为空
-        """
-        result = self.__invoke(self._urls["calendar"], **self._dated_params())
-        return self._calendar_items(result)
-
-    async def async_calendar(self) -> list[dict[str, Any]]:
-        """
-        异步读取每日放送，并按响应顺序展开各星期的条目。
-
-        :return: 原始媒体条目列表，图片地址已完成 HTTPS 升级与图片代理域名替换；无结果时为空
-        """
-        result = await self.__async_invoke(
-            self._urls["calendar"], **self._dated_params()
-        )
-        return self._calendar_items(result)
 
     def detail(self, bid: int) -> Optional[dict[str, Any]]:
         """
@@ -607,40 +538,6 @@ class BangumiApi:
             self._urls["person_credits"] % person_id, **self._dated_params()
         )
         return self._list_result(result)
-
-    def discover(self, **kwargs: Any) -> Optional[list[dict[str, Any]]]:
-        """
-        按调用方筛选条件读取番剧列表。
-
-        :param kwargs: 原样传入的接口筛选与分页参数，如 type、limit、offset
-        :return: 响应 data 字段；请求失败或缺少该字段时为 None
-        """
-        return cast(
-            Optional[list[dict[str, Any]]],
-            self.__invoke(
-                self._urls["discover"],
-                key="data",
-                **self._dated_params(**kwargs),
-            ),
-        )
-
-    async def async_discover(
-            self, **kwargs: Any
-    ) -> Optional[list[dict[str, Any]]]:
-        """
-        异步按调用方筛选条件读取番剧列表。
-
-        :param kwargs: 原样传入的接口筛选与分页参数，如 type、limit、offset
-        :return: 响应 data 字段；请求失败或缺少该字段时为 None
-        """
-        return cast(
-            Optional[list[dict[str, Any]]],
-            await self.__async_invoke(
-                self._urls["discover"],
-                key="data",
-                **self._dated_params(**kwargs),
-            ),
-        )
 
     def clear_cache(self) -> None:
         """

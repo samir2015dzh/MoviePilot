@@ -1,5 +1,5 @@
 """
-Agent、插件和工作流动态任务对账。
+Agent 与插件动态任务对账。
 """
 
 import threading
@@ -7,7 +7,6 @@ import traceback
 from typing import Any, Optional, cast
 
 from apscheduler.jobstores.base import JobLookupError
-from apscheduler.triggers.cron import CronTrigger
 
 from app.application.agenttask import AgentTaskRepository
 from app.application.configuration import (
@@ -23,7 +22,6 @@ from app.application.scheduling import (  # noqa: E402
 )
 from app.application.site.auth import normalize_site_auth_config
 from app.application.site.sites import SitesHelper  # pylint: disable=import-error,no-name-in-module
-from app.application.workflow import WorkflowSnapshot
 from app.runtime.log import logger, wrap_for_plugin_instance
 from app.runtime.scheduling import TimerUtils
 from app.runtime.settings import get_runtime_setting
@@ -34,7 +32,7 @@ from app.schemas.types import MessageType, SystemConfigKey
 
 class SchedulerReconcileOwner(_SchedulerOwnerBase):
     """
-    Agent、插件和工作流动态任务对账。
+    Agent 与插件动态任务对账。
     """
 
     def configure_agent_tasks(self, repository: AgentTaskRepository) -> None:
@@ -290,45 +288,6 @@ class SchedulerReconcileOwner(_SchedulerOwnerBase):
         for pid in get_plugin_manager().get_running_plugin_ids():
             self.update_plugin_job(pid)
 
-    def init_workflow_jobs(self) -> None:
-        """
-        初始化工作流定时服务
-        """
-        for workflow in self._scheduler_services().list_workflows() or []:
-            self.update_workflow_job(workflow)
-
-    def remove_workflow_job(self, workflow: WorkflowSnapshot) -> None:
-        """
-        移除工作流服务
-        """
-        if not self._scheduler:
-            return
-        with self._lock:
-            job_id = f"workflow-{workflow.id}"
-            service = self._jobs.pop(job_id, {})
-            if not service:
-                return
-            try:
-                # 在调度器中查找并移除对应的 job
-                job_removed = False
-                for job in list(self._scheduler.get_jobs()):
-                    if job_id == job.id:
-                        try:
-                            self._scheduler.remove_job(job.id)
-                            job_removed = True
-                        except JobLookupError:
-                            pass
-                        break
-                if job_removed:
-                    logger.info(f"移除工作流服务：{service.get('name')}")
-            except Exception as e:
-                logger.error(f"移除工作流服务失败：{str(e)} - {job_id}: {service}")
-                self._scheduler_services().put_message(
-                    title=f"工作流 {workflow.name} 服务移除失败",
-                    message=str(e),
-                    role="system",
-                )
-
     def remove_plugin_job(self, pid: str, job_id: Optional[str] = None) -> None:
         """
         移除定时服务，可以是单个服务（包括默认服务）或整个插件的所有服务
@@ -376,46 +335,6 @@ class SchedulerReconcileOwner(_SchedulerOwnerBase):
                         message=str(e),
                         role="system",
                     )
-
-    def update_workflow_job(self, workflow: WorkflowSnapshot) -> None:
-        """
-        更新工作流定时服务
-        """
-        if not self._scheduler:
-            return
-        # 移除该工作流的全部服务
-        self.remove_workflow_job(workflow)
-        if getattr(workflow, "state", None) == "P":
-            return
-        # 添加工作流服务
-        with self._lock:
-            try:
-                job_id = f"workflow-{workflow.id}"
-                job = JobSpec(
-                    job_id,
-                    workflow.name,
-                    self._scheduler_services().process_workflow,
-                    "workflow",
-                ).to_runtime_state()
-                self._assign_job_generation(job_id, job)
-                job["provider_name"] = "工作流"
-                self._jobs[job_id] = job
-                self._scheduler.add_job(
-                    self.start,
-                    trigger=CronTrigger.from_crontab(workflow.timer, timezone=self._scheduler.timezone),
-                    id=job_id,
-                    name=workflow.name,
-                    kwargs={"job_id": job_id, "workflow_id": workflow.id},
-                    replace_existing=True,
-                )
-                logger.info(f"注册工作流服务：{workflow.name} - {workflow.timer}")
-            except Exception as e:
-                logger.error(f"注册工作流服务失败：{workflow.name} - {str(e)}")
-                self._scheduler_services().put_message(
-                    title=f"工作流 {workflow.name} 服务注册失败",
-                    message=str(e),
-                    role="system",
-                )
 
     def update_plugin_job(self, pid: str) -> None:
         """

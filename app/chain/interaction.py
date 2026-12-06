@@ -23,21 +23,13 @@ from app.chain.download.submission import (
     is_tmdb_recognize_source,
 )
 from app.chain.media import MediaChain
-from app.chain.music_interaction.music import (
-    format_music_candidate,
-    media_exists_retry_prompt,
-    post_music_aware_torrents,
-    post_music_candidates,
-    resolve_media_action,
-    search_music_candidates,
-    selected_music_type,
-)
-from app.chain.music_interaction.subscribe import subscribe_media
 from app.chain.search.facade import SearchChain
 from app.chain.subscribe.facade import SubscribeChain
 from app.domain import episode as episode_rules
-from app.domain.context import Context, MediaInfo, MusicInfo
+from app.domain import title as title_rules
+from app.domain.context import Context, MediaInfo
 from app.domain.meta.metabase import MetaBase
+from app.foundation import url as url_tools
 from app.runtime.log import logger
 from app.schemas.download import DownloadDirectory
 from app.schemas.file import FileURI
@@ -51,13 +43,13 @@ from app.schemas.types import MediaSource, MediaType, NotificationChannel
 
 class MediaInteractionChain(ChainBase):
     """
-    处理影视与音乐搜索、订阅、资源选择和翻页等消息交互流程。
+    处理影视搜索、订阅、资源选择和翻页等消息交互流程。
     """
 
     _button_page_size = 8
     _text_page_size = 8
     _auto_download_dir_name = "自动匹配目录"
-    _subscribe_actions = frozenset({"Subscribe", "ReSubscribe", "MusicSubscribe", "MusicReSubscribe"})
+    _subscribe_actions = frozenset({"Subscribe", "ReSubscribe"})
     _scope_labels = {"search": "搜索", "subscribe": "订阅", "download": "下载"}
 
     @classmethod
@@ -126,7 +118,7 @@ class MediaInteractionChain(ChainBase):
 
     @staticmethod
     def _get_noexits_info(
-            meta: MetaBase, mediainfo: MediaInfo | MusicInfo
+            meta: MetaBase, mediainfo: MediaInfo
     ) -> Dict[Union[int, str], Dict[int, NotExistMediaInfo]]:
         """
         构造媒体缺失集信息，用于全量重搜或自动下载补全集数。
@@ -513,9 +505,19 @@ class MediaInteractionChain(ChainBase):
     @staticmethod
     def _resolve_action(text: str) -> Tuple[Optional[str], str]:
         """
-        将消息文本归类为影视或音乐搜索、订阅及普通聊天。
+        将消息文本归类为影视搜索、订阅及普通聊天。
         """
-        return resolve_media_action(text)
+        if text.startswith("订阅"):
+            return "Subscribe", re.sub(r"^订阅[:：\s]*", "", text, count=1)
+        if text.startswith("洗版"):
+            return "ReSubscribe", re.sub(r"^洗版[:：\s]*", "", text, count=1)
+        if text.startswith("搜索") or text.startswith("下载"):
+            return "ReSearch", re.sub(r"^(搜索|下载)[:：\s]*", "", text, count=1)
+        if url_tools.is_link(text):
+            return None, text
+        if not title_rules.is_media_title_like(text):
+            return None, text
+        return "Search", text
 
     def _start_media_interaction(
             self,
@@ -528,7 +530,7 @@ class MediaInteractionChain(ChainBase):
             allowed_scopes: Optional[Mapping[str, Any]] = None,
     ) -> None:
         """
-        根据用户输入搜索影视或音乐，并进入对应候选选择阶段。
+        根据用户输入搜索影视，并进入对应候选选择阶段。
         """
         if not self._require_scope(
             allowed_scopes,
@@ -539,16 +541,8 @@ class MediaInteractionChain(ChainBase):
             username=username,
         ):
             return
-        meta: Optional[MetaBase]
-        medias: List[MediaInfo | MusicInfo] = []
-        if action.startswith("Music"):
-            music_meta, title, music_candidates = search_music_candidates(content)
-            meta = music_meta
-            medias.extend(music_candidates)
-        else:
-            meta, media_candidates = MediaChain().search(content)
-            medias.extend(media_candidates)
-            title = meta.name if meta else ""
+        meta, medias = MediaChain().search(content)
+        title = meta.name if meta else ""
         if not meta or not title:
             self._post_invalid_input(
                 channel=channel,
@@ -625,10 +619,10 @@ class MediaInteractionChain(ChainBase):
             )
             return
 
-        mediainfo: MediaInfo | MusicInfo = page_items[page_index - 1]
+        mediainfo: MediaInfo = page_items[page_index - 1]
         request.current_media = mediainfo
 
-        if request.action in {"Search", "ReSearch", "MusicSearch", "MusicReSearch"}:
+        if request.action in {"Search", "ReSearch"}:
             if not self._require_scope(
                 allowed_scopes,
                 "search",
@@ -652,12 +646,7 @@ class MediaInteractionChain(ChainBase):
             )
             return
 
-        if request.action in {
-            "Subscribe",
-            "ReSubscribe",
-            "MusicSubscribe",
-            "MusicReSubscribe",
-        }:
+        if request.action in {"Subscribe", "ReSubscribe"}:
             if not self._require_scope(
                 allowed_scopes,
                 "subscribe",
@@ -667,8 +656,7 @@ class MediaInteractionChain(ChainBase):
                 username=username,
             ):
                 return
-            subscribe_media(
-                host=self,
+            self._subscribe_media(
                 request=request,
                 mediainfo=mediainfo,
                 channel=channel,
@@ -678,10 +666,75 @@ class MediaInteractionChain(ChainBase):
                 owner_username=owner_username,
             )
 
+    def _subscribe_media(
+            self,
+            request: PendingMediaInteraction,
+            mediainfo: MediaInfo,
+            channel: NotificationChannel,
+            source: str,
+            userid: Union[str, int],
+            username: str,
+            owner_username: Optional[str] = None,
+    ) -> None:
+        """
+        为已选影视目标创建普通订阅或洗版订阅。
+
+        :param request: 当前媒体交互请求上下文
+        :param mediainfo: 用户选定的影视目标
+        :param channel: 发起交互的通知渠道
+        :param source: 渠道实例标识
+        :param userid: 渠道平台发送者标识
+        :param username: 渠道展示昵称，未解析到业务归属时兜底使用
+        :param owner_username: 统一渠道授权已确定的业务归属用户名；为空时回退按渠道绑定查询
+        """
+        best_version = request.action == "ReSubscribe"
+        if not best_version:
+            exist_flag, _ = DownloadChain().get_no_exists_info(
+                meta=request.meta,
+                mediainfo=mediainfo,
+            )
+            if exist_flag:
+                media_label = mediainfo.title_year + ((request.meta.sea or "") if request.meta else "")
+                self.post_message(
+                    Message(
+                        channel=channel,
+                        source=source,
+                        userid=userid,
+                        username=username,
+                        title=f"【{media_label} 媒体库中已存在，如需洗版请发送：洗版 XXX】",
+                        save_history=False,
+                    )
+                )
+                return
+
+        mp_name = (
+            owner_username
+            or (
+                self.user_repository.find_name_by_bindings(
+                    {f"{channel.name.lower()}_userid": userid}
+                )
+                if channel
+                else None
+            )
+        )
+        SubscribeChain().add(
+            title=mediainfo.title or "",
+            year=str(mediainfo.year or ""),
+            mtype=mediainfo.type,
+            media_source=mediainfo.media_source,
+            media_id=mediainfo.media_id,
+            season=request.meta.begin_season if request.meta else None,
+            channel=channel,
+            source=source,
+            userid=str(userid),
+            username=mp_name or username,
+            best_version=best_version,
+        )
+
     def _search_media_resources(
             self,
             request: PendingMediaInteraction,
-            mediainfo: MediaInfo | MusicInfo,
+            mediainfo: MediaInfo,
             channel: NotificationChannel,
             source: str,
             userid: Union[str, int],
@@ -699,20 +752,15 @@ class MediaInteractionChain(ChainBase):
             meta=meta,
             mediainfo=mediainfo,
         )
-        if exist_flag and request.action in {"Search", "MusicSearch"}:
-            media_label, retry_hint = media_exists_retry_prompt(
-                mediainfo=mediainfo,
-                meta=meta,
-                keyword=request.keyword,
-                subscription=False,
-            )
+        if exist_flag and request.action == "Search":
+            media_label = mediainfo.title_year + ((meta.sea or "") if meta else "")
             self.post_message(
                 Message(
                     channel=channel,
                     source=source,
                     userid=userid,
                     username=username,
-                    title=f"【{media_label} 媒体库中已存在，如需重新下载请发送：{retry_hint}】",
+                    title=f"【{media_label} 媒体库中已存在，如需重新下载请发送：搜索 名称 或 下载 名称】",
                     save_history=False,
                 )
             )
@@ -1162,12 +1210,12 @@ class MediaInteractionChain(ChainBase):
     @classmethod
     def _prepare_auto_download_batch(
         cls,
-        current_media: MediaInfo | MusicInfo,
+        current_media: MediaInfo,
         meta: MetaBase,
         cache_list: List[Context],
         no_exists: Optional[Dict[Union[int, str], Dict[int, NotExistMediaInfo]]],
     ) -> Tuple[
-        MediaInfo | MusicInfo,
+        MediaInfo,
         MetaBase,
         List[Context],
         Optional[Dict[Union[int, str], Dict[int, NotExistMediaInfo]]],
@@ -1344,7 +1392,6 @@ class MediaInteractionChain(ChainBase):
             username=mp_name or username,
             state="R",
             note=note,
-            music_type=selected_music_type(current_media),
         )
 
     def _render_interaction(
@@ -1399,17 +1446,6 @@ class MediaInteractionChain(ChainBase):
         """
         发送或更新媒体选择列表。
         """
-        if request.action.startswith("Music"):
-            post_music_candidates(
-                host=self,
-                request=request,
-                channel=channel,
-                source=source,
-                userid=userid,
-                original_message_id=original_message_id,
-                original_chat_id=original_chat_id,
-            )
-            return
         page_items, page, total_pages = self._page_items(
             items=request.items,
             page=request.page,
@@ -1480,8 +1516,7 @@ class MediaInteractionChain(ChainBase):
             title = f"【{request.title}】共找到{total}条相关资源，请回复对应数字下载（0: 自动选择{page_hint}）"
             buttons = None
 
-        post_music_aware_torrents(
-            self,
+        self.post_torrents_message(
             Message(
                 channel=channel,
                 source=source,
@@ -1553,7 +1588,7 @@ class MediaInteractionChain(ChainBase):
             self,
             channel: NotificationChannel,
             request: PendingMediaInteraction,
-            items: List[MediaInfo | MusicInfo],
+            items: List[MediaInfo],
             total: int,
             total_pages: int,
     ) -> List[List[Dict[str, str]]]:
@@ -1567,11 +1602,7 @@ class MediaInteractionChain(ChainBase):
         current_row: List[Dict[str, str]] = []
         for index, media in enumerate(items, start=1):
             if max_per_row == 1:
-                button_text = (
-                    format_music_candidate(index, media)
-                    if isinstance(media, MusicInfo)
-                    else f"{index}. {media.title_year}"
-                )
+                button_text = f"{index}. {media.title_year}"
                 if len(button_text) > max_text_length:
                     button_text = button_text[: max_text_length - 3] + "..."
                 buttons.append(
@@ -1763,7 +1794,7 @@ class MediaInteractionChain(ChainBase):
 
     @classmethod
     def _get_download_dirs(
-            cls, media_info: Optional[MediaInfo | MusicInfo] = None
+            cls, media_info: Optional[MediaInfo] = None
     ) -> List[DownloadDirectory]:
         """
         获取可供消息交互选择的下载目录。
@@ -1821,7 +1852,7 @@ class MediaInteractionChain(ChainBase):
     @staticmethod
     def _match_download_dir_media(
             dir_info: TransferDirectoryConf,
-            media_info: Optional[MediaInfo | MusicInfo],
+            media_info: Optional[MediaInfo],
     ) -> bool:
         """
         判断下载目录是否适用于当前媒体。
@@ -1862,7 +1893,7 @@ class MediaInteractionChain(ChainBase):
 
     @staticmethod
     def _build_no_exists_messages(
-            mediainfo: MediaInfo | MusicInfo,
+            mediainfo: MediaInfo,
             no_exists: Optional[Dict[Union[int, str], Dict[int, NotExistMediaInfo]]],
             show_missing_only: bool,
     ) -> List[str]:

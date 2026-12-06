@@ -17,9 +17,8 @@ from app.schemas.category import (
     ClassificationOperator,
 )
 
-ALL_MEDIA_TYPES: Final[tuple[str, ...]] = ("电影", "电视剧", "音乐")
+ALL_MEDIA_TYPES: Final[tuple[str, ...]] = ("电影", "电视剧")
 VIDEO_MEDIA_TYPES: Final[tuple[str, ...]] = ("电影", "电视剧")
-MUSIC_MEDIA_TYPES: Final[tuple[str, ...]] = ("音乐",)
 
 VALUE_TYPE_OPERATORS: Final[dict[str, tuple[str, ...]]] = {
     "string": (
@@ -199,56 +198,6 @@ _STANDARD_FIELD_SPECS: Final[tuple[_FieldSpec, ...]] = (
         "group": "影视",
         "value_type": "string_list",
         "media_types": ("电视剧",),
-    },
-    {
-        "id": "music.entity_type",
-        "label": "音乐实体类型",
-        "group": "音乐",
-        "value_type": "enum",
-        "media_types": MUSIC_MEDIA_TYPES,
-        "options": ("recording", "album", "artist"),
-    },
-    {
-        "id": "music.album_type",
-        "label": "专辑类型",
-        "group": "音乐",
-        "value_type": "string",
-        "media_types": MUSIC_MEDIA_TYPES,
-    },
-    {
-        "id": "music.secondary_types",
-        "label": "专辑附加类型",
-        "group": "音乐",
-        "value_type": "string_list",
-        "media_types": MUSIC_MEDIA_TYPES,
-    },
-    {
-        "id": "music.genres",
-        "label": "音乐流派",
-        "group": "音乐",
-        "value_type": "string_list",
-        "media_types": MUSIC_MEDIA_TYPES,
-    },
-    {
-        "id": "music.tags",
-        "label": "音乐标签",
-        "group": "音乐",
-        "value_type": "string_list",
-        "media_types": MUSIC_MEDIA_TYPES,
-    },
-    {
-        "id": "music.artist_country",
-        "label": "艺术家国家或地区",
-        "group": "音乐",
-        "value_type": "string",
-        "media_types": MUSIC_MEDIA_TYPES,
-    },
-    {
-        "id": "music.release_status",
-        "label": "发行状态",
-        "group": "音乐",
-        "value_type": "string",
-        "media_types": MUSIC_MEDIA_TYPES,
     },
 )
 

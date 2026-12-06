@@ -22,7 +22,7 @@ from app.chain._contracts import TransferMixinHost
 from app.chain.media import MediaChain
 from app.chain.storage import StorageChain
 from app.chain.transfer.contract import _TransferOwnerBase
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.runtime.log import logger
 from app.runtime.loop import main_loop_registry
 from app.runtime.tasks import get_task_registry
@@ -62,9 +62,6 @@ def _request_durable_transfer_retry(
             error,
         )
         return False, "整理任务暂时无法重试，请稍后重试"
-    if result.accepted and result.state is TransferExecutionState.NOT_STARTED:
-        MediaChain.clear_music_album_cache()
-        MediaChain().run_module("music_cache_clear")
     return result.accepted, result.message
 
 
@@ -436,20 +433,15 @@ class FailedRetryMixin(_TransferOwnerBase):
         src_path = Path(cast(str, history.src))
         if not src_path.exists():
             return False, f"源目录不存在：{src_path}"
-        mediainfo: MediaInfo | MusicInfo | None
+        mediainfo: MediaInfo | None
         if explicit_identity:
             mediainfo = MediaChain().recognize_media(
                 mtype=mtype,
                 media_source=media_source,
                 media_id=media_id,
-                music_type=(
-                    getattr(history, "music_type", None)
-                    if mtype == MediaType.MUSIC
-                    else None
-                ),
                 episode_group=history.episode_group,
             )
-            if mediainfo and not isinstance(mediainfo, MusicInfo):
+            if mediainfo:
                 self.obtain_images(mediainfo=mediainfo)
         elif history.media_source and history.media_id:
             history_type: Optional[MediaType]
@@ -461,20 +453,11 @@ class FailedRetryMixin(_TransferOwnerBase):
                 mtype=history_type,
                 media_source=history.media_source,
                 media_id=history.media_id,
-                music_type=(
-                    getattr(history, "music_type", None)
-                    if history_type == MediaType.MUSIC
-                    else None
-                ),
                 episode_group=history.episode_group,
             )
             mtype = history_type
-            if mediainfo and not isinstance(mediainfo, MusicInfo):
+            if mediainfo:
                 self.obtain_images(mediainfo=mediainfo)
-        elif mtype == MediaType.MUSIC or self._is_music_retry_source(history, src_path):
-            # 音乐重新整理走音乐识别链，避免默认影视识别误入 TMDB
-            mtype = MediaType.MUSIC
-            mediainfo = self._recognize_music_retry_media(history, src_path)
         else:
             recognize_context = MediaChain().recognize_by_path(
                 str(src_path),
@@ -482,11 +465,9 @@ class FailedRetryMixin(_TransferOwnerBase):
                 obtain_images=True,
             )
             mediainfo = recognize_context.media_info if recognize_context else None
-        # 音乐专辑目录允许无预识别信息，由整理链按音频后缀逐文件解析识别
-        if not mediainfo and not (mtype == MediaType.MUSIC and src_path.is_dir()):
+        if not mediainfo:
             return False, "未识别到媒体信息，请检查媒体来源和媒体 ID 后重试"
-        if mediainfo:
-            logger.info(f"{src_path.name} 识别为：{mediainfo.title_year}")
+        logger.info(f"{src_path.name} 识别为：{mediainfo.title_year}")
 
         # 删除旧的已整理文件
         if getattr(history, "transfer_task_id", None):

@@ -4,7 +4,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Optional, TypeVar, cast
+from typing import Any, Optional, cast
 
 from app.application.classification.reference import (
     subscription_classification_override,
@@ -20,14 +20,12 @@ from app.application.subscription.facts import FreshFactLease
 from app.chain.media import MediaChain
 from app.chain.subscribe.contract import _SubscribeOwnerBase
 from app.chain.subscribe.identity import subscribe_recognize_kwargs
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
 from app.runtime.log import logger
 from app.schemas.media import resolve_media_identity
 from app.schemas.mediaserver import NotExistMediaInfo
-from app.schemas.types import MUSIC_ENTITY_ALBUM, MediaSource, MediaType
-
-SubscriptionMediaT = TypeVar("SubscriptionMediaT", MediaInfo, MusicInfo)
+from app.schemas.types import MediaSource, MediaType
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,13 +36,13 @@ class SubscriptionSearchTarget:
     :param subscribe: 准备阶段刷新后的订阅持久化快照
     :param meta: 用于资源检索和匹配的标题解析元数据
     :param media: 已识别并应用订阅分类覆盖的媒体目标
-    :param missing: 按媒体键和季号组织的缺集范围，音乐目标使用空映射
+    :param missing: 按媒体键和季号组织的缺集范围
     :param media_key: 用于查询缺失范围与完成对账的媒体键，无法确定时为 None
     """
 
     subscribe: SubscriptionSnapshot
     meta: MetaBase
-    media: MediaInfo | MusicInfo
+    media: MediaInfo
     missing: dict[str, dict[int, NotExistMediaInfo]]
     media_key: Optional[str | int]
 
@@ -52,15 +50,8 @@ class SubscriptionSearchTarget:
 def prepare_search_target(owner: _SubscribeOwnerBase, subscribe: SubscriptionSnapshot,
                           media_chain: MediaChain, ensure_active: Callable[[], None]) -> Optional[SubscriptionSearchTarget]:
     """
-    在准备阶段保留实体差异，之后统一复用搜索、预算和交付流程。
+    识别订阅目标并计算缺失范围，之后统一复用搜索、预算和交付流程。
     """
-    if subscribe.type == MediaType.MUSIC.value:
-        target = owner._prepare_music_subscribe(subscribe)
-        if not target:
-            return None
-        current, media, meta = target
-        ensure_active()
-        return SubscriptionSearchTarget(current, meta, media, {}, subscribe_media_key(current))
     try:
         meta = build_subscribe_meta(subscribe)
     except ValueError:
@@ -88,9 +79,9 @@ def prepare_search_target(owner: _SubscribeOwnerBase, subscribe: SubscriptionSna
 
 
 def apply_subscription_classification(
-    media: SubscriptionMediaT,
+    media: MediaInfo,
     subscribe: SubscriptionSnapshot,
-) -> SubscriptionMediaT:
+) -> MediaInfo:
     """
     把稳定订阅分类覆盖应用到媒体副本，并兼容缺少新字段的旧快照。
     """
@@ -255,19 +246,16 @@ class SubscribeMetadataOwner(_SubscribeOwnerBase):
                     f"类型={subscribe.type or '<空>'}"
                 )
                 return None
-        if meta.type == MediaType.MUSIC:
-            mediainfo = self._recognize_music_subscribe(subscribe)
-        else:
-            mediainfo = fresh_fact_lease.get_or_load(
-                subscribe,
-                lambda: media_chain_factory().recognize_media(
-                    meta=meta,
-                    mtype=meta.type,
-                    **subscribe_recognize_kwargs(subscribe),
-                    episode_group=subscribe.episode_group,
-                    cache=False,
-                ),
-            )
+        mediainfo = fresh_fact_lease.get_or_load(
+            subscribe,
+            lambda: media_chain_factory().recognize_media(
+                meta=meta,
+                mtype=meta.type,
+                **subscribe_recognize_kwargs(subscribe),
+                episode_group=subscribe.episode_group,
+                cache=False,
+            ),
+        )
         if not mediainfo:
             logger.warning(
                 f"未识别到媒体信息，标题：{subscribe.name}，"
@@ -276,7 +264,7 @@ class SubscribeMetadataOwner(_SubscribeOwnerBase):
             return None
         episodes = (
             mediainfo.seasons.get(subscribe.season) or []
-            if meta.type == MediaType.TV
+            if meta.type == MediaType.TV and subscribe.season is not None
             else []
         )
         progress_update: dict[str, Any]
@@ -341,16 +329,6 @@ class SubscribeMetadataOwner(_SubscribeOwnerBase):
             "media_id": resolve_media_identity(media=mediainfo)[1],
             "total_episode": total_episode,
         }
-        if meta.type == MediaType.MUSIC:
-            music_type = getattr(mediainfo, "music_type", None)
-            update_data.update(
-                {
-                    "music_type": music_type,
-                    "total_tracks": getattr(mediainfo, "total_tracks", None)
-                    if music_type == MUSIC_ENTITY_ALBUM
-                    else None,
-                }
-            )
         update_data.update(progress_update)
         updated = self._SubscribeChain__apply_subscribe_update(
             subscribe,

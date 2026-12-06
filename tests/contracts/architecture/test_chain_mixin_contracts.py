@@ -8,14 +8,11 @@ from pathlib import Path
 from app.chain._contracts import (
     ChainRuntimeMixinHost,
     InteractionMixinHost,
-    MusicSubscribeMixinHost,
     TransferMixinHost,
 )
 from app.chain._interaction import InteractionChainMixin
 from app.chain._messaging import MessageProcessingMixin, NotificationMixin
-from app.chain._music import MusicSubscribeMixin
 from app.chain._recognition import RecognitionMixin
-from app.chain.subscribe.facade import SubscribeChain
 from app.chain.transfer.facade import TransferChain
 from app.chain.transfer.filter import FileFilterMixin
 from app.chain.transfer.format import EpisodeFormatMixin
@@ -33,7 +30,6 @@ def test_all_chain_mixins_declare_their_host_protocol() -> None:
         MessageProcessingMixin: ChainRuntimeMixinHost,
         NotificationMixin: ChainRuntimeMixinHost,
         InteractionChainMixin: InteractionMixinHost,
-        MusicSubscribeMixin: MusicSubscribeMixinHost,
         FileFilterMixin: TransferMixinHost,
         ScrapeBatchMixin: TransferMixinHost,
         EpisodeFormatMixin: TransferMixinHost,
@@ -53,14 +49,6 @@ def test_mixin_hosts_provide_injected_chain_factories() -> None:
     具体 Chain 必须提供 mixin 契约要求的链工厂接缝。
     """
     for name in (
-        "_music_media_chain",
-        "_music_download_chain",
-        "_music_search_chain",
-        "_music_site_keywords",
-        "_matches_music_resource",
-    ):
-        assert callable(getattr(SubscribeChain, name))
-    for name in (
         "_transfer_media_chain",
         "_transfer_storage_chain",
         "_transfer_subscribe_chain",
@@ -75,9 +63,7 @@ def test_domain_mixins_keep_concrete_imports_explicit_until_next_migration() -> 
     root = Path(__file__).resolve().parents[3]
     violations = []
     for relative in (
-        "app/chain/_music.py",
         "app/chain/transfer/filter.py",
-        "app/chain/transfer/music.py",
         "app/chain/transfer/format.py",
         "app/chain/transfer/records.py",
         "app/chain/transfer/retry.py",
@@ -89,15 +75,10 @@ def test_domain_mixins_keep_concrete_imports_explicit_until_next_migration() -> 
                 if node.module.startswith("app.chain.") and node.module not in {
                     "app.chain._contracts",
                     "app.chain.transfer.contract",
-                    "app.chain.transfer.music",
                 }:
                     violations.append(f"{relative}:{node.module}")
 
     assert set(violations) <= {
-        "app/chain/_music.py:app.chain.download",
-        "app/chain/_music.py:app.chain.media",
-        "app/chain/_music.py:app.chain.search.facade",
-        "app/chain/transfer/filter.py:app.chain.media",
         "app/chain/transfer/filter.py:app.chain.storage",
         "app/chain/transfer/format.py:app.chain.storage",
         "app/chain/transfer/records.py:app.chain.storage",

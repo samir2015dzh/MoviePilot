@@ -25,7 +25,6 @@ from app.domain import torrent as torrent_rules
 from app.domain.context import (
     Context,
     MediaInfo,
-    MusicInfo,
     TorrentInfo,
 )
 from app.domain.meta.metabase import MetaBase
@@ -71,9 +70,9 @@ def _parse_subscription_id(source: Optional[str]) -> Optional[int]:
         return None
 
 
-def _build_pending_target_key(media: Optional[MediaInfo | MusicInfo]) -> str:
+def _build_pending_target_key(media: Optional[MediaInfo]) -> str:
     """
-    构造媒体级目标键，用于按电影、音乐或电视剧作品拦截替代版本。
+    构造媒体级目标键，用于按电影或电视剧作品拦截替代版本。
     """
     if media is None:
         return ""
@@ -167,7 +166,7 @@ def _mapping_field(payload: Mapping[str, Any], key: str) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
-def _restore_media_from_record(record: DownloadPendingSnapshot, payload: Mapping[str, Any]) -> MediaInfo | MusicInfo:
+def _restore_media_from_record(record: DownloadPendingSnapshot, payload: Mapping[str, Any]) -> MediaInfo:
     """
     从待确认记录与脱敏快照重建最小媒体对象，供下载历史和订阅结算使用。
     """
@@ -184,21 +183,6 @@ def _restore_media_from_record(record: DownloadPendingSnapshot, payload: Mapping
     year = raw_media.get("year") if raw_media.get("year") is not None else record.year
     title = str(raw_media.get("title") or record.title or "")
     category = str(raw_media.get("category") or "")
-    if media_type == MediaType.MUSIC:
-        music_year: Optional[int] = None
-        if year is not None and str(year).strip().isdigit():
-            music_year = int(str(year).strip())
-        music_type = str(raw_media.get("music_type") or "track")
-        cover_url = str(raw_media["poster_path"]) if raw_media.get("poster_path") else None
-        return MusicInfo(
-            title=title,
-            year=music_year,
-            media_source=media_source,
-            media_id=media_id,
-            music_type=music_type,
-            category=category,
-            cover_url=cover_url,
-        )
     media = MediaInfo(
         title=title,
         year=str(year) if year is not None else None,
@@ -218,7 +202,7 @@ def _restore_media_from_record(record: DownloadPendingSnapshot, payload: Mapping
 def _restore_meta_from_record(
     record: DownloadPendingSnapshot,
     payload: Mapping[str, Any],
-    media: MediaInfo | MusicInfo,
+    media: MediaInfo,
 ) -> MetaBase:
     """
     从待确认快照重建标题元数据，保留原季集范围供历史与订阅完成判断消费。
@@ -323,7 +307,7 @@ class DownloadPendingOwner(_DownloadOwnerBase):
         return cast(Optional[DownloadPendingRepository], repository)
 
     @staticmethod
-    def _build_pending_target_key(media: Optional[MediaInfo | MusicInfo]) -> str:
+    def _build_pending_target_key(media: Optional[MediaInfo]) -> str:
         """
         生成媒体级目标键，暴露给同 Facade 下其他下载 owner 复用。
         """
@@ -370,7 +354,6 @@ class DownloadPendingOwner(_DownloadOwnerBase):
             if episodes
             else None
         )
-        music_track_keys = getattr(context, "music_track_keys", None)
         return {
             "media": {
                 "type": media.type.value if getattr(media, "type", None) else None,
@@ -378,7 +361,6 @@ class DownloadPendingOwner(_DownloadOwnerBase):
                 "year": str(media.year) if getattr(media, "year", None) is not None else None,
                 "media_source": media_source.value if media_source else None,
                 "media_id": media_id,
-                "music_type": getattr(media, "music_type", None),
                 "category": getattr(media, "category", None),
                 "episode_group": getattr(media, "episode_group", None),
                 "backdrop_path": media.get_backdrop_image() if hasattr(media, "get_backdrop_image") else None,
@@ -416,7 +398,6 @@ class DownloadPendingOwner(_DownloadOwnerBase):
             "user_specified": user_specified,
             "confirmed_full_coverage": bool(getattr(context, "confirmed_full_coverage", False)),
             "selected_episodes": list(getattr(context, "selected_episodes", None) or []),
-            "music_track_keys": list(music_track_keys) if music_track_keys else None,
         }
 
     def _record_unconfirmed_download(
@@ -587,7 +568,7 @@ class DownloadPendingOwner(_DownloadOwnerBase):
                 records.setdefault(key, item)
         return list(records.values())
 
-    def clear_pending_downloads_for_media(self, media: Optional[MediaInfo | MusicInfo]) -> int:
+    def clear_pending_downloads_for_media(self, media: Optional[MediaInfo]) -> int:
         """
         媒体已确认入库完成时清理该目标关联的待确认记录。
 
@@ -878,9 +859,6 @@ class DownloadPendingOwner(_DownloadOwnerBase):
         elif record.episodes:
             context.selected_episodes = list(record.episodes)
         context.confirmed_full_coverage = bool(payload.get("confirmed_full_coverage", False))
-        raw_tracks = payload.get("music_track_keys")
-        if isinstance(raw_tracks, (list, tuple)):
-            context.music_track_keys = [str(item) for item in raw_tracks if item]
         return context
 
     def _settle_confirmed_pending(

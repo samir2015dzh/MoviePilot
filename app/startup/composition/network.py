@@ -48,7 +48,6 @@ from app.chain.message import (
 )
 from app.chain.scraping import (
     ScrapingHttpPort,
-    ScrapingResponsePort,
     ScrapingStreamResponsePort,
     configure_scraping_http_port,
     reset_scraping_http_port,
@@ -223,12 +222,6 @@ class _ImageResponseAdapter:
         返回通用响应头，重复 Cookie 头由独立字段保留。
         """
         return cast(Mapping[str, str], self.response.headers)
-
-    def json(self) -> Any:
-        """
-        保持壁纸 JSON 查询使用的原始解析能力。
-        """
-        return self.response.json()
 
 
 class _ImageTransportAdapter:
@@ -532,28 +525,8 @@ class _MessageHttpAdapter:
 
 class _ScrapingHttpAdapter:
     """
-    把 RequestUtils 收窄为刮削链普通与流式 GET 端口。
+    把 RequestUtils 收窄为刮削链流式 GET 端口。
     """
-
-    def get(
-        self,
-        url: str,
-        *,
-        proxies: Optional[dict[str, str]],
-        ua: str,
-        timeout: int,
-    ) -> Optional[ScrapingResponsePort]:
-        """
-        读取需要完整载荷的音乐封面响应。
-        """
-        options: dict[str, Any] = {
-            "proxies": proxies,
-            "ua": ua,
-            "timeout": timeout,
-            "referer": ("https://movie.douban.com/" if "doubanio.com" in url else None),
-        }
-        response = RequestUtils(**options).get_res(url)
-        return cast(Optional[ScrapingResponsePort], response)
 
     def stream(
         self,

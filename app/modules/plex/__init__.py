@@ -4,8 +4,7 @@ Plex 模块，将认证、媒体库查询和播放事件接入统一媒体服务
 
 from typing import Any, Dict, Generator, Iterable, List, Optional, Tuple, Union
 
-from app.application.mediaserver import MusicMediaServerHelper
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.modules._base.mediaserver import _MediaServerModuleBase
 from app.modules.plex.plex import Plex
 from app.runtime.events import eventmanager
@@ -13,10 +12,10 @@ from app.runtime.log import logger
 from app.schemas.dashboard import Statistic as _SchemaStatistic
 from app.schemas.event import AuthCredentials, AuthInterceptCredentials
 from app.schemas.mediaserver import ExistMediaInfo as _SchemaExistMediaInfo
-from app.schemas.mediaserver import MediaServerField, MediaServerQueryOptions
 from app.schemas.mediaserver import MediaServerItem as _SchemaMediaServerItem
 from app.schemas.mediaserver import MediaServerLibrary as _SchemaMediaServerLibrary
 from app.schemas.mediaserver import MediaServerPlayItem as _SchemaMediaServerPlayItem
+from app.schemas.mediaserver import MediaServerQueryOptions
 from app.schemas.mediaserver import MediaServerSeasonInfo as _SchemaMediaServerSeasonInfo
 from app.schemas.mediaserver import WebhookEventInfo as _SchemaWebhookEventInfo
 from app.schemas.types import ChainEventType, MediaServerType, MediaType, ModuleType
@@ -205,25 +204,6 @@ class PlexModule(_MediaServerModuleBase[Plex]):
         for name, s in servers:
             if not s:
                 continue
-            if mediainfo.type == MediaType.MUSIC:
-                if not isinstance(mediainfo, MusicInfo):
-                    continue
-                search_params = MusicMediaServerHelper.search_params(mediainfo)
-                matches = s.get_music(
-                    title=search_params["title"],
-                    artist=search_params["artist"],
-                    album=search_params["album"],
-                    **({"query": query.with_fields(MediaServerField.MUSIC)} if query is not None else {}),
-                )
-                match = MusicMediaServerHelper.find_match(mediainfo, matches)
-                if match:
-                    return _SchemaExistMediaInfo(
-                        type=MediaType.MUSIC,
-                        server_type="plex",
-                        server=name,
-                        itemid=match.item_id,
-                    )
-                continue
             if mediainfo.type == MediaType.MOVIE:
                 if itemid:
                     movie = s.get_iteminfo(itemid, **MediaServerQueryOptions.as_kwargs(query))
@@ -302,7 +282,7 @@ class PlexModule(_MediaServerModuleBase[Plex]):
         **kwargs: object,
     ) -> Optional[List[_SchemaMediaServerLibrary]]:
         """
-        查询可用的电影、剧集和音乐库。
+        查询可用的电影和剧集库。
 
         :param server: 服务器配置名称，空值使用默认实例
         :param hidden: 是否隐藏同步范围外的媒体库
@@ -487,52 +467,6 @@ class PlexModule(_MediaServerModuleBase[Plex]):
             **({"user_token": user_token} if user_token else {}),
         )
 
-    def mediaserver_latest_images(
-        self,
-        server: Optional[str] = None,
-        count: Optional[int] = 20,
-        username: Optional[str] = None,
-        query: Optional[MediaServerQueryOptions] = None,
-        **kwargs: object,
-    ) -> List[str]:
-        """
-        为最新电影和电视剧查找可直接访问的外部背景图。
-
-        :param server: 服务器配置名称，空值使用默认实例
-        :param count: 最多检查的最新媒体数量，默认 20
-        :param username: 兼容统一接口的用户名，当前不参与用户筛选
-        :param kwargs: 兼容其他媒体服务器的额外参数，当前不使用
-        :param query: 可选查询内容投影，省略时保留原有请求和返回内容
-        :return: 外部图片 URL 列表；不回退含 Plex 访问令牌的本地图片，无可用图片时返回空列表
-        """
-        if query is not None and not query.includes(MediaServerField.IMAGES):
-            return []
-        server_obj = self.get_instance(server)
-        if not server_obj:
-            return []
-
-        links = []
-        items = (
-            self.mediaserver_latest(
-                server=server, count=count, username=username, **MediaServerQueryOptions.as_kwargs(query)
-            )
-            or []
-        )
-        for item in items:
-            if item.type not in (MediaType.MOVIE.value, MediaType.TV.value):
-                continue
-            if not item.id:
-                continue
-            link = server_obj.get_remote_image_by_id(
-                item_id=str(item.id),
-                image_type="Backdrop",
-                plex_url=False,
-                **MediaServerQueryOptions.as_kwargs(query),
-            )
-            if link:
-                links.append(link)
-        return links
-
     def mediaserver_play_url(self, server: str, item_id: Union[str, int]) -> Optional[str]:
         """
         构造带 Plex 访问令牌的网页播放链接。
@@ -556,17 +490,17 @@ class PlexModule(_MediaServerModuleBase[Plex]):
         user_token: Optional[str] = None,
     ) -> Optional[str]:
         """
-        返回 Plex 原始音视频文件流地址。
+        返回 Plex 原始视频文件流地址。
 
         :param server: Plex 配置名称
         :param item_id: Plex 条目标识
-        :param item_type: 媒体服务器返回的条目类型，只接受具体音视频
+        :param item_type: 媒体服务器返回的条目类型，只接受电影或单集
         :param media_source_id: 可选指定 MediaPart ID
         :param play_session_id: 可选本次播放会话标识
         :param user_token: 可选用户级访问令牌
-        :return: 原始媒体流地址；实例不可用或条目不是音视频时返回 None
+        :return: 原始媒体流地址；实例不可用或条目不是电影或单集时返回 None
         """
-        if (item_type or "").casefold() not in {"movie", "episode", "audio", "music", "track"}:
+        if (item_type or "").casefold() not in {"movie", "episode"}:
             return None
         server_obj = self.get_instance(server)
         if not server_obj:

@@ -98,7 +98,6 @@ RETIRED_CANONICAL_FILES = (
     "app/adapters/external/wechat_crypt.py",
     "app/modules/_base/media_auxiliary.py",
     "app/modules/indexer/parser/ipt_project.py",
-    "app/modules/musicbrainz/music_cache.py",
     "app/modules/themoviedb/tmdb_cache.py",
     "app/modules/thetvdb/tvdb_v4_official.py",
     "app/runtime/compat/resource_imports.py",
@@ -209,10 +208,6 @@ FORBIDDEN_IMPORT_PREFIXES = {
         "app.runtime.extensions.plugin.manager",
         "app.runtime.extensions.module.manager",
         "app.runtime.extensions.module.dispatcher",
-    ),
-    "app.workflow": (
-        "app.runtime.extensions.plugin.manager",
-        "app.runtime.extensions.module.manager",
     ),
 }
 
@@ -773,112 +768,6 @@ def test_domain_media_projection_uses_single_word_owner_package() -> None:
     assert forbidden_calls == []
 
 
-def test_workflow_query_contract_returns_only_typed_snapshots():
-    """
-    工作流正式查询端口不得退化为 Any 或 ORM 返回值。
-    """
-    path = APP_ROOT / "application" / "workflow.py"
-    tree = _parse_source(path)
-    query_classes = {
-        node.name: node
-        for node in tree.body
-        if isinstance(node, ast.ClassDef) and node.name in {"WorkflowQueryRepository", "WorkflowQueryService"}
-    }
-    methods = [
-        node
-        for query_class in query_classes.values()
-        for node in query_class.body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        and not node.name.startswith("__")
-        and node.returns is not None
-    ]
-
-    assert set(query_classes) == {"WorkflowQueryRepository", "WorkflowQueryService"}
-    assert methods
-    for method in methods:
-        annotation = ast.unparse(method.returns)
-        assert "Any" not in annotation
-        if method.name in {"count", "async_count"}:
-            assert annotation == "int"
-        else:
-            assert "WorkflowSnapshot" in annotation
-
-
-def test_workflow_query_consumers_do_not_reach_raw_oper():
-    """
-    API、Agent、共享服务和运行时管理器只消费统一快照查询服务。
-    """
-    consumer_paths = (
-        "app/api/dependencies/workflow.py",
-        "app/application/server/share.py",
-        "app/workflow/__init__.py",
-    )
-    violations = {}
-    for relative_path in consumer_paths:
-        source = (PROJECT_ROOT / relative_path).read_text(encoding="utf-8")
-        forbidden = {
-            name
-            for name in (
-                "WorkflowOper",
-                "get_agent_workflow_port",
-                "get_chain_workflow_port",
-            )
-            if name in source
-        }
-        if forbidden:
-            violations[relative_path] = sorted(forbidden)
-
-    assert violations == {}
-
-
-def test_workflow_query_adapter_owns_projection_sessions():
-    """
-    唯一查询适配器必须在自有同步和异步 Session 内投影快照。
-    """
-    path = APP_ROOT / "db" / "adapters" / "workflow.py"
-    source = path.read_text(encoding="utf-8")
-
-    assert "class TransactionalWorkflowQueryRepository" in source
-    assert "session.close()" in source
-    assert "async with self._async_session() as session" in source
-    assert "_project_workflow(record)" in source
-
-
-def test_workflow_execution_chain_uses_single_application_owned_port():
-    """
-    工作流 Chain 写端必须只使用 Application owner 的唯一配置入口。
-    """
-    contract_path = APP_ROOT / "application" / "workflow.py"
-    contract_tree = ast.parse(
-        contract_path.read_text(encoding="utf-8"),
-        filename=str(contract_path),
-    )
-    contract = next(
-        node for node in contract_tree.body if isinstance(node, ast.ClassDef) and node.name == "WorkflowExecutionPort"
-    )
-    methods = {
-        node.name: ast.unparse(node.returns)
-        for node in contract.body
-        if isinstance(node, ast.FunctionDef) and node.returns is not None
-    }
-    assert methods == {
-        "start": "bool",
-        "success": "bool",
-        "fail": "bool",
-        "step": "bool",
-        "reset": "bool",
-    }
-
-    chain_source = (APP_ROOT / "chain" / "workflow.py").read_text(encoding="utf-8")
-    startup_source = (APP_ROOT / "startup" / "initializers" / "modules.py").read_text(encoding="utf-8")
-    composition_source = (APP_ROOT / "startup" / "composition" / "database.py").read_text(encoding="utf-8")
-    assert chain_source.count("get_configured_workflow_execution()") == 1
-    assert "get_chain_workflow_port" not in chain_source
-    assert "configure_workflow_execution(TransactionalWorkflowExecutionService(SessionFactory))" in composition_source
-    assert "configure_workflow_execution_composition()" in startup_source
-    assert "workflow=lambda:" not in startup_source
-
-
 def test_chain_runtime_context_owns_typed_repository_instances():
     """
     Chain 数据能力必须作为明确类型的实例字段进入运行时上下文。
@@ -1201,7 +1090,7 @@ def test_modules_initializer_delegates_server_service_composition():
     assert composition_path.is_file()
     assert not list(composition_path.parent.glob("server_*.py"))
     assert "from app.startup.composition.server import configure_server_services" in (initializer_source)
-    assert "configure_server_services(workflow_query, runtime_dependencies.subscription)" in initializer_source
+    assert "configure_server_services(runtime_dependencies.subscription)" in initializer_source
     assert "`startup/composition/server.py` owns MoviePilot Server" in (architecture_source)
     for detail in (
         "ServerReportService(",
@@ -1276,7 +1165,6 @@ def test_runtime_composition_is_the_sole_host_and_domain_runtime_owner():
         "HistoryRuntime(",
         "SiteRuntime(",
         "SubscriptionRuntime(",
-        "WorkflowRuntime(",
         "ApiDataPorts(",
     ):
         assert detail in runtime_source
@@ -1315,7 +1203,7 @@ def test_runtime_composition_is_the_sole_host_and_domain_runtime_owner():
 
 def test_modules_initializer_delegates_chain_composition():
     """
-    Chain 上下文、壁纸与旧整理命令只由单词型 composition owner 装配。
+    Chain 上下文、目录分类解析与旧整理命令只由单词型 composition owner 装配。
     """
     initializer_source = (APP_ROOT / "startup" / "initializers" / "modules.py").read_text(encoding="utf-8")
     composition_path = APP_ROOT / "startup" / "composition" / "chain.py"
@@ -1328,7 +1216,7 @@ def test_modules_initializer_delegates_chain_composition():
     assert composition_path.is_file()
     assert not list(composition_path.parent.glob("chain_*.py"))
     assert "from app.startup.composition.chain import (" in initializer_source
-    assert initializer_source.index("configure_wallpaper_services()") < (
+    assert initializer_source.index("configure_directory_classification_service(") < (
         initializer_source.index("configure_chain_runtime_context(")
     )
     for retired_name in (
@@ -1342,7 +1230,7 @@ def test_modules_initializer_delegates_chain_composition():
         "TransactionalChainDurableEventWriter(SessionFactory)",
         "def execute_legacy_transfer_command(",
         "def build_chain_runtime_context(",
-        "def configure_wallpaper_services(",
+        "def configure_directory_classification_service(",
         "def configure_chain_runtime_context(",
     ):
         assert detail not in initializer_source
@@ -1369,52 +1257,6 @@ def test_modules_initializer_delegates_chain_composition():
     assert not any(
         isinstance(node, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.ClassDef)) for node in package_tree.body
     )
-
-
-def test_canonical_workflow_oper_has_no_legacy_writer_or_duplicate_exports():
-    """
-    工作流旧写入口只能存在于 SDK Legacy facade。
-    """
-    oper_path = APP_ROOT / "db" / "oper" / "workflow.py"
-    oper_tree = ast.parse(
-        oper_path.read_text(encoding="utf-8"),
-        filename=str(oper_path),
-    )
-    oper_class = next(node for node in oper_tree.body if isinstance(node, ast.ClassDef) and node.name == "WorkflowOper")
-    method_names = {node.name for node in oper_class.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
-    assert {"start", "success", "fail", "step", "reset"}.isdisjoint(method_names)
-    assert "legacy" not in oper_path.read_text(encoding="utf-8").lower()
-
-    package_source = (APP_ROOT / "db" / "oper" / "__init__.py").read_text(encoding="utf-8")
-    assert '"WorkflowOper"' not in package_source
-
-
-def test_agent_data_ports_do_not_duplicate_workflow_query_capability():
-    """
-    Agent 显式数据上下文不得重复拥有工作流查询能力。
-    """
-    annotations = _class_annotations(
-        APP_ROOT / "application" / "agent.py",
-        "AgentDataContext",
-    )
-
-    assert "workflow" not in annotations
-    assert "workflow_query" not in annotations
-
-
-def test_host_uses_canonical_workflow_manager_name():
-    """
-    宿主代码不得继续定义或导入旧 WorkFlowManager 拼写。
-    """
-    violations = []
-    for path in APP_ROOT.rglob("*.py"):
-        relative_path = path.relative_to(APP_ROOT)
-        if relative_path.parts[:2] == ("runtime", "compat"):
-            continue
-        if "WorkFlowManager" in path.read_text(encoding="utf-8"):
-            violations.append(str(path.relative_to(PROJECT_ROOT)))
-
-    assert violations == []
 
 
 def test_plugin_route_refresh_is_imported_from_its_application_owner():
@@ -1936,7 +1778,6 @@ def test_entry_layers_do_not_import_database_implementations():
         "app.monitor",
         "app.modules",
         "app.runtime",
-        "app.workflow",
         "app.adapters",
     )
     violations = {
@@ -2210,7 +2051,7 @@ def test_entrypoints_do_not_import_module_internals():
     """
     modules = _discover_modules()
     known_modules = set(modules)
-    entrypoint_roots = ("app.api", "app.agent", "app.monitor", "app.workflow", "app.doctor")
+    entrypoint_roots = ("app.api", "app.agent", "app.monitor", "app.doctor")
     violations: dict[str, set[str]] = {}
     for module_name, path in modules.items():
         if not module_name.startswith(entrypoint_roots):
@@ -2320,7 +2161,7 @@ def test_complete_host_sccs_match_reviewed_policy() -> None:
     vendor = next(entry for entry in entries if entry["classification"] == "contained_vendor")
     assert vendor["id"] == "themoviedb-vendored-package"
     assert vendor["tracking"] == "replace-or-upgrade-vendored-package"
-    assert len(vendor["modules"]) == 29
+    assert len(vendor["modules"]) == 27
     assert all(member.startswith("app.modules.themoviedb") for member in vendor["modules"])
 
     unreviewed, stale = _scc_policy_violations(_build_module_graph(), entries)
@@ -3051,9 +2892,9 @@ def test_resource_initializer_delegates_construction_to_composition():
     }
 
 
-def test_modules_initializer_consumes_doh_and_workflow_composition():
+def test_modules_initializer_consumes_doh_composition():
     """
-    模块 initializer 不得直接构造 DoH 或事务型工作流执行 Adapter。
+    模块 initializer 不得直接构造 DoH Adapter。
     """
     initializer_path = APP_ROOT / "startup" / "initializers" / "modules.py"
     initializer_tree = ast.parse(
@@ -3064,12 +2905,9 @@ def test_modules_initializer_consumes_doh_and_workflow_composition():
         node.module for node in ast.walk(initializer_tree) if isinstance(node, ast.ImportFrom) and node.module
     }
     assert "app.adapters.network.doh" not in imported_modules
-    assert "app.db.adapters.workflow" not in imported_modules
     calls = {ast.unparse(node.func) for node in ast.walk(initializer_tree) if isinstance(node, ast.Call)}
     assert "DohHelper" not in calls
-    assert "TransactionalWorkflowExecutionService" not in calls
     assert "configure_doh_composition" in calls
-    assert "configure_workflow_execution_composition" in calls
 
 
 def test_system_api_business_orchestration_is_owned_by_application_service():

@@ -22,7 +22,6 @@ from app.chain.subscribe.notify import _subscription_share_snapshot
 from app.chain.tmdb import TmdbChain
 from app.domain.context import (
     MediaInfo,
-    MusicInfo,
 )
 from app.domain.meta.metabase import MetaBase
 from app.domain.metainfo import MetaInfo
@@ -37,9 +36,7 @@ from app.schemas.subscribe import Subscribe as _SchemaSubscribe
 from app.schemas.subscribe import SubscribeDownloadFileInfo as _SchemaSubscribeDownloadFileInfo
 from app.schemas.subscribe import SubscribeEpisodeInfo as _SchemaSubscribeEpisodeInfo
 from app.schemas.subscribe import SubscribeLibraryFileInfo as _SchemaSubscribeLibraryFileInfo
-from app.schemas.subscribe import compute_subscribe_completed_tracks
 from app.schemas.types import (
-    MUSIC_ENTITY_ALBUM,
     MediaSource,
     MediaType,
     SystemConfigKey,
@@ -104,12 +101,9 @@ def _build_fallback_subscribe_mediainfo(
 
 def _public_subscribe_view(subscribe: SubscriptionSnapshot) -> _SchemaSubscribe:
     """
-    将订阅内部快照投影为公开 DTO，并隐藏活动音轨事实。
+    将订阅内部快照投影为公开 DTO。
     """
-    payload = subscribe.to_dict()
-    payload["completed_tracks"] = compute_subscribe_completed_tracks(subscribe)
-    payload.pop("downloaded_tracks", None)
-    return _SchemaSubscribe.model_validate(payload)
+    return _SchemaSubscribe.model_validate(subscribe.to_dict())
 
 
 class SubscribeQueryOwner(_SubscribeOwnerBase):
@@ -165,14 +159,6 @@ class SubscribeQueryOwner(_SubscribeOwnerBase):
             return None
 
         return ret_sites
-
-    def has_music_subscribe(self, mtype: Optional[str] = None) -> bool:
-        """
-        判断指定范围内是否存在音乐订阅，用于决定是否额外刷新站点音乐入口。
-        """
-        if mtype is not None and mtype != MediaType.MUSIC.value:
-            return False
-        return cast(bool, self._subscription_query().has_music(self.get_states_for_search("R")))
 
     def get_subscribe_by_source(self, source: str) -> Optional[SubscriptionSnapshot]:
         """
@@ -233,7 +219,6 @@ class SubscribeQueryOwner(_SubscribeOwnerBase):
                     media_source=media_source,
                     media_id=media_id,
                     type=share_sub.get("type"),
-                    music_type=share_sub.get("music_type"),
                     season=share_sub.get("season"),
                     episode_group=share_sub.get("episode_group"),
                 )
@@ -248,7 +233,7 @@ class SubscribeQueryOwner(_SubscribeOwnerBase):
                 subscribe_in = _SchemaSubscribe(**share_sub)
                 mtype = MediaType(subscribe_in.type)
                 # 非 TMDB 标题可能携带季号，入库前统一拆分。
-                if mtype != MediaType.MUSIC and normalize_media_source(subscribe_in.media_source) not in (
+                if normalize_media_source(subscribe_in.media_source) not in (
                     None,
                     MediaSource.TMDB,
                 ):
@@ -268,8 +253,6 @@ class SubscribeQueryOwner(_SubscribeOwnerBase):
                     episode_group=subscribe_in.episode_group,
                     media_source=subscribe_in.media_source,
                     media_id=subscribe_in.media_id,
-                    music_type=subscribe_in.music_type,
-                    total_tracks=subscribe_in.total_tracks,
                     username="订阅分享",
                     best_version=subscribe_in.best_version,
                     save_path=subscribe_in.save_path,
@@ -307,8 +290,6 @@ class SubscribeQueryOwner(_SubscribeOwnerBase):
             default_subscribe_key = SystemConfigKey.DefaultTvSubscribeConfig.value
         if mtype == MediaType.MOVIE:
             default_subscribe_key = SystemConfigKey.DefaultMovieSubscribeConfig.value
-        if mtype == MediaType.MUSIC:
-            default_subscribe_key = SystemConfigKey.DefaultMusicSubscribeConfig.value
 
         if not default_subscribe_key:
             return None
@@ -336,11 +317,6 @@ class SubscribeQueryOwner(_SubscribeOwnerBase):
                     "resolution", subscribe.resolution or default_rule.get("resolution")
                 ),
                 "effect": normalize_filter_pattern("effect", subscribe.effect or default_rule.get("effect")),
-                "audio_quality": getattr(subscribe, "audio_quality", None),
-                "audio_format": getattr(subscribe, "audio_format", None),
-                "min_bitrate": getattr(subscribe, "min_bitrate", None),
-                "min_bit_depth": getattr(subscribe, "min_bit_depth", None),
-                "min_sample_rate": getattr(subscribe, "min_sample_rate", None),
                 "tv_size": default_rule.get("tv_size"),
                 "movie_size": default_rule.get("movie_size"),
                 "min_seeders": default_rule.get("min_seeders"),
@@ -442,7 +418,6 @@ class SubscribeQueryOwner(_SubscribeOwnerBase):
         download_his = downloadhis.get_by_media_identity(
             media_source=subscribe.media_source,
             media_id=subscribe.media_id,
-            music_type=getattr(subscribe, "music_type", None),
         )
         for his in download_his or []:
             if not his.download_hash:
@@ -659,12 +634,6 @@ class SubscribeQueryOwner(_SubscribeOwnerBase):
         :param mediakey: 媒体标识符
         :return: 是否已经全部下载或入库，以及按媒体键和季号组织的缺集范围
         """
-        if isinstance(mediainfo, MusicInfo) and subscribe.music_type == MUSIC_ENTITY_ALBUM:
-            subscribe = self._reconcile_music_album_progress(subscribe, mediainfo)
-            if not subscribe.best_version and self._is_music_download_complete(subscribe, mediainfo, None):
-                self.finish_subscribe_or_not(subscribe=subscribe, meta=meta, mediainfo=mediainfo)
-                return True, {}
-
         subscribe = self._SubscribeChain__refresh_total_episode_before_completion(
             subscribe=subscribe,
             mediainfo=mediainfo,

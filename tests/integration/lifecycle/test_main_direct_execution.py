@@ -33,7 +33,6 @@ def test_main_script_does_not_shadow_stdlib_platform(tmp_path):
     env = {
         **os.environ,
         "CONFIG_DIR": str(tmp_path / "config"),
-        "MOVIEPILOT_AUTO_UPDATE": "off",
     }
 
     result = subprocess.run(

@@ -5,12 +5,10 @@
 from pathlib import Path
 from typing import Optional
 
-from app.domain.context import MediaInfo
 from app.domain.meta import customization as customization_module
 from app.domain.metainfo import MetaInfo
 from app.modules.filemanager.transhandler import TransHandler
 from app.schemas.file import FileItem
-from app.schemas.types import MediaType
 
 
 class _FakeStorageOper:
@@ -162,7 +160,6 @@ def test_overwrite_check_blocks_cross_variant_same_path_clobber() -> None:
     over_flag, delete_versions, transfer_info = resolve_overwrite(
         fileitem=src_item,
         meta=src_meta,
-        mediainfo=MediaInfo(title="奔跑吧", type=MediaType.TV),
         target_oper=oper,
         target_storage="local",
         target_file=target_path,

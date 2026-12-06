@@ -28,7 +28,7 @@ def _imported_modules(path: Path) -> tuple[str, ...]:
 
 def test_classification_layers_do_not_import_concrete_source_modules() -> None:
     """
-    纯规则和应用服务不得反向依赖 TMDB、音乐或插件来源实现。
+    纯规则和应用服务不得反向依赖 TMDB 或插件来源实现。
     """
     violations = [
         (path.relative_to(PROJECT_ROOT).as_posix(), module)

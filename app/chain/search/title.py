@@ -456,9 +456,9 @@ class SearchTitleOwner(_SearchOwnerBase):
         mtype: Optional[MediaType],
     ) -> Any:
         """
-        根据限定媒体类型构造模糊搜索结果的上下文元数据。
+        构造模糊搜索结果的上下文元数据；媒体类型沿用元数据投影点的统一签名，不参与标题解析。
         """
-        return MetaInfo(title=torrent.title or "", subtitle=torrent.description, mtype=mtype)
+        return MetaInfo(title=torrent.title or "", subtitle=torrent.description)
 
     def _filter_title_search_torrents(
         self, torrents: List[TorrentInfo], rule_groups: Optional[List[str]] = None

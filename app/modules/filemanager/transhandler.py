@@ -7,13 +7,12 @@ import re
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, Callable, List, Optional, Tuple, Union, cast
+from typing import Any, Callable, List, Optional, Tuple, cast
 
 from jinja2 import Template
 
 from app.adapters.system.fsproxy import fsproxy
 from app.adapters.system.host import SystemUtils
-from app.application.audio import AudioMetadataHelper
 from app.application.classification.reference import (
     append_classification_category_path,
     category_path_below_media_type,
@@ -36,9 +35,8 @@ from app.application.transfer.workflow import (
     TransferPlanItem,
     TransferPlanningInput,
 )
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.domain.meta.variant import normalize_content_variant_key
 from app.domain.metainfo import MetaInfoPath
 from app.modules.filemanager.storages import StorageBase
@@ -191,45 +189,6 @@ class TransHandler:
         )
 
     @staticmethod
-    def __music_quality_overwrite_decision(
-            meta: MetaBase,
-            mediainfo: MediaInfo | MusicInfo,
-            target_item: FileItem,
-    ) -> Optional[bool]:
-        """
-        比较新旧音乐的音质分数，证据不足时交回原覆盖策略。
-
-        :param meta: 源文件元数据，优先从中读取音质分数
-        :param mediainfo: 媒体类型和备用音质信息
-        :param target_item: 已有目标文件；本地文件读取真实音频标签，远端按格式估分
-        :return: 源音质更好时为 True，更差时为 False；不适用、缺分或同分时为 None
-        """
-        if getattr(mediainfo, "type", None) != MediaType.MUSIC or not target_item:
-            return None
-        if Path(str(target_item.path or "")).suffix.casefold() in {".jpg", ".jpeg", ".png", ".webp"}:
-            return None
-
-        source_score = getattr(meta, "audio_quality_score", 0) or getattr(
-            mediainfo, "audio_quality_score", 0
-        )
-        target_path = Path(target_item.path) if target_item.path else None
-        if (
-                target_path
-                and (target_item.storage or "local") == "local"
-                and target_path.is_file()
-        ):
-            target_music = AudioMetadataHelper.read(target_path)
-        else:
-            target_format = target_item.extension
-            if not target_format and target_path:
-                target_format = target_path.suffix.lstrip(".")
-            target_music = MetaMusic(audio_format=target_format)
-        target_score = target_music.audio_quality_score
-        if not source_score or not target_score or source_score == target_score:
-            return None
-        return source_score > target_score
-
-    @staticmethod
     def __serialize_fileitem(fileitem: FileItem) -> dict[str, Any]:
         """
         将文件项序列化为可持久化的独立快照。
@@ -259,31 +218,14 @@ class TransHandler:
     @staticmethod
     def __is_subtitle_file(fileitem: FileItem) -> bool:
         """
-        按运行配置检查文件是否为字幕或歌词附件。
+        按运行配置检查文件是否为字幕附件。
 
         :param fileitem: 带扩展名的文件项
-        :return: 扩展名属于字幕或歌词配置时为 True
+        :return: 扩展名属于字幕配置时为 True
         """
         return bool(
             fileitem.extension
-            and (
-                f".{fileitem.extension.lower()}" in get_runtime_setting("RMT_SUBEXT")
-                or TransHandler.__is_configured_lyrics_file(fileitem)
-            )
-        )
-
-    @staticmethod
-    def __is_configured_lyrics_file(fileitem: FileItem) -> bool:
-        """
-        按运行时歌词后缀配置判断文件是否为歌词附件。
-
-        :param fileitem: 待判断的文件项
-        :return: 文件名以配置的歌词后缀结尾时返回 True
-        """
-        path = str(fileitem.path or fileitem.name or "").casefold()
-        return any(
-            path.endswith(str(extension).casefold())
-            for extension in get_runtime_setting("RMT_LYRICSEXT")
+            and f".{fileitem.extension.lower()}" in get_runtime_setting("RMT_SUBEXT")
         )
 
     @staticmethod
@@ -299,29 +241,20 @@ class TransHandler:
             and f".{fileitem.extension.lower()}" in _MEDIA_IMAGE_SUFFIXES
         )
 
-    def __is_extra_file(self, fileitem: FileItem, mediainfo: MediaInfo | MusicInfo) -> bool:
+    @staticmethod
+    def __is_extra_file(fileitem: FileItem) -> bool:
         """
         识别不参与主媒体质量比较的附属文件。
 
         :param fileitem: 待判断的文件项
-        :param mediainfo: 决定音频或歌词附件规则的主媒体信息
-        :return: 字幕、歌词或影视外置音轨时为 True
+        :return: 字幕或影视外置音轨时为 True
         """
         if not fileitem.extension:
             return False
         extension = f".{fileitem.extension.lower()}"
-        path = str(fileitem.path or fileitem.name or "").casefold()
         if extension in get_runtime_setting("RMT_SUBEXT"):
             return True
-        if TransHandler.__is_configured_lyrics_file(fileitem) or (
-            mediainfo.type == MediaType.MUSIC
-            and path.endswith((".txt", ".lyricsfile.yaml"))
-        ):
-            return True
-        return (
-            mediainfo.type != MediaType.MUSIC
-            and extension in get_runtime_setting("RMT_AUDIOEXT")
-        )
+        return extension in get_runtime_setting("RMT_AUDIOEXT")
 
     @staticmethod
     def __is_special_extra_file(fileitem: FileItem) -> bool:
@@ -394,7 +327,7 @@ class TransHandler:
         planning_input: TransferPlanningInput,
         *,
         meta: MetaBase,
-        mediainfo: MediaInfo | MusicInfo,
+        mediainfo: MediaInfo,
         source_oper: StorageBase,
         target_storage: str,
         target_path: Path,
@@ -459,7 +392,6 @@ class TransHandler:
                     final_target = DirectoryHelper.get_media_root_path(
                         rename_format,
                         rename_path=rendered_path,
-                        media_type=mediainfo.type,
                     )
                 if not final_target:
                     raise ValueError("重命名格式无效")
@@ -540,11 +472,7 @@ class TransHandler:
                 planning_meta.end_episode = None
 
         if need_rename:
-            file_extension = (
-                ".lyricsfile.yaml"
-                if str(fileitem.path or "").casefold().endswith(".lyricsfile.yaml")
-                else f".{fileitem.extension}"
-            )
+            file_extension = f".{fileitem.extension}"
             final_target = self.get_rename_path(
                 path=target_path,
                 template_string=rename_format,
@@ -560,14 +488,11 @@ class TransHandler:
             if self.__is_subtitle_file(fileitem):
                 final_target = self.__rename_subtitles(fileitem, final_target)
             final_target, target_directory_path = self.__resolve_file_target_paths(
-                planning_input, mediainfo, target_path, final_target, rename_format,
+                final_target, rename_format,
             )
             if self.__is_media_image_file(fileitem):
-                # 封面保持原名并放到媒体根，不套用曲序/曲名模板或进入 Disc 子目录。
+                # 封面保持原名并放到媒体根，不套用重命名模板或进入季、Disc 子目录。
                 final_target = target_directory_path / Path(str(fileitem.path)).name
-            if getattr(planning_meta, "music_layout", None) == "image_cue":
-                # 整轨与索引只调整专辑目录，保留原名才能让 CUE FILE 引用继续有效。
-                final_target = final_target.parent / Path(str(fileitem.path)).name
         else:
             final_target = target_path / cast(str, fileitem.name)
 
@@ -603,21 +528,16 @@ class TransHandler:
 
     @staticmethod
     def __resolve_file_target_paths(
-            planning_input: TransferPlanningInput,
-            mediainfo: MediaInfo | MusicInfo,
-            target_path: Path,
             rendered_path: Path,
             rename_format: str,
     ) -> tuple[Path, Path]:
         """
-        解析模板文件与媒体根目录，手动音乐最终目录仅保留已渲染的文件名。
+        解析模板文件与媒体根目录。
 
         先渲染完整模板可保留跨目录层级的 Jinja 条件语义。
         """
-        if mediainfo.type == MediaType.MUSIC and planning_input.options.get("music_target_path"):
-            return target_path / rendered_path.name, target_path
         media_root = DirectoryHelper.get_media_root_path(
-            rename_format, rename_path=rendered_path, media_type=mediainfo.type,
+            rename_format, rename_path=rendered_path,
         )
         if not media_root:
             raise ValueError("重命名格式无效")
@@ -628,7 +548,7 @@ class TransHandler:
         *,
         fileitem: FileItem,
         meta: Optional[MetaBase],
-        mediainfo: MediaInfo | MusicInfo,
+        mediainfo: MediaInfo,
         target_storage: str,
         target_path: Path,
         transfer_type: str,
@@ -682,7 +602,6 @@ class TransHandler:
         *,
         fileitem: FileItem,
         meta: MetaBase,
-        mediainfo: MediaInfo | MusicInfo,
         target_oper: StorageBase,
         target_storage: str,
         target_file: Path,
@@ -694,12 +613,11 @@ class TransHandler:
         在执行期读取目标状态、插件裁决和覆盖策略。
 
         未知目标状态返回失败结果；明确策略拒绝标记为覆盖跳过，以保留已有成功历史。
-        字幕及其他附件优先覆盖；普通文件允许插件先作裁决，再按配置和音乐音质或大小判断。
+        字幕及其他附件优先覆盖；普通文件允许插件先作裁决，再按配置和大小判断。
         本地链接有效性以目标路径的严格查询结果为准，悬空链接由存储适配器在落地时修复。
 
         :param fileitem: 源文件项，提供大小及附件判断信息
-        :param meta: 源元数据，提供音乐音质信息
-        :param mediainfo: 已识别媒体信息
+        :param meta: 源元数据，提供内容变体信息
         :param target_oper: 用于严格查询目标的存储适配器
         :param target_storage: 目标存储标识
         :param target_file: 已冻结的目标文件路径
@@ -708,7 +626,7 @@ class TransHandler:
         :param need_notify: 失败结果是否请求通知
         :return: 是否覆盖、是否清理其他版本、可选失败结果
         """
-        is_extra_file = self.__is_extra_file(fileitem, mediainfo)
+        is_extra_file = self.__is_extra_file(fileitem)
         try:
             target_item = target_oper.get_item_strict(target_file)
         except StorageQueryError as query_error:
@@ -805,24 +723,6 @@ class TransHandler:
                 overwrite_skipped=True,
             )
         if overwrite_mode == "size":
-            music_overwrite = self.__music_quality_overwrite_decision(
-                meta=meta,
-                mediainfo=mediainfo,
-                target_item=target_item,
-            )
-            if music_overwrite is True:
-                return True, False, None
-            if music_overwrite is False:
-                return False, False, TransferInfo(
-                    success=False,
-                    message="媒体库存在同名音乐文件，且目标音质更好",
-                    fileitem=fileitem,
-                    target_item=target_item,
-                    fail_list=[fileitem.path] if fileitem.path else [],
-                    transfer_type=transfer_type,
-                    need_notify=need_notify,
-                    overwrite_skipped=True,
-                )
             source_size = (
                 plugin_source_size
                 if plugin_source_size is not None
@@ -2010,7 +1910,6 @@ class TransHandler:
             target_oper: StorageBase,
             transfer_type: str,
             meta: MetaBase,
-            mediainfo: MediaInfo | MusicInfo,
             overwrite_mode: Optional[str],
             need_notify: bool,
     ) -> tuple[bool, Optional[TransferInfo]]:
@@ -2022,7 +1921,6 @@ class TransHandler:
         :param target_oper: 负责严格查询的目标适配器
         :param transfer_type: 整理方式，参与步骤身份
         :param meta: 目录媒体元数据
-        :param mediainfo: 已识别媒体信息
         :param overwrite_mode: 检查点冻结的覆盖策略
         :param need_notify: 拒绝覆盖时是否请求通知
         :return: 是否覆盖及可选的拒绝结果
@@ -2033,7 +1931,7 @@ class TransHandler:
             """
             over_flag, _, failure = self.__resolve_overwrite(
                 fileitem=FileItem.model_validate(planned_item.source_fileitem),
-                meta=meta, mediainfo=mediainfo, target_oper=target_oper,
+                meta=meta, target_oper=target_oper,
                 target_storage=planned_item.target_storage, target_file=Path(planned_item.target_path),
                 transfer_type=transfer_type, overwrite_mode=overwrite_mode, need_notify=need_notify,
             )
@@ -2074,7 +1972,6 @@ class TransHandler:
             fileitem: FileItem,
             source_fileitem: dict[str, Any],
             meta: MetaBase,
-            mediainfo: MediaInfo | MusicInfo,
             target_oper: StorageBase,
             target_storage: str,
             target_file: Path,
@@ -2089,7 +1986,6 @@ class TransHandler:
         :param fileitem: 当前源文件投影
         :param source_fileitem: 原始冻结源快照，参与稳定步骤身份
         :param meta: 源文件元数据
-        :param mediainfo: 识别后的媒体信息
         :param target_oper: 目标严格查询适配器
         :param target_storage: 目标存储标识
         :param target_file: 冻结目标文件路径
@@ -2105,7 +2001,6 @@ class TransHandler:
             over_flag, delete_versions, failure = self.__resolve_overwrite(
                 fileitem=fileitem,
                 meta=meta,
-                mediainfo=mediainfo,
                 target_oper=target_oper,
                 target_storage=target_storage,
                 target_file=target_file,
@@ -2243,7 +2138,7 @@ class TransHandler:
 
     def __execute_directory_leaf(
             self, *, planned_item: TransferPlanItem, checkpoint: TransferPlanCheckpoint,
-            meta: MetaBase, mediainfo: MediaInfo | MusicInfo,
+            meta: MetaBase, mediainfo: MediaInfo,
             source_oper: StorageBase, target_oper: StorageBase,
             step_runner: Optional[TransferStepRunner],
     ) -> tuple[Optional[FileItem], Optional[TransferInfo]]:
@@ -2269,7 +2164,7 @@ class TransHandler:
         over_flag, failure = self.__resolve_leaf_overwrite_with_step(
             step_runner=step_runner, planned_item=planned_item,
             target_oper=target_oper, transfer_type=transfer_type,
-            meta=meta, mediainfo=mediainfo, overwrite_mode=checkpoint.overwrite_mode,
+            meta=meta, overwrite_mode=checkpoint.overwrite_mode,
             need_notify=checkpoint.need_notify,
         )
         if failure:
@@ -2315,7 +2210,7 @@ class TransHandler:
         checkpoint: TransferPlanCheckpoint,
         *,
         meta: MetaBase,
-        mediainfo: MediaInfo | MusicInfo,
+        mediainfo: MediaInfo,
         source_oper: StorageBase,
         target_oper: StorageBase,
         cleanup_before_transfer: Optional[Callable[[], None]] = None,
@@ -2502,7 +2397,6 @@ class TransHandler:
             fileitem=fileitem,
             source_fileitem=frozen_source_payload,
             meta=meta,
-            mediainfo=mediainfo,
             target_oper=target_oper,
             target_storage=target_storage,
             target_file=target_file,
@@ -3118,7 +3012,7 @@ class TransHandler:
 
     @staticmethod
     def get_dest_path(
-        mediainfo: Union[MediaInfo, MusicInfo],
+        mediainfo: MediaInfo,
         target_path: Path,
         need_type_folder: Optional[bool] = False,
         need_category_folder: Optional[bool] = False,
@@ -3153,7 +3047,7 @@ class TransHandler:
 
     @staticmethod
     def get_dest_dir(
-        mediainfo: Union[MediaInfo, MusicInfo],
+        mediainfo: MediaInfo,
         target_dir: TransferDirectoryConf,
         need_type_folder: Optional[bool] = None,
         need_category_folder: Optional[bool] = None,
@@ -3179,7 +3073,7 @@ class TransHandler:
     @staticmethod
     def get_naming_dict(
         meta: MetaBase,
-        mediainfo: Union[MediaInfo, MusicInfo],
+        mediainfo: MediaInfo,
         file_ext: Optional[str] = None,
         episodes_info: Optional[List[TmdbEpisode]] = None,
     ) -> dict[str, Any]:

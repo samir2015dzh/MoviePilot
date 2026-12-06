@@ -12,7 +12,6 @@ from app.application.site.auth import (
     normalize_site_auth_config,
     normalize_site_auth_params,
 )
-from app.runtime.localization import LocaleHelper
 from app.scheduler import reconcile as scheduler_reconcile
 from app.schemas.site import SiteAuth
 from app.schemas.types import SystemConfigKey
@@ -165,51 +164,38 @@ def test_auth_site_rejects_parameters_belonging_only_to_another_site(monkeypatch
     config.set.assert_not_called()
 
 
-@pytest.mark.parametrize("locale,message,expected", [
-    ("en-US", "请求超时", "Request timed out"),
-    ("en-US", "认证接口返回 HTTP 403", "Authentication endpoint returned HTTP 403"),
-    ("en-US", "用户认证出错（RuntimeError）", "User authentication error (RuntimeError)"),
-    ("zh-TW", "请求超时", "請求逾時"),
-    ("zh-TW", "认证接口返回 HTTP 403", "認證介面回傳 HTTP 403"),
-    ("zh-TW", "用户认证出错（RuntimeError）", "使用者認證出錯（RuntimeError）"),
+@pytest.mark.parametrize("message", [
+    "请求超时",
+    "认证接口返回 HTTP 403",
+    "用户认证出错（RuntimeError）",
 ])
-def test_auth_failure_response_keeps_the_requested_language(monkeypatch, locale, message, expected) -> None:
+def test_auth_failure_response_returns_resource_diagnostic(monkeypatch, message) -> None:
     """
-    认证资源的新诊断通过真实 API 响应本地化，不让前端原样显示中文 fallback。
+    认证资源的诊断经真实 API 响应原样返回简体中文说明。
     """
     helper = Mock()
     helper.get_authsites.return_value = HAIDAN_AUTH_SITES
     helper.check_user.return_value = (False, message)
     _patch_auth_endpoint(monkeypatch, helper, Mock())
-    token = LocaleHelper.set_current_locale(locale)
-    try:
-        response = site_endpoint.auth_site(SiteAuth(site="haidan", params={"id": 123}), SimpleNamespace())
-    finally:
-        LocaleHelper.reset_current_locale(token)
 
-    assert response.message == expected
+    response = site_endpoint.auth_site(SiteAuth(site="haidan", params={"id": 123}), SimpleNamespace())
+
+    assert response.message == message
     assert response.success is False
 
 
-@pytest.mark.parametrize("locale,expected", [
-    ("en-US", "Connection successful"),
-    ("zh-TW", "連線成功"),
-])
-def test_connectivity_success_response_keeps_the_requested_language(monkeypatch, locale, expected) -> None:
+def test_connectivity_success_response_returns_chain_message(monkeypatch) -> None:
     """
-    站点测试成功提示经过 API 翻译后再由前端展示。
+    站点测试成功提示经 API 原样返回给前端展示。
     """
     chain = Mock()
     chain.test.return_value = (True, "连接成功")
     monkeypatch.setattr(site_endpoint, "SiteChain", Mock(return_value=chain))
     query = Mock(get_sync=Mock(return_value=SimpleNamespace(domain="site.test")))
-    token = LocaleHelper.set_current_locale(locale)
-    try:
-        response = site_endpoint.test_site(1, query=query)
-    finally:
-        LocaleHelper.reset_current_locale(token)
 
-    assert response.message == expected
+    response = site_endpoint.test_site(1, query=query)
+
+    assert response.message == "连接成功"
     assert response.success is True
 
 

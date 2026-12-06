@@ -9,7 +9,6 @@
 from typing import Dict, List, Optional, Set
 
 from app.domain.context import Context
-from app.schemas.media import build_media_key, resolve_media_identity
 from app.schemas.mediaserver import NotExistMediaInfo
 
 
@@ -164,13 +163,3 @@ def get_movie_download_key(context: Context) -> str:
     if context.media_info is None:
         return ""
     return str(context.media_info.title_year)
-
-
-def get_music_download_key(context: Context) -> str:
-    """
-    获取音乐下载去重键，同一订阅目标失败后仍可尝试后续候选。
-    """
-    if context.media_info is None:
-        return ""
-    media_source, media_id = resolve_media_identity(media=context.media_info)
-    return str(build_media_key(media_source, media_id) or context.media_info.title_year)

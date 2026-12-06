@@ -1,5 +1,5 @@
 """
-验证 API 站点搜索的多选分类优先级及同步、异步请求体。
+验证站点分类选择与类型映射，以及 API 站点多选分类优先级和同步、异步请求体。
 """
 
 import asyncio
@@ -8,7 +8,13 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app.modules.indexer.spider import hddolby, mtorrent, yema
+from app.modules.indexer.spider import (
+    hddolby,
+    mtorrent,
+    resolve_category_media_type,
+    select_media_categories,
+    yema,
+)
 from app.schemas.types import MediaType
 
 
@@ -58,3 +64,47 @@ def test_search_requests_use_explicit_categories_before_media_type(
         page_key = "pageNumber" if module is mtorrent else "page_number"
         assert requests[0][page_key] == (3 if module is mtorrent else 2)
         assert requests[0]["keyword"] == "关键词"
+
+
+_SITE_CATEGORY = {
+    "movie": [{"id": 401}, {"id": 404}, {"cat": "无 ID"}],
+    "tv": [{"id": 402}, {"id": 404}, "invalid"],
+}
+
+
+@pytest.mark.parametrize(
+    ("category", "mtype", "expected_ids"),
+    [
+        (None, MediaType.MOVIE, []),
+        ({}, None, []),
+        (_SITE_CATEGORY, MediaType.MOVIE, [401, 404, None]),
+        (_SITE_CATEGORY, MediaType.TV, [402, 404, None]),
+        (_SITE_CATEGORY, None, [401, 404, None, 402, 404, None]),
+        ({"movie": [{"id": 401}]}, MediaType.TV, []),
+    ],
+)
+def test_select_media_categories_follows_media_type(category, mtype, expected_ids):
+    """
+    指定影视类型只取对应分组，未指定类型合并电影与剧集分组，缺失配置返回空列表。
+    """
+    cats = select_media_categories(category, mtype)
+
+    assert [cat.get("id") if isinstance(cat, dict) else None for cat in cats] == expected_ids
+
+
+@pytest.mark.parametrize(
+    ("category_value", "category", "expected"),
+    [
+        (401, _SITE_CATEGORY, MediaType.MOVIE),
+        ("402", _SITE_CATEGORY, MediaType.TV),
+        ("404", _SITE_CATEGORY, MediaType.UNKNOWN),
+        ("999", _SITE_CATEGORY, MediaType.UNKNOWN),
+        (None, _SITE_CATEGORY, MediaType.UNKNOWN),
+        ("401", None, MediaType.UNKNOWN),
+    ],
+)
+def test_resolve_category_media_type_requires_unique_match(category_value, category, expected):
+    """
+    分类 ID 只在唯一命中电影或剧集分组时确定类型，缺失、未命中或同时命中均为未知。
+    """
+    assert resolve_category_media_type(category_value, category) is expected

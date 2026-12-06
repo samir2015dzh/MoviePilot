@@ -1,6 +1,6 @@
 ---
 name: transfer-failed-retry
-version: 7
+version: 8
 description: >-
   Analyze failed MoviePilot transfers, verify media identity and season/episode,
   and safely replan durable recognition rejections while preserving task identity,
@@ -39,13 +39,11 @@ Use structured `moviepilot_api` operations only; discover their current schemas.
 6. Stop on a replan rejection and report the blocker. Never use
    `transfer.history.delete`, ordinary redo, a new non-preview `transfer.file`,
    target cleanup, or evidence deletion to bypass a durable task's checks.
-   Music and tasks with file-operation evidence require manual recovery.
+   Tasks with file-operation evidence require manual recovery.
 7. Only records explicitly marked `legacy` may call `transfer.history.delete`
    without deleting source/target files, then continue with `transfer.file`
    after the response confirms history deletion. Preserve verified identity,
-   original storage/mode/destination, season/episode, and music entity fields.
-   A verified complete album sharing one directory may be retried once as an
-   album; an artist is never a transfer target.
+   original storage/mode/destination, and season/episode fields.
 8. Report verified corrections, accepted/queued replans, confirmed transfer
    successes, and remaining blockers accurately. A queued replan is not a
    completed transfer. Never reset or remove failure/retry evidence.

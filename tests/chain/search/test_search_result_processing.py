@@ -2,6 +2,8 @@
 SearchChain 结果处理的输入所有权与生命周期回归测试。
 """
 
+from collections import Counter
+
 import pytest
 
 from app.chain.search import SearchChain
@@ -193,3 +195,42 @@ def test_progress_ends_when_filter_raises(monkeypatch):
     assert len(ProgressProbe.instances) == 1
     assert ProgressProbe.instances[0].started
     assert ProgressProbe.instances[0].ended
+
+
+def test_parse_result_returns_empty_without_starting_progress(monkeypatch):
+    """
+    没有召回资源时应直接返回空列表，不启动搜索进度。
+    """
+    ProgressProbe.instances.clear()
+    monkeypatch.setattr(result_module, "ProgressHelper", ProgressProbe)
+
+    assert object.__new__(SearchChain)._parse_result(torrents=[], mediainfo=_media(), rule_groups=[]) == []
+    assert ProgressProbe.instances == []
+
+
+def test_parse_result_counts_missing_titles_and_caller_filter(monkeypatch):
+    """
+    无标题资源与调用方候选过滤剔除的资源都应计入诊断，且不进入结果。
+    """
+    _patch_match(monkeypatch)
+    monkeypatch.setattr(
+        result_module.TorrentHelper,
+        "sort_torrents",
+        staticmethod(lambda contexts: contexts),
+    )
+    keep = _torrent(1, "测试电影 2024 1080p")
+    drop = _torrent(2, "测试电影 2024 2160p")
+    untitled = _torrent(3, "")
+    diagnostics = Counter()
+
+    contexts = object.__new__(SearchChain)._parse_result(
+        torrents=[keep, untitled, drop],
+        mediainfo=_media(),
+        rule_groups=[],
+        diagnostics=diagnostics,
+        candidate_filter=lambda items: [item for item in items if item.torrent_info.site == 1],
+    )
+
+    assert [context.torrent_info.title for context in contexts] == [keep.title]
+    assert diagnostics["title_missing"] == 1
+    assert diagnostics["caller_filter"] == 1

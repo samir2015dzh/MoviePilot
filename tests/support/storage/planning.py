@@ -4,7 +4,7 @@
 
 from pathlib import Path
 
-from app.schemas.workflow import FileItem
+from app.schemas.file import FileItem
 
 
 class ReadOnlyTreeStorage:

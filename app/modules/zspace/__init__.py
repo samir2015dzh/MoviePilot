@@ -14,7 +14,7 @@ from app.schemas.mediaserver import MediaServerLibrary as _SchemaMediaServerLibr
 from app.schemas.mediaserver import MediaServerPlayItem as _SchemaMediaServerPlayItem
 from app.schemas.mediaserver import MediaServerSeasonInfo as _SchemaMediaServerSeasonInfo
 from app.schemas.mediaserver import WebhookEventInfo as _SchemaWebhookEventInfo
-from app.schemas.types import ChainEventType, MediaServerType, MediaType, ModuleType
+from app.schemas.types import ChainEventType, MediaServerType, ModuleType
 
 
 class ZSpaceModule(_MediaServerModuleBase[ZSpace]):
@@ -280,35 +280,3 @@ class ZSpaceModule(_MediaServerModuleBase[ZSpace]):
         if not server_obj:
             return None
         return server_obj.get_latest(num=count, username=username)
-
-    def mediaserver_latest_images(self,
-                                  server: Optional[str] = None,
-                                  count: Optional[int] = 10,
-                                  username: Optional[str] = None,
-                                  remote: Optional[bool] = False
-                                  ) -> List[str]:
-        """
-        从最新入库电影和电视剧中提取有背景图标签的图片链接。
-
-        :param server: 媒体服务器配置名称，空值使用默认实例
-        :param count: 用于查询最新条目的数量，图片可能少于此数量
-        :param username: 目标用户名，空值使用当前用户
-        :param remote: 是否优先使用外网播放地址
-        :return: 带登录令牌的图片链接列表；实例不存在或无匹配图片时为空列表
-        """
-        server_obj = self.get_instance(server)
-        if not server_obj:
-            return []
-
-        links = []
-        items = self.mediaserver_latest(server=server, count=count, username=username) or []
-        for item in items:
-            if item.type not in (MediaType.MOVIE.value, MediaType.TV.value):
-                continue
-            if item.BackdropImageTags:
-                image_url = server_obj.get_backdrop_url(item_id=str(item.id),
-                                                        image_tag=item.BackdropImageTags[0],
-                                                        remote=remote)
-                if image_url:
-                    links.append(image_url)
-        return links

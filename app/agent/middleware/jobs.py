@@ -223,7 +223,7 @@ Rules:
   with `action=create|list|update|run|delete`. These actions use integer task IDs.
   Do not create or edit JOB.md files for new tasks.
 - Use `moviepilot_api` operations `scheduler.list` and `scheduler.run` only for
-  MoviePilot system, plugin, or workflow runtime services; never pass their string
+  MoviePilot system or plugin runtime services; never pass their string
   job IDs to `agent_task`.
 - Do not create tasks for immediate one-time work or work already handled by MoviePilot schedulers.
 - Entries listed above are legacy JOB.md tasks. Read their files only when a heartbeat asks you to execute them.

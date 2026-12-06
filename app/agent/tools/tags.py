@@ -46,8 +46,6 @@ class ToolTag(str, Enum):
     Settings = "settings"
     # 插件管理及插件扩展操作
     Plugin = "plugin"
-    # 工作流定义和执行
-    Workflow = "workflow"
     # 定时作业查询与调度
     Scheduler = "scheduler"
     # 持久化自主任务管理
@@ -66,8 +64,6 @@ class ToolTag(str, Enum):
     Persona = "persona"
     # 斜杠命令发现与执行
     SlashCommand = "slash_command"
-    # 媒体推荐查询
-    Recommendation = "recommendation"
     # 媒体元数据读取与维护
     Metadata = "metadata"
     # 技能发现、加载和管理

@@ -684,7 +684,6 @@ def test_migration_does_not_create_unused_duplicate_fallback_categories() -> Non
     assert result.valid
     assert [item.path for item in result.policy.categories if item.media_type == "电影"] == [["未分类"]]
     assert [item.path for item in result.policy.categories if item.media_type == "电视剧"] == [["未分类"]]
-    assert result.policy.fallbacks["音乐"] == "music.uncategorized"
     assert ClassificationPolicyValidator.validate(result.policy, result.extra_fields).valid
 
 

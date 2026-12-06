@@ -56,16 +56,11 @@ def _configure_server_services() -> None:
         sharing_service=ServerSharingService(
             subscribe_provider=Mock(return_value=None),
             async_subscribe_provider=AsyncMock(return_value=None),
-            workflow_provider=Mock(return_value=None),
-            async_workflow_provider=AsyncMock(return_value=None),
             user_uuid_provider=Mock(return_value="user-1"),
             subscribe_sender=Mock(),
             async_subscribe_sender=AsyncMock(),
-            workflow_sender=Mock(),
-            async_workflow_sender=AsyncMock(),
             response_handler=Mock(return_value=(True, "")),
             subscribe_cache_clearer=Mock(),
-            workflow_cache_clearer=Mock(),
         ),
     )
 
@@ -170,22 +165,6 @@ def test_subscribe_fork_uses_fork_endpoint():
 
     request.assert_called_once_with(
         "https://movie-pilot.org/subscribe/fork/9",
-        timeout=5,
-    )
-
-
-def test_workflow_fork_uses_fork_endpoint():
-    """
-    工作流复用请求使用服务端 fork 接口。
-    """
-    with (
-        _runtime_settings(MP_SERVER_HOST="https://movie-pilot.org"),
-        patch.object(MoviePilotServerHelper, "_get", return_value=None) as request,
-    ):
-        MoviePilotServerHelper.workflow_fork(9)
-
-    request.assert_called_once_with(
-        "https://movie-pilot.org/workflow/fork/9",
         timeout=5,
     )
 

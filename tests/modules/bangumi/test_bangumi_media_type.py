@@ -136,7 +136,7 @@ def test_media_identity_conversion_rejects_invalid_pair_without_plugin_handler()
     chain.eventmanager = Mock(send_event=Mock(return_value=None))
     assert MediaChain.convert_media_identity(
         chain,
-        target_source=MediaSource.TheAudioDB,
+        target_source=MediaSource.IMDb,
         media_source=MediaSource.Bangumi,
         media_id="1",
     ) is None

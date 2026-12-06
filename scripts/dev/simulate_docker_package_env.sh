@@ -56,7 +56,6 @@ export MP_FAKE_UV_LOG
 export UV_BIN="${TMP_DIR}/bin/uv"
 export VENV_PATH="${TMP_DIR}/venv"
 export CONFIG_DIR="${TMP_DIR}/config"
-export MOVIEPILOT_AUTO_UPDATE=false
 export PIP_PROXY="https://mirror.example/simple"
 export PROXY_HOST="http://proxy.example:7890"
 unset PACKAGE_CACHE_ROOT UV_CACHE_DIR HTTP_PROXY HTTPS_PROXY http_proxy https_proxy

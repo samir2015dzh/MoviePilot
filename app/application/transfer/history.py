@@ -2,20 +2,18 @@
 整理历史写入所需的稳定字段投影。
 """
 
-from typing import Any, Optional, TypedDict, Union
+from typing import Any, Optional, TypedDict
 
 from app.application.classification.reference import effective_classification_snapshot
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import MetaMusic
 from app.schemas.file import FileItem
 from app.schemas.media import resolve_media_identity
 from app.schemas.transfer import TransferInfo
-from app.schemas.types import MUSIC_ENTITY_RECORDING
 
 
 def classification_fields(
-    media: Union[MediaInfo, MusicInfo],
+    media: MediaInfo,
 ) -> dict[str, Any]:
     """
     投影整理历史使用的最终分类标量，避免保存推荐分类。
@@ -32,13 +30,11 @@ def classification_fields(
 
 def history_title(
     meta: Optional[MetaBase],
-    mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+    mediainfo: Optional[MediaInfo] = None,
 ) -> Optional[str]:
     """
-    音乐文件优先记录曲目标题，其它媒体保持识别标题；均未识别时不推测标题。
+    优先记录识别标题；均未识别时不推测标题。
     """
-    if isinstance(meta, MetaMusic) and meta.title:
-        return str(meta.title)
     if mediainfo and mediainfo.title:
         return str(mediainfo.title)
     return str(meta.name) if meta and meta.name else None
@@ -64,7 +60,7 @@ def success_fields(
     fileitem: FileItem,
     mode: str,
     meta: MetaBase,
-    mediainfo: Union[MediaInfo, MusicInfo],
+    mediainfo: MediaInfo,
     transferinfo: TransferInfo,
     downloader: Optional[str] = None,
     download_hash: Optional[str] = None,
@@ -95,13 +91,6 @@ def success_fields(
         year=history_year(mediainfo.year),
         media_source=media_source,
         media_id=media_id,
-        music_type=getattr(mediainfo, "music_type", None),
-        total_tracks=getattr(mediainfo, "total_tracks", None),
-        audio_format=getattr(meta, "audio_format", None),
-        audio_lossless=getattr(meta, "audio_lossless", None),
-        bit_depth=getattr(meta, "bit_depth", None),
-        sample_rate=getattr(meta, "sample_rate", None),
-        bitrate=getattr(meta, "bitrate", None),
         seasons=meta.season,
         episodes=meta.episode,
         image=mediainfo.get_poster_image(),
@@ -119,7 +108,7 @@ def failure_fields(
     fileitem: FileItem,
     mode: str,
     meta: Optional[MetaBase],
-    mediainfo: Optional[Union[MediaInfo, MusicInfo]] = None,
+    mediainfo: Optional[MediaInfo] = None,
     transferinfo: Optional[TransferInfo] = None,
     downloader: Optional[str] = None,
     download_hash: Optional[str] = None,
@@ -170,13 +159,6 @@ def failure_fields(
             year=history_year(mediainfo.year or (meta.year if meta else None)),
             media_source=media_source,
             media_id=media_id,
-            music_type=getattr(mediainfo, "music_type", None),
-            total_tracks=getattr(mediainfo, "total_tracks", None),
-            audio_format=getattr(meta, "audio_format", None),
-            audio_lossless=getattr(meta, "audio_lossless", None),
-            bit_depth=getattr(meta, "bit_depth", None),
-            sample_rate=getattr(meta, "sample_rate", None),
-            bitrate=getattr(meta, "bitrate", None),
             seasons=meta.season if meta else None,
             episodes=meta.episode if meta else None,
             image=mediainfo.get_poster_image(),
@@ -201,12 +183,6 @@ def failure_fields(
             year=history_year(meta.year if meta else None),
             media_source=media_source,
             media_id=media_id,
-            music_type=MUSIC_ENTITY_RECORDING if isinstance(meta, MetaMusic) else None,
-            audio_format=getattr(meta, "audio_format", None),
-            audio_lossless=getattr(meta, "audio_lossless", None),
-            bit_depth=getattr(meta, "bit_depth", None),
-            sample_rate=getattr(meta, "sample_rate", None),
-            bitrate=getattr(meta, "bitrate", None),
             src=history_source_path(fileitem),
             src_storage=fileitem.storage,
             src_fileitem=fileitem.model_dump(),

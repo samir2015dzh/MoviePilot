@@ -7,13 +7,13 @@
 > [`docs/rules/04-design-patterns.md`](rules/04-design-patterns.md) 为准，本文与其保持一致；
 > 如出现差异，以规则文档为准。
 >
-> *最后更新：2026-12-01*
+> *最后更新：2026-12-06*
 
 ---
 
 ## 一、系统概述
 
-MoviePilot 覆盖影视与音乐媒体的自动化管理，实现**订阅、搜索、下载、文件整理、元数据刮削、
+MoviePilot 覆盖影视媒体的自动化管理，实现**订阅、搜索、下载、文件整理、元数据刮削、
 媒体库刷新与消息通知**的全流程自动化。后端基于 FastAPI，前端基于 Vue 3（独立仓库），
 同时对外提供 REST API、MCP 工具调用端点（`/api/v1/mcp`）与 OpenAI / Anthropic 兼容协议端点，
 内置 AI Agent 支持自然语言操控系统。
@@ -73,7 +73,6 @@ flowchart TB
         ApiPkg["app/api<br/>REST / MCP 端点"]
         AgentPkg["app/agent<br/>AI Agent 运行时"]
         Monitor["app/monitor<br/>目录监控"]
-        Workflow["app/workflow<br/>工作流"]
         Scheduler["app/scheduler/<br/>定时任务职责包"]
         CLI["app/cli.py<br/>命令行"]
         PluginPkg["插件运行时目录<br/>app/plugins/*（副本/覆盖层）"]
@@ -109,7 +108,6 @@ flowchart TB
     ApiPkg --> Chain
     AgentPkg --> App
     Monitor --> Chain
-    Workflow --> Chain
     Scheduler --> Chain
     CLI --> Chain
     PluginPkg --> Sdk
@@ -150,7 +148,7 @@ flowchart TB
 当前正式目标和已完成参考切片的持久化调用路径可概括为：
 
 ```text
-入口（API / Agent / CLI / Scheduler / Workflow）
+入口（API / Agent / CLI / Scheduler）
         -> Chain 或 Application 用例
         -> 命名 Port / Protocol
         -> db/adapters 创建短生命周期 Session/UoW
@@ -176,7 +174,6 @@ SDK/Compat。领域查询与写入继续使用 Application 所属的冻结 DTO/P
 | 入口层 → Chain / Application / 注入 Port | 允许（按工作流复杂度选择；不得直接构造 Oper） |
 | Chain → Module | 仅允许通过 `run_module` 方法名分发，禁止直接 import 模块内部 |
 | Chain → Agent 实现 | 禁止；只能经 `app/application/agent.py` 门面 |
-| API / Chain → Workflow 实现 | 禁止；通过 `app/application/workflow.py` 用例门面 |
 | Application → Domain / Runtime / 注入的 Port | 允许；不得直接依赖具体 DB/Oper/Adapter |
 | DB Adapter → Application 持久化 Protocol / Oper / UoW | 允许；这是依赖倒置的实现方向 |
 | Module → Module / Chain | 禁止（跨模块编排一律进 Chain） |
@@ -218,9 +215,8 @@ SDK/Compat。领域查询与写入继续使用 Application 所属的冻结 DTO/P
 | `app/startup/` | 唯一组合根：跨层装配、领域初始化、声明式生命周期排序与重启策略 | `composition/`、`initializers/`、`lifecycle/` |
 | `app/sdk/` | 面向新插件的稳定导入面（网络、缓存、日志、浏览器等）；`_legacy/` 只承载旧插件行为适配薄门面 | `network.py`、`browser.py`、`cache.py`、`_legacy/` |
 | `app/monitor/` | 源目录监控 → 触发整理 | `watcher.py`、`dispatcher.py` |
-| `app/workflow/` | 工作流执行引擎、动作与运行状态；跨入口消费者通过 Application 门面访问 | `__init__.py`、`actions/` |
 | `app/scheduler/` | 定时任务目录、动态协调、执行和生命周期；业务 callable 由启动组合根注入 | `catalog.py`、`registry.py`、`execution.py`、`lifecycle.py` |
-| `app/cli.py` | 本地命令入口：服务管理、安装更新、诊断和工具调用 | `cli.py` |
+| `app/cli.py` | 本地命令入口：服务管理、站点资源包安装、诊断和工具调用 | `cli.py` |
 | `app/plugins/` | 插件运行时副本/覆盖目录，由插件管理器加载；不是官方插件源码或宿主架构实现，架构审计以插件仓库与宿主边界为准 | — |
 
 `app/runtime/dependencies/` 是一个同名能力包：`profile.py` 只负责解释器 ABI 对应的依赖组，`native.py` 只负责已加载原生发行包的快照与变更检测。包根不重复导出实现，宿主直接导入职责子模块；旧的平级 `dependencies.py` 与 `native_dependencies.py` 已退出规范实现。
@@ -257,11 +253,11 @@ sequenceDiagram
     Life->>Init: init_routers(app) 注册 API 路由
     Life->>Init: init_modules()（app/startup/initializers/modules.py）发现并初始化模块，返回 HostRuntime
     Life->>FastAPI: app.state.host_runtime = HostRuntime
-    Life->>Life: 登记社区勋章后台维护，装配插件服务
+    Life->>Life: 装配插件服务
     Life->>Life: 启动共享消息队列，恢复插件安装与备份
     Life->>Init: init_plugins() / init_scheduler() / init_monitor()
     Life->>Init: replay_pending_transfers()（登记整理恢复调度器）
-    Life->>Init: init_command() / init_workflow()
+    Life->>Init: init_command()
     Life->>Life: 登记插件同步与启动收尾任务
     Note over Life,FastAPI: database_ready 在数据库准备后发布
     Life->>Life: 发布 lifecycle_ready
@@ -270,7 +266,7 @@ sequenceDiagram
     FastAPI->>Life: 收到停止信号
     Life->>Init: 按 stop_order 关停（与启动顺序独立）
     Note over Life,Init: 先封口停止信号、Scheduler 与 TaskRegistry
-    Life->>Init: 收敛工作流/命令/监控、Agent/整理、事件与插件服务
+    Life->>Init: 收敛命令/监控、Agent/整理、事件与插件服务
     Life->>Init: 事件屏障→插件→消息队列→模块→撤销注入端口
     Life->>Life: 关闭共享异步 HTTP 连接池
     Life->>Life: 关闭并释放当前 lifespan 的日志 writer
@@ -290,7 +286,7 @@ sequenceDiagram
   避免调度器放出大量线程后再创建引擎导致连接锁竞争。
 - **类型化请求装配**：`startup/composition/context.py` 的 frozen slots `HostRuntime` 是 lifespan 内唯一宿主
   上下文，`api/context.py` 从 `app.state` 收窄到具体领域能力。认证、消息、历史、媒体服务器、站点、
-  订阅、工作流和请求事务均使用命名 runtime 字段，不再通过字符串仓储键定位；API、Scheduler、Chain
+  订阅和请求事务均使用命名 runtime 字段，不再通过字符串仓储键定位；API、Scheduler、Chain
   从 `HostRuntime.configuration` 获取 frozen 配置快照。系统设置管理 API 通过
   `HostRuntime.settings` 的窄服务读写可变部署设置，业务域不接触 Settings 实例；生产与测试组合根统一
   复用 `startup/composition/configuration.py` 的映射、快照加载与发布。`startup/composition/database.py`
@@ -299,7 +295,7 @@ sequenceDiagram
   一份 frozen `RuntimeDependencies`，Agent、Chain 与 HostRuntime 复用同一仓储、transfer execution
   ledger 和消息对象，导入阶段不启动数据库 worker 或消息队列；initializer 只保留顺序调用。
   `startup/composition/chain.py` 集中构造无参 Chain 兼容上下文及其持久化、事件、
-  Outbox、消息和模块分发依赖，并延迟绑定旧 Transfer command 与壁纸 Chain，避免组合根导入环。
+  Outbox、消息和模块分发依赖，并延迟绑定旧 Transfer command，避免组合根导入环。
   `startup/composition/security.py` 统一装配认证、用户查询、PassKey 与 Web 访问
   provider，并把持久化工厂交给 runtime owner 投影为 `AuthenticationRuntime`；
   `startup/composition/network.py` 统一装配网络应用端口；`startup/composition/agent.py` 构造并发布
@@ -307,7 +303,7 @@ sequenceDiagram
   `HostRuntime`、工具管理器与 Scheduler 复用同一对象身份。`ApiDataPorts` 严格从同一 HostRuntime
   字段投影，仅保留旧导入 ABI，
   不参与正式请求链路。
-- **安全模式**：`MOVIEPILOT_SAFE_MODE` 会跳过插件、定时器、监控器、命令与工作流，用于故障自救。
+- **安全模式**：`MOVIEPILOT_SAFE_MODE` 会跳过插件、定时器、监控器与命令，用于故障自救。
 - **Scheduler 同名职责包**：旧 `app/scheduler.py` 单体已退役；`catalog.py` 负责作业目录和计划投影，
   `execution.py`、`bridge.py`、`progress.py` 分别负责执行、跨循环句柄和进度终态，`registry.py`
   唯一持有 generation、active generation、reservation 与 handle，`reconcile.py` 和 `lifecycle.py`
@@ -394,7 +390,7 @@ flowchart TB
   `source.py` 留存。`SearchChain` 的 provider 列表和流式入口共享同一批次事实，搜索状态仍由
   `application/search/state.py` 唯一拥有。
 - `app/chain/` 中下划线前缀文件（`_recognition.py`、`_messaging.py`、`_interaction.py`、
-  `_music.py`、`_transfer.py`）是 `ChainBase` 的功能域 Mixin，不是独立 Chain。
+  `_transfer.py`）是 `ChainBase` 的功能域 Mixin，不是独立 Chain。
 - 需要斜杠命令交互的 Chain 继承 `InteractionChainMixin`，只实现 `_interaction_handler`。
 
 ### 5.3 Event 模式：跨切面事件
@@ -412,13 +408,13 @@ flowchart TB
 
 架构基线中的 consumer 表示宿主源码中可静态证明的注册点，不是运行时 listener 实例数。
 collector 只接受 canonical `eventmanager`、`EventManager()` 及其有限别名，忽略其他对象的同名
-`register`/`add_event_listener`；当前宿主有 18 个静态注册点，另保留 1 个由工作流配置驱动的
-真实动态注册。`app/plugins/**` 插件副本不进入宿主事实。
+`register`/`add_event_listener`；当前宿主有 18 个静态注册点，没有动态注册。
+`app/plugins/**` 插件副本不进入宿主事实。
 
-生产者与消费者共用 `scripts/architecture/event_facts.py` 这一份逐调用事实源。当前宿主有 78 个
-生产调用，其中 76 个静态解析为 78 个事件引用，`Command.send_plugin_event` 的插件事件类型和
+生产者与消费者共用 `scripts/architecture/event_facts.py` 这一份逐调用事实源。当前宿主有 69 个
+生产调用，其中 67 个静态解析为 67 个事件引用，`Command.send_plugin_event` 的插件事件类型和
 `dispatch_event_handler` 的持久事件恢复类型保持动态；后者只接受 `DURABLE_EVENT_TOPICS`
-登记的事件。20 个消费注册中 19 个静态、1 个动态。生成的
+登记的事件。18 个消费注册中 18 个静态、0 个动态。生成的
 `runtime-contract-baseline.json` 保存 line-free 事实、数量和枚举索引；人工维护的
 `runtime-contract-policy.json` 只批准 consumer 的精确 fingerprint、owner 和理由，任何新增、替换、
 重复或陈旧项都会失败，`--write-host` 不会改写该 policy。
@@ -427,8 +423,8 @@ collector 只接受 canonical `eventmanager`、`EventManager()` 及其有限别�
 from app.sdk.events import snapshot_event_data
 
 snapshot = snapshot_event_data(event.event_type, event.event_data)
-if snapshot.valid and snapshot.payload.context.media_info.type == "音乐":
-    music_type = snapshot.payload.context.media_info.music_type
+if snapshot.valid and snapshot.payload.context.media_info.type == "电影":
+    tmdb_id = snapshot.payload.context.media_info.tmdb_id
 ```
 
 ```mermaid
@@ -499,7 +495,7 @@ flowchart LR
   下载及孤儿文件、站点快照、整理历史、下载失败冷却、订阅历史、Agent 会话、Agent 任务运行和 Outbox
   终态。Agent 会话会保护任务引用，Agent 运行会保护运行中与最后一次运行；`transferpending` 和
   `plugininstallation` 承担恢复语义，禁止按年龄删除。
-- 站点、历史、工作流、Agent 会话删除和插件数据重置已经形成同构事务切片；对应 Application
+- 站点、历史、Agent 会话删除和插件数据重置已经形成同构事务切片；对应 Application
   Command/Service 持有 UoW，Oper 的 `stage_*` 方法只修改当前会话。插件数据重置从
   `startup/initializers/plugins.py` 注入事务能力，插件直接使用 `PluginDataOper` 的旧 ABI 仅作兼容。
 - 每次表结构变更必须新增 `database/versions/` 下的 Alembic 迁移。
@@ -606,7 +602,7 @@ flowchart LR
   业务工作流仍由对应 Chain 执行（如媒体交互的业务部分在 `MediaInteractionChain`）。
 - 该包不作为推荐给插件直接使用的公开 SDK。
 
-### 6.5 搜索分页与音乐识别
+### 6.5 搜索分页
 
 - **分页搜索**：`chain/search/` 的 `facade.py` 保留公开入口，`manual.py`、`scan.py` 与
   `pagination.py` 协调分页；`application/search/state.py` 拥有搜索状态，`session.py` 定义
@@ -616,11 +612,6 @@ flowchart LR
   `schemas/search.py` 定义可选诊断合同；不保存原始错误或凭据。`state.py` 经注入缓存端口
   按认证用户一次写入完整参数、结果和诊断，API 不拼接旧全局散键；普通搜索以空诊断
   发布自己的完整记录，避免显示其它请求的过滤说明。
-- **音乐识别**：`application/audio.py` 读取本地标签与 CUE，`domain/meta/` 和音乐领域规则解释
-  文件名、标签、目录、艺人、发行与曲目身份；`application/music/recognition.py` 经注入的
-  来源 Port 有界回退，`observation.py` 记录本次来源结果和共享预算。Domain 不持有来源客户端。
-  `chain/transfer/music.py` 负责批次准入与目录共识，`chain/subscribe/music.py` 使用下载/整理历史
-  对账专辑入库事实；匹配不到唯一身份时保留歧义保护。
 
 ### 6.6 站点协议分发
 
@@ -804,8 +795,6 @@ flowchart LR
   统一 HTTP 传输，飞书长连接等协议入口按精确出口 policy 管理。
 - **安全策略与技术 I/O**：URL/路径/SSRF 与图片域名白名单策略归 `application/security/`，
   DNS、HTTP 和文件操作归 Adapter。白名单快照不替代每次实际访问的安全判定。
-- **社区勋章缓存**：`application/community/medals.py` 经注入的 GitHub Port 维护实例快照；
-  生命周期主动预热，TaskRegistry 定期刷新，请求只读本地快照，不等待远端下载。
 
 ### 9.2 数据与配置总览
 
@@ -845,24 +834,24 @@ flowchart LR
 
 ### 10.2 当前架构快照
 
-以下是 2026-12-01 核对的 `tests/fixtures/architecture/` 数据；这是源码合同快照，
+以下是 2026-12-06 核对的 `tests/fixtures/architecture/` 数据；这是源码合同快照，
 不代表某个已发布镜像或正在运行的实例已经验证。
 
 | 指标 | 当前值 |
 |---|---:|
-| Python 模块 | 1221 |
-| 内部导入边 | 10,881 |
-| 非平凡 SCC | 1（29 个模块的 TMDB vendor 精确 containment） |
+| Python 模块 | 1143 |
+| 内部导入边 | 9,807 |
+| 非平凡 SCC | 1（27 个模块的 TMDB vendor 精确 containment） |
 | Application / Chain 具体 Adapter 直连 | 0 / 0 |
 | Direct egress | 52（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |
-| Module Contract V2 spec | 253（其中 239 个方法进入 `run_module` 观察面） |
-| Event Contract | 54 |
-| Event producer / consumer | 77（75 静态、2 动态）/ 19（18 静态、1 动态） |
+| Module Contract V2 spec | 204（其中 190 个方法进入 `run_module` 观察面） |
+| Event Contract | 48 |
+| Event producer / consumer | 69（67 静态、2 动态）/ 18（18 静态、0 动态） |
 | Model/Oper 自动事务与自建 Session | 0 |
 | 组合根外 `SystemConfigOper()` | 0 |
 
 保留的 SCC 是移植的 TMDB 包内部环，不得扩大或吸收包外模块；精确出口准入也不授予同包其他模块
-网络权限。配置驱动的工作流事件注册是当前唯一动态 consumer，插件自定义事件类型可保持动态。
+网络权限。宿主当前没有动态 consumer，插件自定义事件类型可保持动态。
 
 ### 10.3 检查入口
 

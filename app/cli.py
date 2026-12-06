@@ -2,10 +2,8 @@
 提供本地命令行的服务管理与安装入口。
 """
 
-import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -27,7 +25,6 @@ from app.runtime.settings import (
     has_runtime_setting,
     update_runtime_setting,
 )
-from app.runtime.state import SystemHelper
 from app.runtime.version import get_app_version, get_frontend_version
 from app.startup.composition.database import build_database_governance
 
@@ -54,10 +51,6 @@ MASKED_FIELDS = {
 }
 MASKED_SUFFIXES = ("_TOKEN", "_PASSWORD", "_SECRET", "_API_KEY", "_PRIVATE_KEY")
 CONTEXT_SETTINGS = {"help_option_names": ["-h", "--help"]}
-PREPARED_UPDATE_ROOT = get_runtime_setting("TEMP_PATH") / "moviepilot-update"
-PREPARED_UPDATE_MANIFEST = PREPARED_UPDATE_ROOT / "install.json"
-PREPARED_DOWNLOAD_MANIFEST = PREPARED_UPDATE_ROOT / "prepared.json"
-PREPARED_UPDATE_STATE = PREPARED_UPDATE_ROOT / "state.json"
 
 
 def _repo_root() -> Path:
@@ -275,353 +268,20 @@ def _warn(message: str) -> None:
     click.secho(message, fg="yellow")
 
 
-def _release_prefix(version: Optional[str]) -> str:
+def _apply_pending_resource_update() -> None:
     """
-    从版本号中提取主版本前缀，用于把本地自动更新限制在当前主版本线上。
+    在服务拉起前安装用户已确认的站点资源包；失败时保留当前资源继续启动。
     """
-    matched = re.match(r"^(v\d+)", str(version or "").strip())
-    return matched.group(1) if matched else "v2"
+    from app.adapters.system.update import site_resource_update_manager
 
-
-def _git_current_branch() -> Optional[str]:
-    """
-    读取仓库当前分支，读取失败时返回空值。
-    """
-    try:
-        branch = subprocess.check_output(
-            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
-            cwd=str(_repo_root()),
-            text=True,
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return branch or None
-
-
-def _requested_update_mode() -> str:
-    """
-    仅消费用户明确发起的一次性 Dev 更新请求。
-    """
-    if SystemHelper.consume_one_shot_dev_update():
-        return "dev"
-    return "false"
-
-
-def _file_sha256(path: Path) -> str:
-    """
-    分块计算文件内容的 SHA256 摘要。
-    """
-    digest = hashlib.sha256()
-    with path.open("rb") as file_handle:
-        for chunk in iter(lambda: file_handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def _mark_prepared_update_failed(message: str) -> None:
-    """
-    把预备更新状态标记为失败并保存原因。
-    """
-    state = _read_json_file(PREPARED_UPDATE_STATE) or {}
-    state.update(
-        {
-            "state": "failed",
-            "error": message,
-            "can_update": True,
-            "can_install": False,
-        }
-    )
-    for item in state.get("updates", []):
-        if isinstance(item, dict) and item.get("state") == "installing":
-            item.update(
-                {
-                    "state": "failed",
-                    "error": message,
-                    "can_update": True,
-                    "can_install": False,
-                }
-            )
-    _write_json_file(PREPARED_UPDATE_STATE, state)
-    _clear_json_file(PREPARED_UPDATE_MANIFEST)
-
-
-def _prepared_update_targets(manifest: Dict[str, Any]) -> set[str]:
-    """
-    解析安装清单中的升级类型，并兼容旧版仅含主程序字段的清单。
-    """
-    targets = {
-        str(target)
-        for target in manifest.get("targets", [])
-        if str(target) in {"application", "resources"}
-    }
-    if not targets and manifest.get("backend_archive"):
-        targets.add("application")
-    return targets
-
-
-def _validate_prepared_resource_files(manifest: Dict[str, Any]) -> Path:
-    """
-    校验完整资源包，并返回可供 local_setup 离线安装的目录。
-    """
-    resource_files = manifest.get("resource_files")
-    if not isinstance(resource_files, list) or not resource_files:
-        raise RuntimeError("站点资源更新清单为空")
-    resource_names = {
-        str(resource.get("name") or "")
-        for resource in resource_files
-        if isinstance(resource, dict)
-    }
-    if "user.sites.v3.bin" not in resource_names or not any(
-        name.startswith("sites.") for name in resource_names
-    ):
-        raise RuntimeError("站点资源更新清单不是完整资源包")
-    resource_root = PREPARED_UPDATE_ROOT.resolve()
-    resource_dir: Optional[Path] = None
-    for resource in resource_files:
-        if not isinstance(resource, dict):
-            raise RuntimeError("站点资源更新清单格式无效")
-        path = Path(str(resource.get("path") or ""))
-        try:
-            path.resolve().relative_to(resource_root)
-        except ValueError as error:
-            raise RuntimeError("站点资源文件路径不安全") from error
-        if not path.is_file() or _file_sha256(path) != resource.get("sha256"):
-            raise RuntimeError(f"站点资源文件校验失败：{resource.get('name')}")
-        if resource_dir is None:
-            resource_dir = path.parent
-        elif path.parent != resource_dir:
-            raise RuntimeError("站点资源文件必须位于同一完整资源目录")
-    return resource_dir or PREPARED_UPDATE_ROOT / "resources"
-
-
-def _consume_prepared_target(target: str) -> None:
-    """
-    从持久化下载清单移除已应用目标，保留另一类待安装制品。
-    """
-    prepared = _read_json_file(PREPARED_DOWNLOAD_MANIFEST)
-    if not prepared:
+    if not site_resource_update_manager.has_pending_install():
         return
-    if target == "application":
-        for key in (
-            "version",
-            "frontend_version",
-            "backend_archive",
-            "frontend_archive",
-            "backend_sha256",
-            "frontend_sha256",
-        ):
-            prepared.pop(key, None)
-    elif target == "resources":
-        for key in ("resource_package_version", "resource_files"):
-            prepared.pop(key, None)
+    click.echo("安装已下载并校验的站点资源包")
+    success, message = site_resource_update_manager.apply_prepared_update()
+    if success:
+        click.echo(message)
     else:
-        raise ValueError(f"未知升级类型：{target}")
-    targets = [
-        value
-        for value in prepared.get("targets", [])
-        if value in {"application", "resources"} and value != target
-    ]
-    if targets:
-        prepared["targets"] = targets
-    else:
-        prepared.pop("targets", None)
-    if prepared.get("backend_archive") or prepared.get("resource_files"):
-        _write_json_file(PREPARED_DOWNLOAD_MANIFEST, prepared)
-    else:
-        _clear_json_file(PREPARED_DOWNLOAD_MANIFEST)
-
-
-def _local_update_env() -> dict[str, str]:
-    """
-    构造本地更新子进程使用的包缓存、代理和认证环境。
-    """
-    update_env = os.environ.copy()
-    package_cache_root = Path(
-        update_env.get("PACKAGE_CACHE_ROOT", "").strip() or get_runtime_setting("PACKAGE_CACHE_PATH")
-    )
-    update_env.setdefault("PACKAGE_CACHE_ROOT", str(package_cache_root))
-    update_env.setdefault("UV_CACHE_DIR", str(package_cache_root / "uv"))
-    if get_runtime_setting("PIP_PROXY"):
-        update_env["PIP_PROXY"] = get_runtime_setting("PIP_PROXY")
-    if get_runtime_setting("PROXY_HOST"):
-        update_env["PROXY_HOST"] = get_runtime_setting("PROXY_HOST")
-        for key in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"):
-            update_env[key] = get_runtime_setting("PROXY_HOST")
-    if get_runtime_setting("GITHUB_TOKEN"):
-        update_env.setdefault("GITHUB_TOKEN", get_runtime_setting("GITHUB_TOKEN"))
-    return update_env
-
-
-def _apply_prepared_release_update() -> bool:
-    """
-    本地 CLI 重启时按清单顺序离线安装主程序和完整资源包。
-    """
-    manifest = _read_json_file(PREPARED_UPDATE_MANIFEST)
-    if not manifest:
-        return False
-
-    try:
-        targets = _prepared_update_targets(manifest)
-        if not targets:
-            raise RuntimeError("更新包清单缺少升级类型")
-
-        config_dir = str(get_runtime_setting("CONFIG_PATH"))
-        if "application" in targets:
-            version = str(manifest.get("version") or "").strip()
-            frontend_version = str(manifest.get("frontend_version") or "").strip()
-            backend_archive = Path(str(manifest.get("backend_archive") or ""))
-            frontend_archive = Path(str(manifest.get("frontend_archive") or ""))
-            if not version or not frontend_version:
-                raise RuntimeError("更新包清单缺少主程序版本信息")
-            if not backend_archive.is_file() or _file_sha256(backend_archive) != manifest.get("backend_sha256"):
-                raise RuntimeError("后端更新包校验失败")
-            if not frontend_archive.is_file() or _file_sha256(frontend_archive) != manifest.get("frontend_sha256"):
-                raise RuntimeError("前端更新包校验失败")
-
-            update_command = [
-                sys.executable,
-                str(_repo_root() / "scripts" / "local_setup.py"),
-                "update",
-                "all",
-                "--ref",
-                version,
-                "--offline-backend",
-                "--frontend-version",
-                frontend_version,
-                "--frontend-archive",
-                str(frontend_archive),
-                "--skip-resources",
-                "--venv",
-                str(_repo_root() / "venv"),
-                "--config-dir",
-                config_dir,
-            ]
-            click.echo(f"安装已下载并校验的 MoviePilot {version} 更新包")
-            result = subprocess.run(
-                update_command,
-                cwd=str(_repo_root()),
-                env=_local_update_env(),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                check=False,
-            )
-            if result.returncode != 0:
-                lines = [line for line in (result.stdout or "").splitlines() if line.strip()]
-                detail = lines[-1] if lines else "未知错误"
-                raise RuntimeError(detail)
-            _consume_prepared_target("application")
-
-        if "resources" in targets:
-            resource_dir = _validate_prepared_resource_files(manifest)
-            resource_command = [
-                sys.executable,
-                str(_repo_root() / "scripts" / "local_setup.py"),
-                "install-resources",
-                "--resource-dir",
-                str(resource_dir),
-                "--config-dir",
-                config_dir,
-            ]
-            click.echo("安装已下载并校验的完整站点资源包")
-            result = subprocess.run(
-                resource_command,
-                cwd=str(_repo_root()),
-                env=_local_update_env(),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                check=False,
-            )
-            if result.returncode != 0:
-                lines = [line for line in (result.stdout or "").splitlines() if line.strip()]
-                detail = lines[-1] if lines else "未知错误"
-                raise RuntimeError(detail)
-            _consume_prepared_target("resources")
-
-        _clear_json_file(PREPARED_UPDATE_MANIFEST)
-        click.echo("已下载的更新安装完成")
-    except (OSError, RuntimeError, ValueError) as error:
-        message = f"本地 Release 更新安装失败：{error}"
-        _mark_prepared_update_failed(message)
-        _warn(f"{message}，继续使用当前版本启动")
-    return True
-
-
-def _resolve_dev_update_target(mode: str) -> Optional[str]:
-    """
-    跟踪当前开发分支，并为 Release 检出的 detached HEAD 选择主版本分支。
-    """
-    if mode != "dev":
-        return None
-    backend_prefix = _release_prefix(get_app_version())
-    current_branch = _git_current_branch()
-    backend_ref = "latest"
-    if not current_branch or current_branch == "HEAD":
-        # 从 release 模式切回 dev 时，detached HEAD 需要一个明确分支。
-        backend_ref = backend_prefix
-    return backend_ref
-
-
-def _apply_requested_update() -> None:
-    """
-    应用用户已确认的安装包或一次性 Dev 更新，失败后恢复当前服务。
-    """
-    if _apply_prepared_release_update():
-        return
-
-    mode = _requested_update_mode()
-    # Release 更新先在后台下载并经用户确认；这里只保留开发版分支跟踪。
-    if mode != "dev":
-        return
-
-    try:
-        backend_ref = _resolve_dev_update_target(mode)
-    except RuntimeError as exc:
-        _warn(f"自动更新准备失败，继续使用当前版本启动：{exc}")
-        return
-
-    if not backend_ref:
-        _warn("自动更新准备失败，未能解析当前主版本对应的远端版本，继续使用当前版本启动")
-        return
-
-    update_command = [
-        sys.executable,
-        str(_repo_root() / "scripts" / "local_setup.py"),
-        "update",
-        "all",
-        "--dev",
-        "--ref",
-        backend_ref,
-        "--venv",
-        str(_repo_root() / "venv"),
-        "--config-dir",
-        str(get_runtime_setting("CONFIG_PATH")),
-    ]
-
-    click.echo("执行已确认的本地开发版更新")
-    result = subprocess.run(
-        update_command,
-        cwd=str(_repo_root()),
-        env=_local_update_env(),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    if result.returncode == 0:
-        click.echo("本地自动更新完成")
-        return
-
-    output_lines = [line for line in (result.stdout or "").splitlines() if line.strip()]
-    tail = output_lines[-1] if output_lines else "未知错误"
-    _warn(f"本地自动更新失败，继续使用当前版本启动：{tail}")
+        _warn(f"{message}，继续使用当前资源启动")
 
 
 def _ensure_frontend_not_running_alone(timeout: int) -> None:
@@ -1036,7 +696,7 @@ def _frontend_node_binary() -> Path:
     if system_node:
         return Path(system_node)
 
-    raise click.ClickException("未找到可用的 Node 运行时，请先执行 `moviepilot install frontend` 或 `moviepilot setup`")
+    raise click.ClickException("未找到可用的 Node 运行时，请先安装 Node.js 并确保 node 位于 PATH 中")
 
 
 def _ensure_frontend_runtime() -> None:
@@ -1044,9 +704,9 @@ def _ensure_frontend_runtime() -> None:
     检查前端服务所需的运行文件。
     """
     if not FRONTEND_SERVICE_FILE.exists():
-        raise click.ClickException("未找到前端发布包，请先执行 `moviepilot install frontend` 或 `moviepilot setup`")
+        raise click.ClickException(f"未找到前端发布包：{FRONTEND_SERVICE_FILE}")
     if not (FRONTEND_DIR / "node_modules" / "express").exists():
-        raise click.ClickException("前端运行依赖未安装，请重新执行 `moviepilot install frontend` 或 `moviepilot setup`")
+        raise click.ClickException(f"前端运行依赖未安装：{FRONTEND_DIR / 'node_modules' / 'express'}")
 
 
 def _spawn_frontend_process(backend_port: int) -> subprocess.Popen[bytes]:
@@ -1413,7 +1073,7 @@ def restart(start_timeout: int, stop_timeout: int, force: bool, apply_update: bo
     _stop_frontend_service(timeout=stop_timeout, force=force)
     _stop_backend_service(timeout=stop_timeout, force=force)
     if apply_update:
-        _apply_requested_update()
+        _apply_pending_resource_update()
     backend_result = _start_backend_service(timeout=start_timeout)
     frontend_result = _start_frontend_service(
         timeout=start_timeout, backend_port=int(backend_result["runtime"]["port"])
@@ -1423,17 +1083,17 @@ def restart(start_timeout: int, stop_timeout: int, force: bool, apply_update: bo
     click.echo(f"Frontend URL: {_frontend_base_url(frontend_result['runtime'])}")
 
 
-@cli.command("apply-prepared-update", hidden=True, context_settings=CONTEXT_SETTINGS)
-def apply_prepared_update() -> None:
+@cli.command("apply-resource-update", hidden=True, context_settings=CONTEXT_SETTINGS)
+def apply_resource_update() -> None:
     """
-    由 Docker root 更新 worker 应用已确认的下载制品。
+    由 Docker root 更新 worker 安装已确认的站点资源包。
     """
-    from app.adapters.system.update import system_update_manager
+    from app.adapters.system.update import site_resource_update_manager
     from app.foundation.environment import is_docker
 
     if not is_docker():
         raise click.ClickException("仅 Docker 更新 worker 可以执行该操作")
-    success, message = system_update_manager.apply_prepared_update()
+    success, message = site_resource_update_manager.apply_prepared_update()
     if not success:
         raise click.ClickException(message)
     click.echo(message)

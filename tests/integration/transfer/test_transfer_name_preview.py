@@ -11,7 +11,7 @@ import pytest
 from app.api.endpoints import transfer as transfer_endpoint
 from app.application.classification.reference import ClassificationCategoryResolution
 from app.application.directory import DirectoryHelper, build_media_library_path
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.domain.metainfo import MetaInfo
 from app.modules.filemanager.module import FileManagerModule
 from app.modules.filemanager.transhandler import TransHandler
@@ -23,14 +23,12 @@ def _mock_runtime_config(
     *,
     movie_format: str = "{{title}}{% if year %} ({{year}}){% endif %}{% if tmdbid %} {tmdbid={{tmdbid}}}{% endif %}/{{title}}{% if year %} ({{year}}){% endif %}{% if videoFormat %} - {{videoFormat}}{% endif %}{{fileExt}}",
     tv_format: str = "{{title}}{% if year %} ({{year}}){% endif %}/Season {{season}}/{{title}} - {{season_episode}}{{fileExt}}",
-    music_format: str = "{{album_artist or artist}}/{{album}}/{{title}}{{fileExt}}",
 ) -> SimpleNamespace:
     """
     构造整理预览使用的轻量运行时配置快照。
 
     :param movie_format: 电影重命名模板
     :param tv_format: 电视剧重命名模板
-    :param music_format: 音乐重命名模板
     :return: 包含扩展名列表和模板解析方法的模拟配置对象
     """
 
@@ -40,15 +38,12 @@ def _mock_runtime_config(
         """
         if media_type == MediaType.TV:
             return tv_format
-        if media_type == MediaType.MUSIC:
-            return music_format
         return movie_format
 
     return SimpleNamespace(
         media_extensions=(".mkv", ".mp4", ".avi"),
         audio_extensions=(".flac", ".mp3"),
         subtitle_extensions=(".srt", ".ass"),
-        lyrics_extensions=(".lrc",),
         rename_format=_rename_format,
     )
 
@@ -64,7 +59,6 @@ def test_recommend_name_ignores_non_media_suffix_from_torrent_title(
         "RMT_MEDIAEXT": [".mkv", ".mp4"],
         "RMT_AUDIOEXT": [".flac"],
         "RMT_SUBEXT": [".srt"],
-        "RMT_LYRICSEXT": [".lrc"],
     }
     monkeypatch.setattr(
         "app.modules.filemanager.module.get_runtime_setting",
@@ -167,7 +161,6 @@ def test_preview_name_returns_category_dir_file_and_library_path(
         *,
         media_source: Any = None,
         mtype: Any = None,
-        music_type: Any = None,
         media_id: Any = None,
     ) -> MediaInfo:
         """
@@ -179,7 +172,6 @@ def test_preview_name_returns_category_dir_file_and_library_path(
                 "metainfo": metainfo,
                 "media_source": media_source,
                 "mtype": mtype,
-                "music_type": music_type,
                 "media_id": media_id,
             }
         )
@@ -304,67 +296,6 @@ def test_preview_name_handles_tv_season_and_no_configured_directory(
     assert response.data.rename_path == "测试剧集 (2026)/Season 1/测试剧集 - S01E01"
     assert response.data.library_path is None
     assert response.data.full_path is None
-
-
-def test_preview_name_handles_music_disc_directory(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """
-    音乐预览遇到碟片子目录时，目标目录应回溯到专辑目录并保留完整相对路径。
-    """
-    music_info = MusicInfo(
-        title="晴天",
-        artists=["周杰伦"],
-        album="叶惠美",
-        media_source=MediaSource.MusicBrainz,
-        media_id="8f97b17d-1234-4abc-9def-1234567890ab",
-    )
-
-    def _fake_recognize_by_meta(self: Any, metainfo: Any, **_kwargs: Any) -> MusicInfo:
-        """
-        返回测试音乐信息。
-        """
-        _ = (self, metainfo)
-        return music_info
-
-    monkeypatch.setattr(
-        transfer_endpoint,
-        "get_api_runtime_config_snapshot",
-        _mock_runtime_config,
-    )
-    monkeypatch.setattr(
-        transfer_endpoint.MediaChain,
-        "recognize_by_meta",
-        _fake_recognize_by_meta,
-    )
-    monkeypatch.setattr(
-        transfer_endpoint.TransferChain,
-        "recommend_name",
-        lambda self, meta, mediainfo: "周杰伦/叶惠美/Disc 1/01 - 晴天.flac",
-    )
-    monkeypatch.setattr(
-        DirectoryHelper,
-        "resolve_media_category",
-        lambda self, media: ClassificationCategoryResolution(
-            state="empty",
-            category_id=None,
-            path=(),
-        ),
-    )
-    monkeypatch.setattr(DirectoryHelper, "get_dir", lambda self, media=None, src_path=None: None)
-
-    response = transfer_endpoint.preview_name(
-        title="周杰伦 - 晴天.flac",
-        media_source=MediaSource.MusicBrainz,
-        media_id="8f97b17d-1234-4abc-9def-1234567890ab",
-    )
-
-    assert response.success is True
-    assert response.data is not None
-    assert response.data.category is None
-    assert response.data.target_dir == "周杰伦/叶惠美"
-    assert response.data.file_name == "01 - 晴天.flac"
-    assert response.data.rename_path == "周杰伦/叶惠美/Disc 1/01 - 晴天.flac"
 
 
 def test_preview_name_reports_unrecognized_and_template_errors(

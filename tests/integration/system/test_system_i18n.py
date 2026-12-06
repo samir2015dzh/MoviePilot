@@ -1,5 +1,5 @@
 """
-验证系统多语言文本的选择和接口输出。
+验证系统模块接口输出的简体中文界面文本。
 """
 
 import asyncio
@@ -7,7 +7,6 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from app.api.endpoints import module as system_endpoint
-from app.runtime.localization import LocaleHelper
 
 
 class _FakeModuleManager:
@@ -38,37 +37,29 @@ class _FakeModuleManager:
         return False, "模块不支持测试"
 
 
-def test_system_modulelist_keeps_chinese_name_and_adds_i18n_name():
+def test_system_modulelist_keeps_chinese_name_and_adds_display_name():
     """
-    模块列表接口应保留旧中文字段，并提供前端可用的多语言字段。
+    模块列表接口应保留旧中文字段，并按界面文本表补充显示名称。
     """
-    token = LocaleHelper.set_current_locale("en-US")
     with patch.object(system_endpoint, "get_module_manager", return_value=_FakeModuleManager()):
-        try:
-            response = system_endpoint.modulelist(_="token")
-        finally:
-            LocaleHelper.reset_current_locale(token)
+        response = system_endpoint.modulelist(_="token")
 
     module = response.data["modules"][0]
     assert module["id"] == "DoubanModule"
     assert module["name"] == "豆瓣"
-    assert module["name_i18n"] == "Douban"
+    assert module["name_i18n"] == "豆瓣"
     assert module["name_key"] == "system.modules.DoubanModule.name"
 
 
-def test_system_moduletest_localizes_message():
+def test_system_moduletest_returns_chinese_message():
     """
-    模块测试接口应按当前请求语言直接返回翻译后的 message。
+    模块测试接口应原样返回简体中文 message。
     """
-    token = LocaleHelper.set_current_locale("en-US")
     with patch.object(system_endpoint, "get_module_manager", return_value=_FakeModuleManager()):
-        try:
-            response = system_endpoint.moduletest("DoubanModule", _="token")
-        finally:
-            LocaleHelper.reset_current_locale(token)
+        response = system_endpoint.moduletest("DoubanModule", _="token")
 
     assert response.success is False
-    assert response.message == "Module does not support testing"
+    assert response.message == "模块不支持测试"
     assert not hasattr(response, "message_i18n")
 
 
@@ -76,8 +67,6 @@ def test_system_module_settings_uses_backend_catalog_and_persisted_switch():
     """
     模块设置接口应返回后端目录，并按持久化开关计算状态。
     """
-    token = LocaleHelper.set_current_locale("en-US")
-
     class _FakeRuntimeSettings:
         """
         提供模块设置接口所需的最小运行配置读取器。
@@ -96,18 +85,15 @@ def test_system_module_settings_uses_backend_catalog_and_persisted_switch():
         patch.object(system_endpoint, "get_module_manager", return_value=_FakeModuleManager()),
         patch.object(system_endpoint, "get_runtime_settings", return_value=_FakeRuntimeSettings()),
     ):
-        try:
-            response = asyncio.run(system_endpoint.module_settings(_="admin"))
-        finally:
-            LocaleHelper.reset_current_locale(token)
+        response = asyncio.run(system_endpoint.module_settings(_="admin"))
 
     assert response.data["modules"] == [
         {
             "id": "DoubanModule",
             "name": "豆瓣",
-            "name_i18n": "Douban",
+            "name_i18n": "豆瓣",
             "name_key": "system.modules.DoubanModule.name",
-            "description_i18n": "Douban data source for movie, TV, and music identification, search, and discovery lists.",
+            "description_i18n": "电影和电视剧识别、搜索及详情页使用的豆瓣数据源。",
             "description_key": "system.modules.DoubanModule.description",
             "enabled": False,
         }

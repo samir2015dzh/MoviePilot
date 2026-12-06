@@ -47,7 +47,6 @@ from app.startup.composition.context import (
     RepositoryFactory,
     SiteRuntime,
     SubscriptionRuntime,
-    WorkflowRuntime,
 )
 
 if TYPE_CHECKING:
@@ -57,7 +56,6 @@ if TYPE_CHECKING:
     from app.application.subscription.execution import SubscriptionSearchRepository
     from app.startup.composition.agent import AgentComposition
     from app.startup.composition.configuration import ConfigurationComposition
-    from app.startup.composition.database import DatabaseComposition
     from app.startup.composition.security import SecurityComposition
 
 
@@ -94,7 +92,6 @@ class RuntimeInputs:
     描述构造 HostRuntime 所需的已完成组合输入。
 
     :param configuration: 配置与用户设置组合结果
-    :param database: 数据库查询与插件持久化组合结果
     :param agent: Agent 数据端口及执行服务组合结果
     :param authentication: 用户、通行密钥等认证端口组合结果
     :param classification: 媒体分类运行时规则
@@ -104,7 +101,6 @@ class RuntimeInputs:
     """
 
     configuration: ConfigurationComposition
-    database: DatabaseComposition
     agent: AgentComposition
     authentication: SecurityComposition
     classification: ClassificationRuntime
@@ -209,7 +205,6 @@ def compose_runtime(inputs: RuntimeInputs) -> RuntimeComposition:
     )
     from app.db.oper.mediaserver import MediaServerOper
     from app.db.oper.message import MessageOper
-    from app.db.oper.workflow import WorkflowOper
     from app.db.session import SessionFactory, async_session_scope, get_async_db, get_db
     from app.db.uow import SqlAlchemyAsyncUnitOfWork, SqlAlchemyUnitOfWork
     from app.startup.composition.subscription import (
@@ -289,11 +284,6 @@ def compose_runtime(inputs: RuntimeInputs) -> RuntimeComposition:
                 configuration.system_config.publish_many,
             ),
         ),
-        workflow=WorkflowRuntime(
-            query=inputs.database.workflow_query,
-            repository=cast(RepositoryFactory, WorkflowOper),
-            system_config=lambda: configuration.system_service,
-        ),
         classification=inputs.classification,
         classification_execution=inputs.classification_execution,
         system=compose_system_service(
@@ -317,7 +307,6 @@ def compose_runtime(inputs: RuntimeInputs) -> RuntimeComposition:
             "subscribe": host_runtime.subscription.repository,
             "subscribe_history": host_runtime.subscription.history_repository,
             "user": host_runtime.authentication.user_repository,
-            "workflow": host_runtime.workflow.repository,
         },
         standalone={
             "passkey": host_runtime.authentication.passkey,

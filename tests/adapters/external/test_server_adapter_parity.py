@@ -381,41 +381,11 @@ async def test_subscribe_list_sync_async_share_query_and_result(monkeypatch) -> 
 
 
 @pytest.mark.asyncio
-async def test_workflow_list_sync_async_share_query_and_result(monkeypatch) -> None:
+async def test_subscribe_list_cache_evicts_by_ttl_and_retains_distinct_queries(monkeypatch) -> None:
     """
-    工作流分享列表同步异步入口必须共享开关、分页计划和结果分类。
+    订阅分享列表缓存必须设置有限 TTL 并在多参数查询下保留缓存，不因 maxsize=1 或永不过期返回陈旧数据。
     """
-    response = _response(200, [{"id": 2}])
-    _settings(monkeypatch, WORKFLOW_STATISTIC_SHARE=True)
-    sync_request = Mock(return_value=response)
-    async_request = AsyncMock(return_value=response)
-    monkeypatch.setattr(MoviePilotServerHelper, "workflow_shares", sync_request)
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "async_workflow_shares",
-        async_request,
-    )
-    MoviePilotServerHelper.get_workflow_shares.cache_clear()
-    await MoviePilotServerHelper.async_get_workflow_shares.cache_clear()
-
-    sync_result = MoviePilotServerHelper.get_workflow_shares("Demo", 3, 20)
-    await MoviePilotServerHelper.async_get_workflow_shares.cache_clear()
-    async_result = await MoviePilotServerHelper.async_get_workflow_shares(
-        "Demo", 3, 20
-    )
-
-    expected_params = {"name": "Demo", "page": 3, "count": 20}
-    assert sync_result == async_result == [{"id": 2}]
-    sync_request.assert_called_once_with(expected_params)
-    async_request.assert_awaited_once_with(expected_params)
-
-
-@pytest.mark.asyncio
-async def test_workflow_list_cache_evicts_by_ttl_and_retains_distinct_queries(monkeypatch) -> None:
-    """
-    工作流分享列表缓存必须设置有限 TTL 并在多参数查询下保留缓存，不因 maxsize=1 或永不过期返回陈旧数据。
-    """
-    _settings(monkeypatch, WORKFLOW_STATISTIC_SHARE=True)
+    _settings(monkeypatch, SUBSCRIBE_STATISTIC_SHARE=True)
     sync_calls = 0
     async_calls = 0
 
@@ -429,23 +399,23 @@ async def test_workflow_list_cache_evicts_by_ttl_and_retains_distinct_queries(mo
         async_calls += 1
         return _response(200, [{"id": async_calls, "params": dict(params)}])
 
-    monkeypatch.setattr(MoviePilotServerHelper, "workflow_shares", sync_request)
-    monkeypatch.setattr(MoviePilotServerHelper, "async_workflow_shares", async_request)
-    MoviePilotServerHelper.get_workflow_shares.cache_clear()
-    await MoviePilotServerHelper.async_get_workflow_shares.cache_clear()
+    monkeypatch.setattr(MoviePilotServerHelper, "subscribe_shares", sync_request)
+    monkeypatch.setattr(MoviePilotServerHelper, "async_subscribe_shares", async_request)
+    MoviePilotServerHelper.get_subscribe_shares.cache_clear()
+    await MoviePilotServerHelper.async_get_subscribe_shares.cache_clear()
 
     # 1) 多组查询参数不应因 maxsize=1 而互相驱逐
-    first_sync = MoviePilotServerHelper.get_workflow_shares("", 1, 30)
-    second_sync = MoviePilotServerHelper.get_workflow_shares("demo", 1, 30)
-    repeat_first_sync = MoviePilotServerHelper.get_workflow_shares("", 1, 30)
+    first_sync = MoviePilotServerHelper.get_subscribe_shares(name="", page=1, count=30)
+    second_sync = MoviePilotServerHelper.get_subscribe_shares(name="demo", page=1, count=30)
+    repeat_first_sync = MoviePilotServerHelper.get_subscribe_shares(name="", page=1, count=30)
     assert first_sync == repeat_first_sync
     assert first_sync != second_sync
     assert sync_calls == 2
 
-    await MoviePilotServerHelper.async_get_workflow_shares.cache_clear()
-    first_async = await MoviePilotServerHelper.async_get_workflow_shares("", 1, 30)
-    second_async = await MoviePilotServerHelper.async_get_workflow_shares("demo", 1, 30)
-    repeat_first_async = await MoviePilotServerHelper.async_get_workflow_shares("", 1, 30)
+    await MoviePilotServerHelper.async_get_subscribe_shares.cache_clear()
+    first_async = await MoviePilotServerHelper.async_get_subscribe_shares(name="", page=1, count=30)
+    second_async = await MoviePilotServerHelper.async_get_subscribe_shares(name="demo", page=1, count=30)
+    repeat_first_async = await MoviePilotServerHelper.async_get_subscribe_shares(name="", page=1, count=30)
     assert first_async == repeat_first_async
     assert first_async != second_async
     assert async_calls == 2
@@ -461,45 +431,12 @@ async def test_workflow_list_cache_evicts_by_ttl_and_retains_distinct_queries(mo
             cur = cur.__wrapped__
         raise AssertionError("cached backend not found")
 
-    sync_backend = _extract_cached_backend(MoviePilotServerHelper.get_workflow_shares)
-    async_backend = _extract_cached_backend(MoviePilotServerHelper.async_get_workflow_shares)
+    sync_backend = _extract_cached_backend(MoviePilotServerHelper.get_subscribe_shares)
+    async_backend = _extract_cached_backend(MoviePilotServerHelper.async_get_subscribe_shares)
     assert getattr(sync_backend, "cache_type", None) == "ttl"
     assert getattr(sync_backend, "ttl", 0) > 0
     assert getattr(async_backend, "cache_type", None) == "ttl"
     assert getattr(async_backend, "ttl", 0) > 0
-
-
-@pytest.mark.asyncio
-async def test_workflow_delete_clears_async_workflow_shares_cache(monkeypatch) -> None:
-    """
-    删除工作流分享后，异步工作流分享列表缓存也必须被清空，避免返回已删除的旧快照。
-    """
-    _settings(monkeypatch, WORKFLOW_STATISTIC_SHARE=True)
-    monkeypatch.setattr(MoviePilotServerHelper, "get_user_uuid", lambda: "uid-1")
-    shares_calls = 0
-
-    async def async_shares(params: dict[str, object]) -> SimpleNamespace:
-        nonlocal shares_calls
-        shares_calls += 1
-        return _response(200, [{"id": shares_calls, "params": dict(params)}])
-
-    async def async_delete(_share_id: int, _uid: str) -> SimpleNamespace:
-        return _response(200, {"success": True})
-
-    monkeypatch.setattr(MoviePilotServerHelper, "async_workflow_shares", async_shares)
-    monkeypatch.setattr(MoviePilotServerHelper, "async_workflow_share_delete", async_delete)
-    MoviePilotServerHelper.get_workflow_shares.cache_clear()
-    await MoviePilotServerHelper.async_get_workflow_shares.cache_clear()
-
-    before = await MoviePilotServerHelper.async_get_workflow_shares("", 1, 30)
-    assert before == [{"id": 1, "params": {"name": "", "page": 1, "count": 30}}]
-
-    ok, _ = await MoviePilotServerHelper.async_workflow_share_delete_by_id(1)
-    assert ok is True
-
-    after = await MoviePilotServerHelper.async_get_workflow_shares("", 1, 30)
-    assert shares_calls == 2
-    assert after == [{"id": 2, "params": {"name": "", "page": 1, "count": 30}}]
 
 
 @pytest.mark.asyncio
@@ -512,12 +449,6 @@ async def test_workflow_delete_clears_async_workflow_shares_cache(monkeypatch) -
             "async_share_delete",
             "当前没有开启订阅数据共享功能",
         ),
-        (
-            "WORKFLOW_STATISTIC_SHARE",
-            "workflow_share_delete_by_id",
-            "async_workflow_share_delete_by_id",
-            "当前没有开启工作流数据共享功能",
-        ),
     ],
 )
 async def test_share_delete_sync_async_use_same_disabled_result(
@@ -528,7 +459,7 @@ async def test_share_delete_sync_async_use_same_disabled_result(
     message: str,
 ) -> None:
     """
-    订阅与工作流删除入口必须共享禁用状态和失败文案。
+    订阅分享删除入口必须在同步与异步两侧共享禁用状态和失败文案。
     """
     _settings(monkeypatch, **{setting_key: False})
 

@@ -11,7 +11,7 @@ from apscheduler.executors.pool import BasePoolExecutor
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from app.adapters.external.server import MoviePilotServerHelper
-from app.adapters.system.update import system_update_manager
+from app.adapters.system.update import site_resource_update_manager
 from app.application.configuration import (
     SchedulerRuntimeConfig,
 )
@@ -74,18 +74,6 @@ def _subscription_search_job_specs(
             recovery=JobRecoveryPolicy.DURABLE_QUEUE,
         ),
     )
-
-
-def _wallpaper_job_specs(
-    services: SchedulerServices,
-    wallpaper: str,
-) -> tuple[JobSpec, ...]:
-    """
-    仅在启用壁纸时返回壁纸缓存任务声明。
-    """
-    if not wallpaper:
-        return ()
-    return (JobSpec("random_wallpager", "壁纸缓存", services.get_wallpapers, "image"),)
 
 
 # APScheduler 未提供类型注解，基类在 mypy 中是 Any
@@ -256,9 +244,7 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                 JobSpec("data_cleanup", "数据表清理", services.cleanup_data, "database"),
                 JobSpec("user_auth", "用户认证检查", self.user_auth, "security"),
                 JobSpec("scheduler_job", "公共定时服务", services.run_modules, "module"),
-                *_wallpaper_job_specs(services, config.wallpaper),
                 JobSpec("sitedata_refresh", "站点数据刷新", services.refresh_site_data, "site"),
-                JobSpec("recommend_refresh", "推荐缓存", services.refresh_recommend, "recommend"),
                 JobSpec(
                     "plugin_market_refresh",
                     "插件市场缓存",
@@ -271,8 +257,15 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                 JobSpec("agent_heartbeat", "智能体定时任务", self.agent_heartbeat, "agent"),
                 JobSpec("usage_report", "安装版本统计上报", MoviePilotServerHelper.report_usage, "server"),
                 *(
-                    [JobSpec("system_update_check", "检查系统更新", system_update_manager.check_scheduled, "system")]
-                    if config.update_check_enabled
+                    [
+                        JobSpec(
+                            "system_update_check",
+                            "检查站点资源更新",
+                            site_resource_update_manager.check_scheduled,
+                            "system",
+                        )
+                    ]
+                    if config.auto_update_resource
                     else []
                 ),
             ]
@@ -425,18 +418,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
             kwargs={"job_id": "transfer"},
         )
 
-        # 仅在启用壁纸时后台刷新壁纸缓存。
-        if config.wallpaper:
-            self._scheduler.add_job(
-                self.start,
-                "interval",
-                id="random_wallpager",
-                name="壁纸缓存",
-                minutes=30,
-                next_run_time=datetime.now(pytz.timezone(config.timezone)) + timedelta(seconds=1),
-                kwargs={"job_id": "random_wallpager"},
-            )
-
         # 公共定时服务
         self._scheduler.add_job(
             self.start,
@@ -480,17 +461,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                 kwargs={"job_id": "sitedata_refresh"},
             )
 
-        # 推荐缓存
-        self._scheduler.add_job(
-            self.start,
-            "interval",
-            id="recommend_refresh",
-            name="推荐缓存",
-            hours=24,
-            next_run_time=datetime.now(pytz.timezone(config.timezone)) + timedelta(seconds=5),
-            kwargs={"job_id": "recommend_refresh"},
-        )
-
         # 插件市场缓存
         self._scheduler.add_job(
             self.start,
@@ -501,13 +471,13 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
             kwargs={"job_id": "plugin_market_refresh"},
         )
 
-        if config.update_check_enabled:
-            # 任一更新开关开启即注册，执行时分别检查已启用的主程序或资源。
+        if config.auto_update_resource:
+            # 执行时再次读取实时开关，热重载前排队的任务不会越过关闭设置。
             self._scheduler.add_job(
                 self.start,
                 "interval",
                 id="system_update_check",
-                name="检查系统更新",
+                name="检查站点资源更新",
                 hours=6,
                 next_run_time=datetime.now(pytz.timezone(config.timezone)) + timedelta(minutes=1),
                 kwargs={"job_id": "system_update_check"},
@@ -557,9 +527,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                 hours=12,
                 kwargs={"job_id": "usage_report"},
             )
-
-        # 初始化工作流服务
-        self.init_workflow_jobs()
 
         # 恢复 Agent 自主定时任务
         if config.ai_agent_enable:

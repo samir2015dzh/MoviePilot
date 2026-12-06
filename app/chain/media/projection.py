@@ -475,7 +475,7 @@ def _mapping_query(plan: _ProjectionPlan) -> MediaMappingQuery | None:
     :param plan: 已标准化的转换输入
     :return: 单向关系查询，其他转换返回 None
     """
-    if plan.target != MediaSource.TMDB or plan.source == MediaSource.TMDB or plan.media_type == MediaType.MUSIC:
+    if plan.target != MediaSource.TMDB or plan.source == MediaSource.TMDB:
         return None
     try:
         return MediaMappingQuery(

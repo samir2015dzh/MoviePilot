@@ -42,7 +42,6 @@ INTERNAL_EXPORTS = (
     "SearchCacheOwner",
     "SearchExecutionOwner",
     "SearchMediaOwner",
-    "SearchMusicOwner",
     "SearchPaginationOwner",
     "SearchPlanOwner",
     "SearchProviderOwner",
@@ -65,7 +64,6 @@ EXPECTED_SIGNATURES = {
         ("area", "title"),
         ("custom_words", None),
         ("filter_params", None),
-        ("include_candidates", False),
         ("candidate_filter", None),
     ),
     "search_by_id": (
@@ -77,8 +75,6 @@ EXPECTED_SIGNATURES = {
         ("season", None),
         ("sites", None),
         ("cache_local", False),
-        ("music_type", None),
-        ("include_candidates", False),
     ),
     "search_by_title": (
         ("self", REQUIRED),
@@ -99,7 +95,6 @@ EXPECTED_SIGNATURES = {
         ("area", "title"),
         ("custom_words", None),
         ("filter_params", None),
-        ("include_candidates", False),
         ("candidate_filter", None),
     ),
     "async_search_by_id": (
@@ -111,8 +106,6 @@ EXPECTED_SIGNATURES = {
         ("season", None),
         ("sites", None),
         ("cache_local", False),
-        ("music_type", None),
-        ("include_candidates", False),
     ),
     "async_search_by_title": (
         ("self", REQUIRED),
@@ -133,7 +126,6 @@ EXPECTED_SIGNATURES = {
         ("area", "title"),
         ("custom_words", None),
         ("filter_params", None),
-        ("include_candidates", False),
         ("candidate_filter", None),
     ),
     "async_search_by_title_stream": (

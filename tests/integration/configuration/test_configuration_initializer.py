@@ -609,7 +609,6 @@ async def test_startup_failure_revokes_published_database_services(monkeypatch) 
     from app.application.plugin.transaction import get_plugin_persistence
     from app.application.query import get_configured_data_query_service
     from app.application.security.userconfig import get_configured_user_configuration
-    from app.application.workflow import get_configured_workflow_query
 
     configuration = SimpleNamespace(
         system_service=SimpleNamespace(configure_change_publisher=MagicMock()),
@@ -620,7 +619,6 @@ async def test_startup_failure_revokes_published_database_services(monkeypatch) 
     database = SimpleNamespace(
         data_query=object(),
         plugin_persistence=object(),
-        workflow_query=object(),
     )
     settings = SimpleNamespace(VALUE="configured")
     configuration_composition.publish_configuration(configuration, settings)
@@ -644,7 +642,6 @@ async def test_startup_failure_revokes_published_database_services(monkeypatch) 
         get_configured_user_configuration,
         get_configured_data_query_service,
         get_plugin_persistence,
-        get_configured_workflow_query,
     ):
         with pytest.raises(RuntimeError):
             getter()

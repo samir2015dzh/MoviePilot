@@ -39,7 +39,7 @@ def _owner() -> SimpleNamespace:
         storage["schedule"] = deepcopy(snapshot)
 
     return SimpleNamespace(get_subscribed_sites=Mock(return_value=[1, 2]),
-                           has_music_subscribe=Mock(return_value=False), match=Mock(),
+                           match=Mock(),
                            load_cache=lambda _name: deepcopy(storage["schedule"]), save_cache=Mock(side_effect=save),
                            storage=storage)
 
@@ -225,7 +225,6 @@ def test_only_scheduled_spider_uses_due_plan(monkeypatch, scheduled, mode, uses_
     owner = object.__new__(SubscribeRefreshOwner)
     owner.runtime_config = SimpleNamespace(subscribe_mode=mode)
     owner.get_subscribed_sites = Mock(return_value=[1])
-    owner.has_music_subscribe = Mock(return_value=False)
     owner.match = Mock()
     poll, torrents = Mock(), Mock()
     monkeypatch.setattr(refresh_module, "SubscriptionRefreshPoll", poll)

@@ -21,8 +21,6 @@ from app.application.search.state import SearchStateService
 from app.application.security.url import SecurityUtils
 from app.chain.search.facade import SearchChain
 from app.domain.context import Context
-from app.domain.media import normalize_music_type
-from app.runtime.localization import LocaleHelper
 from app.runtime.log import logger
 from app.schemas.context import Context as _SchemaContext
 from app.schemas.context import SubtitleInfo as _SchemaSubtitleInfo
@@ -119,8 +117,6 @@ def _resolve_media_season(
 async def _resolve_media_search_params(
         media_source: MediaSource,
         media_id: str,
-        media_type: Optional[MediaType] = None,
-        music_type: Optional[str] = None,
 ) -> tuple[Optional[dict[str, Any]], str]:
     """
     校验统一媒体身份并构造 SearchChain 精确搜索参数。
@@ -131,39 +127,19 @@ async def _resolve_media_search_params(
     )
     if not normalized_source or not normalized_media_id:
         return None, "媒体ID格式无效"
-    normalized_music_type = None
-    if music_type:
-        normalized_music_type = normalize_music_type(music_type, allow_artist=False)
-        if not normalized_music_type:
-            return None, "音乐实体类型无效，仅支持 recording 或 album"
-        if media_type != MediaType.MUSIC:
-            return None, "music_type 仅能用于音乐资源搜索"
 
     params = {
         "media_source": normalized_source,
         "media_id": normalized_media_id,
     }
-    if normalized_music_type:
-        params["music_type"] = normalized_music_type
     return params, ""
 
 
-def _sse_event(data: dict[str, Any], locale: Optional[str] = None) -> str:
+def _sse_event(data: dict[str, Any]) -> str:
     """
     转换为SSE事件
     """
-    payload = data
-    message = payload.get("message")
-    text = payload.get("text")
-    if isinstance(message, str) or isinstance(text, str):
-        payload = data.copy()
-        if isinstance(message, str):
-            payload["message_i18n"] = LocaleHelper.translate_text(
-                message, locale=locale
-            )
-        if isinstance(text, str):
-            payload["text_i18n"] = LocaleHelper.translate_text(text, locale=locale)
-    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+    return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
 def _serialize_signed_subtitle_result(subtitle: Any) -> dict[str, Any]:
@@ -340,7 +316,6 @@ async def _stream_search_events(
     """
     输出搜索 SSE 事件，并记录连接生命周期与传输规模。
     """
-    locale = LocaleHelper.get_locale_from_request(request)
     search_id = uuid4().hex[:12]
     request_path = getattr(getattr(request, "url", None), "path", "unknown")
     started_at = time.monotonic()
@@ -373,7 +348,7 @@ async def _stream_search_events(
                 and event.get("items")
             ):
                 event = {key: value for key, value in event.items() if key != "items"}
-            payload = _sse_event(event, locale=locale)
+            payload = _sse_event(event)
             event_count += 1
             transmitted_bytes += len(payload.encode("utf-8"))
             if event.get("type") == "done":
@@ -395,7 +370,6 @@ async def _stream_search_events(
                 "success": False,
                 "message": "搜索失败，请稍后重试",
             },
-            locale=locale,
         )
         event_count += 1
         transmitted_bytes += len(payload.encode("utf-8"))
@@ -459,8 +433,6 @@ async def search_by_id_stream(
     area: Optional[str] = "title",
     season: Optional[str] = None,
     sites: Optional[str] = None,
-    music_type: Optional[str] = None,
-    include_candidates: bool = False,
     manual_paging: bool = False,
     page: int = 0,
     source: Optional[str] = None,
@@ -481,15 +453,11 @@ async def search_by_id_stream(
         search_params, message = await _resolve_media_search_params(
             media_source=media_source,
             media_id=media_id,
-            media_type=media_type,
-            music_type=music_type,
         )
         if not search_params:
             yield {"type": "error", "success": False, "message": message}
             return
-        if include_candidates:
-            search_params["include_candidates"] = True
-        if manual_paging and media_type != MediaType.MUSIC:
+        if manual_paging:
             async for event in SearchChain().search_page_events(params={
                 "media_source": media_source, "media_id": media_id, "mtype": media_type,
                 "area": area, "season": media_season, "sites": site_list,
@@ -530,8 +498,6 @@ async def search_by_id(
     area: Optional[str] = "title",
     season: Optional[str] = None,
     sites: Optional[str] = None,
-    music_type: Optional[str] = None,
-    include_candidates: bool = False,
     _: _SchemaTokenPayload = Depends(verify_token),
     page: CompatiblePageParam = None,
     count: CompatibleCountParam = None,
@@ -544,13 +510,9 @@ async def search_by_id(
     search_params, message = await _resolve_media_search_params(
         media_source=media_source,
         media_id=media_id,
-        media_type=media_type,
-        music_type=music_type,
     )
     if not search_params:
         return _SchemaResponse(success=False, message=message)
-    if include_candidates:
-        search_params["include_candidates"] = True
     torrents = await SearchChain().async_search_by_id(
         **search_params,
         mtype=media_type,
@@ -597,7 +559,7 @@ async def search_by_title_stream(
     根据名称渐进式模糊搜索站点资源，返回格式为SSE
     """
 
-    if manual_paging and keyword and _parse_media_type(mtype) != MediaType.MUSIC:
+    if manual_paging and keyword:
         event_source = SearchChain().search_page_events(params={
             "keyword": keyword, "mtype": _parse_media_type(mtype), "sites": _parse_site_list(sites),
             "page": page, "source": source,
@@ -760,7 +722,6 @@ async def _build_subtitle_search_source(
     search_params, message = await _resolve_media_search_params(
         media_source=media_source,
         media_id=media_id,
-        media_type=media_type,
     )
     if not search_params:
         return None, message

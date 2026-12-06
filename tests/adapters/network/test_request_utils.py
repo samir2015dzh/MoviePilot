@@ -89,6 +89,39 @@ def test_configured_user_agent_marks_plugin_requests(monkeypatch):
     assert async_request_utils._headers["User-Agent"] == "MoviePilot-Test Plugin/DemoPlugin"
 
 
+def _frames_from(filename: str, source: str) -> dict:
+    """
+    以指定源码文件名编译调用层，模拟宿主或插件文件中的调用帧。
+    """
+    namespace: dict = {}
+    exec(compile(source, filename, "exec"), namespace)  # noqa: S102
+    return namespace
+
+
+def test_get_caller_walks_host_frames_to_the_calling_plugin():
+    """
+    调用方识别跳过宿主 app 帧直到插件目录帧，止于 main.py 或非 app 帧时不认定插件。
+    """
+    host = _frames_from(
+        "/srv/app/chain/demo.py",
+        "def level3(fn):\n    return level2(fn)\n"
+        "def level2(fn):\n    return level1(fn)\n"
+        "def level1(fn):\n    return fn()\n",
+    )
+    plugin = _frames_from(
+        "/srv/app/plugins/demoplugin/__init__.py",
+        "def entry(host, fn):\n    return host(fn)\n",
+    )
+    main = _frames_from(
+        "/srv/app/main.py",
+        "def entry(host, fn):\n    return host(fn)\n",
+    )
+
+    assert plugin["entry"](host["level3"], http_module.get_caller) == "demoplugin"
+    assert main["entry"](host["level3"], http_module.get_caller) is None
+    assert host["level3"](http_module.get_caller) is None
+
+
 def test_request_utils_retries_idempotent_session_connection_error():
     """
     同步幂等请求遇到失效 session 连接时应清理连接池并重试一次。

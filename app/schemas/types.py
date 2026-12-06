@@ -4,28 +4,10 @@
 
 import re
 from enum import Enum
-from typing import Literal, Optional, Tuple, Union
+from typing import Optional, Tuple, Union
 
 from pydantic import GetJsonSchemaHandler
 from pydantic_core import CoreSchema
-
-# 音乐实体命名空间由公共类型模块统一持有，避免模型、接口和工具层重复定义。
-MUSIC_ENTITY_RECORDING = "recording"
-MUSIC_ENTITY_ALBUM = "album"
-MUSIC_ENTITY_ARTIST = "artist"
-# 艺术家大合集是下载资源包装分类，不是 MusicBrainz Release Group 类型。
-MUSIC_ARTIST_COLLECTION_CATEGORY = "Artist Collection"
-MusicEntityType = Literal["recording", "album", "artist"]
-MusicTargetEntityType = Literal["recording", "album"]
-MUSIC_ENTITY_TYPES = frozenset({
-    MUSIC_ENTITY_RECORDING,
-    MUSIC_ENTITY_ALBUM,
-    MUSIC_ENTITY_ARTIST,
-})
-MUSIC_SUBSCRIBABLE_TYPES = frozenset({
-    MUSIC_ENTITY_RECORDING,
-    MUSIC_ENTITY_ALBUM,
-})
 
 
 class ReplyMode(str, Enum):
@@ -39,29 +21,6 @@ class ReplyMode(str, Enum):
     CAPTURE_ONLY = "capture_only"
 
 
-# ListenBrainz 音乐探索能力的参数取值域契约，供入口层校验、链层与模块实现共用
-# ListenBrainz 全站统计支持的周期，取值与官方统计页面完全一致
-LISTENBRAINZ_CHART_RANGES = (
-    "this_week",
-    "this_month",
-    "this_year",
-    "week",
-    "month",
-    "quarter",
-    "half_yearly",
-    "year",
-    "all_time",
-)
-# ListenBrainz 官方新发行页面支持的排序方式
-LISTENBRAINZ_FRESH_SORTS = (
-    "release_date",
-    "artist_credit_name",
-    "release_name",
-)
-# ListenBrainz 新发行页面允许回溯或预告的最大天数
-LISTENBRAINZ_FRESH_MAX_DAYS = 90
-
-
 # 媒体类型
 class MediaType(Enum):
     """
@@ -72,8 +31,6 @@ class MediaType(Enum):
     MOVIE = '电影'
     # 电视剧
     TV = '电视剧'
-    # 音乐
-    MUSIC = '音乐'
     # 系列
     COLLECTION = '系列'
     # 未知
@@ -87,7 +44,6 @@ class MediaType(Enum):
         _map = {
             "movie": MediaType.MOVIE,
             "tv": MediaType.TV,
-            "music": MediaType.MUSIC,
         }
         return _map.get(key.strip().lower() if key else "")
 
@@ -98,7 +54,6 @@ class MediaType(Enum):
         return {
             MediaType.MOVIE: "movie",
             MediaType.TV: "tv",
-            MediaType.MUSIC: "music",
         }.get(self, self.value)
 
 
@@ -106,8 +61,6 @@ MEDIA_SOURCE_IDENTIFIER_PATTERN = r"^[a-z][a-z0-9._-]{0,63}$"
 _MEDIA_SOURCE_IDENTIFIER_RE = re.compile(MEDIA_SOURCE_IDENTIFIER_PATTERN)
 _MEDIA_SOURCE_VALUE_ALIASES = {
     "tmdb": "themoviedb",
-    "audio_db": "theaudiodb",
-    "douban_music": "doubanmusic",
 }
 
 
@@ -128,12 +81,6 @@ class MediaSource(str, Enum):
     IMDb = "imdb"
     # TVDB 剧集数据库
     TVDB = "tvdb"
-    # MusicBrainz 音乐数据库
-    MusicBrainz = "musicbrainz"
-    # TheAudioDB 音乐数据
-    TheAudioDB = "theaudiodb"
-    # 豆瓣音乐数据
-    DoubanMusic = "doubanmusic"
 
     def __str__(self) -> str:
         """
@@ -320,8 +267,6 @@ class EventType(Enum):
     ConfigChanged = "config.updated"
     # 消息交互动作
     MessageAction = "message.action"
-    # 执行工作流
-    WorkflowExecute = "workflow.execute"
     # Agent Tokens 用量
     AgentTokensUsage = "agent.tokens.usage"
 
@@ -357,7 +302,6 @@ EVENT_TYPE_NAMES = {
     EventType.ModuleReload: "模块重载",
     EventType.ConfigChanged: "配置项更新",
     EventType.MessageAction: "消息交互动作",
-    EventType.WorkflowExecute: "执行工作流",
     EventType.AgentTokensUsage: "Agent Tokens 用量",
 }
 
@@ -372,14 +316,8 @@ class ChainEventType(Enum):
     PluginDataReset = "plugin.data.reset"
     # 名称识别
     NameRecognize = "name.recognize"
-    # 音乐名称识别：插件辅助解析音乐标题中的曲名、艺术家、专辑、年份要素
-    MusicNameRecognize = "music.name.recognize"
     # 媒体识别：原生识别未取得远端身份时，插件按已知要素匹配补充电影、电视剧媒体信息
     MediaRecognize = "media.recognize"
-    # 音乐媒体识别：原生识别未取得远端身份时，插件按已知要素匹配补充音乐媒体信息
-    MusicMediaRecognize = "music.media.recognize"
-    # 音乐身份解析：无手选/下载身份时，插件可提供 MusicBrainz 发行身份，宿主据此做原生逐曲对位
-    MusicIdentityResolve = "music.identity.resolve"
     # 认证验证
     AuthVerification = "auth.verification"
     # 认证拦截
@@ -400,14 +338,8 @@ class ChainEventType(Enum):
     ResourceDownload = "resource.download"
     # 资源提交下载器前
     ResourceSubmit = "resource.submit"
-    # 探索数据源
-    DiscoverSource = "discover.source"
     # 媒体识别转换
     MediaRecognizeConvert = "media.recognize.convert"
-    # 推荐数据源
-    RecommendSource = "recommend.source"
-    # 工作流执行
-    WorkflowExecution = "workflow.execution"
     # 存储操作选择
     StorageOperSelection = "storage.operation"
     # Agent LLM 供应商选择
@@ -482,8 +414,6 @@ class SystemConfigKey(Enum):
     BestVersionFilterRuleGroups = "BestVersionFilterRuleGroups"
     # 订阅统计
     SubscribeReport = "SubscribeReport"
-    # 用户自定义CSS
-    UserCustomCSS = "UserCustomCSS"
     # 用户已安装的插件
     UserInstalledPlugins = "UserInstalledPlugins"
     # 共享源码插件的虚拟运行实例（已迁移到独立表，本键保留作回滚依据）
@@ -497,8 +427,6 @@ class SystemConfigKey(Enum):
     DefaultMovieSubscribeConfig = "DefaultMovieSubscribeConfig"
     # 默认电视剧订阅规则
     DefaultTvSubscribeConfig = "DefaultTvSubscribeConfig"
-    # 默认音乐订阅规则
-    DefaultMusicSubscribeConfig = "DefaultMusicSubscribeConfig"
     # 用户站点认证参数
     UserSiteAuthParams = "UserSiteAuthParams"
     # Follow订阅分享者
@@ -767,8 +695,6 @@ class MediaServerType(Enum):
     TrimeMedia = "TrimeMedia"
     # 绿联影视
     Ugreen = "Ugreen"
-    # Navidrome 音乐服务器
-    Navidrome = "Navidrome"
     # Vyo 媒体服务
     Vyo = "Vyo"
 
@@ -791,10 +717,6 @@ class MediaRecognizeType(Enum):
     AniList = "AniList"
     # IMDb 媒体识别数据源
     IMDb = "IMDb"
-    # MusicBrainz 媒体识别数据源
-    MusicBrainz = "MusicBrainz"
-    # TheAudioDB 媒体识别数据源
-    TheAudioDB = "TheAudioDB"
 
 
 # 用户配置Key字典
@@ -853,7 +775,7 @@ class ModuleType(Enum):
 
 class OtherModulesType(Enum):
     """
-    标识字幕、歌词等不属于专用服务分类的模块。
+    标识字幕等不属于专用服务分类的模块。
     """
 
     # 字幕
@@ -870,14 +792,6 @@ class OtherModulesType(Enum):
     PostgreSQL = "PostgreSQL"
     # Redis 缓存服务
     Redis = "Redis"
-    # ListenBrainz 音乐推荐服务
-    ListenBrainz = "ListenBrainz"
-    # LRCLIB 歌词
-    Lrclib = "LRCLIB"
-    # AMLL TTML 歌词
-    Amll = "AMLL TTML"
-    # AcoustID 音频指纹
-    AcoustId = "AcoustID"
 
 
 class NameValueEnum(Enum):
@@ -912,8 +826,6 @@ class ScrapingPolicy(NameValueEnum):
     SKIP = "跳过"
     # 覆盖
     OVERWRITE = "覆盖"
-    # 质量升级
-    UPGRADE = "质量升级"
 
 
 # 刮削目标类型
@@ -930,8 +842,6 @@ class ScrapingTarget(NameValueEnum):
     SEASON = "季"
     # 集
     EPISODE = "集"
-    # 音乐
-    MUSIC = "音乐"
 
 
 # 刮削元数据类型
@@ -958,5 +868,3 @@ class ScrapingMetadata(NameValueEnum):
     CLEARART = "透明艺术图"
     # 横版缩略图
     LANDSCAPE = "横版缩略图"
-    # 歌词
-    LYRICS = "歌词"

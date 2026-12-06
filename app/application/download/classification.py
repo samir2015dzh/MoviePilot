@@ -18,7 +18,7 @@ from app.application.directory import (
 from app.application.download.validation import validate_torrent_hash
 from app.application.history import DownloadHistorySnapshot
 from app.domain.classification.validation import validate_classification_category_path
-from app.domain.context import MediaInfo, MusicInfo
+from app.domain.context import MediaInfo
 from app.schemas.transfer import DownloaderTorrent
 from app.schemas.types import MediaType
 
@@ -40,7 +40,7 @@ class DownloadSourceClassificationPlan:
     changed: bool
 
 
-def _history_media(history: DownloadHistorySnapshot) -> MediaInfo | MusicInfo:
+def _history_media(history: DownloadHistorySnapshot) -> MediaInfo:
     """
     从下载历史恢复计算目录所需的媒体与冻结分类事实。
     """
@@ -49,38 +49,14 @@ def _history_media(history: DownloadHistorySnapshot) -> MediaInfo | MusicInfo:
     except ValueError as error:
         raise ValueError(f"下载历史媒体类型无效：{history.type}") from error
 
-    if media_type == MediaType.MUSIC:
-        note = history.note
-        music_note = note.get("music") if isinstance(note, dict) else None
-        if isinstance(music_note, dict):
-            media_payload = music_note.get("media")
-            music_version = music_note.get("version")
-        else:
-            media_payload = None
-            music_version = None
-        if isinstance(media_payload, dict) and music_version == 1:
-            media: MediaInfo | MusicInfo = MusicInfo.from_dict(media_payload)
-        else:
-            try:
-                year = int(history.year) if history.year else None
-            except (TypeError, ValueError):
-                year = None
-            media = MusicInfo(
-                media_source=history.media_source,
-                media_id=history.media_id,
-                music_type=history.music_type or "recording",
-                title=history.title,
-                year=year,
-            )
-    else:
-        media = MediaInfo(
-            type=media_type,
-            title=history.title or "",
-            year=history.year or "",
-        )
-        if history.media_source and history.media_id:
-            media.media_source = history.media_source
-            media.media_id = history.media_id
+    media = MediaInfo(
+        type=media_type,
+        title=history.title or "",
+        year=history.year or "",
+    )
+    if history.media_source and history.media_id:
+        media.media_source = history.media_source
+        media.media_id = history.media_id
 
     snapshot = persisted_classification_snapshot(
         category_id=history.media_category_id,
@@ -90,7 +66,7 @@ def _history_media(history: DownloadHistorySnapshot) -> MediaInfo | MusicInfo:
         source=history.classification_source,
     )
     return cast(
-        MediaInfo | MusicInfo,
+        MediaInfo,
         apply_persisted_classification_snapshot(media, snapshot) or media,
     )
 
@@ -117,7 +93,7 @@ def resolve_download_source_classification(
         if manual_path not in helper.classification_category_paths(media.type):
             raise ValueError("手动指定的媒体分类不存在、已停用或与媒体类型不匹配")
         media = cast(
-            MediaInfo | MusicInfo,
+            MediaInfo,
             apply_persisted_classification_snapshot(
                 media,
                 persisted_classification_snapshot(

@@ -136,7 +136,7 @@ def test_site_category_only_projects_category_mappings(category, monkeypatch):
 
 def test_site_category_skips_search_parameter_settings(monkeypatch):
     """
-    分类搜索参数及非法列表项不进入响应，音乐分类与跨分组去重保持兼容。
+    分类搜索参数及非法列表项不进入响应，站点资源中的非影视分组与跨分组去重保持兼容。
     """
     category = {
         "param": "cat[]",

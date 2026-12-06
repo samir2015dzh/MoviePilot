@@ -10,8 +10,6 @@ from app.foundation.url import UrlUtils
 
 from .domain import NetworkTestRule, SettingsReader
 
-_DEFAULT_THEAUDIODB_API_KEY = "123"
-
 
 def _configured_service_rule(
     *,
@@ -102,7 +100,6 @@ def build_network_rules(
     rules.extend(_build_metadata_module_rules(settings))
     rules.extend(_build_notification_module_rules())
     rules.extend(_build_external_media_rules(settings))
-    rules.extend(_build_music_service_rules(settings))
     rules.extend(_build_configured_module_rules(settings))
     rules.extend(_build_fixed_service_rules(settings, github_proxy))
     if enabled_module_ids is None:
@@ -331,19 +328,9 @@ def _build_notification_module_rules() -> list[NetworkTestRule]:
 
 def _build_external_media_rules(settings: SettingsReader) -> list[NetworkTestRule]:
     """
-    构建 AniList、IMDb 与 AcoustID 等外部媒体来源探测目标。
+    构建 AniList 与 IMDb 等外部媒体来源探测目标。
     """
     return [
-        NetworkTestRule(
-            id="acoustid_api",
-            name="AcoustID 音频识别",
-            icon="acoustid",
-            url=(f"https://api.acoustid.org/v2/lookup?client={settings('ACOUSTID_API_KEY', '')}&format=json"),
-            proxy=True,
-            allowed_redirect_prefixes=("https://api.acoustid.org/",),
-            module_ids=("AcoustIdModule",),
-            success_status_codes=(200, 400),
-        ),
         NetworkTestRule(
             id="anilist_api",
             name="AniList 番剧元数据",
@@ -396,48 +383,9 @@ def _build_external_media_rules(settings: SettingsReader) -> list[NetworkTestRul
     ]
 
 
-def _build_music_service_rules(settings: SettingsReader) -> list[NetworkTestRule]:
-    """
-    构建音乐服务目标，并让 TheAudioDB 使用模块当前配置的 API Key。
-    """
-    return [
-        NetworkTestRule(
-            id="musicbrainz_api",
-            name="MusicBrainz 音乐信息",
-            icon="musicbrainz",
-            url=("https://musicbrainz.org/ws/2/recording?query=recording%3Aradiohead&fmt=json"),
-            proxy=True,
-            allowed_redirect_prefixes=("https://musicbrainz.org/",),
-            module_ids=("MusicBrainzModule", "ListenBrainzModule"),
-        ),
-        NetworkTestRule(
-            id="listenbrainz_api",
-            name="ListenBrainz 音乐统计",
-            icon="listenbrainz",
-            url=("https://api.listenbrainz.org/1/stats/sitewide/artists?range=all_time&count=1"),
-            proxy=True,
-            allowed_redirect_prefixes=("https://api.listenbrainz.org/",),
-            module_ids=("ListenBrainzModule",),
-        ),
-        NetworkTestRule(
-            id="theaudiodb_api",
-            name="TheAudioDB 音乐信息",
-            icon="theaudiodb",
-            url=(
-                "https://www.theaudiodb.com/api/v1/json/"
-                f"{settings('THEAUDIODB_API_KEY', _DEFAULT_THEAUDIODB_API_KEY)}"
-                "/search.php?s=coldplay"
-            ),
-            proxy=True,
-            allowed_redirect_prefixes=("https://www.theaudiodb.com/",),
-            module_ids=("TheAudioDbModule",),
-        ),
-    ]
-
-
 def _build_configured_module_rules(settings: SettingsReader) -> list[NetworkTestRule]:
     """
-    根据模块配置构建 Bangumi、封面、歌词和自定义代理目标。
+    根据模块配置构建 Bangumi 和自定义代理目标。
     """
     rules: list[NetworkTestRule] = []
     bangumi_proxy = bool(settings("BANGUMI_PROXY_ENABLE", False))
@@ -464,34 +412,9 @@ def _build_configured_module_rules(settings: SettingsReader) -> list[NetworkTest
             "",
             "Bangumi 图片代理",
         ),
-        (
-            "music_cover_proxy",
-            "MUSIC_COVER_PROXY",
-            "site",
-            ("MusicBrainzModule", "ListenBrainzModule"),
-            "",
-            "音乐封面代理",
-        ),
-        (
-            "lrclib_api",
-            "LRCLIB_BASE_URL",
-            "site",
-            ("LrclibModule",),
-            "/api/search?track_name=test",
-            "LRCLIB 歌词服务",
-        ),
-        (
-            "amll_api",
-            "AMLL_BASE_URL",
-            "site",
-            ("AmllModule",),
-            "/v1/lyrics/search?musicName=test&page=1&pageSize=1",
-            "AMLL 歌词服务",
-        ),
     )
     for target_id, setting_key, icon, module_ids, request_path, name in configured_targets:
-        default_url = "https://coverartarchive.org" if target_id == "music_cover_proxy" else ""
-        configured_url = str(settings(setting_key, default_url) or default_url).strip()
+        configured_url = str(settings(setting_key, "") or "").strip()
         if not configured_url:
             continue
         rule = _configured_service_rule(

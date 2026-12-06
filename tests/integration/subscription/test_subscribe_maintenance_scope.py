@@ -75,14 +75,14 @@ def test_search_endpoint_forwards_media_type_to_command():
 
     response = asyncio.run(
         search_subscribes(
-            subscription_type=MediaType.MUSIC,
+            subscription_type=MediaType.MOVIE,
             command=command,
             current_user=SimpleNamespace(name="admin", is_superuser=True),
         )
     )
 
     assert response.success
-    assert command.execute.await_args.kwargs["mtype"] == MediaType.MUSIC.value
+    assert command.execute.await_args.kwargs["mtype"] == MediaType.MOVIE.value
 
 
 def test_query_owner_only_returns_sites_for_requested_media_type():
@@ -97,7 +97,6 @@ def test_query_owner_only_returns_sites_for_requested_media_type():
     owner.get_sub_sites = lambda subscribe: [subscribe.id]
 
     assert owner.get_subscribed_sites(MediaType.TV.value) == [tv.id]
-    assert owner.get_subscribed_sites(MediaType.MUSIC.value) is None
 
 
 @pytest.mark.parametrize("states", [("S",), ("N",), ("S", "N")])

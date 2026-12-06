@@ -94,8 +94,6 @@ from app.schemas.subscribe import SubscribeShareStatistics as _SchemaSubscribeSh
 from app.schemas.subscribe import SubscriptionExecutionStatus as _SchemaSubscriptionExecutionStatus
 from app.schemas.token import TokenPayload as _SchemaTokenPayload
 from app.schemas.types import (
-    MUSIC_ENTITY_ALBUM,
-    MUSIC_ENTITY_RECORDING,
     MediaSource,
     MediaType,
     SystemConfigKey,
@@ -193,19 +191,6 @@ def select_accessible_subscribe(subscribes: List[Any], current_user: ApiPrincipa
         if can_access_subscribe(subscribe, current_user):
             return subscribe
     return None
-
-
-def matches_subscribe_music_type(
-    subscribe: Any,
-    music_type: Optional[str],
-) -> bool:
-    """
-    匹配订阅音乐实体，并把迁移前未标注类型的历史记录兼容为单曲。
-    """
-    if not music_type:
-        return True
-    subscribe_music_type = getattr(subscribe, "music_type", None)
-    return subscribe_music_type == music_type or (music_type == MUSIC_ENTITY_RECORDING and subscribe_music_type is None)
 
 
 @router.get(
@@ -319,7 +304,7 @@ async def create_subscribe(
     else:
         mtype = None
     # 非 TMDB 来源的标题可能自带季标记，入库前统一拆分。
-    if mtype != MediaType.MUSIC and normalize_media_source(subscribe_in.media_source) not in (None, MediaSource.TMDB):
+    if normalize_media_source(subscribe_in.media_source) not in (None, MediaSource.TMDB):
         meta = MetaInfo(subscribe_in.name or "")
         subscribe_in.name = meta.name
         if subscribe_in.season is None:
@@ -435,20 +420,6 @@ async def update_subscribe(
                 message="更新媒体身份时必须同时提供有效的 media_source 和 media_id",
             )
     subscribe_dict["username"] = subscribe.username
-    if getattr(subscribe, "type", None) == MediaType.MUSIC.value:
-        # 音乐实体与曲目总数来自识别链，编辑接口不得把专辑改成单曲而提前完成订阅。
-        subscribe_dict["type"] = subscribe.type
-        subscribe_dict["music_type"] = subscribe.music_type
-        subscribe_dict["total_tracks"] = subscribe.total_tracks if subscribe.music_type == MUSIC_ENTITY_ALBUM else None
-        if identity_fields and subscribe.music_type == MUSIC_ENTITY_ALBUM:
-            old_identity = resolve_media_identity(media=subscribe)
-            new_identity = resolve_media_identity(
-                media_source=subscribe_dict.get("media_source"),
-                media_id=subscribe_dict.get("media_id"),
-            )
-            if old_identity != new_identity:
-                # 媒体身份变化后，旧专辑的音轨事实不能迁移到新专辑。
-                subscribe_dict["downloaded_tracks"] = []
     total_episode_updated = "total_episode" in subscribe_in.model_fields_set
     if (
         total_episode_updated
@@ -514,7 +485,6 @@ async def subscribe_media_identity(
     title: Optional[str] = None,
     year: Optional[str] = None,
     mtype: Optional[MediaType] = None,
-    music_type: Optional[str] = None,
     episode_group: Optional[str] = None,
     query: SubscriptionQueryService = Depends(get_subscription_query_service),
     current_user: ApiPrincipal = Depends(get_current_active_user_async),
@@ -526,7 +496,7 @@ async def subscribe_media_identity(
     normalized_title = metadata.name if metadata else None
     if season is None and metadata:
         season = metadata.begin_season
-    subscribes = await query.list_by_media_identity(media_source, media_id, music_type)
+    subscribes = await query.list_by_media_identity(media_source, media_id)
     if mtype is not None:
         subscribes = [subscribe for subscribe in subscribes if subscribe.type == mtype.value]
     if season is not None:
@@ -565,7 +535,6 @@ async def delete_subscribe_by_media_identity(
     media_id: str,
     media_source: MediaSource,
     season: Optional[int] = None,
-    music_type: Optional[str] = None,
     command: DeleteSubscriptionsByIdentityCommand = Depends(get_delete_subscriptions_by_identity_command),
     current_user: ApiPrincipal = Depends(get_current_active_user_async),
 ) -> Any:
@@ -576,7 +545,6 @@ async def delete_subscribe_by_media_identity(
         media_source,
         media_id,
         season,
-        music_type,
         SubscribeDeletionActor(
             username=current_user.name,
             is_superuser=current_user.is_superuser,
@@ -667,7 +635,7 @@ async def subscribe_history(
     current_user: ApiPrincipal = Depends(get_current_active_user_async),
 ) -> Any:
     """
-    分页查询电影、电视剧或音乐订阅历史，并通过响应头写入精确总数。
+    分页查询电影或电视剧订阅历史，并通过响应头写入精确总数。
 
     :param mtype: 订阅媒体类型分类
     :param response: 由 FastAPI 注入的响应对象，用于设置集合总数响应头

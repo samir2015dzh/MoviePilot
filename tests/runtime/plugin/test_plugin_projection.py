@@ -63,7 +63,7 @@ def test_projection_preserves_commands_and_api_adaptation() -> None:
 
 def test_projection_filters_disabled_stateful_hooks_but_keeps_api_contract() -> None:
     """
-    禁用插件不暴露命令/服务/模块/动作，API 保持历史上的独立注册语义。
+    禁用插件不暴露命令/服务/模块，API 保持历史上的独立注册语义。
     """
     plugin = _Plugin(
         enabled=False,
@@ -71,25 +71,22 @@ def test_projection_filters_disabled_stateful_hooks_but_keeps_api_contract() -> 
         get_api=lambda: [{"path": "/items"}],
         get_service=lambda: [{"id": "job"}],
         get_module=lambda: {"recognize": object()},
-        get_actions=lambda: [{"id": "action"}],
     )
     projection = PluginProjection({"Demo": plugin})
 
     assert projection.commands() == []
     assert projection.services() == []
     assert projection.modules() == {}
-    assert projection.actions() == []
     assert projection.apis() == [{"path": "/Demo/items"}]
 
 
-def test_projection_preserves_services_modules_actions_and_pid_filter():
+def test_projection_preserves_services_modules_and_pid_filter():
     """
     指定 pid 时只投影目标插件，并保持各 hook 的原始结构。
     """
     demo = _Plugin(
         get_service=lambda: [{"id": "job"}],
         get_module=lambda: {"recognize": "handler"},
-        get_actions=lambda: [{"id": "action"}],
     )
     other = _Plugin(get_service=lambda: [{"id": "other"}])
     projection = PluginProjection({"Demo": demo, "Other": other})
@@ -98,11 +95,30 @@ def test_projection_preserves_services_modules_actions_and_pid_filter():
     assert projection.modules("Demo") == {
         ("Demo", "测试插件"): {"recognize": "handler"}
     }
-    assert projection.actions("Demo") == [{
-        "plugin_id": "Demo",
-        "plugin_name": "测试插件",
-        "actions": [{"id": "action"}],
-    }]
+
+
+def test_projection_never_calls_retired_workflow_action_hook():
+    """
+    旧插件仍声明已删除的工作流动作 hook 时照常投影其他能力，该 hook 永远不会被调用。
+    """
+    def retired_actions():
+        """
+        工作流功能删除后宿主不得再调用的旧动作 hook。
+        """
+        raise AssertionError("get_actions 不应被调用")
+
+    plugin = _Plugin(
+        get_command=lambda: [{"cmd": "/demo"}],
+        get_service=lambda: [{"id": "job"}],
+        get_module=lambda: {"recognize": "handler"},
+        get_actions=retired_actions,
+    )
+    projection = PluginProjection({"Demo": plugin})
+
+    assert projection.commands() == [{"cmd": "/demo", "pid": "Demo"}]
+    assert projection.services("Demo") == [{"id": "job"}]
+    assert projection.modules() == {("Demo", "测试插件"): {"recognize": "handler"}}
+    assert not hasattr(projection, "actions")
 
 
 def test_projection_modules_skips_none_and_non_mapping_declarations():
@@ -428,7 +444,7 @@ def test_projection_normalizes_sidebar_and_dashboard_metadata():
 
 def test_projection_preserves_plugin_sidebar_permissions():
     """
-    侧栏入口保留插件声明的权限，未声明权限时仅超级管理员可见。
+    侧栏入口保留插件声明的权限，未声明权限时仅超级管理员可见，旧发现取值映射到现有分组与权限。
     """
     plugin = _Plugin(
         get_render_mode=lambda: ("vue", "dist"),
@@ -436,15 +452,20 @@ def test_projection_preserves_plugin_sidebar_permissions():
             {"nav_key": "admin", "permission": "admin"},
             {"nav_key": "manage", "permission": "manage"},
             {"nav_key": "open"},
+            {"nav_key": "legacy", "section": "Discovery", "permission": "discovery"},
         ],
     )
     projection = PluginProjection({"Demo": plugin})
+    sidebar = {item["nav_key"]: item for item in projection.sidebar()}
 
-    assert [item["permission"] for item in projection.sidebar()] == [
-        "admin",
-        "manage",
-        "admin",
-    ]
+    assert {key: item["permission"] for key, item in sidebar.items()} == {
+        "admin": "admin",
+        "manage": "manage",
+        "open": "admin",
+        "legacy": "search",
+    }
+    # 已删除的发现分组与权限分类映射到「开始」分组与搜索权限，旧插件入口不降为管理员专属
+    assert sidebar["legacy"]["section"] == "start"
 
 
 def test_projection_widget_metadata_merges_declared_and_dashboard_fallbacks():
@@ -459,7 +480,7 @@ def test_projection_widget_metadata_merges_declared_and_dashboard_fallbacks():
     )
 
     rich = _Plugin(
-        plugin_name="音乐盒",
+        plugin_name="演示盒",
         get_page=lambda: [],
         get_widgets=lambda: [
             "not-a-dict",
@@ -467,7 +488,7 @@ def test_projection_widget_metadata_merges_declared_and_dashboard_fallbacks():
             {
                 "key": "main",
                 "name": "主卡片",
-                "description": " 实时曲目 ",
+                "description": " 实时内容 ",
                 "kind": "custom",
             },
             {"key": "main", "name": "重复键被忽略"},
@@ -511,10 +532,10 @@ def test_projection_widget_metadata_merges_declared_and_dashboard_fallbacks():
     assert ("Disabled", "hidden") not in by_pair
     assert by_pair[("Rich", "main")] == {
         "plugin_id": "Rich",
-        "plugin_name": "音乐盒",
+        "plugin_name": "演示盒",
         "key": "main",
         "name": "主卡片",
-        "description": "实时曲目",
+        "description": "实时内容",
         "kind": "custom",
         "source": "widget",
         "has_page": True,
@@ -522,7 +543,7 @@ def test_projection_widget_metadata_merges_declared_and_dashboard_fallbacks():
     assert by_pair[("Rich", "unknown_kind")]["kind"] == "metrics"
     assert by_pair[("Rich", "extra")] == {
         "plugin_id": "Rich",
-        "plugin_name": "音乐盒",
+        "plugin_name": "演示盒",
         "key": "extra",
         "name": "附加仪表盘",
         "description": None,

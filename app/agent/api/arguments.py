@@ -27,7 +27,7 @@ def coerce_string_body(value: Any) -> Any:
     """
     把模型联合类型 schema 下常见的 JSON 字符串请求体还原为原生值。
 
-    部分模型在 body 声明为 anyOf（对象/数组/字面量）时会把整个请求体
+    部分模型在 body 声明为 anyOf（对象/数组）时会把整个请求体
     编码成 JSON 字符串；此处仅在解析成功且结果为对象或数组时替换，
     其余输入保持原值，交由 operation 合同继续校验并给出纠错回执。
     """

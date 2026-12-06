@@ -6,11 +6,6 @@
       "group": "authentication",
       "source_file": "app/runtime/config.py"
     },
-    "ACOUSTID_API_KEY": {
-      "description": "AcoustID 应用 API Key，用于查询本地音频的 Chromaprint 指纹",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
     "AGENT_BACKGROUND_DEFER_SECONDS": {
       "description": "交互活跃时非关键后台服务最多避让的秒数，0为不避让；不暂停已开始的任务",
       "group": "ai_agent",
@@ -99,11 +94,6 @@
     "ALLOWED_HOSTS": {
       "description": "允许的跨域来源；为 \"*\" 时浏览器跨域请求不携带凭据，需要跨域带 Cookie 请列出显式来源",
       "group": "authentication",
-      "source_file": "app/runtime/config.py"
-    },
-    "AMLL_BASE_URL": {
-      "description": "AMLL TTML 歌词 API 地址，可指向兼容原生接口的自建实例",
-      "group": "music",
       "source_file": "app/runtime/config.py"
     },
     "ANIME_GENREIDS": {
@@ -316,11 +306,6 @@
       "group": "sites",
       "source_file": "app/runtime/config.py"
     },
-    "COMMUNITY_MEDALS_ENABLE": {
-      "description": "社区勋章：关闭后不查询服务端开关、不拉取勋章名单；开启时仍需 MoviePilot 服务端开放该功能",
-      "group": "dependencies",
-      "source_file": "app/runtime/config.py"
-    },
     "CONFIG_DIR": {
       "description": "配置文件目录",
       "group": "application",
@@ -359,11 +344,6 @@
     "COOKIECLOUD_PASSWORD": {
       "description": "CookieCloud端对端加密密码",
       "group": "cookiecloud",
-      "source_file": "app/runtime/config.py"
-    },
-    "CUSTOMIZE_WALLPAPER_API_URL": {
-      "description": "自定义壁纸api地址",
-      "group": "personalization",
       "source_file": "app/runtime/config.py"
     },
     "DATA_CLEANUP_AGENT_CHAT_DAYS": {
@@ -856,21 +836,6 @@
       "group": "logging",
       "source_file": "app/runtime/log.py"
     },
-    "LRCLIB_BASE_URL": {
-      "description": "LRCLIB 服务地址，可指向兼容官方 API 的自建实例",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
-    "LYRICS_BATCH_TIMEOUT": {
-      "description": "单次音乐刮削批次用于在线歌词查询的总预算（秒）",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
-    "LYRICS_PROVIDER_RETRY_MAX_WAIT": {
-      "description": "供应商要求的重试等待超过该值时进入冷却，不阻塞整个批次",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
     "MAX_SEARCH_NAME_LIMIT": {
       "description": "最大搜索名称数量",
       "group": "search",
@@ -921,19 +886,9 @@
       "group": "directory_monitor",
       "source_file": "app/runtime/config.py"
     },
-    "MOVIEPILOT_AUTO_UPDATE": {
-      "description": "自动检查稳定版本并提示升级，不自动下载或安装。",
-      "group": "system_update",
-      "source_file": "app/runtime/config.py"
-    },
     "MOVIEPILOT_SAFE_MODE": {
-      "description": "安全模式，仅保留核心 API，跳过插件、调度器、监控、命令和工作流等扩展启动项",
+      "description": "安全模式，仅保留核心 API，跳过插件、调度器、监控和命令等扩展启动项",
       "group": "application",
-      "source_file": "app/runtime/config.py"
-    },
-    "MOVIEPILOT_UPDATE_DEV": {
-      "description": "Docker 启动时跟踪开发分支；本地 CLI 仅在手动 update 时默认使用 DEV 模式。",
-      "group": "system_update",
       "source_file": "app/runtime/config.py"
     },
     "MOVIE_RENAME_FORMAT": {
@@ -944,66 +899,6 @@
     "MP_SERVER_HOST": {
       "description": "服务器地址，对应 https://github.com/jxxghp/MoviePilot-Server 项目",
       "group": "services",
-      "source_file": "app/runtime/config.py"
-    },
-    "MUSIC_ARTIST_CANONICAL_NAME": {
-      "description": "是否在音乐整理前按 MusicBrainz 规范艺名统一艺术家和专辑艺术家",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
-    "MUSIC_ARTIST_NAME_FALLBACK": {
-      "description": "MusicBrainz 规范名为非汉字、非拉丁文字时的别名显示策略：zh_then_latin先中文、latin_then_zh先拉丁、none保留规范名",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
-    "MUSIC_COVER_FILE_PATTERNS": {
-      "description": "同目录音乐封面匹配规则，按顺序选择，逗号分隔、大小写不敏感；留空禁用本地封面",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
-    "MUSIC_COVER_PROXY": {
-      "description": "音乐封面代理地址（用于解决 coverartarchive.org 无法访问导致的封面不显示问题，留空则使用官方地址）",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
-    "MUSIC_CUE_ENABLE": {
-      "description": "是否读取关联 CUE；已分轨音频可关闭以忽略错误索引，整轨专辑应保持开启",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
-    "MUSIC_LOCAL_COVER_ENABLE": {
-      "description": "是否同步整理同目录音乐封面，并在在线封面不可用时用于内嵌回退",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
-    "MUSIC_LYRICS_TO_SIMPLIFIED": {
-      "description": "是否将写入 LRC/TXT 的歌词正文转为简体中文；保留时间轴、LRC 标签和来源 Lyricsfile",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
-    "MUSIC_METADATA_TO_SIMPLIFIED": {
-      "description": "是否将识别到的音乐标题、艺术家、专辑等标准元数据转换为简体中文",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
-    "MUSIC_RELEASE_REGION_PRIORITY": {
-      "description": "MusicBrainz 发行地区优先级，按 ISO 3166-1 两位代码从高到低排列",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
-    "MUSIC_RELEASE_SCRIPT_PRIORITY": {
-      "description": "MusicBrainz 发行文字字形优先级，按 ISO 15924 四位代码从高到低排列",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
-    "MUSIC_RENAME_FORMAT": {
-      "description": "音乐重命名格式",
-      "group": "transfer",
-      "source_file": "app/runtime/config.py"
-    },
-    "MUSIC_TRACK_MATCH": {
-      "description": "自动整理音乐专辑时的曲目对齐方式：strict 严格校验、fallback_ignore_duration 严格校验失败时回落忽略时长、ignore_duration 忽略时长校验",
-      "group": "music",
       "source_file": "app/runtime/config.py"
     },
     "NGINX_PORT": {
@@ -1127,7 +1022,7 @@
       "source_file": "app/runtime/config.py"
     },
     "RECOGNIZE_SOURCE": {
-      "description": "媒体识别来源 themoviedb/douban/bangumi/anilist/imdb/musicbrainz/theaudiodb/doubanmusic",
+      "description": "媒体识别来源 themoviedb/douban/bangumi/anilist/imdb",
       "group": "media_metadata",
       "source_file": "app/runtime/config.py"
     },
@@ -1153,11 +1048,6 @@
     },
     "RMT_AUDIOEXT": {
       "description": "支持的音轨文件后缀格式",
-      "group": "media_formats",
-      "source_file": "app/runtime/config.py"
-    },
-    "RMT_LYRICSEXT": {
-      "description": "支持的歌词文件后缀格式",
       "group": "media_formats",
       "source_file": "app/runtime/config.py"
     },
@@ -1202,7 +1092,7 @@
       "source_file": "app/runtime/config.py"
     },
     "SCRAP_SOURCE": {
-      "description": "刮削来源 themoviedb/douban/bangumi/anilist/imdb/musicbrainz/theaudiodb/doubanmusic",
+      "description": "刮削来源 themoviedb/douban/bangumi/anilist/imdb",
       "group": "media_metadata",
       "source_file": "app/runtime/config.py"
     },
@@ -1217,7 +1107,7 @@
       "source_file": "app/runtime/config.py"
     },
     "SEARCH_SOURCE": {
-      "description": "媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb/musicbrainz/theaudiodb/doubanmusic，多个用,分隔",
+      "description": "媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb，多个用,分隔",
       "group": "media_metadata",
       "source_file": "app/runtime/config.py"
     },
@@ -1228,11 +1118,6 @@
     },
     "SECURITY_IMAGE_DOMAINS": {
       "description": "允许的图片缓存域名",
-      "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
-    "SECURITY_IMAGE_SUFFIXES": {
-      "description": "允许的图片文件后缀格式",
       "group": "security",
       "source_file": "app/runtime/config.py"
     },
@@ -1296,11 +1181,6 @@
       "group": "cache",
       "source_file": "app/runtime/config.py"
     },
-    "THEAUDIODB_API_KEY": {
-      "description": "TheAudioDB API Key，默认使用官方公开的免费 V1 Key，可通过环境变量覆盖",
-      "group": "music",
-      "source_file": "app/runtime/config.py"
-    },
     "TMDB_API_DOMAIN": {
       "description": "TMDB API地址",
       "group": "tmdb",
@@ -1347,7 +1227,7 @@
       "source_file": "app/runtime/config.py"
     },
     "TRANSFER_SUCCESS_NOTIFICATION_AGGREGATION": {
-      "description": "是否按批次聚合电影、电视剧和音乐的整理成功通知",
+      "description": "是否按批次聚合电影和电视剧的整理成功通知",
       "group": "ai_agent",
       "source_file": "app/runtime/config.py"
     },
@@ -1409,26 +1289,6 @@
     "VAPID_SUBJECT": {
       "description": "Web Push VAPID 联系主体（mailto: 或 https:// 地址），留空时默认使用超级管理员邮箱地址",
       "group": "security",
-      "source_file": "app/runtime/config.py"
-    },
-    "WALLPAPER": {
-      "description": "登录页面壁纸来源：空字符串表示无壁纸，另支持 tmdb/bing/mediaserver/customize/static",
-      "group": "personalization",
-      "source_file": "app/runtime/config.py"
-    },
-    "WALLPAPER_IMAGE_URL": {
-      "description": "静态壁纸地址，可使用前端可访问的本地路径或 URL",
-      "group": "personalization",
-      "source_file": "app/runtime/config.py"
-    },
-    "WALLPAPER_ROTATION_INTERVAL": {
-      "description": "壁纸轮换间隔（秒），0 表示不轮换",
-      "group": "personalization",
-      "source_file": "app/runtime/config.py"
-    },
-    "WORKFLOW_STATISTIC_SHARE": {
-      "description": "工作流数据共享",
-      "group": "workflow",
       "source_file": "app/runtime/config.py"
     },
     "WRITE_TIMEOUT": {
@@ -1496,11 +1356,6 @@
     "DefaultMovieSubscribeConfig": {
       "description": "默认电影订阅规则",
       "enum_name": "DefaultMovieSubscribeConfig",
-      "source_file": "app/schemas/types.py"
-    },
-    "DefaultMusicSubscribeConfig": {
-      "description": "默认音乐订阅规则",
-      "enum_name": "DefaultMusicSubscribeConfig",
       "source_file": "app/schemas/types.py"
     },
     "DefaultTvSubscribeConfig": {
@@ -1666,11 +1521,6 @@
     "UgreenSessionCache": {
       "description": "绿联影视登录会话缓存",
       "enum_name": "UgreenSessionCache",
-      "source_file": "app/schemas/types.py"
-    },
-    "UserCustomCSS": {
-      "description": "用户自定义CSS",
-      "enum_name": "UserCustomCSS",
       "source_file": "app/schemas/types.py"
     },
     "UserFilterRuleGroups": {

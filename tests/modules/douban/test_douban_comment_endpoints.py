@@ -42,5 +42,5 @@ async def test_comment_endpoints_return_empty_page_for_unknown_type() -> None:
     """
     未知媒体类型应返回对应的空分页结果。
     """
-    assert await endpoint.douban_interests("1", "music", _=None) == MediaCommentPage()
-    assert await endpoint.douban_reviews("1", "music", _=None) == MediaReviewPage()
+    assert await endpoint.douban_interests("1", "未知", _=None) == MediaCommentPage()
+    assert await endpoint.douban_reviews("1", "未知", _=None) == MediaReviewPage()

@@ -617,8 +617,6 @@ def _external_identities(media: object) -> dict[str, str]:
         text = _enum_text(value)
         if text:
             identities[source] = text
-    if isrc := _enum_text(getattr(media, "isrc", None)):
-        identities["isrc"] = isrc
     return identities
 
 
@@ -628,10 +626,10 @@ def _set_standard_fact(
     value: object,
 ) -> bool:
     """
-    把已校验值写入 media 或 music 标准事实的一层字段。
+    把已校验值写入 media 标准事实的一层字段。
     """
     namespace, separator, attribute = field_id.partition(".")
-    if not separator or namespace not in {"media", "music"} or not attribute:
+    if not separator or namespace != "media" or not attribute:
         return False
     target = getattr(facts, namespace, None)
     if target is None or not hasattr(target, attribute):

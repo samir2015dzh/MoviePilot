@@ -173,7 +173,7 @@ def test_widget_context_reads_current_permissions_without_issuing_or_rotating(wi
     with case.factory() as session:
         assert session.scalar(sa.select(sa.func.count()).select_from(WidgetRegistration)) == 0
     issued = _register(case)
-    _update_user(case, permissions={"subscribe": True, "features": {"subscribe.movie": False, "subscribe.music": False}})
+    _update_user(case, permissions={"subscribe": True, "features": {"subscribe.movie": False}})
     case.clock[0] += 120
     assert case.auth.context(101, issued.owner).availableContents == ["subscriptions"]
     current = case.auth.authenticate(issued.secret)
@@ -271,7 +271,7 @@ def test_widget_latest_features_rename_and_forged_secrets(widget_case):
     _update_user(
         case,
         name="renamed",
-        permissions={"subscribe": True, "admin": True, "features": {"subscribe.movie": False, "subscribe.tv": False}},
+        permissions={"subscribe": True, "admin": True, "features": {"subscribe.movie": False}},
     )
     current = case.auth.authenticate(issued.secret)
     assert current.user.name == "renamed"
@@ -372,7 +372,7 @@ def test_widget_snapshot_uses_real_owner_type_counts_and_success_history(widget_
     sections = {section.content: section for section in result.sections}
     assert "overview" not in sections
     assert {metric.id: metric.value for metric in sections["subscriptions"].metrics} == {
-        "count": "18", "typeMOVIE": "9", "typeTV": "9", "typeMUSIC": "0",
+        "count": "18", "typeMOVIE": "9", "typeTV": "9",
         "stateN": "18", "stateR": "0", "stateS": "0", "stateP": "0",
     }
     assert len(sections["subscriptions"].items) == 6
@@ -770,7 +770,7 @@ def test_widget_combined_subscription_counts_all_rows_and_excludes_disabled_type
     assert [section.content for section in result.sections] == ["subscriptions"]
     section = result.sections[0]
     assert {metric.id: metric.value for metric in section.metrics} == {
-        "count": "12", "typeTV": "12", "typeMUSIC": "0",
+        "count": "12", "typeTV": "12",
         "stateN": "3", "stateR": "3", "stateS": "3", "stateP": "3",
     }
     assert len(section.items) == 6
@@ -786,7 +786,7 @@ def test_widget_import_type_totals_are_not_the_six_recent_rows(widget_case):
     """
     case = widget_case
     with case.factory() as session:
-        for kind, count in ((MediaType.MOVIE, 8), (MediaType.TV, 7), (MediaType.MUSIC, 3)):
+        for kind, count in ((MediaType.MOVIE, 8), (MediaType.TV, 7)):
             for index in range(count):
                 session.add(TransferHistory(title=f"{kind.value}-{index}", type=kind.value, status=True))
             session.add(TransferHistory(title="失败", type=kind.value, status=False))
@@ -794,7 +794,7 @@ def test_widget_import_type_totals_are_not_the_six_recent_rows(widget_case):
     result = asyncio.run(case.snapshots.snapshot(case.auth.authenticate(_register(case).secret)))
     section = next(section for section in result.sections if section.content == "imports")
     assert {metric.id: metric.value for metric in section.metrics} == {
-        "count": "18", "typeMOVIE": "8", "typeTV": "7", "typeMUSIC": "3",
+        "count": "15", "typeMOVIE": "8", "typeTV": "7",
     }
     assert len(section.items) == 6
 
@@ -837,11 +837,11 @@ def test_widget_plugin_catalog_and_custom_snapshot_enforce_admin_and_bounds(widg
     case = widget_case
     case.snapshots._plugin_widgets = lambda: [
         {
-            "plugin_id": "MusicBox",
-            "plugin_name": "音乐盒",
+            "plugin_id": "DemoBox",
+            "plugin_name": "演示盒",
             "key": "card_main",
             "name": "实时播控卡",
-            "description": "展示曲目与自定义布局",
+            "description": "展示内容与自定义布局",
             "kind": "custom",
             "source": "widget",
             "has_page": True,
@@ -866,7 +866,7 @@ def test_widget_plugin_catalog_and_custom_snapshot_enforce_admin_and_bounds(widg
         """
         返回含越界属性与外部 URL 的自定义树，验证服务端白名单清洗。
         """
-        if pid == "MusicBox" and key == "card_main":
+        if pid == "DemoBox" and key == "card_main":
             return {
                 "title": "夜曲\n\x00",
                 "subtitle": "周杰伦",
@@ -880,7 +880,7 @@ def test_widget_plugin_catalog_and_custom_snapshot_enforce_admin_and_bounds(widg
                     "children": [
                         {"type": "text", "text": "正在播放", "size": "md", "tone": "accent", "tabularNums": True},
                         {"type": "image", "url": "https://evil.example/steal?token=1", "width": 48, "height": 48},
-                        {"type": "image", "url": "/api/v1/plugin/file/musicbox/cover.png", "width": 48, "height": 48},
+                        {"type": "image", "url": "/api/v1/plugin/file/demobox/cover.png", "width": 48, "height": 48},
                         {
                             "type": "button",
                             "label": "下一首",
@@ -900,7 +900,7 @@ def test_widget_plugin_catalog_and_custom_snapshot_enforce_admin_and_bounds(widg
     with _client(case) as client:
         member_headers = {"Authorization": f"Bearer {member_issued.secret}"}
         assert client.get("/api/v1/widget/plugins", headers=member_headers).status_code == 403
-        assert client.get("/api/v1/widget/plugins/MusicBox?key=card_main", headers=member_headers).status_code == 403
+        assert client.get("/api/v1/widget/plugins/DemoBox?key=card_main", headers=member_headers).status_code == 403
 
         # 升级为超级管理员后允许访问并执行清洗
         _update_user(case, user_id=101, is_superuser=True)
@@ -911,10 +911,10 @@ def test_widget_plugin_catalog_and_custom_snapshot_enforce_admin_and_bounds(widg
         assert cat_resp.status_code == 200
         cat_json = cat_resp.json()
         assert len(cat_json["widgets"]) == 2
-        assert cat_json["widgets"][0]["pluginId"] == "MusicBox"
+        assert cat_json["widgets"][0]["pluginId"] == "DemoBox"
         assert cat_json["widgets"][1]["source"] == "dashboard"
 
-        snap_resp = client.get("/api/v1/widget/plugins/MusicBox?key=card_main", headers=admin_headers)
+        snap_resp = client.get("/api/v1/widget/plugins/DemoBox?key=card_main", headers=admin_headers)
         assert snap_resp.status_code == 200
         snap_json = snap_resp.json()
         assert snap_json["state"] == "ready"
@@ -923,7 +923,7 @@ def test_widget_plugin_catalog_and_custom_snapshot_enforce_admin_and_bounds(widg
         assert "evil" not in snap_json["layout"]
         children = snap_json["layout"]["children"]
         assert "url" not in children[1]
-        assert children[2]["url"] == "/api/v1/plugin/file/musicbox/cover.png"
+        assert children[2]["url"] == "/api/v1/plugin/file/demobox/cover.png"
         assert children[3]["action"]["actionId"] == "next_track"
 
         empty_resp = client.get("/api/v1/widget/plugins/SiteStat", headers=admin_headers)

@@ -24,7 +24,6 @@ from app.application.site.throttle import defer_site_request, site_request_confi
 from app.domain import torrent as torrent_rules
 from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.meta.metabase import MetaBase
-from app.domain.meta.metamusic import audio_quality_tier, normalize_audio_format, parse_audio_quality
 from app.domain.metainfo import MetaInfo
 from app.foundation import text as text_tools
 from app.foundation.crypto import HashUtils
@@ -172,18 +171,16 @@ def _require_torrent_port() -> TorrentHttpPort:
     return _torrent_http_port
 
 
-# 站点首页、RSS 与音乐独立缓存的稳定键名；迁移脚本也复用这一事实来源。
+# 站点首页与 RSS 缓存的稳定键名；迁移脚本也复用这一事实来源。
 _TORRENT_CACHE_KEYS = (
     "__torrents_cache__",
     "__rss_cache__",
-    "__torrents_music_cache__",
-    "__rss_music_cache__",
 )
 
 
 def clear_torrent_cache(cache_backend: Optional[Any] = None) -> None:
     """
-    清理站点首页、RSS 及音乐资源缓存，不依赖 Chain 运行上下文。
+    清理站点首页与 RSS 资源缓存，不依赖 Chain 运行上下文。
 
     数据库迁移可能发生在生命周期组件装配之前，不能为了清理缓存构造
     ``TorrentsChain`` 并隐式拉起插件、模块和消息依赖，因此这里直接使用缓存端口。
@@ -198,7 +195,7 @@ def clear_torrent_cache(cache_backend: Optional[Any] = None) -> None:
 @lru_cache(maxsize=512)
 def _compile_filter_pattern(pattern: str) -> re.Pattern[str]:
     """
-    编译订阅/工作流附加过滤正则。
+    编译订阅附加过滤正则。
     用户输入沿用原本的正则语义，缓存只减少同一规则反复匹配大量种子时的编译成本。
     """
     return re.compile(r"%s" % pattern, re.I)
@@ -258,45 +255,6 @@ def _text_filter_failure(torrent: TorrentInfo, params: Dict[str, Any], content: 
             if _filter_pattern_search(pattern, subject or "") != expected:
                 diagnostic = f"{subject} {'不匹配' if expected else '匹配'}{label}规则 {pattern}"
                 return f"不符合{label}条件：{raw_pattern}", diagnostic
-    return None
-
-
-def _audio_minimum_failure(specs: Dict[str, Any], params: Dict[str, Any]) -> Optional[Tuple[str, Any]]:
-    """
-    检查音乐最低技术参数，不把缺失的参数当作达到要求。
-    """
-    for key, spec_key, label in (
-        ("min_bitrate", "bitrate", "码率"), ("min_bit_depth", "bit_depth", "位深"),
-        ("min_sample_rate", "sample_rate", "采样率"),
-    ):
-        minimum, actual = params.get(key), specs.get(spec_key)
-        if minimum is not None and (actual is None or int(actual) < int(minimum)):
-            return label, minimum
-    return None
-
-
-def _audio_filter_failure(torrent: TorrentInfo, params: Dict[str, Any], content: str) -> Optional[Tuple[str, str]]:
-    """
-    从标题、副标题和标签统一解析音质，再解释第一个未满足的音乐条件。
-    """
-    filters = {key: params.get(key) for key in ("audio_quality", "audio_format", "min_bitrate", "min_bit_depth", "min_sample_rate")
-               if params.get(key) not in (None, "")}
-    if not filters:
-        return None
-    specs = parse_audio_quality(content)
-    tier = audio_quality_tier(**specs)
-    quality = filters.get("audio_quality")
-    pattern = "hires|lossless" if str(quality).casefold() == "lossless" else quality
-    if quality and (not tier or not _filter_pattern_search(pattern, tier)):
-        return f"不符合音乐音质条件：{quality}", f"{torrent.title} 不匹配音乐音质规则 {quality}"
-    audio_format = filters.get("audio_format")
-    normalized = normalize_audio_format(specs.get("audio_format"))
-    if audio_format and (not normalized or not _filter_pattern_search(audio_format, normalized)):
-        return f"不符合音频格式条件：{audio_format}", f"{torrent.title} 不匹配音频格式规则 {audio_format}"
-    minimum = _audio_minimum_failure(specs, filters)
-    if minimum:
-        label, value = minimum
-        return f"{label}不足，要求至少 {value}", f"{torrent.title} 不满足最低{label} {value}"
     return None
 
 
@@ -1141,8 +1099,6 @@ class TorrentHelper:
         content = (f"{torrent_info.title} {torrent_info.description} "
                    f"{' '.join(torrent_info.labels or [])} {torrent_info.volume_factor}")
         failure = _text_filter_failure(torrent_info, filter_params, content)
-        if failure is None:
-            failure = _audio_filter_failure(torrent_info, filter_params, content)
         if failure is not None:
             reason, diagnostic = failure
             if log_failure:

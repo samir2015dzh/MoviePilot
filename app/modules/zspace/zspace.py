@@ -337,8 +337,6 @@ class ZSpace:
                 library_type = MediaType.MOVIE.value
             elif library.get("CollectionType") == "tvshows":
                 library_type = MediaType.TV.value
-            elif library.get("CollectionType") in ("music", "musicvideos", "audio"):
-                library_type = MediaType.MUSIC.value
             else:
                 library_type = MediaType.UNKNOWN.value
             image = self.__get_local_image_by_id(library.get("Id"))
@@ -458,10 +456,10 @@ class ZSpace:
         查询媒体数量，聚合接口不可用时改按所选媒体库估算。
 
         标准 Items/Counts 成功时直接使用全局统计。失败后仅统计同步范围内的库，
-        使用库类型或首个条目类型区分电影与电视剧；该回退无法可靠统计分集和音乐。
+        使用库类型或首个条目类型区分电影与电视剧；该回退无法可靠统计分集。
         极影视兼容接口可能忽略带 ParentId 的类型过滤，因此回退统计使用库的总条数。
 
-        :return: 电影、电视剧、分集和音乐数量；无法获取的数量为 0
+        :return: 电影、电视剧和分集数量；无法获取的数量为 0
         """
         if not self._host or not self._apikey:
             return _SchemaStatistic()
@@ -474,8 +472,6 @@ class ZSpace:
                     movie_count=result.get("MovieCount") or 0,
                     tv_count=result.get("SeriesCount") or 0,
                     episode_count=result.get("EpisodeCount") or 0,
-                    music_count=result.get("MusicAlbumCount") or result.get("AlbumCount")
-                    or result.get("SongCount") or 0,
                 )
             logger.debug("Items/Counts 未获取到返回数据，回退到按媒体库累计 TotalRecordCount")
         except Exception as e:
@@ -488,7 +484,7 @@ class ZSpace:
 
         同步列表为空或包含 all 时统计全部库；优先使用库类型，缺失时采样首条记录。
 
-        :return: 估算统计，分集和音乐保持为 0
+        :return: 估算统计，分集保持为 0
         """
         if not self._host or not self._apikey or not self.user:
             return _SchemaStatistic()
@@ -637,42 +633,6 @@ class ZSpace:
             logger.error(f"连接Items出错：{e}")
             return None
         return []
-
-    def get_music(
-            self,
-            title: Optional[str] = None,
-            artist: Optional[str] = None,
-            album: Optional[str] = None,
-    ) -> List[_SchemaMediaServerItem]:
-        """
-        组合歌曲、艺术家和专辑名称搜索最多 20 条音乐记录。
-
-        :param title: 歌曲名称，可省略
-        :param artist: 艺术家名称，可省略
-        :param album: 专辑名称，可省略
-        :return: 转换成功的专辑或歌曲列表；无关键词、未配置或查询失败时为空列表
-        """
-        if not self._host or not self._apikey:
-            return []
-        query = " ".join(filter(None, [title, artist, album])).strip()
-        if not query:
-            return []
-        url = f"{self._host}emby/Items"
-        params = {
-            "IncludeItemTypes": "MusicAlbum,Audio",
-            "Fields": "Album,AlbumArtist,AlbumArtists,Artists,ArtistItems,ChildCount,"
-                      "ProviderIds,OriginalTitle,ProductionYear,Path,ParentId",
-            "SearchTerm": query,
-            "Recursive": "true",
-            "Limit": 20,
-        }
-        try:
-            res = self.__request_utils().get_res(url, params=params)
-            items = res.json().get("Items", []) if res else []
-            return [item for item in (self.__format_item_info(item) for item in items) if item]
-        except Exception as e:
-            logger.debug(f"查询极影视音乐出错：{e}")
-            return []
 
     def get_tv_episodes(self,
                         item_id: Optional[str] = None,
@@ -1033,7 +993,6 @@ class ZSpace:
     def get_stream_url(
         self,
         item_id: str,
-        item_type: Optional[str],
         media_source_id: Optional[str] = None,
         *,
         play_session_id: Optional[str] = None,
@@ -1045,7 +1004,6 @@ class ZSpace:
             emby_stream_url(
                 cfg,
                 item_id,
-                item_type,
                 media_source_id=media_source_id,
                 play_session_id=play_session_id,
                 user_token=user_token,
@@ -1118,7 +1076,7 @@ class ZSpace:
         limit: int,
         library_id: Optional[str] = None,
     ) -> List[_SchemaMediaServerPlayItem]:
-        """通过极影视 Emby 兼容接口搜索电影、电视剧与音乐单曲。"""
+        """通过极影视 Emby 兼容接口搜索电影与电视剧。"""
         cfg = self._browse_config()
         return emby_search_library(cfg, keyword, types, limit, library_id=library_id) if cfg else []
 
@@ -1174,7 +1132,7 @@ class ZSpace:
         """
         分页遍历媒体库，展开合集并补查缺少身份或路径的条目。
 
-        仅产出电影、电视剧和音乐专辑。合集递归展开，因此产出数量可能超过单页限制。
+        仅产出电影和电视剧。合集递归展开，因此产出数量可能超过单页限制。
         未配置或任意分页请求失败会抛出异常，调用方不得清理未读到的缓存。
 
         :param parent: 媒体库或合集标识
@@ -1195,8 +1153,7 @@ class ZSpace:
                 "Recursive": "true",
                 "StartIndex": current_start_index,
                 "Limit": page_size,
-                "Fields": "Album,AlbumArtist,AlbumArtists,Artists,ArtistItems,ChildCount,"
-                          "ProviderIds,OriginalTitle,ProductionYear,Path,"
+                "Fields": "ProviderIds,OriginalTitle,ProductionYear,Path,"
                           "UserDataPlayCount,UserDataLastPlayedDate,ParentId"
             }
             try:
@@ -1214,10 +1171,7 @@ class ZSpace:
                             if sub_item:
                                 yield sub_item
                         continue
-                    if item.get("Type") not in ["Movie", "Series", "MusicAlbum"]:
-                        continue
-                    if item.get("Type") == "MusicAlbum":
-                        yield self.__format_item_info(item)
+                    if item.get("Type") not in ["Movie", "Series"]:
                         continue
                     provider_ids = item.get("ProviderIds") or {}
                     needs_detail = (
@@ -1253,7 +1207,7 @@ class ZSpace:
 
         :param form: 包含 JSON 字符串 data 字段的表单，优先于查询参数
         :param args: 没有表单 data 时作为通知内容的查询参数
-        :return: 统一事件对象；输入为空、JSON 解析失败或缺少 Event 时返回 None
+        :return: 统一事件对象；输入为空、JSON 解析失败、缺少 Event 或为音频条目时返回 None
         """
         if not form and not args:
             return None
@@ -1270,6 +1224,9 @@ class ZSpace:
         if not event_type:
             return None
         logger.debug(f"接收到极影视 webhook：{message}")
+        if (message.get('Item') or {}).get('Type') == 'Audio':
+            # 自用版不处理音乐，音频条目事件直接忽略。
+            return None
         event_item = _SchemaWebhookEventInfo(event=event_type, channel="zspace")
         if message.get('Item'):
             event_item.media_type = message.get('Item', {}).get('Type')
@@ -1294,13 +1251,6 @@ class ZSpace:
                 event_item.item_id = message.get('Item', {}).get('SeriesId')
                 event_item.season_id = message.get('Item', {}).get('ParentIndexNumber')
                 event_item.episode_id = message.get('Item', {}).get('IndexNumber')
-            elif message.get('Item', {}).get('Type') == 'Audio':
-                event_item.item_type = "AUD"
-                album = message.get('Item', {}).get('Album')
-                file_name = message.get('Item', {}).get('FileName')
-                event_item.item_name = album
-                event_item.overview = file_name
-                event_item.item_id = message.get('Item', {}).get('AlbumId')
             else:
                 event_item.item_type = "MOV"
                 event_item.item_name = "%s %s" % (
