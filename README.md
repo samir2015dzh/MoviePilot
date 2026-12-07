@@ -37,7 +37,7 @@
 
 ## Agent
 
-1. MoviePilot 自带智能体能力，可在完成模型配置后，通过自然语言调用系统工具，辅助完成搜索、订阅、下载、整理、排障等管理任务。
+1. MoviePilot 不再内置智能体。外部智能体（如 Claude Code）通过 MCP 接口 `/api/v1/mcp` 接入，使用在设置中创建的 MCP 密钥，可调用搜索、订阅、下载、整理等工具，详见 [docs/mcp-api.md](docs/mcp-api.md)。
 2. 其它智能体可以导入本仓库的 `skills/` 目录以获得 MoviePilot 操作能力；支持 `skills` CLI 的环境可使用：
 
    ```shell
