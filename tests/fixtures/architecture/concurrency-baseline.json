@@ -252,12 +252,6 @@
     },
     "target": "concurrent.futures.ThreadPoolExecutor"
   },
-  "app/main.py:threading.Thread": {
-    "owners": {
-      "start_tray": 1
-    },
-    "target": "threading.Thread"
-  },
   "app/modules/indexer/spider/__init__.py:app.runtime.execution.run_in_threadpool": {
     "owners": {
       "SiteSpider.async_get_torrents": 1
@@ -270,12 +264,6 @@
       "Telegram._start_typing_task": 1
     },
     "target": "threading.Thread"
-  },
-  "app/modules/thetvdb/__init__.py:app.runtime.execution.run_in_threadpool": {
-    "owners": {
-      "TheTvDbModule._async_load_auxiliary_candidates": 1
-    },
-    "target": "app.runtime.execution.run_in_threadpool"
   },
   "app/modules/wechat/wechatbot.py:threading.Thread": {
     "owners": {

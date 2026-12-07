@@ -100,11 +100,6 @@
       "percent": 90.0,
       "statements": 20
     },
-    "app/adapters/network/doh.py": {
-      "covered_lines": 186,
-      "percent": 94.9,
-      "statements": 196
-    },
     "app/adapters/network/http.py": {
       "covered_lines": 672,
       "percent": 69.64,
@@ -505,11 +500,6 @@
       "percent": 0.0,
       "statements": 0
     },
-    "app/api/endpoints/anilist.py": {
-      "covered_lines": 23,
-      "percent": 67.65,
-      "statements": 34
-    },
     "app/api/endpoints/auth.py": {
       "covered_lines": 30,
       "percent": 96.77,
@@ -519,11 +509,6 @@
       "covered_lines": 69,
       "percent": 100.0,
       "statements": 69
-    },
-    "app/api/endpoints/bangumi.py": {
-      "covered_lines": 35,
-      "percent": 81.4,
-      "statements": 43
     },
     "app/api/endpoints/classification.py": {
       "covered_lines": 86,
@@ -609,16 +594,6 @@
       "covered_lines": 286,
       "percent": 76.06,
       "statements": 376
-    },
-    "app/api/endpoints/pluginclone.py": {
-      "covered_lines": 24,
-      "percent": 55.81,
-      "statements": 43
-    },
-    "app/api/endpoints/pluginfolder.py": {
-      "covered_lines": 41,
-      "percent": 89.13,
-      "statements": 46
     },
     "app/api/endpoints/plugininstance.py": {
       "covered_lines": 17,
@@ -1095,11 +1070,6 @@
       "percent": 91.43,
       "statements": 105
     },
-    "app/application/plugin/folders.py": {
-      "covered_lines": 173,
-      "percent": 92.02,
-      "statements": 188
-    },
     "app/application/plugin/gateway.py": {
       "covered_lines": 83,
       "percent": 91.21,
@@ -1304,11 +1274,6 @@
       "covered_lines": 11,
       "percent": 100.0,
       "statements": 11
-    },
-    "app/application/server/report.py": {
-      "covered_lines": 75,
-      "percent": 84.27,
-      "statements": 89
     },
     "app/application/service.py": {
       "covered_lines": 42,
@@ -1590,16 +1555,6 @@
       "percent": 92.88,
       "statements": 281
     },
-    "app/chain/anilist.py": {
-      "covered_lines": 19,
-      "percent": 65.52,
-      "statements": 29
-    },
-    "app/chain/bangumi.py": {
-      "covered_lines": 15,
-      "percent": 60.0,
-      "statements": 25
-    },
     "app/chain/base.py": {
       "covered_lines": 219,
       "percent": 81.72,
@@ -1674,11 +1629,6 @@
       "covered_lines": 620,
       "percent": 95.38,
       "statements": 650
-    },
-    "app/chain/download/subtitle.py": {
-      "covered_lines": 280,
-      "percent": 71.25,
-      "statements": 393
     },
     "app/chain/download/tasks.py": {
       "covered_lines": 39,
@@ -2745,16 +2695,6 @@
       "percent": 0.0,
       "statements": 0
     },
-    "app/domain/projection/anilist.py": {
-      "covered_lines": 122,
-      "percent": 98.39,
-      "statements": 124
-    },
-    "app/domain/projection/bangumi.py": {
-      "covered_lines": 85,
-      "percent": 94.44,
-      "statements": 90
-    },
     "app/domain/projection/douban.py": {
       "covered_lines": 123,
       "percent": 86.62,
@@ -2905,26 +2845,6 @@
       "percent": 90.48,
       "statements": 84
     },
-    "app/modules/anilist/__init__.py": {
-      "covered_lines": 194,
-      "percent": 85.09,
-      "statements": 228
-    },
-    "app/modules/anilist/anilist.py": {
-      "covered_lines": 275,
-      "percent": 93.22,
-      "statements": 295
-    },
-    "app/modules/bangumi/__init__.py": {
-      "covered_lines": 196,
-      "percent": 82.7,
-      "statements": 237
-    },
-    "app/modules/bangumi/bangumi.py": {
-      "covered_lines": 155,
-      "percent": 86.11,
-      "statements": 180
-    },
     "app/modules/douban/__init__.py": {
       "covered_lines": 360,
       "percent": 64.4,
@@ -2984,16 +2904,6 @@
       "covered_lines": 208,
       "percent": 75.91,
       "statements": 274
-    },
-    "app/modules/imdb/__init__.py": {
-      "covered_lines": 321,
-      "percent": 85.6,
-      "statements": 375
-    },
-    "app/modules/imdb/api.py": {
-      "covered_lines": 218,
-      "percent": 82.58,
-      "statements": 264
     },
     "app/modules/indexer/__init__.py": {
       "covered_lines": 501,
@@ -3240,11 +3150,6 @@
       "percent": 73.33,
       "statements": 30
     },
-    "app/modules/subtitle/__init__.py": {
-      "covered_lines": 79,
-      "percent": 81.44,
-      "statements": 97
-    },
     "app/modules/telegram/__init__.py": {
       "covered_lines": 15,
       "percent": 93.75,
@@ -3424,16 +3329,6 @@
       "covered_lines": 296,
       "percent": 91.64,
       "statements": 323
-    },
-    "app/modules/thetvdb/__init__.py": {
-      "covered_lines": 111,
-      "percent": 54.68,
-      "statements": 203
-    },
-    "app/modules/thetvdb/client.py": {
-      "covered_lines": 281,
-      "percent": 94.3,
-      "statements": 298
     },
     "app/modules/wechat/__init__.py": {
       "covered_lines": 151,
@@ -3724,11 +3619,6 @@
       "covered_lines": 137,
       "percent": 89.54,
       "statements": 153
-    },
-    "app/runtime/extensions/plugin/clone.py": {
-      "covered_lines": 123,
-      "percent": 96.09,
-      "statements": 128
     },
     "app/runtime/extensions/plugin/contracts.py": {
       "covered_lines": 14,
@@ -4044,11 +3934,6 @@
       "covered_lines": 291,
       "percent": 97.0,
       "statements": 300
-    },
-    "app/schemas/comment.py": {
-      "covered_lines": 35,
-      "percent": 100.0,
-      "statements": 35
     },
     "app/schemas/common.py": {
       "covered_lines": 29,
@@ -4460,11 +4345,6 @@
       "percent": 96.08,
       "statements": 51
     },
-    "app/startup/composition/server.py": {
-      "covered_lines": 10,
-      "percent": 100.0,
-      "statements": 10
-    },
     "app/startup/composition/site.py": {
       "covered_lines": 174,
       "percent": 89.69,
@@ -4598,9 +4478,9 @@
       "statements": 1174
     },
     "adapters": {
-      "covered_lines": 8717,
-      "percent": 78.4,
-      "statements": 11118
+      "covered_lines": 8531,
+      "percent": 78.11,
+      "statements": 10922
     },
     "agent": {
       "covered_lines": 2874,
@@ -4608,19 +4488,19 @@
       "statements": 3293
     },
     "api": {
-      "covered_lines": 5677,
-      "percent": 81.94,
-      "statements": 6928
+      "covered_lines": 5554,
+      "percent": 82.14,
+      "statements": 6762
     },
     "application": {
-      "covered_lines": 19968,
+      "covered_lines": 19720,
       "percent": 89.07,
-      "statements": 22418
+      "statements": 22141
     },
     "chain": {
-      "covered_lines": 14143,
-      "percent": 84.37,
-      "statements": 16763
+      "covered_lines": 13829,
+      "percent": 84.76,
+      "statements": 16316
     },
     "db": {
       "covered_lines": 8605,
@@ -4633,9 +4513,9 @@
       "statements": 684
     },
     "domain": {
-      "covered_lines": 5389,
-      "percent": 88.74,
-      "statements": 6073
+      "covered_lines": 5182,
+      "percent": 88.45,
+      "statements": 5859
     },
     "foundation": {
       "covered_lines": 705,
@@ -4643,9 +4523,9 @@
       "statements": 988
     },
     "modules": {
-      "covered_lines": 17867,
-      "percent": 74.32,
-      "statements": 24042
+      "covered_lines": 16037,
+      "percent": 73.35,
+      "statements": 21865
     },
     "monitor": {
       "covered_lines": 1374,
@@ -4653,9 +4533,9 @@
       "statements": 1736
     },
     "runtime": {
-      "covered_lines": 10034,
-      "percent": 87.49,
-      "statements": 11469
+      "covered_lines": 9911,
+      "percent": 87.39,
+      "statements": 11341
     },
     "scheduler": {
       "covered_lines": 976,
@@ -4663,9 +4543,9 @@
       "statements": 1113
     },
     "schemas": {
-      "covered_lines": 4750,
-      "percent": 97.32,
-      "statements": 4881
+      "covered_lines": 4715,
+      "percent": 97.3,
+      "statements": 4846
     },
     "sdk": {
       "covered_lines": 482,
@@ -4673,9 +4553,9 @@
       "statements": 533
     },
     "startup": {
-      "covered_lines": 2553,
-      "percent": 87.1,
-      "statements": 2931
+      "covered_lines": 2543,
+      "percent": 87.06,
+      "statements": 2921
     },
     "testing": {
       "covered_lines": 175,
@@ -4691,8 +4571,8 @@
     "root": "app"
   },
   "total": {
-    "covered_lines": 105460,
-    "percent": 83.83,
-    "statements": 125796
+    "covered_lines": 102384,
+    "percent": 83.82,
+    "statements": 122146
   }
 }

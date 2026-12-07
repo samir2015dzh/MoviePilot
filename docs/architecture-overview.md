@@ -802,17 +802,17 @@ flowchart LR
 
 ### 10.2 当前架构快照
 
-以下是 2026-12-06 核对的 `tests/fixtures/architecture/` 数据；这是源码合同快照，
+以下是 2026-12-07 核对的 `tests/fixtures/architecture/` 数据；这是源码合同快照，
 不代表某个已发布镜像或正在运行的实例已经验证。
 
 | 指标 | 当前值 |
 |---|---:|
-| Python 模块 | 918 |
-| 内部导入边 | 7,749 |
+| Python 模块 | 895 |
+| 内部导入边 | 7,484 |
 | 非平凡 SCC | 1（27 个模块的 TMDB vendor 精确 containment） |
 | Application / Chain 具体 Adapter 直连 | 0 / 0 |
-| Direct egress | 23（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |
-| Module Contract V2 spec | 178（其中 158 个方法进入 `run_module` 观察面） |
+| Direct egress | 21（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |
+| Module Contract V2 spec | 145（其中 128 个方法进入 `run_module` 观察面） |
 | Event Contract | 46 |
 | Event producer / consumer | 66（64 静态、2 动态）/ 15（15 静态、0 动态） |
 | Model/Oper 自动事务与自建 Session | 0 |
