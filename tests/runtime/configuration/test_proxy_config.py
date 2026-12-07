@@ -76,3 +76,32 @@ def test_proxy_returns_none_without_any_proxy(monkeypatch) -> None:
     settings = Settings(PROXY_HOST=None)
 
     assert settings.PROXY is None
+
+
+def test_proxy_server_splits_credentials_for_browser_automation(monkeypatch) -> None:
+    """
+    浏览器代理配置拆出用户名和密码，未写协议的地址原样作为服务器。
+    """
+    clear_proxy_env(monkeypatch)
+
+    with_auth = Settings(PROXY_HOST="http://user:pass@proxy.example.com:7890")
+    without_scheme = Settings(PROXY_HOST="127.0.0.1:7890")
+
+    assert with_auth.PROXY_SERVER == {
+        "server": "http://proxy.example.com:7890",
+        "username": "user",
+        "password": "pass",
+    }
+    assert without_scheme.PROXY_SERVER == {"server": "127.0.0.1:7890"}
+
+
+def test_proxy_server_keeps_unparseable_address_and_skips_empty(monkeypatch) -> None:
+    """
+    端口无法解析时回退为原始地址，未配置代理时返回空。
+    """
+    clear_proxy_env(monkeypatch)
+
+    assert Settings(PROXY_HOST="http://proxy.example.com:port").PROXY_SERVER == {
+        "server": "http://proxy.example.com:port"
+    }
+    assert Settings(PROXY_HOST="").PROXY_SERVER is None

@@ -317,3 +317,28 @@ def test_direct_corrupt_torrent_keeps_resource_blacklist(boundary: SimpleNamespa
     assert boundary.helper.is_invalid(url)
     assert boundary.port.request.call_count == 3
     boundary.ticket.post.assert_not_called()
+
+
+@pytest.mark.parametrize("url,message", [
+    ("https://tracker.example/plain", "请求编码无效"),
+    ("[!!!]https://tracker.example/ticket", "无法解析请求编码"),
+    (f"[{base64.b64encode(json.dumps(['list']).encode()).decode()}]https://tracker.example/ticket", "请求参数格式无效"),
+])
+def test_invalid_ticket_encoding_is_rejected_before_request(url: str, message: str) -> None:
+    """
+    换票编码缺失、无法解码或不是对象时直接报告换票失败，不发起请求。
+    """
+    owner = SimpleNamespace()
+
+    with pytest.raises(ValueError, match=message):
+        DownloadChain._resolve_indirect_download_url(owner, url)
+
+
+def test_ticket_without_parameters_returns_request_url() -> None:
+    """
+    换票编码为空时直接使用编码后的地址。
+    """
+    assert (
+        DownloadChain._resolve_indirect_download_url(SimpleNamespace(), "[]https://tracker.example/file.torrent")
+        == "https://tracker.example/file.torrent"
+    )

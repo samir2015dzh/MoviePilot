@@ -120,3 +120,56 @@ def test_unchanged_setting_reports_no_update(monkeypatch) -> None:
 
     assert config.update_setting("RUST_ACCEL", True) == (None, "")
     write.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("themoviedb,bangumi,douban", "themoviedb,douban"),
+        ("imdb, TVDB ,anilist", "themoviedb"),
+        ("douban", "douban"),
+    ],
+)
+def test_media_source_settings_drop_removed_builtin_sources(value, expected) -> None:
+    """
+    加载旧配置时剔除已删除的内置媒体来源，全部被剔除时回到 TMDB。
+    """
+    config = Settings(SEARCH_SOURCE=value, RECOGNIZE_SOURCE=value, SCRAP_SOURCE=value)
+
+    assert config.SEARCH_SOURCE == expected
+    assert config.RECOGNIZE_SOURCE == expected
+    assert config.SCRAP_SOURCE == expected
+
+
+def test_media_source_update_persists_filtered_sources(monkeypatch) -> None:
+    """
+    保存媒体来源时写入剔除已删除来源后的值。
+    """
+    config = Settings(SEARCH_SOURCE="themoviedb")
+    persisted: list[tuple[str, Any, Any]] = []
+    monkeypatch.setattr(
+        Settings,
+        "update_env_config",
+        lambda *args: persisted.append(args[-3:]) or (True, ""),
+    )
+
+    success, _message = config.update_setting("SEARCH_SOURCE", "douban,bangumi")
+
+    assert success is True
+    assert config.SEARCH_SOURCE == "douban"
+    assert persisted == [("SEARCH_SOURCE", "douban,bangumi", "douban")]
+
+
+def test_repo_github_headers_select_repository_token() -> None:
+    """
+    仓库专用 GitHub Token 优先，格式错误条目被跳过，未匹配时回到通用请求头。
+    """
+    config = Settings(
+        GITHUB_TOKEN="global-token",
+        REPO_GITHUB_TOKEN="owner/repo:repo-token,broken,owner/empty:,a:b:c",
+    )
+
+    assert config.REPO_GITHUB_HEADERS("owner/repo")["Authorization"] == "Bearer repo-token"
+    assert config.REPO_GITHUB_HEADERS("owner/other")["Authorization"] == "Bearer global-token"
+    assert config.REPO_GITHUB_HEADERS()["Authorization"] == "Bearer global-token"
+    assert Settings(GITHUB_TOKEN=None).GITHUB_HEADERS == {}

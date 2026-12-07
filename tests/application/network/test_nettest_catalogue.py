@@ -79,3 +79,21 @@ def test_enabled_module_filter_keeps_unscoped_and_enabled_targets():
     assert "fanart_api" in {rule.id for rule in rules}
     assert "tmdb_api" not in {rule.id for rule in rules}
     assert any(not rule.module_ids for rule in rules)
+
+
+def test_configured_service_skips_unparseable_or_invalid_port_address():
+    """
+    服务地址无法解析或端口非法时不生成探测目标。
+    """
+    assert "ocr_service" not in _rules_by_id(OCR_HOST="https://[invalid")
+    assert "ocr_service" not in _rules_by_id(OCR_HOST="https://ocr.example:port")
+
+
+def test_cookiecloud_service_limits_redirects_to_configured_path():
+    """
+    配置远程 CookieCloud 时目标只允许在服务路径内跳转。
+    """
+    rule = _rules_by_id(COOKIECLOUD_KEY="key", COOKIECLOUD_PASSWORD="password")["cookiecloud_service"]
+
+    assert rule.url == "https://movie-pilot.org/cookiecloud/"
+    assert rule.allowed_redirect_prefixes == ("https://movie-pilot.org/cookiecloud/",)

@@ -543,3 +543,124 @@ def test_subscribe_metadata_retry_converts_imdb_subscription_to_tmdb() -> None:
         mtype=MediaType.MOVIE,
         season=None,
     )
+
+
+def test_plugin_source_projection_dispatches_convert_event() -> None:
+    """
+    内置规则未覆盖的来源组合应同步交给插件转换事件，并只返回插件写入的详情。
+    """
+    captured: list[Any] = []
+
+    def send_event(_event_type: Any, event_data: Any) -> Any:
+        """
+        模拟插件处理转换事件并写入目标详情。
+        """
+        captured.append(event_data)
+        event_data.media_dict = {"id": "1295644"}
+        return SimpleNamespace(event_data=event_data)
+
+    chain = SimpleNamespace(eventmanager=SimpleNamespace(send_event=send_event))
+
+    result = MediaChain.convert_media_identity(
+        chain,
+        target_source=MediaSource.Douban,
+        media_source=MediaSource.Bangumi,
+        media_id="1001",
+    )
+
+    assert result == {"id": "1295644"}
+    assert captured[0].media_source == MediaSource.Bangumi
+    assert captured[0].target_media_source == MediaSource.Douban
+
+
+def test_projection_rejects_incomplete_identity_and_non_numeric_tmdb_id() -> None:
+    """
+    缺少目标来源或 TMDB 来源 ID 非数字时不读取任何来源详情。
+    """
+    chain = SimpleNamespace()
+
+    assert (
+        MediaChain.convert_media_identity(
+            chain, target_source="", media_source=MediaSource.Douban, media_id="1"
+        )
+        is None
+    )
+    assert (
+        MediaChain.convert_media_identity(
+            chain, target_source=MediaSource.Douban, media_source=MediaSource.TMDB, media_id="abc"
+        )
+        is None
+    )
+
+
+def test_projection_returns_none_when_source_title_is_missing() -> None:
+    """
+    豆瓣或 TMDB 来源详情缺少标题时不发起目标匹配。
+    """
+    chain = SimpleNamespace(
+        douban_info=lambda **_kwargs: {"title": ""},
+        tmdb_info=lambda **_kwargs: {"name": " "},
+        _match_tmdb_with_names=Mock(),
+        match_doubaninfo=Mock(),
+    )
+
+    assert (
+        MediaChain.convert_media_identity(
+            chain, target_source=MediaSource.TMDB, media_source=MediaSource.Douban, media_id="1"
+        )
+        is None
+    )
+    assert (
+        MediaChain.convert_media_identity(
+            chain, target_source=MediaSource.Douban, media_source=MediaSource.TMDB, media_id="1"
+        )
+        is None
+    )
+    chain._match_tmdb_with_names.assert_not_called()
+    chain.match_doubaninfo.assert_not_called()
+
+
+def test_extract_year_from_tmdb_prefers_release_date_then_matching_season() -> None:
+    """
+    年份优先取首映日期，其次取指定季播出日期，季列表无效或未命中时为空。
+    """
+    seasons = ["bad", {"season_number": 1, "air_date": ""}, {"season_number": 2, "air_date": "2024-05-01"}]
+
+    assert MediaChain._extract_year_from_tmdb({"release_date": "2023-01-01", "seasons": seasons}, 2) == "2023"
+    assert MediaChain._extract_year_from_tmdb({"seasons": seasons}, 2) == "2024"
+    assert MediaChain._extract_year_from_tmdb({"seasons": seasons}, 1) is None
+    assert MediaChain._extract_year_from_tmdb({"seasons": None}, 1) is None
+
+
+def test_match_tmdb_with_names_returns_first_hit_in_name_order() -> None:
+    """
+    同步与异步名称匹配都按顺序尝试，返回首个命中结果，全部未命中时为空。
+    """
+    hits = {"Second": {"id": 2}}
+    sync_calls: list[str] = []
+    async_calls: list[str] = []
+
+    def match_tmdbinfo(**kwargs: Any) -> Optional[dict[str, Any]]:
+        """
+        记录同步匹配名称并按名称返回结果。
+        """
+        sync_calls.append(kwargs["name"])
+        return hits.get(kwargs["name"])
+
+    async def async_match_tmdbinfo(**kwargs: Any) -> Optional[dict[str, Any]]:
+        """
+        记录异步匹配名称并按名称返回结果。
+        """
+        async_calls.append(kwargs["name"])
+        return hits.get(kwargs["name"])
+
+    chain = SimpleNamespace(match_tmdbinfo=match_tmdbinfo, async_match_tmdbinfo=async_match_tmdbinfo)
+
+    assert MediaChain._match_tmdb_with_names(chain, ("First", "Second", "Third"), "2024", MediaType.TV) == {"id": 2}
+    assert MediaChain._match_tmdb_with_names(chain, ("Missing",), None, MediaType.MOVIE) is None
+    assert asyncio.run(
+        MediaChain._async_match_tmdb_with_names(chain, ("First", "Second"), "2024", MediaType.TV)
+    ) == {"id": 2}
+    assert asyncio.run(MediaChain._async_match_tmdb_with_names(chain, ("Missing",), None, MediaType.MOVIE)) is None
+    assert sync_calls == ["First", "Second", "Missing"]
+    assert async_calls == ["First", "Second", "Missing"]
