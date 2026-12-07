@@ -19,12 +19,13 @@ from app.chain.message import MessageChain
 from app.db.adapters.authorization import authorization_scope
 from app.db.adapters.user import TransactionalUserRepository
 from app.db.models.authorization import ChannelAuthorization, ChannelBinding
+from app.db.models.systemconfig import SystemConfig
 from app.db.models.user import User
 from app.db.session import SessionFactory, async_session_scope
 from app.schemas.message import IncomingMessage
 from app.schemas.system import NotificationConf
 from app.schemas.token import TokenPayload
-from app.schemas.types import EventType, NotificationChannel
+from app.schemas.types import EventType, NotificationChannel, SystemConfigKey
 
 
 @pytest.fixture
@@ -50,6 +51,13 @@ def channel_authorization(db, monkeypatch):
     authorization_module.configure_channel_authorization(service)
     with SessionFactory() as session:
         before = set(session.scalars(select(ChannelAuthorization.id)))
+        # 申请以通知配置行的行锁串行化查重与新增；生产环境存在启用渠道时该行必然存在，
+        # 这里补齐被桩替换掉的配置行，避免并发用例依赖其它用例是否写过通知配置。
+        notifications_key = SystemConfigKey.Notifications.value
+        seeded_notifications = SystemConfig.get_by_key(session, notifications_key) is None
+        if seeded_notifications:
+            session.add(SystemConfig(key=notifications_key, value=None))
+            session.commit()
     users = TransactionalUserRepository(sync_session=SessionFactory, async_session=async_session_scope)
     try:
         yield service, configs, users
@@ -61,6 +69,8 @@ def channel_authorization(db, monkeypatch):
             if before:
                 statement = statement.where(ChannelAuthorization.id.not_in(before))
             session.execute(statement)
+            if seeded_notifications:
+                session.execute(delete(SystemConfig).where(SystemConfig.key == notifications_key))
             session.commit()
 
 
