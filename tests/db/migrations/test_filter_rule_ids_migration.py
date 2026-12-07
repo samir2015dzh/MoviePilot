@@ -1,5 +1,5 @@
 """
-用隔离 SQLite 验证旧过滤规则 ID 与规则组引用的原子、保真迁移。
+用隔离测试库验证旧过滤规则 ID 与规则组引用的原子、保真迁移。
 """
 
 import copy
@@ -19,6 +19,7 @@ from app.application.rules import RuleParser
 from app.domain.context import TorrentInfo
 from app.modules.filter import FilterModule
 from app.schemas.types import SystemConfigKey
+from tests.support.database import create_test_engine
 
 _MIGRATION = "database.versions.a7383c1d9e20_filter_rule_ids"
 
@@ -28,7 +29,7 @@ def migration_database(monkeypatch):
     """
     创建只含系统配置的临时数据库，并把新迁移绑定到调用方事务。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     table = sa.Table(
         "systemconfig", metadata,
@@ -224,7 +225,7 @@ def test_failure_between_config_writes_rolls_back_both_rows(monkeypatch) -> None
     两个配置更新之间的数据库错误回滚整个迁移，不留下只改 ID 而未改引用的状态。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     table = sa.Table("systemconfig", metadata, sa.Column("key", sa.String(), primary_key=True),
                      sa.Column("value", sa.JSON()))

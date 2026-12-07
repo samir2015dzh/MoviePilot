@@ -13,6 +13,7 @@ from sqlalchemy.schema import CreateTable
 from app.db.models.subscribe import Subscribe
 from app.db.models.subscribeactivity import SubscribeActivity
 from app.db.models.subscribehistory import SubscribeHistory
+from tests.support.database import create_test_engine
 
 
 def _migration(monkeypatch, connection):
@@ -28,10 +29,10 @@ def test_activity_migration_backfills_only_active_identity_and_does_not_invent_e
     """
     已有整数 ID 和业务内容保持不变，升级前历史不会关联新的同 ID 订阅。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
-        connection.execute(sa.text("CREATE TABLE subscribe (id INTEGER PRIMARY KEY, name TEXT)"))
-        connection.execute(sa.text("CREATE TABLE subscribehistory (id INTEGER PRIMARY KEY, name TEXT)"))
+        connection.execute(sa.text("CREATE TABLE subscribe (id SERIAL PRIMARY KEY, name TEXT)"))
+        connection.execute(sa.text("CREATE TABLE subscribehistory (id SERIAL PRIMARY KEY, name TEXT)"))
         connection.execute(sa.text("INSERT INTO subscribe VALUES (7, 'Active')"))
         connection.execute(sa.text("INSERT INTO subscribehistory VALUES (7, 'Old history')"))
         migration = _migration(monkeypatch, connection)
@@ -53,7 +54,7 @@ def test_activity_migration_accepts_fresh_model_tables(monkeypatch):
     """
     全新模型建表之后再次执行升级不会重复创建列或索引。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         for model in (Subscribe, SubscribeHistory, SubscribeActivity):
             model.__table__.create(connection)

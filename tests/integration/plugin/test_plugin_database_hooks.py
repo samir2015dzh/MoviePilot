@@ -108,7 +108,8 @@ def test_get_database_uses_the_plugin_class_name(plugin_data_root):
     handle = plugin.get_database()
 
     assert handle.plugin_id == "_SamplePlugin"
-    assert handle.db_path == plugin_data_root / "_SamplePlugin" / "plugin.db"
+    assert handle.schema is not None
+    assert handle.schema.startswith("plugin__sampleplugin_")
 
 
 def test_get_database_honours_an_explicit_plugin_id(plugin_data_root):
@@ -134,7 +135,7 @@ def test_clone_class_name_selects_its_own_database(plugin_data_root):
     source_handle = source.get_database()
 
     assert clone_handle.plugin_id == "_SamplePluginwork"
-    assert clone_handle.db_path != source_handle.db_path
+    assert clone_handle.schema != source_handle.schema
 
 
 def test_declared_models_reach_the_framework_through_the_lifecycle_hook(plugin_data_root):

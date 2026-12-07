@@ -6,7 +6,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.application.transfer.workflow import TransferPlanCheckpoint, TransferPlanItem, TransferPlanningInput
@@ -21,6 +20,7 @@ from app.domain.meta.metabase import MetaBase
 from app.modules.filemanager.storages.local import LocalStorage
 from app.modules.filemanager.transhandler import TransHandler
 from app.schemas.types import MediaType
+from tests.support.database import create_test_engine
 
 
 def _checkpoint(source: Path, target: Path, *, transfer_type="copy", mode="always"):
@@ -58,7 +58,7 @@ def _execute(checkpoint, monkeypatch, runner):
 @pytest.fixture
 def repository_factory():
     """
-    为真实文件操作建立独立 SQLite 账本并绑定实际冻结计划。
+    为真实文件操作建立独立测试库账本并绑定实际冻结计划。
     """
     engines = []
 
@@ -66,7 +66,7 @@ def repository_factory():
         """
         创建带有效租约的单任务步骤仓储。
         """
-        engine = create_engine("sqlite+pysqlite:///:memory:")
+        engine = create_test_engine()
         engines.append(engine)
         Base.metadata.create_all(engine, tables=[
             TransferPending.__table__, TransferHistory.__table__, TransferExecutionStep.__table__,

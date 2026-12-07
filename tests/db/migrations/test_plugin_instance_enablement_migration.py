@@ -13,6 +13,7 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
 from app.db.models.plugininstance import PluginInstance
+from tests.support.database import create_test_engine
 
 MIGRATION_MODULE = "database.versions.b7d1e4a9c206_3_0_38"
 
@@ -82,7 +83,7 @@ def test_enablement_migration_enables_existing_rows_and_backfills_hosts(monkeypa
     列建出来默认为假而不回填，升级后全部插件都会变成「装着但永不加载」——这一列
     同时是本体的装载判据，回填因此是迁移的正文而不是附带步骤。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_legacy_schema(connection, installed=["DemoPlugin", "OtherPlugin"])
         migration = _bind_migration(monkeypatch, connection)
@@ -112,7 +113,7 @@ def test_enablement_migration_tolerates_a_missing_installed_list(monkeypatch) ->
     """
     安装清单不存在时只补启用位，不因读不到清单而中断升级。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_legacy_schema(connection, installed=None)
         migration = _bind_migration(monkeypatch, connection)
@@ -129,7 +130,7 @@ def test_enablement_migration_ignores_a_malformed_installed_list(monkeypatch) ->
     """
     安装清单不是字符串数组时按空清单处理，不能让升级崩在一条脏数据上。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_legacy_schema(connection, installed=None)
         systemconfig = sa.Table("systemconfig", sa.MetaData(), autoload_with=connection)
@@ -151,7 +152,7 @@ def test_enablement_migration_accepts_fresh_current_schema(monkeypatch) -> None:
     """
     create_all 已建当前表时重复升级不得因列已存在而报错。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         PluginInstance.__table__.create(connection)
         migration = _bind_migration(monkeypatch, connection)

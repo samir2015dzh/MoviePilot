@@ -26,6 +26,7 @@ from app.db.adapters.transfer.execution import (
     TransactionalTransferExecutionRepository,
 )
 from app.db.models.transferpending import TransferPending
+from tests.support.database import create_test_engine, explicit_indexes
 
 MIGRATION = "database.versions.e5c7a9b1d3f6_3_0_16"
 MANUAL_GRANT_MIGRATION = "database.versions.b7c1e3d5f9a2_transfer_manual_grant"
@@ -34,7 +35,7 @@ LEGACY_DIAGNOSTIC = "升级检测到既有执行迹象，需人工确认后再�
 
 def _bind_migration(monkeypatch, connection):
     """
-    把 3.0.16 迁移绑定到隔离 SQLite 连接。
+    把 3.0.16 迁移绑定到隔离测试库连接。
     """
     migration = importlib.import_module(MIGRATION)
     monkeypatch.setattr(
@@ -214,7 +215,7 @@ def _assert_execution_tables_match_models(connection) -> None:
     }
     step_indexes = {
         item["name"]: item["column_names"]
-        for item in inspector.get_indexes("transferexecutionstep")
+        for item in explicit_indexes(inspector, "transferexecutionstep")
     }
     assert step_indexes == {
         "ix_transferexecutionstep_task_state_ordinal": [
@@ -279,7 +280,7 @@ def _assert_execution_tables_match_models(connection) -> None:
     }
     receipt_indexes = {
         item["name"]: item["column_names"]
-        for item in inspector.get_indexes("transfersettlementreceipt")
+        for item in explicit_indexes(inspector, "transfersettlementreceipt")
     }
     assert receipt_indexes == {
         "ix_transfersettlementreceipt_history_id": ["history_id"],
@@ -294,7 +295,7 @@ def test_upgrade_is_conservative_and_repairs_interrupted_indexes(monkeypatch):
     """
     旧执行迹象必须隔离，重复升级应补齐索引且不覆盖保守状态。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         pending, _ = _create_legacy_tables(connection)
         _insert_legacy_rows(connection, pending)
@@ -326,7 +327,7 @@ def test_upgrade_is_conservative_and_repairs_interrupted_indexes(monkeypatch):
         }.issubset(inspector.get_table_names())
         execution_due_index = next(
             index
-            for index in inspector.get_indexes("transferpending")
+            for index in explicit_indexes(inspector, "transferpending")
             if index["name"] == "ix_transferpending_execution_due"
         )
         assert execution_due_index["column_names"] == [
@@ -337,10 +338,10 @@ def test_upgrade_is_conservative_and_repairs_interrupted_indexes(monkeypatch):
             "id",
         ]
         assert "ix_transferexecutionstep_task_state_ordinal" in {
-            index["name"] for index in inspector.get_indexes("transferexecutionstep")
+            index["name"] for index in explicit_indexes(inspector, "transferexecutionstep")
         }
         assert "ux_transferhistory_transfer_task_id" in {
-            index["name"] for index in inspector.get_indexes("transferhistory")
+            index["name"] for index in explicit_indexes(inspector, "transferhistory")
         }
         _assert_execution_tables_match_models(connection)
     engine.dispose()
@@ -352,7 +353,7 @@ def test_downgrade_marks_step_evidence_then_reupgrade_keeps_manual_review(
     """
     降级不得丢失执行不确定性，再升级也不能把该任务自动重放。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         pending, _ = _create_legacy_tables(connection)
         _insert_legacy_rows(connection, pending)
@@ -399,7 +400,7 @@ def test_downgrade_archives_and_reupgrade_restores_settlement_receipts(
     """
     降级必须归档 append-only 终态证据，重复降级和重升均不得丢失。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         pending, _ = _create_legacy_tables(connection)
         _insert_legacy_rows(connection, pending)
@@ -411,8 +412,8 @@ def test_downgrade_archives_and_reupgrade_restores_settlement_receipts(
             "execution_fingerprint, lease_token, history_status, src, src_storage, "
             "pending_deleted, error, created_at, updated_at"
             ") VALUES ("
-            "'settled', 42, 1, 'succeeded', 'fingerprint', 'lease', 1, "
-            "'/source', 'local', 1, NULL, "
+            "'settled', 42, 1, 'succeeded', 'fingerprint', 'lease', true, "
+            "'/source', 'local', true, NULL, "
             "'2026-08-27 12:00:00', '2026-08-27 12:00:00'"
             ")"
         ))
@@ -438,7 +439,7 @@ def test_upgrade_repairs_owned_indexes_by_columns_and_uniqueness(monkeypatch) ->
     """
     关键索引同名但列或唯一性错误时必须按 ORM 契约重建。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         pending, _ = _create_legacy_tables(connection)
         _insert_legacy_rows(connection, pending)
@@ -459,11 +460,11 @@ def test_upgrade_repairs_owned_indexes_by_columns_and_uniqueness(monkeypatch) ->
 
         inspector = sa.inspect(connection)
         pending_index = next(
-            item for item in inspector.get_indexes("transferpending")
+            item for item in explicit_indexes(inspector, "transferpending")
             if item["name"] == "ix_transferpending_execution_due"
         )
         history_index = next(
-            item for item in inspector.get_indexes("transferhistory")
+            item for item in explicit_indexes(inspector, "transferhistory")
             if item["name"] == "ux_transferhistory_transfer_task_id"
         )
         assert pending_index["column_names"] == [
@@ -478,7 +479,7 @@ def test_upgrade_without_pending_table_is_a_safe_noop(monkeypatch):
     """
     全新数据库尚未执行前置迁移时本版本应安全等待迁移链建表。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         migration = _bind_migration(monkeypatch, connection)
         migration.upgrade()
@@ -579,7 +580,7 @@ def test_interrupted_column_upgrade_preserves_existing_manual_state(monkeypatch)
     """
     字段阶段中断后重跑应补齐 schema 且保留已写入的人工复核状态。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         pending, _ = _create_legacy_tables(connection)
         _insert_legacy_rows(connection, pending)
@@ -619,17 +620,17 @@ def test_upgrade_recreates_empty_partial_execution_tables(monkeypatch) -> None:
     """
     中断升级留下的空残表应无损重建为完整步骤与回执 schema。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         pending, _ = _create_legacy_tables(connection)
         _insert_legacy_rows(connection, pending)
         connection.execute(sa.text(
             "CREATE TABLE transferexecutionstep ("
-            "id INTEGER PRIMARY KEY, task_id VARCHAR(64) NOT NULL)"
+            "id SERIAL PRIMARY KEY, task_id VARCHAR(64) NOT NULL)"
         ))
         connection.execute(sa.text(
             "CREATE TABLE transfersettlementreceipt ("
-            "id INTEGER PRIMARY KEY, task_id VARCHAR(64) NOT NULL)"
+            "id SERIAL PRIMARY KEY, task_id VARCHAR(64) NOT NULL)"
         ))
         migration = _bind_migration(monkeypatch, connection)
         migration.upgrade()
@@ -641,7 +642,7 @@ def test_upgrade_replaces_old_single_task_receipt_unique(monkeypatch) -> None:
     """
     中断版本的 task 单列唯一约束必须移除，保留数据后允许追加新 revision。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         pending, _ = _create_legacy_tables(connection)
         _insert_legacy_rows(connection, pending)
@@ -653,8 +654,8 @@ def test_upgrade_replaces_old_single_task_receipt_unique(monkeypatch) -> None:
             "execution_fingerprint, lease_token, history_status, src, src_storage, "
             "pending_deleted, error, created_at, updated_at"
             ") VALUES ("
-            "'task-a', 1, 1, 'succeeded', 'fingerprint-1', 'lease-1', 1, "
-            "'/src', 'local', 1, NULL, "
+            "'task-a', 1, 1, 'succeeded', 'fingerprint-1', 'lease-1', true, "
+            "'/src', 'local', true, NULL, "
             "'2026-08-27 10:00:00', '2026-08-27 10:00:00'"
             ")"
         ))
@@ -674,8 +675,8 @@ def test_upgrade_replaces_old_single_task_receipt_unique(monkeypatch) -> None:
             "execution_fingerprint, lease_token, history_status, src, src_storage, "
             "pending_deleted, error, created_at, updated_at"
             ") VALUES ("
-            "'task-a', 2, 2, 'failed', 'fingerprint-2', 'lease-2', 0, "
-            "'/src', 'local', 1, 'failed', "
+            "'task-a', 2, 2, 'failed', 'fingerprint-2', 'lease-2', false, "
+            "'/src', 'local', true, 'failed', "
             "'2026-08-27 11:00:00', '2026-08-27 11:00:00'"
             ")"
         ))
@@ -693,13 +694,13 @@ def test_upgrade_replaces_old_single_task_receipt_unique(monkeypatch) -> None:
         (
             "transferexecutionstep",
             "CREATE TABLE transferexecutionstep ("
-            "id INTEGER PRIMARY KEY, task_id VARCHAR(64) NOT NULL)",
+            "id SERIAL PRIMARY KEY, task_id VARCHAR(64) NOT NULL)",
             "INSERT INTO transferexecutionstep (id, task_id) VALUES (1, 'planned')",
         ),
         (
             "transfersettlementreceipt",
             "CREATE TABLE transfersettlementreceipt ("
-            "id INTEGER PRIMARY KEY, task_id VARCHAR(64) NOT NULL)",
+            "id SERIAL PRIMARY KEY, task_id VARCHAR(64) NOT NULL)",
             "INSERT INTO transfersettlementreceipt (id, task_id) "
             "VALUES (1, 'settled')",
         ),
@@ -714,7 +715,7 @@ def test_upgrade_rejects_nonempty_partial_execution_table(
     """
     含数据残表不能猜测修复，且必须报告明确迁移冲突而非缺列 SQL。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         pending, _ = _create_legacy_tables(connection)
         _insert_legacy_rows(connection, pending)
@@ -735,7 +736,7 @@ def test_upgrade_adds_synthetic_review_when_nonmanual_step_already_exists(
     """
     已有普通步骤不代表可人工判定，迁移仍须补 synthetic 并稳定回填时间。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         pending, _ = _create_legacy_tables(connection)
         _insert_legacy_rows(connection, pending)
@@ -776,7 +777,7 @@ def test_migrated_legacy_reviews_are_discoverable_resolvable_and_retryable(
     """
     迁移遗留任务应可分页判定，判定后仍须重新规划才能准备步骤。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         pending, _ = _create_legacy_tables(connection)
         _insert_legacy_rows(connection, pending)

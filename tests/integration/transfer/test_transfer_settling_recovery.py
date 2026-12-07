@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.application.chain.events import TransferResultSettlement
@@ -44,6 +44,7 @@ from tests.support.transfer.recovery import (
     _recovered_task,
     _transfer_result,
 )
+from tests.support.database import create_test_engine, temp_database_url
 
 
 def _execution_checkpoint(
@@ -127,9 +128,9 @@ def _add_settling_pending(
 @pytest.fixture
 def admission_store(tmp_path):
     """
-    创建独立 SQLite admission 仓储及其 Session 工厂。
+    创建独立测试库 admission 仓储及其 Session 工厂。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'settling-recovery.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'settling-recovery.db'))
     TransferHistory.__table__.create(engine)
     TransferPending.__table__.create(engine)
     TransferExecutionStep.__table__.create(engine)

@@ -1,5 +1,5 @@
 """
-验证同步和异步卸载在真实SQLite清单上的原子成员更新。
+验证同步和异步卸载在真实数据库清单上的原子成员更新。
 """
 
 import asyncio
@@ -20,11 +20,12 @@ from app.application.plugin import management, routes
 from app.db.models.systemconfig import SystemConfig
 from app.schemas.types import SystemConfigKey
 from tests.support.plugin.transactions import _AtomicSystemConfig
+from tests.support.database import create_test_engine, temp_database_url
 
 
 class _MembershipConfig(_AtomicSystemConfig):
     """
-    在真实SQLite中提供清单读写，旧分离读写在屏障处稳定产生丢更新。
+    在真实数据库中提供清单读写，旧分离读写在屏障处稳定产生丢更新。
 
     :ivar readers: 将旧两个清单快照固定在同一竞争窗口的屏障
     """
@@ -79,7 +80,7 @@ def test_concurrent_uninstalls_preserve_other_members_and_install_update(paths, 
     """
     两条卸载入口删除不同插件时均保留另一请求及后续原子安装的变更。
     """
-    engine = sa.create_engine(f"sqlite:///{tmp_path / 'membership.db'}", connect_args={"timeout": 5})
+    engine = create_test_engine(temp_database_url(tmp_path / 'membership.db'))
     SystemConfig.__table__.create(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
     with factory.begin() as session:

@@ -8,11 +8,12 @@ import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from tests.support.database import create_test_engine
 
 
 def _operations(connection: sa.Connection) -> Operations:
     """
-    为内存 SQLite 连接构造 Alembic 操作对象。
+    为独立测试库连接构造 Alembic 操作对象。
     """
     return Operations(MigrationContext.configure(connection))
 
@@ -45,7 +46,7 @@ def test_upgrade_replaces_fixed_source_whitelist(monkeypatch) -> None:
     migration = importlib.import_module(
         "database.versions.b3d7e9f1a2c4_3_0_5"
     )
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
 
     with engine.begin() as connection:
         _create_fixed_constraint_table(connection)

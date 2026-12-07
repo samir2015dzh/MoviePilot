@@ -13,16 +13,17 @@ from sqlalchemy.schema import CreateIndex
 
 from app.db.models.subscribe import Subscribe
 from app.db.oper.subscribe import SubscribeOper, _insert_subscription
+from tests.support.database import create_test_engine, temp_database_url
 
 
 def test_identity_migration_preserves_duplicate_progress_and_replays(monkeypatch):
     """
     旧重复行、下载进度与主键原样保存，回放和降级不删除业务事实。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     migration = importlib.import_module("database.versions.c9e2f6a04173_subscription_identity")
     with engine.begin() as connection:
-        connection.execute(sa.text("CREATE TABLE subscribe (id INTEGER PRIMARY KEY, username TEXT, type TEXT, "
+        connection.execute(sa.text("CREATE TABLE subscribe (id SERIAL PRIMARY KEY, username TEXT, type TEXT, "
             "media_source TEXT, media_id TEXT, season INTEGER, episode_group TEXT, music_type TEXT, note TEXT)"))
         for identifier, note in [(7, "[1]"), (8, "[2]")]:
             connection.execute(sa.text("INSERT INTO subscribe VALUES (:id, 'alice', '电视剧', "
@@ -44,7 +45,7 @@ def test_legacy_duplicate_remains_existing_after_canonical_deletion(tmp_path):
     """
     canonical 删除后仍按真实身份找到旧重复行，不依赖仲裁键查询来判断已存在。
     """
-    engine = sa.create_engine(f"sqlite:///{tmp_path / 'legacy.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'legacy.db'))
     Subscribe.__table__.create(engine)
     values = {"name": "旧重复", "username": "alice", "type": "电视剧", "media_source": "themoviedb",
               "media_id": "123", "season": 1}
@@ -120,16 +121,16 @@ def test_identity_upgrade_chain_preserves_plugin_installation_snapshot(monkeypat
     assert script.get_revision("c9e2f6a04173").down_revision == "b8d2f5a01962"
     predecessor = importlib.import_module("database.versions.b8d2f5a01962_plugin_data_identity")
     migration = importlib.import_module("database.versions.c9e2f6a04173_subscription_identity")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     try:
         with engine.begin() as connection:
-            connection.execute(sa.text("CREATE TABLE plugindata (id INTEGER PRIMARY KEY, plugin_id TEXT, "
+            connection.execute(sa.text("CREATE TABLE plugindata (id SERIAL PRIMARY KEY, plugin_id TEXT, "
                 "key TEXT, value TEXT)"))
             connection.execute(sa.text("INSERT INTO plugindata VALUES (1,'review','key','keep'), "
                 "(2,'review','key','old duplicate')"))
-            connection.execute(sa.text("CREATE TABLE plugininstallation (id INTEGER PRIMARY KEY, phase TEXT)"))
+            connection.execute(sa.text("CREATE TABLE plugininstallation (id SERIAL PRIMARY KEY, phase TEXT)"))
             connection.execute(sa.text("INSERT INTO plugininstallation VALUES (7,'preparing')"))
-            connection.execute(sa.text("CREATE TABLE subscribe (id INTEGER PRIMARY KEY, username TEXT, type TEXT, "
+            connection.execute(sa.text("CREATE TABLE subscribe (id SERIAL PRIMARY KEY, username TEXT, type TEXT, "
                 "media_source TEXT, media_id TEXT, season INTEGER, episode_group TEXT, music_type TEXT, note TEXT)"))
             connection.execute(sa.text("INSERT INTO subscribe VALUES "
                 "(7,'alice','电视剧','themoviedb','123',1,NULL,NULL,'[1]'), "

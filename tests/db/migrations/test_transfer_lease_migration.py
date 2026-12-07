@@ -9,6 +9,7 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
 from app.db.models.transferpending import TransferPending
+from tests.support.database import create_test_engine
 
 MIGRATION = "database.versions.d3a9e5f7b2c4_3_0_15"
 LEASE_COLUMNS = {
@@ -118,9 +119,9 @@ def _create_planning_table(connection) -> None:
 
 def test_transfer_lease_upgrade_downgrade_reupgrade(monkeypatch) -> None:
     """
-    SQLite 应支持租约字段重复升级、降级和再次升级。
+    PostgreSQL 应支持租约字段重复升级、降级和再次升级。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_planning_table(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -198,7 +199,7 @@ def test_replayed_upgrade_repairs_named_lease_index(monkeypatch) -> None:
     """
     同名但列和唯一性错误的租约索引必须精确重建。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_planning_table(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -229,7 +230,7 @@ def test_partial_transfer_lease_upgrade_preserves_existing_owner(
     """
     迁移中断后重跑应补齐字段且不得覆盖已经写入的租约拥有者。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_planning_table(connection)
         connection.execute(

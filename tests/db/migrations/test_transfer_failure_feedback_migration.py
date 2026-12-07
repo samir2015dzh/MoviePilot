@@ -7,6 +7,7 @@ import importlib
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from tests.support.database import create_test_engine
 
 MIGRATION = "database.versions.a1b2c3d4e5f6_3_0_32"
 EXPECTED_COLUMNS = {
@@ -33,7 +34,7 @@ def test_transfer_failure_feedback_migration_is_idempotent_and_reversible(monkey
     """
     升级应幂等补齐失败闭环字段，降级应完整移除且保留原字段。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     table = sa.Table(
         "transferhistory",

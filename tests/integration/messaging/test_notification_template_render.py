@@ -23,6 +23,7 @@ from app.application.messaging.message import MessageTemplateHelper, TemplateHel
 from app.db.oper.systemconfig import SystemConfigOper
 from app.schemas.message import Message
 from app.schemas.types import ContentType, SystemConfigKey
+from tests.support.database import create_test_engine
 
 ORGANIZE_TEMPLATE = """
 {
@@ -145,7 +146,7 @@ def test_v3_migration_overwrites_templates_once(monkeypatch) -> None:
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
 
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     systemconfig = sa.Table(
         "systemconfig",

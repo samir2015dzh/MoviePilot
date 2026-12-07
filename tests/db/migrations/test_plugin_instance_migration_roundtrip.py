@@ -18,6 +18,7 @@ import pytest
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
+from tests.support.database import temp_database_url
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -136,7 +137,7 @@ def _table_names(engine: sa.Engine) -> set[str]:
 @pytest.fixture
 def official_head_database(tmp_path):
     """
-    造一个停在官方 head 的落盘 SQLite 库，并塞入迁移前的存量数据。
+    造一个停在官方 head 的测试库，并塞入迁移前的存量数据。
 
     官方 head 与本分支的 schema 差异只有 ``plugininstance`` 一张表，因此「按当前
     模型建表但跳过该表，再把版本记账戳到官方 head」与真实的官方库等价；从链条最
@@ -150,7 +151,7 @@ def official_head_database(tmp_path):
 
     load_all_models()
     database_path = tmp_path / "roundtrip.db"
-    url = f"sqlite:///{database_path}"
+    url = temp_database_url(database_path)
     engine = sa.create_engine(url)
     Base.metadata.create_all(
         engine,

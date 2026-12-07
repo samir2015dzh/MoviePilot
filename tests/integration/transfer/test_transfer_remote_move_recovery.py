@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.application.transfer.execution import (
@@ -34,6 +33,7 @@ from app.modules.filemanager.transhandler import TransHandler
 from app.schemas.exception import StorageQueryError
 from app.schemas.file import FileItem
 from app.schemas.types import MediaType
+from tests.support.database import create_test_engine
 
 
 class ProcessStopped(BaseException):
@@ -105,7 +105,7 @@ def remote_move(tmp_path, monkeypatch):
             target_storage="CloudDrive储存", target_path=target.as_posix(),
         ),),
     )
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(engine, tables=[
         TransferPending.__table__, TransferHistory.__table__, TransferExecutionStep.__table__,
     ])

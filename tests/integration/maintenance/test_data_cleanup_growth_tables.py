@@ -4,7 +4,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.application.maintenance import CleanupPolicy, DataCleanupService
@@ -13,6 +13,7 @@ from app.db.maintenance import DatabaseCleanupRepository
 from app.db.models.subscriptionsearch import SubscriptionSearchBatch, SubscriptionSearchTask
 from app.db.models.transferaiqueue import TransferAiQueue
 from app.db.models.transferhistory import TransferHistory
+from tests.support.database import create_test_engine
 
 
 def _cleanup_policy() -> CleanupPolicy:
@@ -36,7 +37,7 @@ def test_growth_table_cleanup_prunes_terminal_subscription_search_records() -> N
     """
     清理过期且已终态的订阅搜索任务与批次，同时保留活跃任务、未完成批次及保留期内的历史。
     """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     old_utc = "2026-06-01T12:00:00+00:00"
@@ -143,7 +144,7 @@ def test_transfer_ai_queue_cleanup_follows_parent_history() -> None:
     """
     父整理历史被删除后，AI 队列条目随整理历史保留期回收；仍有父历史的条目保留。
     """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     stamp = "2026-08-20T12:00:00.000000+00:00"
@@ -179,7 +180,7 @@ def test_transfer_ai_queue_cleanup_is_disabled_with_transfer_history_retention()
     """
     整理历史保留期为 0 时不清理 AI 队列孤立条目。
     """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     stamp = "2026-08-20T12:00:00.000000+00:00"

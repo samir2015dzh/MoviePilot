@@ -8,7 +8,7 @@ from unittest.mock import Mock
 
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.api.endpoints import history as history_endpoint
@@ -44,17 +44,18 @@ from app.schemas.file import FileItem
 from app.schemas.history import TransferHistoryReplanRequest
 from app.schemas.transfer import TransferInfo
 from app.schemas.types import MediaSource, MediaType
+from tests.support.database import create_test_engine, temp_database_url
 
 
 @pytest.fixture
 def replan_store(tmp_path):
     """
-    提供独立 SQLite 事务和真实持久化端口，结束后释放数据库连接。
+    提供独立测试库事务和真实持久化端口，结束后释放数据库连接。
 
     :param tmp_path: pytest 独立临时目录
     :yields: 准入端口、执行端口、会话工厂及终态写入器
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'ai-replan.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'ai-replan.db'))
     for model in (TransferPending, TransferHistory, TransferExecutionStep, TransferSettlementReceipt):
         model.__table__.create(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)

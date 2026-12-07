@@ -6,7 +6,6 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
-import sqlalchemy as sa
 from sqlalchemy.orm import sessionmaker
 
 from app.application.plugin.declaration import PluginDeclaredMetadata
@@ -20,6 +19,7 @@ from app.application.plugin.identity import (
 from app.db.adapters.pluginidentity import TransactionalPluginIdentityStore
 from app.db.models.pluginidentity import PluginIdentity as PluginIdentityModel
 from app.db.uow import SqlAlchemyUnitOfWork
+from tests.support.database import create_test_engine, temp_database_url
 
 NOW = datetime(2026, 8, 25, 12, 0, tzinfo=timezone.utc)
 OFFICIAL_SOURCE = "github:jxxghp/moviepilot-plugins"
@@ -78,9 +78,9 @@ def _identity(
 @pytest.fixture
 def identity_store(tmp_path):
     """
-    创建可验证事务回滚和 revision CAS 的独立 SQLite 身份表。
+    创建可验证事务回滚和 revision CAS 的独立测试库身份表。
     """
-    engine = sa.create_engine(f"sqlite:///{tmp_path / 'plugin-identity.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'plugin-identity.db'))
     PluginIdentityModel.__table__.create(engine)
     factory = sessionmaker(bind=engine)
     try:

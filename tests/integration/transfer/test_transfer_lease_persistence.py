@@ -9,7 +9,7 @@ from threading import Barrier, Lock
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import select, text
 from sqlalchemy.orm import sessionmaker
 
 from app.application.transfer.workflow import (
@@ -28,6 +28,7 @@ from app.db.models.transferexecutionstep import TransferExecutionStep
 from app.db.models.transferhistory import TransferHistory
 from app.db.models.transferpending import TransferPending
 from app.db.oper.transferpending import TransferPendingOper
+from tests.support.database import create_test_engine, temp_database_url
 
 
 def _planning_input(path: str) -> TransferPlanningInput:
@@ -98,12 +99,9 @@ def _provider_checkpoint(
 @pytest.fixture
 def repository_factory(tmp_path):
     """
-    创建允许多线程独立 Session 竞争的 SQLite 租约仓储工厂。
+    创建允许多线程独立 Session 竞争的测试库租约仓储工厂。
     """
-    engine = create_engine(
-        f"sqlite:///{tmp_path / 'transfer-lease.db'}",
-        connect_args={"check_same_thread": False, "timeout": 10},
-    )
+    engine = create_test_engine(temp_database_url(tmp_path / 'transfer-lease.db'))
     TransferHistory.__table__.create(engine)
     TransferPending.__table__.create(engine)
     TransferExecutionStep.__table__.create(engine)
@@ -609,7 +607,7 @@ def test_claim_task_wraps_persisted_json_decode_failure(
     with repository._session_factory() as session:  # noqa: SLF001
         session.execute(
             text(
-                "UPDATE transferpending SET planning_input = 'not-json' "
+                "UPDATE transferpending SET planning_input = '\"not-json\"' "
                 "WHERE task_id = :task_id"
             ),
             {"task_id": admitted.task_id},
@@ -1043,11 +1041,11 @@ def _seed_orphaned_execution(
         session.commit()
         if corrupt_json:
             session.execute(text(
-                "UPDATE transferpending SET planning_input = '{', checkpoint_payload = '{', "
-                "execution_payload = '{' WHERE task_id = :task_id"
+                "UPDATE transferpending SET planning_input = '\"{\"', checkpoint_payload = '\"{\"', "
+                "execution_payload = '\"{\"' WHERE task_id = :task_id"
             ), {"task_id": task_id})
             session.execute(text(
-                "UPDATE transferexecutionstep SET intent_payload = '{' WHERE task_id = :task_id"
+                "UPDATE transferexecutionstep SET intent_payload = '\"{\"' WHERE task_id = :task_id"
             ), {"task_id": task_id})
             session.commit()
 

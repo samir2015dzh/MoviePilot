@@ -9,13 +9,13 @@ from argparse import Namespace
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine
 
 from scripts.architecture import baseline, coverage_ratchet
 from scripts.perf import moviepilot_docker_ab as perf
 from tests.support.tooling.scripts import (
     _load_script,
 )
+from tests.support.database import create_test_engine, temp_database_url
 
 
 def test_coverage_write_snapshot_is_internally_consistent(tmp_path, monkeypatch) -> None:
@@ -75,10 +75,10 @@ def test_readonly_sql_still_rejects_writes_or_invalid_statements(monkeypatch, sq
 
 def test_readonly_sql_executes_one_real_query_and_rejects_mutation(tmp_path, monkeypatch, capsys):
     """
-    实际 SQLite 查询保留字面值并正确终止注释，拒绝写入后数据仍完整。
+    实际数据库查询保留字面值并正确终止注释，拒绝写入后数据仍完整。
     """
     module = _load_script("skills/database-operation/scripts/mp-db.py", monkeypatch)
-    engine = create_engine("sqlite:///" + str(tmp_path / "review.db"))
+    engine = create_test_engine(temp_database_url(str(tmp_path / "review.db")))
     monkeypatch.setattr(module, "_build_engine", lambda: engine)
     try:
         assert module.run_query("SELECT 'chapter; update' AS title; -- fixture comment") == 0
@@ -95,7 +95,7 @@ def test_readonly_query_literal_limit_does_not_bypass_row_bound(tmp_path, monkey
     字面值与注释内的LIMIT不影响实际查询默认行数限制。
     """
     module = _load_script("skills/database-operation/scripts/mp-db.py", monkeypatch)
-    engine = create_engine("sqlite:///" + str(tmp_path / "bounded.db"))
+    engine = create_test_engine(temp_database_url(str(tmp_path / "bounded.db")))
     monkeypatch.setattr(module, "_build_engine", lambda: engine)
     try:
         assert module.run_query("/* review */ SELECT 'limit 999' AS value UNION ALL SELECT 'second'", limit=1) == 0

@@ -33,6 +33,7 @@ from app.db.adapters.transaction import TransactionalWriteRunner
 from app.db.models import load_all_models
 from app.db.models.pluginidentity import PluginIdentity as PluginIdentityModel
 from app.db.oper.pluginidentity import PluginIdentityOper
+from tests.support.database import create_test_engine, temp_database_url
 
 NOW = datetime(2026, 8, 25, 12, 0, tzinfo=timezone.utc)
 OFFICIAL_SOURCE = "github:jxxghp/moviepilot-plugins"
@@ -81,12 +82,9 @@ def _identity(
 @pytest.fixture
 def identity_store(tmp_path):
     """
-    创建可跨线程竞争的独立 SQLite 身份表。
+    创建可跨线程竞争的独立测试库身份表。
     """
-    engine = sa.create_engine(
-        f"sqlite:///{tmp_path / 'plugin-identity.db'}",
-        connect_args={"check_same_thread": False},
-    )
+    engine = create_test_engine(temp_database_url(tmp_path / 'plugin-identity.db'))
     PluginIdentityModel.__table__.create(engine)
     factory = sessionmaker(bind=engine)
     try:
@@ -535,7 +533,7 @@ def test_identity_oper_batch_read_survives_the_composition_root_session(
     """
     无会话批量读必须在事务内取完行：会话关闭后再消费游标已经读不到数据。
     """
-    engine = sa.create_engine(f"sqlite:///{tmp_path / 'plugin-identity.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'plugin-identity.db'))
     PluginIdentityModel.__table__.create(engine)
     factory = sessionmaker(bind=engine)
     runner = TransactionalWriteRunner(

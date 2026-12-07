@@ -38,6 +38,7 @@ from app.schemas.query import SubscriptionHistorySnapshot as SubscriptionHistory
 from app.schemas.query import SubscriptionSnapshot as SubscriptionQuery
 from app.schemas.query import TransferHistorySnapshot as TransferHistoryQuery
 from app.schemas.subscribe import Subscribe as SubscribeSchema
+from tests.support.database import create_test_engine
 
 _MIGRATION = "database.versions.c9a4d7e2f1b6_3_0_27"
 _HISTORY_FIELDS = {
@@ -89,7 +90,7 @@ def _bind_migration(
     connection: Connection,
 ) -> _MigrationModule:
     """
-    把分类字段迁移绑定到隔离 SQLite 连接。
+    把分类字段迁移绑定到隔离测试库连接。
     """
     migration = cast(_MigrationModule, importlib.import_module(_MIGRATION))
     monkeypatch.setattr(
@@ -137,7 +138,7 @@ def test_classification_persistence_migration_round_trip_is_replay_safe(
     """
     迁移应可重复升降级，并始终保留旧路径且不伪造分类事实。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_legacy_tables(connection)
         migration = _bind_migration(monkeypatch, connection)

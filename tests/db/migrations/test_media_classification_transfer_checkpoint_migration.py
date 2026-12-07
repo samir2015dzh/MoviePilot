@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy.engine import Connection
+from tests.support.database import create_test_engine
 
 _MIGRATION = "database.versions.d8f2b6a4c1e7_3_0_28"
 _SNAPSHOT_FIELDS = {
@@ -51,7 +52,7 @@ def _bind_migration(
     connection: Connection,
 ) -> _MigrationModule:
     """
-    把 3.0.28 迁移绑定到当前 SQLite 事务。
+    把 3.0.28 迁移绑定到当前测试库事务。
     """
     migration = cast(_MigrationModule, importlib.import_module(_MIGRATION))
     monkeypatch.setattr(
@@ -163,13 +164,13 @@ def test_migration_revision_chain() -> None:
     assert migration.down_revision == "c9a4d7e2f1b6"
 
 
-def test_sqlite_upgrade_is_idempotent_and_supports_reupgrade(
+def test_upgrade_is_idempotent_and_supports_reupgrade(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
     有效 v1 应冻结最终 effective，重复升级和降级后再升级结果一致。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     media_payload = {
         "classification": {
             "effective": {
@@ -223,14 +224,14 @@ def test_sqlite_upgrade_is_idempotent_and_supports_reupgrade(
 
 
 @pytest.mark.parametrize("path_field", ("library_category", "category"))
-def test_sqlite_upgrade_uses_provider_legacy_path_and_ignores_metadata(
+def test_upgrade_uses_provider_legacy_path_and_ignores_metadata(
     monkeypatch: pytest.MonkeyPatch,
     path_field: str,
 ) -> None:
     """
     provider v1 两种旧路径都生成 legacy 快照，不能提升描述分类。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     payload = _v1_payload(None)
     payload["provider_invocation"] = {
         "mediainfo": {
@@ -264,13 +265,13 @@ def test_sqlite_upgrade_uses_provider_legacy_path_and_ignores_metadata(
         assert "Documentary / Live" not in snapshot.values()
 
 
-def test_sqlite_upgrade_never_rewrites_v1_with_execution_evidence(
+def test_upgrade_never_rewrites_v1_with_execution_evidence(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
     运行态、execution payload 和步骤任一存在时都必须保留原 v1 身份。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     original = _v1_payload({"library_category": "电影/旧计划"})
     with engine.begin() as connection:
         pending, steps = _create_tables(connection)
@@ -312,14 +313,14 @@ def test_sqlite_upgrade_never_rewrites_v1_with_execution_evidence(
     "unsafe_path",
     ("../逃逸", "/绝对路径", "纪录片\\逃逸"),
 )
-def test_sqlite_upgrade_keeps_v1_when_classification_path_is_unsafe(
+def test_upgrade_keeps_v1_when_classification_path_is_unsafe(
     monkeypatch: pytest.MonkeyPatch,
     unsafe_path: str,
 ) -> None:
     """
     无执行证据的脏路径也不得被迁移规范化成不同的 v2 计划。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     original = _v1_payload({"library_category": unsafe_path})
     with engine.begin() as connection:
         pending, _steps = _create_tables(connection)
@@ -339,13 +340,13 @@ def test_sqlite_upgrade_keeps_v1_when_classification_path_is_unsafe(
         assert row["checkpoint_payload"] == original
 
 
-def test_sqlite_downgrade_rejects_execution_evidence_without_partial_rewrite(
+def test_downgrade_rejects_execution_evidence_without_partial_rewrite(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
     任一 v2 已有步骤时必须整体拒绝降级，并保持其他安全行不变。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     snapshot = {
         "category_id": "movie.drama",
         "library_category": "电影/剧情",

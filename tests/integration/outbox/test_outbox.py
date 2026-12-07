@@ -9,8 +9,8 @@ from unittest.mock import MagicMock
 from uuid import UUID
 
 import pytest
-from sqlalchemy import create_engine, select
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.orm import sessionmaker
 
 from app.application.maintenance import CleanupPolicy, DataCleanupService
@@ -39,6 +39,7 @@ from app.db.base import Base
 from app.db.maintenance import DatabaseCleanupRepository
 from app.db.models.outbox import OutboxMessage
 from app.schemas.types import MediaSource
+from tests.support.database import create_async_test_engine, create_test_engine, temp_database_url
 
 
 class _Staged:
@@ -213,7 +214,7 @@ def test_sync_outbox_claim_is_exclusive_for_event_key() -> None:
     """
     同步投递与恢复投递竞争同一 intent 时只允许一个取得 lease。
     """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     now = datetime(2026, 8, 24, tzinfo=timezone.utc)
@@ -246,7 +247,7 @@ def test_concurrent_claim_allows_exactly_one_owner(tmp_path) -> None:
     """
     两个独立 dispatcher 并发竞争同一消息时只允许一个取得 lease。
     """
-    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'outbox.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'outbox.db'))
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     now = datetime(2026, 8, 28, tzinfo=timezone.utc)
@@ -282,7 +283,7 @@ def test_expired_owner_cannot_settle_new_attempt() -> None:
     """
     lease 过期后的旧 owner 不得覆盖新 attempt 的完成或重试状态。
     """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     now = datetime(2026, 8, 28, tzinfo=timezone.utc)
@@ -335,7 +336,7 @@ def test_unconfirmed_sync_effect_releases_lease_for_retry() -> None:
     """
     同步副作用返回 False 时释放 lease 并记录未确认，下次确认后才完成。
     """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     now = datetime(2026, 9, 1, tzinfo=timezone.utc)
@@ -362,12 +363,12 @@ async def test_unconfirmed_async_effect_releases_lease_for_retry(tmp_path) -> No
     异步副作用返回 False 时经异步存储释放 lease，旧 attempt 不能再结算，新认领确认后完成。
     """
     path = tmp_path / "outbox.db"
-    engine = create_engine(f"sqlite+pysqlite:///{path}")
+    engine = create_test_engine(temp_database_url(path))
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     now = datetime(2026, 9, 1, tzinfo=timezone.utc)
     _stage_pending(factory, "unconfirmed-async:v1", now)
-    async_engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+    async_engine = create_async_test_engine(temp_database_url(path))
     store = SqlAlchemyAsyncOutboxDispatchStore(async_sessionmaker(async_engine, expire_on_commit=False))
 
     async def unconfirmed() -> bool:
@@ -404,7 +405,7 @@ def test_handler_replays_with_stable_key_after_success_before_complete_crash() -
     """
     外部成功后 complete 前崩溃会按稳定键至少再次投递一次。
     """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     now = datetime(2026, 8, 28, tzinfo=timezone.utc)
@@ -493,7 +494,7 @@ def test_startup_handler_replays_strict_boundary_with_stable_key(
         chain.download_added.side_effect = lambda **_kwargs: calls.append(get_correlation_id())
         monkeypatch.setattr(download_package, "DownloadChain", lambda: chain)
     handlers = build_outbox_handlers()
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     if handler_kind == "event":
@@ -664,7 +665,7 @@ def test_outbox_cleanup_removes_only_expired_terminal_history_in_batches() -> No
     """
     清理只删除超过各自保留期的终态记录，并按批次持续收口。
     """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     now = datetime(2026, 8, 26, tzinfo=timezone.utc)

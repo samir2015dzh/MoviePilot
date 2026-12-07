@@ -7,9 +7,9 @@ import threading
 from contextlib import asynccontextmanager
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.orm import sessionmaker
 
 from app.application.security.user import (
@@ -30,6 +30,7 @@ from app.foundation.singleton import Singleton
 from tests.support.security.users import (
     _user_write_context,
 )
+from tests.support.database import create_async_test_engine, create_test_engine, temp_database_url
 
 
 class _InlineDatabaseExecutor:
@@ -61,10 +62,10 @@ def _configuration_service(sync_factory) -> UserConfigurationService:
 @pytest.fixture
 def user_repository(tmp_path):
     """
-    构造同步和异步共享同一 SQLite 文件的用户仓储。
+    构造同步和异步共享同一测试库的用户仓储。
     """
     database_path = tmp_path / "users.db"
-    sync_engine = create_engine(f"sqlite:///{database_path}")
+    sync_engine = create_test_engine(temp_database_url(database_path))
     User.__table__.create(sync_engine)
     sync_factory = sessionmaker(bind=sync_engine)
 
@@ -73,7 +74,7 @@ def user_repository(tmp_path):
         """
         生成一个测试独占的异步会话。
         """
-        async_engine = create_async_engine(f"sqlite+aiosqlite:///{database_path}")
+        async_engine = create_async_test_engine(temp_database_url(database_path))
         async_factory = async_sessionmaker(bind=async_engine)
         try:
             async with async_factory() as session:

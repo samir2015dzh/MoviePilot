@@ -8,6 +8,7 @@ import json
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from tests.support.database import create_test_engine
 
 _MIGRATION = "database.versions.0e35dda5aabc_remove_non_emby_mediaservers"
 
@@ -41,9 +42,9 @@ def _create_tables(connection):
     """
     建立迁移涉及的系统配置与媒体服务器条目表。
     """
-    connection.execute(sa.text("CREATE TABLE systemconfig (id INTEGER PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
+    connection.execute(sa.text("CREATE TABLE systemconfig (id SERIAL PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
     connection.execute(sa.text(
-        "CREATE TABLE mediaserveritem (id INTEGER PRIMARY KEY, server VARCHAR, item_id VARCHAR, title VARCHAR)"
+        "CREATE TABLE mediaserveritem (id SERIAL PRIMARY KEY, server VARCHAR, item_id VARCHAR, title VARCHAR)"
     ))
 
 
@@ -64,7 +65,7 @@ def _config(connection, key):
     读取并解码一条系统配置。
     """
     value = connection.execute(sa.text("SELECT value FROM systemconfig WHERE key = :key"), {"key": key}).scalar()
-    return json.loads(value) if value is not None else None
+    return json.loads(value) if isinstance(value, str) else value
 
 
 def test_upgrade_removes_non_emby_servers_and_their_data(monkeypatch):
@@ -73,7 +74,7 @@ def test_upgrade_removes_non_emby_servers_and_their_data(monkeypatch):
     Emby 与无关配置不变；重复执行与降级无副作用。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_tables(connection)
         _insert_config(connection, "MediaServers", _MEDIASERVERS)
@@ -110,7 +111,7 @@ def test_upgrade_keeps_data_of_names_still_used_by_emby(monkeypatch):
     已删除服务器与保留的 Emby 同名时，该名称下的条目与凭据属于 Emby，保留不删。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_tables(connection)
         _insert_config(connection, "MediaServers", [
@@ -138,9 +139,9 @@ def test_upgrade_leaves_unconfigured_or_malformed_values_alone(monkeypatch):
     没有媒体服务器配置、配置不是列表或凭据不是映射时，只删除会话缓存，不改写其他值。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
-        connection.execute(sa.text("CREATE TABLE systemconfig (id INTEGER PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
+        connection.execute(sa.text("CREATE TABLE systemconfig (id SERIAL PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
         _insert_config(connection, "MediaServers", {"unexpected": True})
         _insert_config(connection, "MediaServerUserCredentials", ["unexpected"])
         _insert_config(connection, "UgreenSessionCache", {})
@@ -158,7 +159,7 @@ def test_upgrade_skips_missing_tables(monkeypatch):
     缺少系统配置表的旧库升级和降级时直接跳过，不报错也不建表。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _bind(monkeypatch, migration, connection)
         migration.upgrade()

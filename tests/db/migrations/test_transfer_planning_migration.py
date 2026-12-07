@@ -4,16 +4,15 @@
 
 import importlib
 import json
-import os
 import uuid
 
-import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
 from app.application.transfer.workflow import TransferPlanningInput
 from app.db.models.transferpending import TransferPending
+from tests.support.database import create_test_engine, explicit_indexes, temp_database_parameters
 
 try:
     import psycopg2 as postgres_driver
@@ -189,7 +188,7 @@ def _assert_upgrade_downgrade_reupgrade(connection, monkeypatch) -> None:
     assert dict(legacy) == {"task_id": "stable-task", "state": "accepted"}
     assert {
         index["name"]
-        for index in downgraded.get_indexes("transferpending")
+        for index in explicit_indexes(downgraded, "transferpending")
     } == {"ix_transferpending_state_created", "ux_transferpending_storage_path"}
 
     planning_migration.upgrade()
@@ -211,18 +210,18 @@ def _assert_upgrade_downgrade_reupgrade(connection, monkeypatch) -> None:
 
 def test_transfer_planning_upgrade_downgrade_reupgrade(monkeypatch) -> None:
     """
-    SQLite 应支持规划字段重复升级、降级和再次升级。
+    PostgreSQL 应支持规划字段重复升级、降级和再次升级。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _assert_upgrade_downgrade_reupgrade(connection, monkeypatch)
 
 
-def test_provider_pending_downgrade_restores_accepted_on_sqlite(monkeypatch) -> None:
+def test_provider_pending_downgrade_restores_accepted(monkeypatch) -> None:
     """
     旧版本无法解释 provider 快照，降级时必须保守恢复为 accepted。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_admission_table(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -252,7 +251,7 @@ def test_partial_upgrade_preserves_existing_planning_json(monkeypatch) -> None:
     """
     迁移中断后重跑应补齐版本和指纹，不得覆盖已经写入的完整输入。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     planning_input = TransferPlanningInput(
         source_fileitem={
             "storage": "local",
@@ -304,7 +303,7 @@ def test_partial_upgrade_recomputes_inconsistent_planning_identity(monkeypatch) 
     """
     部分升级留下的版本和指纹必须按最终 JSON 重算，不能保留伪身份。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_admission_table(connection)
         connection.execute(sa.text(
@@ -335,7 +334,7 @@ def test_replayed_upgrade_repairs_complete_but_mismatched_identity(monkeypatch) 
     """
     重复执行升级也必须修复完整三元组中与 payload 不一致的旧值。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_admission_table(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -360,15 +359,7 @@ def test_transfer_planning_migration_runs_on_postgresql(monkeypatch) -> None:
     """
     配置隔离 PostgreSQL 时真实验证规划字段的完整可逆迁移。
     """
-    prefix = "MOVIEPILOT_TEST_POSTGRESQL_"
-    host = os.getenv(f"{prefix}HOST")
-    database = os.getenv(f"{prefix}DATABASE")
-    username = os.getenv(f"{prefix}USERNAME")
-    if not host or not database or not username:
-        pytest.skip("未配置隔离 PostgreSQL migration 测试库")
-
-    port = os.getenv(f"{prefix}PORT", "5432")
-    password = os.getenv(f"{prefix}PASSWORD", "")
+    host, port, database, username, password = temp_database_parameters()
     schema = f"transfer_planning_{uuid.uuid4().hex}"
     with postgres_driver.connect(
         host=host,

@@ -48,6 +48,22 @@ jobs:
     runs-on: ubuntu-latest
     name: Architecture Contract Gate
     timeout-minutes: 10
+    # 测试只支持 PostgreSQL：conftest 按 MOVIEPILOT_TEST_PG_URL 为每个测试进程建独立临时库，
+    # 未配置时直接报错而不会跳过。服务仅在本 job 内可达，使用免密 trust 认证，不涉及凭据。
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      MOVIEPILOT_TEST_PG_URL: postgresql://postgres@127.0.0.1:5432/postgres
 
     steps:
       - name: Checkout code
@@ -189,6 +205,22 @@ jobs:
             index: '5'
           - shard: '6/6'
             index: '6'
+    # 测试只支持 PostgreSQL：conftest 按 MOVIEPILOT_TEST_PG_URL 为每个测试进程建独立临时库，
+    # 未配置时直接报错而不会跳过。服务仅在本 job 内可达，使用免密 trust 认证，不涉及凭据。
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      MOVIEPILOT_TEST_PG_URL: postgresql://postgres@127.0.0.1:5432/postgres
 
     steps:
       - name: Checkout code

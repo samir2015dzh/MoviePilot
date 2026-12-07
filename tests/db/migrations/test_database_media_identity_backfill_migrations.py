@@ -3,13 +3,13 @@
 """
 
 import importlib
-import os
 import uuid
 
 import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from tests.support.database import create_test_engine, temp_database_parameters
 
 try:
     import psycopg2 as postgres_driver
@@ -161,7 +161,7 @@ def test_e6_backfill_preserves_priority_existing_identity_and_indexes(
     """
     e6 应保持 TMDB 优先级、豆瓣兜底和已有规范身份。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         table = _create_transferhistory(
             connection,
@@ -225,7 +225,7 @@ def test_e6_skips_only_missing_legacy_sources(
     """
     e6 应仅执行物理存在的旧来源字段回填。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         table = _create_transferhistory(connection, legacy_columns)
         connection.execute(table.insert(), {"id": 1, **values})
@@ -245,7 +245,7 @@ def test_e6_retry_completes_interrupted_column_and_index_state(
     """
     e6 重试应独立补齐缺失的 revision-owned 字段和索引。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         table = _create_transferhistory(
             connection,
@@ -323,7 +323,7 @@ def test_f7_backfill_uses_physical_columns_and_preserves_priority(
     """
     f7 应先用带前缀 ID，再按四类来源字段顺序回填。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     layouts = {
         "subscribe": (
             "mediaid", "tmdbid", "doubanid", "bangumiid", "anilistid",
@@ -428,7 +428,7 @@ def test_f7_retry_completes_mixed_partial_table_states(monkeypatch) -> None:
     """
     f7 重试应跨表补齐混合缺失的字段和 revision-owned 索引。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     layouts = {
         "subscribe": (
             "mediaid", "tmdbid", "anilistid", "media_source", "media_id",
@@ -656,26 +656,11 @@ def _exercise_e6_f7_round_trip(monkeypatch, engine: sa.Engine) -> None:
     ) == ("douban", "66")
 
 
-def test_e6_f7_round_trip_on_sqlite(monkeypatch) -> None:
-    """
-    SQLite 应支持两个 revision 的 upgrade/downgrade/re-upgrade。
-    """
-    _exercise_e6_f7_round_trip(monkeypatch, sa.create_engine("sqlite://"))
-
-
 def test_e6_f7_round_trip_on_postgresql(monkeypatch) -> None:
     """
-    已配置的 PostgreSQL 15 应执行与 SQLite 相同的往返路径。
+    PostgreSQL 应支持两个 revision 的 upgrade/downgrade/re-upgrade。
     """
-    prefix = "MOVIEPILOT_TEST_POSTGRESQL_"
-    host = os.getenv(f"{prefix}HOST")
-    database = os.getenv(f"{prefix}DATABASE")
-    username = os.getenv(f"{prefix}USERNAME")
-    if not host or not database or not username:
-        pytest.skip("未配置隔离 PostgreSQL migration 测试库")
-
-    port = os.getenv(f"{prefix}PORT", "5432")
-    password = os.getenv(f"{prefix}PASSWORD", "")
+    host, port, database, username, password = temp_database_parameters()
     schema = f"p1_db1_roundtrip_{uuid.uuid4().hex}"
     with postgres_driver.connect(
         host=host,
@@ -684,7 +669,8 @@ def test_e6_f7_round_trip_on_postgresql(monkeypatch) -> None:
         user=username,
         password=password,
     ) as connection:
-        assert connection.server_version // 10000 == 15, connection.server_version
+        # 部署最低支持 PostgreSQL 15。
+        assert connection.server_version >= 150000, connection.server_version
         connection.autocommit = True
         with connection.cursor() as cursor:
             cursor.execute(

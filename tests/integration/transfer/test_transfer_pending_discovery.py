@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.application.storage import StorageSnapshot
@@ -18,6 +18,7 @@ from app.db.models.transferpending import TransferPending
 from app.schemas.file import FileItem
 from app.schemas.system import StorageConf
 from tests.support.transfer.jobs import make_transfer_chain
+from tests.support.database import create_test_engine, temp_database_url
 
 
 @pytest.fixture
@@ -25,7 +26,7 @@ def pending_source(tmp_path):
     """
     创建仅包含一个已准入源文件的独立仓储。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'pending.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'pending.db'))
     TransferHistory.__table__.create(engine)
     TransferPending.__table__.create(engine)
     factory = sessionmaker(bind=engine)

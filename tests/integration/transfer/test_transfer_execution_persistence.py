@@ -6,7 +6,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
-from sqlalchemy import create_engine, create_mock_engine, select, text
+from sqlalchemy import create_mock_engine, select, text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -45,6 +45,7 @@ from app.db.models.transferpending import TransferPending
 from app.db.oper.transferexecutionstep import TransferExecutionStepOper
 from app.db.oper.transferpending import TransferPendingOper
 from app.schemas.system import StorageConf
+from tests.support.database import create_test_engine
 
 
 @pytest.fixture
@@ -52,7 +53,7 @@ def execution_store():
     """
     构造只含整理执行相关表的独立内存数据库。
     """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(
         engine,
         tables=[
@@ -1421,7 +1422,7 @@ def test_explicit_history_discard_does_not_decode_corrupt_planning_json(executio
             "UPDATE transferpending SET planning_input=:bad, checkpoint_payload=:bad, "
             "execution_payload=:bad, execution_state='corrupt-state', lease_token='old-token', "
             "lease_owner='old-owner', lease_expires_at=:expires"
-        ), {"bad": "{", "expires": "2026-08-27 01:31:00.000000" if active else "2026-08-27 01:29:00.000000"})
+        ), {"bad": '"{"', "expires": "2026-08-27 01:31:00.000000" if active else "2026-08-27 01:29:00.000000"})
         session.commit()
     repository, _ = _repository(execution_store)
 

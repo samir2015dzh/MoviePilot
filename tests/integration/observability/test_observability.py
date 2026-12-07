@@ -8,7 +8,6 @@ from typing import Mapping
 
 import httpx
 import pytest
-from sqlalchemy import create_engine
 from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
@@ -29,6 +28,7 @@ from app.runtime.observability import (
     record_metric,
 )
 from app.schemas.plugin import PluginRuntimeStatus
+from tests.support.database import create_test_engine
 
 
 @dataclass
@@ -179,7 +179,7 @@ def test_database_pool_checkout_updates_gauge() -> None:
     """
     port = RecordingObservationPort()
     configure_observation(port)
-    engine = create_engine("sqlite://")
+    engine = create_test_engine()
     _register_database_pool_metrics(engine)
 
     with engine.connect():
@@ -188,7 +188,7 @@ def test_database_pool_checkout_updates_gauge() -> None:
 
     records = [record for record in port.records if record[0].name == "db.pool.checked_out"]
     assert [record[1] for record in records] == [1.0, -1.0]
-    assert all(record[2] == {"backend": "sqlite"} for record in records)
+    assert all(record[2] == {"backend": "postgresql"} for record in records)
 
 
 def test_plugin_lifecycle_failed_status_records_error_outcome() -> None:

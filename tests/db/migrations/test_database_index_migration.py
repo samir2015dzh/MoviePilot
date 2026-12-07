@@ -9,10 +9,11 @@ import sys
 import uuid
 from pathlib import Path
 
-import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+
+from tests.support.database import create_test_engine, temp_database_parameters
 
 try:
     import psycopg2 as postgres_driver
@@ -265,7 +266,7 @@ def test_index_migration_preserves_legacy_media_server_semantics(
     """
     旧字段存在时应保持 2.2.4 的索引替换与回滚语义。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     media_server = sa.Table(
         "mediaserveritem",
@@ -307,7 +308,7 @@ def test_index_migration_skips_only_indexes_with_missing_columns(
     """
     当前 schema 应跳过旧字段索引，同时继续处理其他适用索引。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     media_server = sa.Table(
         "mediaserveritem",
@@ -362,36 +363,13 @@ def test_index_migration_skips_only_indexes_with_missing_columns(
         assert "ix_message_reg_time_id" not in message_indexes
 
 
-def test_current_schema_reaches_current_alembic_head(tmp_path: Path) -> None:
-    """
-    真实 fresh 启动链应到动态解析的唯一 head，且重复升级保持幂等。
-    """
-    repository = Path(__file__).resolve().parents[3]
-    environment = os.environ.copy()
-    environment.update({
-        "CONFIG_DIR": str(tmp_path),
-        "DB_TYPE": "sqlite",
-        "SUPERUSER": "migration-test-admin",
-        "SUPERUSER_PASSWORD": "MigrationTestPassword123",
-    })
-    _run_current_schema_chain(repository, environment)
-
-
 def test_current_schema_reaches_current_alembic_head_on_postgresql(
         tmp_path: Path,
 ) -> None:
     """
     PostgreSQL fresh schema 应到唯一 head，不能被吞异常伪装成成功。
     """
-    prefix = "MOVIEPILOT_TEST_POSTGRESQL_"
-    host = os.getenv(f"{prefix}HOST")
-    database = os.getenv(f"{prefix}DATABASE")
-    username = os.getenv(f"{prefix}USERNAME")
-    if not host or not database or not username:
-        pytest.skip("未配置隔离 PostgreSQL migration 测试库")
-
-    port = os.getenv(f"{prefix}PORT", "5432")
-    password = os.getenv(f"{prefix}PASSWORD", "")
+    host, port, database, username, password = temp_database_parameters()
     schema = f"p1_db1_{uuid.uuid4().hex}"
     with postgres_driver.connect(
         host=host,
@@ -410,7 +388,6 @@ def test_current_schema_reaches_current_alembic_head_on_postgresql(
     environment = os.environ.copy()
     environment.update({
         "CONFIG_DIR": str(tmp_path),
-        "DB_TYPE": "postgresql",
         "DB_POSTGRESQL_HOST": host,
         "DB_POSTGRESQL_PORT": port,
         "DB_POSTGRESQL_DATABASE": database,

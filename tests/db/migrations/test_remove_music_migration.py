@@ -9,6 +9,7 @@ import json
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from tests.support.database import create_test_engine
 
 
 def _legacy_key(username, media_type, source, media_id, season, group):
@@ -32,29 +33,29 @@ def _create_schema(connection):
     建出迁移涉及的最小旧结构：带音乐列的业务表、音乐映射表与待整理任务表。
     """
     statements = (
-        "CREATE TABLE subscribe (id INTEGER PRIMARY KEY, name VARCHAR, type VARCHAR, username VARCHAR,"
+        "CREATE TABLE subscribe (id SERIAL PRIMARY KEY, name VARCHAR, type VARCHAR, username VARCHAR,"
         " media_source VARCHAR, media_id VARCHAR, season INTEGER, episode_group VARCHAR, activity_key VARCHAR(32),"
         " identity_key VARCHAR, music_type VARCHAR, total_tracks INTEGER, downloaded_tracks JSON,"
         " audio_quality VARCHAR, audio_format VARCHAR, min_bitrate INTEGER, min_bit_depth INTEGER,"
         " min_sample_rate INTEGER, current_audio_format VARCHAR, current_bitrate INTEGER,"
         " current_bit_depth INTEGER, current_sample_rate INTEGER)",
         "CREATE UNIQUE INDEX uq_subscribe_identity_key ON subscribe (identity_key)",
-        "CREATE TABLE subscribehistory (id INTEGER PRIMARY KEY, type VARCHAR, activity_key VARCHAR(32),"
+        "CREATE TABLE subscribehistory (id SERIAL PRIMARY KEY, type VARCHAR, activity_key VARCHAR(32),"
         " music_type VARCHAR, total_tracks INTEGER, audio_quality VARCHAR, audio_format VARCHAR,"
         " min_bitrate INTEGER, min_bit_depth INTEGER, min_sample_rate INTEGER, current_audio_format VARCHAR,"
         " current_bitrate INTEGER, current_bit_depth INTEGER, current_sample_rate INTEGER)",
-        "CREATE TABLE downloadhistory (id INTEGER PRIMARY KEY, type VARCHAR NOT NULL, music_type VARCHAR)",
-        "CREATE TABLE downloadfailure (id INTEGER PRIMARY KEY, type VARCHAR)",
-        "CREATE TABLE downloadpending (id INTEGER PRIMARY KEY, type VARCHAR)",
-        "CREATE TABLE transferhistory (id INTEGER PRIMARY KEY, type VARCHAR, music_type VARCHAR,"
+        "CREATE TABLE downloadhistory (id SERIAL PRIMARY KEY, type VARCHAR NOT NULL, music_type VARCHAR)",
+        "CREATE TABLE downloadfailure (id SERIAL PRIMARY KEY, type VARCHAR)",
+        "CREATE TABLE downloadpending (id SERIAL PRIMARY KEY, type VARCHAR)",
+        "CREATE TABLE transferhistory (id SERIAL PRIMARY KEY, type VARCHAR, music_type VARCHAR,"
         " total_tracks INTEGER, audio_format VARCHAR, audio_lossless BOOLEAN, bit_depth INTEGER,"
         " sample_rate INTEGER, bitrate INTEGER)",
-        "CREATE TABLE mediaserveritem (id INTEGER PRIMARY KEY, item_type VARCHAR)",
-        "CREATE TABLE subscribeactivity (id INTEGER PRIMARY KEY, activity_key VARCHAR(32))",
+        "CREATE TABLE mediaserveritem (id SERIAL PRIMARY KEY, item_type VARCHAR)",
+        "CREATE TABLE subscribeactivity (id SERIAL PRIMARY KEY, activity_key VARCHAR(32))",
         "CREATE TABLE transferpending (task_id VARCHAR PRIMARY KEY, planning_input JSON)",
-        "CREATE TABLE transferexecutionstep (id INTEGER PRIMARY KEY, task_id VARCHAR)",
-        "CREATE TABLE musicartistalias (id INTEGER PRIMARY KEY, musicbrainz_artist_id VARCHAR(36))",
-        "CREATE TABLE systemconfig (id INTEGER PRIMARY KEY, key VARCHAR NOT NULL, value JSON)",
+        "CREATE TABLE transferexecutionstep (id SERIAL PRIMARY KEY, task_id VARCHAR)",
+        "CREATE TABLE musicartistalias (id SERIAL PRIMARY KEY, musicbrainz_artist_id VARCHAR(36))",
+        "CREATE TABLE systemconfig (id SERIAL PRIMARY KEY, key VARCHAR NOT NULL, value JSON)",
     )
     for statement in statements:
         connection.execute(sa.text(statement))
@@ -162,7 +163,7 @@ def test_remove_music_migration_upgrade_and_downgrade(monkeypatch):
     """
     migration = importlib.import_module("database.versions.f4b8d2c6a913_remove_music")
     alias_migration = importlib.import_module("database.versions.a6d9e4c2b731_music_artist_alias")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_schema(connection)
         _seed(connection)
@@ -225,7 +226,7 @@ def test_remove_music_migration_keeps_upstream_duplicate_subscriptions_unkeyed(m
     """
     migration = importlib.import_module("database.versions.f4b8d2c6a913_remove_music")
     alias_migration = importlib.import_module("database.versions.a6d9e4c2b731_music_artist_alias")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     legacy = _legacy_key("alice", "电视剧", "themoviedb", "1", 1, None)
     with engine.begin() as connection:
         _create_schema(connection)

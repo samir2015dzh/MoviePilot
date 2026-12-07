@@ -8,13 +8,14 @@ import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from tests.support.database import create_test_engine
 
 MIGRATION = "database.versions.e3d9f4b7c806_3_0_4"
 
 
 def _bind_migration(monkeypatch, connection):
     """
-    把 3.0.4 迁移绑定到隔离 SQLite 连接。
+    把 3.0.4 迁移绑定到隔离测试库连接。
     """
     migration = importlib.import_module(MIGRATION)
     monkeypatch.setattr(
@@ -29,11 +30,11 @@ def test_upgrade_repairs_missing_and_malformed_identity_index(monkeypatch) -> No
     """
     建表后中断或同名错误索引都必须收敛为精确唯一索引。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         connection.execute(sa.text(
             "CREATE TABLE transferpending ("
-            "id INTEGER PRIMARY KEY, storage VARCHAR NOT NULL, "
+            "id SERIAL PRIMARY KEY, storage VARCHAR NOT NULL, "
             "src_path VARCHAR NOT NULL, created_at VARCHAR)"
         ))
         migration = _bind_migration(monkeypatch, connection)
@@ -58,10 +59,10 @@ def test_upgrade_recreates_empty_partial_table(monkeypatch) -> None:
     """
     中断留下的空残表可以无损重建为完整 3.0.4 结构。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         connection.execute(sa.text(
-            "CREATE TABLE transferpending (id INTEGER PRIMARY KEY)"
+            "CREATE TABLE transferpending (id SERIAL PRIMARY KEY)"
         ))
         migration = _bind_migration(monkeypatch, connection)
 
@@ -77,20 +78,19 @@ def test_upgrade_keeps_current_schema_precreated_with_execution_fk(monkeypatch) 
     """
     首次初始化已由当前 ORM 建表时，旧迁移不得删除被步骤表依赖的父表。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.connect() as connection:
-        connection.execute(sa.text("PRAGMA foreign_keys=ON"))
         connection.commit()
         with connection.begin():
             connection.execute(sa.text(
                 "CREATE TABLE transferpending ("
-                "id INTEGER PRIMARY KEY, storage VARCHAR NOT NULL, "
+                "id SERIAL PRIMARY KEY, storage VARCHAR NOT NULL, "
                 "src_path VARCHAR NOT NULL, created_at VARCHAR, "
                 "task_id VARCHAR NOT NULL UNIQUE, execution_state VARCHAR NOT NULL)"
             ))
             connection.execute(sa.text(
                 "CREATE TABLE transferexecutionstep ("
-                "id INTEGER PRIMARY KEY, task_id VARCHAR NOT NULL, "
+                "id SERIAL PRIMARY KEY, task_id VARCHAR NOT NULL, "
                 "FOREIGN KEY (task_id) REFERENCES transferpending(task_id) "
                 "ON DELETE CASCADE)"
             ))
@@ -117,10 +117,10 @@ def test_upgrade_rejects_nonempty_partial_table(monkeypatch) -> None:
     """
     含数据残表无法可靠推断源身份时必须显式拒绝迁移。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         connection.execute(sa.text(
-            "CREATE TABLE transferpending (id INTEGER PRIMARY KEY)"
+            "CREATE TABLE transferpending (id SERIAL PRIMARY KEY)"
         ))
         connection.execute(sa.text(
             "INSERT INTO transferpending (id) VALUES (1)"
@@ -135,11 +135,11 @@ def test_downgrade_tolerates_interrupted_missing_index(monkeypatch) -> None:
     """
     索引创建前中断时降级仍应安全删除残留表。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         connection.execute(sa.text(
             "CREATE TABLE transferpending ("
-            "id INTEGER PRIMARY KEY, storage VARCHAR NOT NULL, "
+            "id SERIAL PRIMARY KEY, storage VARCHAR NOT NULL, "
             "src_path VARCHAR NOT NULL, created_at VARCHAR)"
         ))
         migration = _bind_migration(monkeypatch, connection)

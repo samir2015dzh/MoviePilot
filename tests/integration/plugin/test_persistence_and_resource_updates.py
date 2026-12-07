@@ -12,13 +12,14 @@ import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.orm import Session
 
 from app.db.models.plugindata import PluginData
 from app.db.oper.plugindata import PluginDataOper
 from app.runtime.compat.resources import scan_plugin_resource_imports
 from app.sdk.cache import AsyncFileBackend, FileBackend
+from tests.support.database import create_async_test_engine, create_test_engine, temp_database_url
 
 
 def test_concurrent_plugin_key_save_has_one_sync_and_async_value(tmp_path):
@@ -26,7 +27,7 @@ def test_concurrent_plugin_key_save_has_one_sync_and_async_value(tmp_path):
     同步首次保存同键的竞争不能产生重复行，异步读取必须返回同一有效值。
     """
     database = tmp_path / "plugin-data.db"
-    engine = sa.create_engine(f"sqlite:///{database}", connect_args={"timeout": 10})
+    engine = create_test_engine(temp_database_url(database))
     PluginData.__table__.create(engine)
     first_reads = Barrier(2)
     writers = Barrier(2)
@@ -63,7 +64,7 @@ def test_concurrent_plugin_key_save_has_one_sync_and_async_value(tmp_path):
         """
         用独立异步会话核对同一物理数据文件。
         """
-        async_engine = create_async_engine(f"sqlite+aiosqlite:///{database}")
+        async_engine = create_async_test_engine(temp_database_url(database))
         try:
             async with async_sessionmaker(async_engine)() as session:
                 return await PluginDataOper(session).async_get_data("Demo", "key")
@@ -79,7 +80,7 @@ def test_plugin_key_unique_migration_preserves_previously_visible_value(monkeypa
     升级去除旧重复行并保留同步读取原先可见的最低ID值，降级只移除唯一约束。
     """
     migration = importlib.import_module("database.versions.b8d2f5a01962_plugin_data_identity")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     table = sa.Table("plugindata", metadata,
                      sa.Column("id", sa.Integer, primary_key=True),
@@ -114,7 +115,7 @@ async def test_async_concurrent_upsert_and_caller_rollback_are_visible_consisten
     异步首次写入也不能重复，已加载模型刷新但调用方回滚仍恢复原值。
     """
     database = tmp_path / "async-plugin-data.db"
-    engine = create_async_engine(f"sqlite+aiosqlite:///{database}", connect_args={"timeout": 10})
+    engine = create_async_test_engine(temp_database_url(database))
     async with engine.begin() as connection:
         await connection.run_sync(PluginData.__table__.create)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
@@ -149,7 +150,7 @@ def test_sync_upsert_refreshes_loaded_model_without_committing(tmp_path):
     """
     同步upsert更新调用方已加载对象，同时保留调用方对提交和回滚的完整控制。
     """
-    engine = sa.create_engine(f"sqlite:///{tmp_path / 'rollback.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'rollback.db'))
     PluginData.__table__.create(engine)
     try:
         with Session(engine) as session, session.begin():

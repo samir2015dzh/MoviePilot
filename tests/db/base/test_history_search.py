@@ -5,33 +5,26 @@
 import asyncio
 from pathlib import Path
 
-from sqlalchemy import create_engine, text
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
 from app.db.models.downloadhistory import DownloadHistory
 from app.db.models.transferhistory import TransferHistory
+from tests.support.database import create_async_test_engine, create_test_engine, temp_database_url
 
-
-def _enable_case_sensitive_like(db):
-    """
-    让 SQLite 在测试中暴露与 PostgreSQL 一致的 LIKE 大小写敏感问题。
-    """
-    db.execute(text("PRAGMA case_sensitive_like=ON"))
 
 
 def test_transfer_history_search_is_case_insensitive(tmp_path: Path):
     """
     整理历史标题和路径搜索应忽略大小写。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'transfer_history.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'transfer_history.db'))
     SessionFactory = sessionmaker(bind=engine)
     Base.metadata.create_all(bind=engine)
 
     try:
         with SessionFactory() as db:
-            _enable_case_sensitive_like(db)
             db.add_all(
                 [
                     TransferHistory(
@@ -74,13 +67,12 @@ def test_download_history_title_search_is_case_insensitive(tmp_path: Path):
         """
         执行异步下载历史查询断言。
         """
-        engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'download_history.db'}")
+        engine = create_async_test_engine(temp_database_url(tmp_path / 'download_history.db'))
         SessionFactory = async_sessionmaker(bind=engine)
 
         try:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)
-                await conn.execute(text("PRAGMA case_sensitive_like=ON"))
 
             async with SessionFactory() as db:
                 db.add_all(
@@ -116,7 +108,7 @@ def test_download_history_page_is_newest_first(tmp_path: Path):
     """
     下载历史分页应按时间和 ID 倒序稳定返回。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'download_history_page.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'download_history_page.db'))
     SessionFactory = sessionmaker(bind=engine)
     Base.metadata.create_all(bind=engine)
 
@@ -164,7 +156,7 @@ def test_async_download_history_page_is_newest_first(tmp_path: Path):
         """
         执行异步分页顺序断言。
         """
-        engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'async_download_history_page.db'}")
+        engine = create_async_test_engine(temp_database_url(tmp_path / 'async_download_history_page.db'))
         SessionFactory = async_sessionmaker(bind=engine)
 
         try:

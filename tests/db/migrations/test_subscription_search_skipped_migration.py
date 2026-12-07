@@ -7,13 +7,14 @@ import importlib
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from tests.support.database import create_test_engine
 
 MIGRATION = "database.versions.b6c1d9e4a7f2_3_0_24"
 
 
 def _bind_migration(monkeypatch, connection):
     """
-    把跳过计数迁移绑定到隔离 SQLite 连接。
+    把跳过计数迁移绑定到隔离测试库连接。
     """
     migration = importlib.import_module(MIGRATION)
     monkeypatch.setattr(
@@ -28,7 +29,7 @@ def test_subscription_search_skipped_count_migration_is_reversible(monkeypatch) 
     """
     存量批次获得零默认值，迁移可重复执行并完整回滚。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     batch = sa.Table(
         "subscriptionsearchbatch",

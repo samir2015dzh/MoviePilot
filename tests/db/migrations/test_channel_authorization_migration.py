@@ -12,11 +12,12 @@ from alembic.operations import Operations
 from app.db.models.authorization import ChannelAuthorization
 from app.db.models.user import User
 from app.domain.authorization import LEGACY_CHANNELS
+from tests.support.database import create_test_engine, sync_identity_sequences
 
 
 def _tables(connection):
     """
-    在独立 SQLite 连接中创建迁移所需旧表，不接触共享测试库。
+    在独立测试库连接中创建迁移所需旧表，不接触共享测试库。
     """
     metadata = sa.MetaData()
     User.__table__.to_metadata(metadata)
@@ -39,7 +40,7 @@ def test_legacy_lists_migrate_per_instance_and_only_once(monkeypatch, channel_ty
     每个渠道完整迁移普通与管理员名单，主接收人保留但不会被重复导入覆盖新授权。
     """
     migration = importlib.import_module("database.versions.d8a4c6e29170_channel_authorization")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     channel, users_key, admins_key, primary_key = definition
     values = {admins_key: " admin , overlap,admin ", "unrelated": "保留的配置"}
     if users_key:
@@ -101,7 +102,7 @@ def test_migration_reuses_unique_account_and_keeps_ambiguous_identity_pending(mo
     唯一旧绑定保留业务归属，重复绑定不猜测账号，停用渠道也不丢失名单。
     """
     migration = importlib.import_module("database.versions.d8a4c6e29170_channel_authorization")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         users, system = _tables(connection)
         for user_id, sender in ((1, "unique"), (2, "duplicate"), (3, "duplicate")):
@@ -129,6 +130,7 @@ def test_migration_reuses_unique_account_and_keeps_ambiguous_identity_pending(mo
                 ],
             )
         )
+        sync_identity_sequences(connection)
         monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
         migration.upgrade()
         members = sa.Table("channelauthorization", sa.MetaData(), autoload_with=connection)
@@ -147,7 +149,7 @@ def test_migration_inserts_into_current_model_table_without_aliases(monkeypatch)
     未标记版本的旧库先按当前模型建表（无别名列），迁移旧名单时不能写入不存在的列。
     """
     migration = importlib.import_module("database.versions.d8a4c6e29170_channel_authorization")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _, system = _tables(connection)
         ChannelAuthorization.__table__.to_metadata(sa.MetaData()).create(connection)

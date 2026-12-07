@@ -12,6 +12,7 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
 from app.db.models.plugininstance import PluginInstance
+from tests.support.database import create_test_engine
 
 MIGRATION_MODULE = "database.versions.487f7e681955_3_0_36"
 
@@ -61,7 +62,7 @@ def test_plugin_instance_log_level_migration_adds_columns_and_keeps_existing_row
     """
     新增列必须可空，且不得影响已有行；重复升级与完整回滚都要幂等。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_legacy_table(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -117,7 +118,7 @@ def test_plugin_instance_log_level_migration_accepts_fresh_current_schema(
     """
     create_all 已建当前表时重复升级不得因列已存在而报错。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         PluginInstance.__table__.create(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -135,7 +136,7 @@ def test_plugin_instance_log_level_migration_skips_when_table_absent(monkeypatch
     """
     表尚未建出时升级要安静跳过，不得因反射不到表而炸掉整条迁移链。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         migration = _bind_migration(monkeypatch, connection)
 

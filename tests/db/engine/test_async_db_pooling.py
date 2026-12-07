@@ -168,11 +168,11 @@ def test_fallback_slot_times_out_when_exhausted(monkeypatch):
         with patch("app.db.session.record_metric") as record_metric:
             with pytest.raises(TimeoutError):
                 await db_module._acquire_fallback_slot()
-        record_metric.assert_any_call("db.pool.timeout", backend="sqlite")
+        record_metric.assert_any_call("db.pool.timeout", backend="postgresql")
         record_metric.assert_any_call(
             "db.pool.wait",
             pytest.approx(0.05, abs=0.03),
-            backend="sqlite",
+            backend="postgresql",
             outcome="timeout",
         )
 

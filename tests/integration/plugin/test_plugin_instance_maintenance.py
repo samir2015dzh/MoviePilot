@@ -10,7 +10,7 @@ from urllib.parse import quote
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, null
+from sqlalchemy import null
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -25,6 +25,7 @@ from app.runtime.extensions.plugin.storage import (
     PluginInstanceStore,
     PluginStorage,
 )
+from tests.support.database import create_test_engine
 
 INVALID_ID = "Emby角色中文化"
 
@@ -34,8 +35,7 @@ def fixture_sessions():
     """
     独立内存库跨 HTTP 测试工作线程共享，不触碰宿主配置或真实数据库。
     """
-    engine = create_engine(
-        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False},
+    engine = create_test_engine(poolclass=StaticPool,
     )
     PluginInstance.__table__.create(engine)
     try:

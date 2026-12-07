@@ -15,6 +15,7 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.exc import IntegrityError
 
 from app.db.models.plugininstance import PluginInstance
+from tests.support.database import create_test_engine
 
 MIGRATION_MODULE = "database.versions.e0e68cbd5756_3_0_37"
 
@@ -64,7 +65,7 @@ def test_default_target_migration_adds_column_and_keeps_existing_rows(monkeypatc
     """
     新增列必须非空默认为假，且不得影响已有行；重复升级与完整回滚都要幂等。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_legacy_table(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -120,7 +121,7 @@ def test_default_target_migration_accepts_fresh_current_schema(monkeypatch) -> N
     """
     create_all 已建当前表时重复升级不得因列或索引已存在而报错。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         PluginInstance.__table__.create(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -141,7 +142,7 @@ def test_default_target_migration_index_rejects_a_second_default_target(monkeypa
     """
     迁移建出的条件唯一索引必须在真实数据库连接上拒绝第二条置位。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_legacy_table(connection)
         migration = _bind_migration(monkeypatch, connection)

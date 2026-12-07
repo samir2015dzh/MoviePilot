@@ -3,10 +3,8 @@
 """
 
 import importlib
-import os
 import uuid
 
-import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -23,6 +21,7 @@ except ModuleNotFoundError:
     POSTGRESQL_DIALECT = "postgresql+psycopg"
 
 from app.db.models.plugininstallation import PluginInstallation
+from tests.support.database import create_test_engine, explicit_indexes, temp_database_parameters
 
 MIGRATION = "database.versions.e4f7a1b2c3d5_3_0_10"
 
@@ -44,9 +43,9 @@ def test_plugin_installation_migration_upgrade_downgrade_reupgrade(
     monkeypatch,
 ) -> None:
     """
-    SQLite 应支持重复升级、回滚和再次升级，字段与 ORM 保持一致。
+    PostgreSQL 应支持重复升级、回滚和再次升级，字段与 ORM 保持一致。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         migration = _bind_migration(monkeypatch, connection)
 
@@ -59,7 +58,7 @@ def test_plugin_installation_migration_upgrade_downgrade_reupgrade(
             column["name"] for column in inspector.get_columns("plugininstallation")
         } == {column.name for column in PluginInstallation.__table__.columns} - {"host_enabled_before"}
         assert {
-            index["name"] for index in inspector.get_indexes("plugininstallation")
+            index["name"] for index in explicit_indexes(inspector, "plugininstallation")
         } == {
             "ix_plugininstallation_plugin_id",
             "ix_plugininstallation_phase",
@@ -76,15 +75,7 @@ def test_plugin_installation_migration_runs_on_postgresql(monkeypatch) -> None:
     """
     隔离 PostgreSQL 应真实执行安装事务表的升级、约束和回滚。
     """
-    prefix = "MOVIEPILOT_TEST_POSTGRESQL_"
-    host = os.getenv(f"{prefix}HOST")
-    database = os.getenv(f"{prefix}DATABASE")
-    username = os.getenv(f"{prefix}USERNAME")
-    if not host or not database or not username:
-        pytest.skip("未配置隔离 PostgreSQL migration 测试库")
-
-    port = os.getenv(f"{prefix}PORT", "5432")
-    password = os.getenv(f"{prefix}PASSWORD", "")
+    host, port, database, username, password = temp_database_parameters()
     schema = f"plugin_installation_{uuid.uuid4().hex}"
     with postgres_driver.connect(
         host=host,

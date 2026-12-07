@@ -109,6 +109,17 @@ class _TestRuntimeSettingsProxy:
 
 
 @pytest.fixture(autouse=True)
+def release_temporary_databases():
+    """
+    用例结束后释放 tests.support.database 创建的临时引擎并删除临时库。
+    """
+    yield
+    from tests.support.database import release_test_databases
+
+    release_test_databases()
+
+
+@pytest.fixture(autouse=True)
 def isolate_channel_authorization_service():
     """
     隔离启动测试登记的渠道授权服务，显式授权用例自行装配临时数据库服务。

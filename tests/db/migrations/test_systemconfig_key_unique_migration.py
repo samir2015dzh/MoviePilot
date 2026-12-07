@@ -13,6 +13,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
 from app.db.models.systemconfig import SystemConfig
+from tests.support.database import create_test_engine
 
 _MIGRATION = "database.versions.b6e1f8a3c9d2_3_0_26"
 _TABLE = "systemconfig"
@@ -141,7 +142,7 @@ def test_systemconfig_key_migration_upgrade_downgrade_reupgrade(
     """
     迁移应保留最新重复项、清理空键并支持完整往返。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_legacy_table(connection)
         migration = _bind_migration(monkeypatch, connection)

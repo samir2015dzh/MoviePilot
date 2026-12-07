@@ -6,7 +6,7 @@ import asyncio
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 
 from app.application.subscription.write import (
     AsyncCreateSubscriptionCommand,
@@ -249,6 +249,11 @@ def test_default_sync_writer_allows_reused_subscribe_id_with_retained_outbox(db)
     )
     with SessionFactory() as session:
         session.execute(delete(Subscribe).where(Subscribe.id == first[0]))
+        # PostgreSQL 标识列不回收已删主键；把序列拨回被删 ID，模拟循环序列复用同一主键。
+        session.execute(
+            text("SELECT setval(pg_get_serial_sequence('subscribe', 'id'), :value, false)"),
+            {"value": first[0]},
+        )
         session.commit()
 
     second = add_subscribe(

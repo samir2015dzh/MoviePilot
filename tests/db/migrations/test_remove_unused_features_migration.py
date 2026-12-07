@@ -9,6 +9,7 @@ import json
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from tests.support.database import create_test_engine
 
 _MIGRATION = "database.versions.45098f3bd08f_remove_unused_features"
 
@@ -24,13 +25,13 @@ def _create_tables(connection):
     """
     建立迁移涉及的最小表结构。
     """
-    connection.execute(sa.text("CREATE TABLE systemconfig (id INTEGER PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
+    connection.execute(sa.text("CREATE TABLE systemconfig (id SERIAL PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
     connection.execute(sa.text(
-        "CREATE TABLE plugininstance (id INTEGER PRIMARY KEY, instance_id VARCHAR, "
+        "CREATE TABLE plugininstance (id SERIAL PRIMARY KEY, instance_id VARCHAR, "
         "source_plugin_id VARCHAR, config_data JSON)"
     ))
-    connection.execute(sa.text("CREATE TABLE plugindata (id INTEGER PRIMARY KEY, plugin_id VARCHAR, key VARCHAR, value JSON)"))
-    connection.execute(sa.text("CREATE TABLE outboxmessage (id INTEGER PRIMARY KEY, topic VARCHAR, status VARCHAR)"))
+    connection.execute(sa.text("CREATE TABLE plugindata (id SERIAL PRIMARY KEY, plugin_id VARCHAR, key VARCHAR, value JSON)"))
+    connection.execute(sa.text("CREATE TABLE outboxmessage (id SERIAL PRIMARY KEY, topic VARCHAR, status VARCHAR)"))
 
 
 def test_upgrade_removes_residual_feature_data(monkeypatch):
@@ -39,7 +40,7 @@ def test_upgrade_removes_residual_feature_data(monkeypatch):
     其他配置与其他 outbox 主题保留，重复执行与降级无副作用。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_tables(connection)
         connection.execute(
@@ -98,7 +99,7 @@ def test_upgrade_skips_missing_tables(monkeypatch):
     空库升级不创建任何表也不报错。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _bind(monkeypatch, migration, connection)
         migration.upgrade()

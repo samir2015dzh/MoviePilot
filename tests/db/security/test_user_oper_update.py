@@ -1,20 +1,21 @@
 """
-使用临时 SQLite 验证用户同步更新的短事务、回滚和执行器作用域。
+使用临时测试库验证用户同步更新的短事务、回滚和执行器作用域。
 """
 
 import asyncio
 from contextlib import asynccontextmanager
 
 import pytest
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.orm import sessionmaker
 
 from app.db.adapters.transaction import TransactionalWriteRunner
 from app.db.models.user import User
 from app.db.oper.user import UserOper
 from app.db.uow import transaction_runner_scope
+from tests.support.database import create_async_test_engine, create_test_engine, temp_database_url
 
 
 @pytest.fixture
@@ -29,7 +30,7 @@ def user_database_factory(tmp_path):
         为一个作用域创建数据库，异步入口按调用释放自己的引擎。
         """
         path = tmp_path / f"{name}.db"
-        engine = create_engine(f"sqlite:///{path}")
+        engine = create_test_engine(temp_database_url(path))
         engines.append(engine)
         User.__table__.create(engine)
         factory = sessionmaker(bind=engine)
@@ -39,7 +40,7 @@ def user_database_factory(tmp_path):
             """
             为同一数据库提供可独立关闭的真实异步会话。
             """
-            async_engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+            async_engine = create_async_test_engine(temp_database_url(path))
             try:
                 async with async_sessionmaker(bind=async_engine)() as session:
                     yield session

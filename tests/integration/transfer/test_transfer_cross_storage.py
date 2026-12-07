@@ -120,7 +120,7 @@ def remote_pair(tmp_path, monkeypatch):
 
 def _checkpoint(source, target, transfer_type, *, target_storage="nas-backup"):
     """
-    生成可由真实 SQLite 步骤账本校验的跨存储叶操作检查点。
+    生成可由真实数据库步骤账本校验的跨存储叶操作检查点。
 
     :param source: 冻结源文件项，不重写其存储引用
     :param target: 最终目标文件路径

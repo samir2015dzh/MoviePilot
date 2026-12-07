@@ -8,6 +8,7 @@ import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from tests.support.database import create_test_engine
 
 LEGACY_COLUMNS = {
     "tmdbid", "imdbid", "tvdbid", "doubanid", "bangumiid",
@@ -124,7 +125,7 @@ def test_cleanup_migration_keeps_one_complete_identity_and_drops_legacy_columns(
     migration = importlib.import_module(
         "database.versions.8a4c7e1d2f90_3_0_2"
     )
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
 
     with engine.begin() as connection:
         tables = _create_tables(connection)
@@ -264,7 +265,7 @@ def test_cleanup_migration_backfills_every_supported_mediaid_prefix(monkeypatch)
     migration = importlib.import_module(
         "database.versions.8a4c7e1d2f90_3_0_2"
     )
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
 
     with engine.begin() as connection:
         tables = _create_tables(connection)
@@ -314,7 +315,7 @@ def test_cleanup_migration_rejects_invalid_database_identity_pairs(monkeypatch) 
     migration = importlib.import_module(
         "database.versions.8a4c7e1d2f90_3_0_2"
     )
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
 
     with engine.begin() as connection:
         _create_tables(connection)
@@ -359,7 +360,7 @@ def test_cleanup_migration_downgrade_restores_legacy_schema(monkeypatch) -> None
     migration = importlib.import_module(
         "database.versions.8a4c7e1d2f90_3_0_2"
     )
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
 
     with engine.begin() as connection:
         _create_tables(connection)

@@ -12,10 +12,10 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import CreateTable
 
-from app.db.engine import _register_sqlite_foreign_keys
 from app.db.models.passkey import PassKey
 from app.db.models.user import User
 from app.db.models.userconfig import UserConfig
+from tests.support.database import create_test_engine
 
 MIGRATION_MODULE = "database.versions.a9d4f2c7e6b1_3_0_18"
 
@@ -96,17 +96,6 @@ def test_user_model_declares_exact_unique_name_index() -> None:
     assert passkey_fk.ondelete == "CASCADE"
 
 
-def test_sqlite_connection_registration_enables_foreign_keys() -> None:
-    """
-    每条宿主 SQLite 连接都必须实际启用外键检查。
-    """
-    engine = sa.create_engine("sqlite://")
-    _register_sqlite_foreign_keys(engine)
-    with engine.connect() as connection:
-        assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
-    engine.dispose()
-
-
 def test_user_child_constraints_compile_for_postgresql() -> None:
     """
     用户从属约束必须生成 PostgreSQL 可执行的级联 DDL。
@@ -151,14 +140,9 @@ def test_user_child_migration_repairs_data_and_cascades(monkeypatch) -> None:
         "passkey",
         metadata,
         sa.Column("id", sa.Integer(), primary_key=True),
-        sa.Column(
-            "user_id",
-            sa.Integer(),
-            sa.ForeignKey("user.id"),
-            nullable=False,
-        ),
+        sa.Column("user_id", sa.Integer(), nullable=False),
     )
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.connect() as connection:
         metadata.create_all(connection)
         connection.execute(
@@ -184,6 +168,10 @@ def test_user_child_migration_repairs_data_and_cascades(monkeypatch) -> None:
                 {"id": 11, "user_id": 1},
                 {"id": 12, "user_id": 999},
             ],
+        )
+        # 旧库外键未校验存量行时可能残留孤儿 PassKey；NOT VALID 外键复现这种状态。
+        connection.exec_driver_sql(
+            'ALTER TABLE passkey ADD CONSTRAINT passkey_user_id_fkey FOREIGN KEY (user_id) REFERENCES "user" (id) NOT VALID'
         )
         connection.commit()
         migration = _bind_migration(monkeypatch, connection)
@@ -214,7 +202,6 @@ def test_user_child_migration_repairs_data_and_cascades(monkeypatch) -> None:
             "key",
         ]
 
-        connection.exec_driver_sql("PRAGMA foreign_keys=ON")
         connection.execute(users.update().values(name="new"))
         assert connection.execute(sa.select(configs.c.username)).scalar_one() == "new"
         with pytest.raises(IntegrityError):
@@ -257,10 +244,9 @@ def test_migration_preserves_rows_and_foreign_keys_across_replay(
     """
     升级应确定性修复重名并在降级、再升级时保留用户身份。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata, users, passkeys = _legacy_metadata()
     with engine.begin() as connection:
-        connection.exec_driver_sql("PRAGMA foreign_keys = ON")
         metadata.create_all(connection)
         connection.execute(
             users.insert(),
@@ -350,7 +336,7 @@ def test_migration_repairs_malformed_canonical_index(monkeypatch) -> None:
     """
     升级必须替换同名但列或唯一语义错误的部分迁移索引。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata, users, _passkeys = _legacy_metadata()
     with engine.begin() as connection:
         metadata.create_all(connection)
@@ -372,7 +358,7 @@ def test_migration_accepts_fresh_current_schema(monkeypatch) -> None:
     """
     当前模型已建表时，重复升级不得创建冲突索引。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         User.__table__.create(connection)
         migration = _bind_migration(monkeypatch, connection)

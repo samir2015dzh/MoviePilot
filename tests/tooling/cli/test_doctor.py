@@ -50,6 +50,7 @@ def test_doctor_reports_valid_backup_when_sqlite_database_is_corrupt(
     主数据库损坏时 Doctor 仍应离线校验备份并给出还原命令。
     """
     monkeypatch.setattr(settings, "CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "DB_TYPE", "sqlite")
     (tmp_path / "user.db").write_bytes(b"not a sqlite database")
     backup_dir = settings.DATABASE_BACKUP_PATH
     backup_dir.mkdir(parents=True)
@@ -78,6 +79,7 @@ def test_doctor_distinguishes_missing_and_mismatched_backups(tmp_path, monkeypat
     无备份与仅存在其他数据库类型备份应生成不同诊断结论。
     """
     monkeypatch.setattr(settings, "CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "DB_TYPE", "sqlite")
     runner = DoctorRunner()
     checks._check_database_backups(runner)
     missing = runner.report.find("database.backup_recovery")
@@ -100,6 +102,7 @@ def test_doctor_reports_invalid_backup_without_modifying_it(tmp_path, monkeypatc
     Doctor --fix 也只校验备份，不覆盖或删除无效文件。
     """
     monkeypatch.setattr(settings, "CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "DB_TYPE", "sqlite")
     backup_dir = settings.DATABASE_BACKUP_PATH
     backup_dir.mkdir(parents=True)
     backup = backup_dir / "moviepilot_v3.0.0_sqlite_20260822_030000.db"

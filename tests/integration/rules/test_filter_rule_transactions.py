@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.endpoints import rule as rule_endpoint
 from app.application import filtering, rules
@@ -24,6 +24,7 @@ from app.db.uow import SqlAlchemyAsyncUnitOfWork
 from app.schemas.rule import CustomFilterRuleCreateRequest, CustomFilterRuleUpdateRequest
 from app.schemas.types import SystemConfigKey
 from app.startup.composition import subscription as composition
+from tests.support.database import create_async_test_engine, temp_database_url
 
 
 @pytest.mark.parametrize("operation", ["add", "update", "delete"])
@@ -109,11 +110,11 @@ async def test_custom_rule_api_returns_explicit_conflict(monkeypatch, operation)
 
 
 @pytest.mark.asyncio
-async def test_independent_sqlite_scopes_reject_rule_snapshot_conflict(tmp_path) -> None:
+async def test_independent_scopes_reject_rule_snapshot_conflict(tmp_path) -> None:
     """
     不共享进程锁的两个真实会话也不能同时提交基于旧规则集合的不同变更。
     """
-    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'rules.db'}")
+    engine = create_async_test_engine(temp_database_url(tmp_path / 'rules.db'))
     try:
         async with engine.begin() as connection:
             await connection.run_sync(SystemConfig.__table__.create)

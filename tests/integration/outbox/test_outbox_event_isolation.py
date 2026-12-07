@@ -9,7 +9,7 @@ from threading import Event
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
@@ -33,6 +33,7 @@ from app.runtime.loop import main_loop_registry
 from app.schemas.transfer import TransferInfo
 from app.schemas.types import EventType
 from app.startup.composition import outbox as composition
+from tests.support.database import create_test_engine, temp_database_url
 
 
 @pytest.fixture
@@ -40,7 +41,7 @@ def runtime(tmp_path, monkeypatch):
     """
     隔离事件订阅、错误通知和文件数据库，真实执行宿主投递及租约边界。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'events.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'events.db'))
     OutboxMessage.__table__.create(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
     for attribute, value in {

@@ -8,6 +8,7 @@ import json
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from tests.support.database import create_test_engine
 
 _MIGRATION = "database.versions.89bcec1862ec_remove_subscribe_share"
 
@@ -17,9 +18,9 @@ def _create_schema(connection):
     建出迁移涉及的最小旧结构：系统配置表、用户表与 outbox 表。
     """
     statements = (
-        "CREATE TABLE systemconfig (id INTEGER PRIMARY KEY, key VARCHAR, value JSON)",
-        'CREATE TABLE "user" (id INTEGER PRIMARY KEY, name VARCHAR, permissions JSON)',
-        "CREATE TABLE outboxmessage (id INTEGER PRIMARY KEY, event_key VARCHAR(255) NOT NULL,"
+        "CREATE TABLE systemconfig (id SERIAL PRIMARY KEY, key VARCHAR, value JSON)",
+        'CREATE TABLE "user" (id SERIAL PRIMARY KEY, name VARCHAR, permissions JSON)',
+        "CREATE TABLE outboxmessage (id SERIAL PRIMARY KEY, event_key VARCHAR(255) NOT NULL,"
         " topic VARCHAR(100) NOT NULL, payload JSON NOT NULL, status VARCHAR(20) NOT NULL)",
     )
     for statement in statements:
@@ -70,7 +71,7 @@ def _seed(connection):
 
 def _decoded(value):
     """
-    把 SQLite 返回的 JSON 文本解码为 Python 对象。
+    把以文本形式返回的 JSON 值解码为 Python 对象。
     """
     return json.loads(value) if isinstance(value, str) else value
 
@@ -87,7 +88,7 @@ def test_remove_subscribe_share_migration_scrubs_share_data(monkeypatch):
     升级删除分享配置、订阅分享功能键与统计上报 outbox，其余数据不变；重复执行与降级无副作用。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_schema(connection)
         _seed(connection)
@@ -121,7 +122,7 @@ def test_remove_subscribe_share_migration_skips_missing_tables(monkeypatch):
     缺少系统配置、用户与 outbox 表的旧库升级时直接跳过，不报错也不建表。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _bind(monkeypatch, migration, connection)
         migration.upgrade()

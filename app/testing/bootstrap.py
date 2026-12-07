@@ -216,13 +216,17 @@ def ensure_optional_stub(name: str, **attrs: object) -> None:
 
 def prepare_backend() -> None:
     """
-    按顺序隔离配置、替换站点资源并装配测试后端。
+    按顺序隔离配置、准备测试数据库、替换站点资源并装配测试后端。
 
-    先设置 CONFIG_DIR，再创建模型表和事务执行器，加载配置快照，并配置缓存、领域解析和
+    先设置 CONFIG_DIR，再在 MOVIEPILOT_TEST_PG_URL 指向的 PostgreSQL 上为本进程建立主库，
+    然后创建模型表和事务执行器，加载配置快照，并配置缓存、领域解析和
     类型化运行配置。服务目录返回空集合，不启动真实服务模块。此过程会修改进程级依赖配置，
     调用方应在专用测试会话中使用，或自行保存并恢复相关状态。
     """
     isolate_config_dir()
+    from app.testing.database import configure_process_database
+
+    configure_process_database()
     ensure_sites_stub()
     from app.startup.initializers.database import init_db
     init_db()

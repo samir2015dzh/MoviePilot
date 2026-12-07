@@ -7,16 +7,17 @@ import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from tests.support.database import create_test_engine
 
 
 @pytest.fixture
 def migration_database(monkeypatch):
     """
-    只在内存 SQLite 中构造旧表，不访问本地运行实例或真实凭据。
+    只在独立测试库中构造旧表，不访问本地运行实例或真实凭据。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
-        connection.execute(sa.text("CREATE TABLE passkey (id INTEGER PRIMARY KEY, credential_id TEXT, user_id INTEGER)"))
+        connection.execute(sa.text("CREATE TABLE passkey (id SERIAL PRIMARY KEY, credential_id TEXT, user_id INTEGER)"))
         connection.execute(sa.text("INSERT INTO passkey VALUES (1, 'synthetic-web-key', 11)"))
         migration = importlib.import_module("database.versions.bd47f1c9e2a6_native_passkey_rp")
         monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))

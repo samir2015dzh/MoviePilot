@@ -29,16 +29,21 @@ def test_filter_module_test_returns_success_directly() -> None:
     assert FilterModule().test() == (True, "模块无需探测")
 
 
-def test_unselected_backend_module_keeps_old_contract() -> None:
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [("", (True, "")), ("timeout", (False, "PostgreSQL连接失败：timeout"))],
+)
+def test_postgresql_module_reports_database_probe(monkeypatch, error, expected) -> None:
     """
-    未选中对应后端的已运行模块（如未使用 PostgreSQL）仍保持旧合同。
+    数据库模块总是探测唯一的 PostgreSQL 后端，并把治理服务的结论转成健康检查结果。
+    """
+    from app.modules import postgresql as postgresql_module
 
-    这正是修复放在模块层而不是管理器层的原因：管理器无法区分“无需探测”
-    与“后端未选用”两种 None，统一改成成功会把未选用的后端误报为可用。
-    """
+    governance = type("Governance", (), {"test": staticmethod(lambda: error)})()
+    monkeypatch.setattr(postgresql_module, "get_database_governance", lambda: governance)
     manager = ModuleManager()
     assert manager.get_running_module("PostgreSQLModule") is not None
-    assert manager.test("PostgreSQLModule") == (False, "")
+    assert manager.test("PostgreSQLModule") == expected
 
 
 def test_moduletest_endpoint_reports_filter_module_available() -> None:

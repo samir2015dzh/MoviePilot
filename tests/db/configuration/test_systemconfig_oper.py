@@ -9,7 +9,6 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import MagicMock
 
 import pytest
-from sqlalchemy import text
 
 from app.db.models.systemconfig import SystemConfig
 from app.db.oper.systemconfig import SystemConfigOper
@@ -93,31 +92,29 @@ def test_load_snapshot_publishes_complete_dictionary(monkeypatch):
     assert oper.get("key") == "new"
 
 
-def test_load_snapshot_repairs_malformed_json_and_allows_follow_up_write():
+def test_load_snapshot_repairs_malformed_json_row():
     """
-    启动加载遇到单条非法 JSON 时应修复该行，并允许随后覆盖配置。
+    启动加载遇到单条无法解析的 JSON 文本时应把该行归零，其余配置照常加载。
+
+    PostgreSQL JSON 列不会存下非法文本，这里用桩会话覆盖驱动返回异常文本时的防御分支。
     """
     key = _unique_key()
-    with SessionFactory() as session:
-        session.execute(
-            text("INSERT INTO systemconfig (key, value) VALUES (:key, :value)"),
-            {"key": key, "value": "not-json"},
-        )
-        session.commit()
+    session = MagicMock()
+    session.get_bind.return_value.dialect.name = "postgresql"
+    result = MagicMock()
+    result.mappings.return_value = [
+        {"id": 98, "key": key, "value": "not-json"},
+        {"id": 99, "key": "Other", "value": json.dumps({"kept": True})},
+    ]
+    session.execute.side_effect = [result, MagicMock()]
 
-    oper = _fresh_oper()
+    oper = object.__new__(SystemConfigOper)
+    snapshot = oper._load_snapshot_values(session)
 
-    assert oper.get(key) is None
-    with SessionFactory() as session:
-        stored = session.execute(
-            text("SELECT value FROM systemconfig WHERE key = :key"),
-            {"key": key},
-        ).scalar_one()
-    assert stored is None
-
-    assert oper.set(key, {"recovered": True}) is True
-    assert oper.get(key) == {"recovered": True}
-    assert _stored_config(key).value == {"recovered": True}
+    assert snapshot == {key: None, "Other": {"kept": True}}
+    repair = session.execute.call_args_list[1]
+    assert "UPDATE systemconfig SET value = NULL" in str(repair.args[0])
+    assert repair.args[1] == {"id": 98}
 
 
 def test_load_snapshot_preserves_postgresql_json_string_scalar():

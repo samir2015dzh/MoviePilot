@@ -1,9 +1,9 @@
 """
-统一插件只读查询 SDK 的真实 SQLite 合同测试。
+统一插件只读查询 SDK 的真实数据库合同测试。
 
 这些用例从真实 SQLAlchemy 表读取，再经查询服务和 ``app.sdk.queries`` 返回，
 因此同时约束筛选、分页、DTO 投影以及异步数据库执行边界。所有数据都由共享的
-隔离 SQLite harness 写入；测试不调用外部服务。
+隔离测试库 harness 写入；测试不调用外部服务。
 """
 
 from __future__ import annotations
@@ -66,7 +66,7 @@ class _RecordingExecutor:
 @pytest.fixture
 def query_sdk(db, monkeypatch):
     """
-    装配真实数据查询适配器，并把 SDK 绑定到本用例的 SQLite 服务。
+    装配真实数据查询适配器，并把 SDK 绑定到本用例的测试库服务。
     """
     from app.application import query as data_query_module
     from app.application.query import DataQueryService
@@ -944,11 +944,14 @@ def test_sdk_public_exports_do_not_leak_persistence_implementation(query_sdk):
     assert not hasattr(sdk, "get_configured_data_query_service")
 
 
-def test_query_tests_use_local_sqlite_backend(query_sdk):
+def test_query_tests_use_isolated_postgresql_backend(query_sdk):
     """
-    查询 focused tests 固定在隔离 SQLite 上，不依赖外部数据库或网络。
+    查询 focused tests 固定在本测试进程独占的 PostgreSQL 测试库上，不触及其他数据库。
     """
+    import os
+
     from app.db.engine import get_engine
 
     engine = get_engine()
-    assert engine.url.get_backend_name() == "sqlite"
+    assert engine.url.get_backend_name() == "postgresql"
+    assert engine.url.database == os.environ["DB_POSTGRESQL_DATABASE"]

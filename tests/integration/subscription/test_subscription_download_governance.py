@@ -12,7 +12,6 @@ import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy import create_engine
 
 from app.application.download.admission import SubscriptionDownloadGovernance
 from app.application.subscription.contract import SubscriptionSnapshot
@@ -26,6 +25,7 @@ from app.domain.metainfo import MetaInfo
 from app.schemas.types import MediaSource, MediaType
 from tests.support.subscription.downloads import _context, _download_chain
 from tests.support.subscription.downloads import _submission_dependencies as _submission_dependencies
+from tests.support.database import create_test_engine, explicit_indexes, temp_database_url
 
 
 def test_download_chain_uses_normal_submission_for_each_execution() -> None:
@@ -319,7 +319,7 @@ def test_subscription_download_ledger_removal_migration_is_reversible(
     """
     3.0.25 删除旧账本；降级只恢复结构，不伪造已删除的运行状态。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'migration.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'migration.db'))
     create_ledger = importlib.import_module("database.versions.e1b6d4f8a2c7_3_0_21")
     add_delivery_scope = importlib.import_module("database.versions.a7d9e2c4f6b1_3_0_23")
     remove_ledger = importlib.import_module("database.versions.c8f2e6a1d4b9_3_0_25")
@@ -352,7 +352,7 @@ def test_subscription_download_ledger_removal_migration_is_reversible(
         )} >= {"idempotency_key", "delivery_scope", "state", "download_hash"}
         indexes = {
             item["name"]
-            for item in inspector.get_indexes("subscriptiondownloadsubmission")
+            for item in explicit_indexes(inspector, "subscriptiondownloadsubmission")
         }
         assert indexes == {
             "ix_subscriptiondownloadsubmission_subscription_state",
