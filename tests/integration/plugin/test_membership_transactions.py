@@ -19,8 +19,8 @@ from app.application.configuration import SystemConfigService
 from app.application.plugin import management, routes
 from app.db.models.systemconfig import SystemConfig
 from app.schemas.types import SystemConfigKey
-from tests.support.plugin.transactions import _AtomicSystemConfig
 from tests.support.database import create_test_engine, temp_database_url
+from tests.support.plugin.transactions import _AtomicSystemConfig
 
 
 class _MembershipConfig(_AtomicSystemConfig):

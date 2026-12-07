@@ -18,6 +18,7 @@ import pytest
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
+
 from tests.support.database import temp_database_url
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]

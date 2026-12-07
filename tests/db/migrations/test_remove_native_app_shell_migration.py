@@ -7,6 +7,7 @@ import importlib
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+
 from tests.support.database import create_test_engine, explicit_indexes
 
 _MIGRATION = "database.versions.f38d967a80a5_remove_native_app_shell"

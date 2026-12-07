@@ -11,6 +11,7 @@ from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import text
+
 from tests.support.database import create_test_engine, temp_database_url
 
 ROOT = Path(__file__).resolve().parents[3]

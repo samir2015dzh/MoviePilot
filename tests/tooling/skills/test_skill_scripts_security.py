@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from sqlalchemy import text
+
 from tests.support.database import create_test_engine, temp_database_url
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]

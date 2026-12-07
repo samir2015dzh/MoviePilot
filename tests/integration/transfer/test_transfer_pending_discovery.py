@@ -17,8 +17,8 @@ from app.db.models.transferhistory import TransferHistory
 from app.db.models.transferpending import TransferPending
 from app.schemas.file import FileItem
 from app.schemas.system import StorageConf
-from tests.support.transfer.jobs import make_transfer_chain
 from tests.support.database import create_test_engine, temp_database_url
+from tests.support.transfer.jobs import make_transfer_chain
 
 
 @pytest.fixture

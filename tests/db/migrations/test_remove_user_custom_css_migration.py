@@ -7,6 +7,7 @@ import importlib
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+
 from tests.support.database import create_test_engine
 
 _MIGRATION_MODULE = "database.versions.5f35c3252b33_remove_user_custom_css"

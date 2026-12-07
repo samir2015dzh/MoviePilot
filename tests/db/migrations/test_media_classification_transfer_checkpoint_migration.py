@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy.engine import Connection
+
 from tests.support.database import create_test_engine
 
 _MIGRATION = "database.versions.d8f2b6a4c1e7_3_0_28"

@@ -7,6 +7,7 @@ import importlib
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+
 from tests.support.database import create_test_engine
 
 MIGRATION = "database.versions.f3c8a1d6b2e9_3_0_22"

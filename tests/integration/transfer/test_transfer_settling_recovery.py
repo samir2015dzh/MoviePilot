@@ -37,6 +37,7 @@ from app.db.models.transferhistory import TransferHistory
 from app.db.models.transferpending import TransferPending
 from app.db.models.transfersettlementreceipt import TransferSettlementReceipt
 from app.schemas.transfer import TransferInfo
+from tests.support.database import create_test_engine, temp_database_url
 from tests.support.transfer.recovery import (
     _build_chain,
     _plan_checkpoint,
@@ -44,7 +45,6 @@ from tests.support.transfer.recovery import (
     _recovered_task,
     _transfer_result,
 )
-from tests.support.database import create_test_engine, temp_database_url
 
 
 def _execution_checkpoint(

@@ -10,6 +10,7 @@ import json
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+
 from tests.support.database import create_test_engine
 
 MIGRATION_MODULE = "database.versions.c4e1a7b9d2f6_3_0_35"

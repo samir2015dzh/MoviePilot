@@ -27,10 +27,10 @@ from app.db.models.userconfig import UserConfig
 from app.db.oper.userconfig import UserConfigOper
 from app.db.uow import SqlAlchemyAsyncUnitOfWork, SqlAlchemyUnitOfWork
 from app.foundation.singleton import Singleton
+from tests.support.database import create_async_test_engine, create_test_engine, temp_database_url
 from tests.support.security.users import (
     _user_write_context,
 )
-from tests.support.database import create_async_test_engine, create_test_engine, temp_database_url
 
 
 class _InlineDatabaseExecutor:

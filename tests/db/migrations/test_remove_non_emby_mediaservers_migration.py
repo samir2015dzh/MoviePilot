@@ -8,6 +8,7 @@ import json
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+
 from tests.support.database import create_test_engine
 
 _MIGRATION = "database.versions.0e35dda5aabc_remove_non_emby_mediaservers"

@@ -29,8 +29,8 @@ from app.domain.github import GithubAuthTransportError, GithubTokenExchange, Git
 from app.schemas.initialization import InitializationRequest
 from app.schemas.types import SystemConfigKey
 from app.schemas.user import UserCreate
-from tests.support.security.users import _user_write_context
 from tests.support.database import create_async_test_engine, temp_database_url
+from tests.support.security.users import _user_write_context
 
 
 @pytest.mark.asyncio

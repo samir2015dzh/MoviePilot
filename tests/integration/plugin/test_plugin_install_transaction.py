@@ -11,12 +11,6 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.orm import sessionmaker
 
-from tests.support.plugin.transactions import (
-    NOW,
-    _AtomicSystemConfig,
-    _record,
-)
-
 from app.application.plugin.declaration import PluginDeclaredMetadata
 from app.application.plugin.identity import (
     PluginBindingBasis,
@@ -35,6 +29,11 @@ from app.db.models.pluginidentity import PluginIdentity as PluginIdentityModel
 from app.db.models.plugininstallation import PluginInstallation
 from app.db.models.systemconfig import SystemConfig
 from tests.support.database import create_test_engine, temp_database_url
+from tests.support.plugin.transactions import (
+    NOW,
+    _AtomicSystemConfig,
+    _record,
+)
 
 
 def _identity(

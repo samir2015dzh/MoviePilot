@@ -23,9 +23,9 @@ from app.chain.subscribe import policy as subscribe_policy
 from app.chain.subscribe.facade import SubscribeChain
 from app.domain.metainfo import MetaInfo
 from app.schemas.types import MediaSource, MediaType
+from tests.support.database import create_test_engine, explicit_indexes, temp_database_url
 from tests.support.subscription.downloads import _context, _download_chain
 from tests.support.subscription.downloads import _submission_dependencies as _submission_dependencies
-from tests.support.database import create_test_engine, explicit_indexes, temp_database_url
 
 
 def test_download_chain_uses_normal_submission_for_each_execution() -> None:

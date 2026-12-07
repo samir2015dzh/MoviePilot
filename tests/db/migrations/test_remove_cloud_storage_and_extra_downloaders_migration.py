@@ -9,6 +9,7 @@ import json
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+
 from tests.support.database import create_test_engine
 
 _MIGRATION = "database.versions.69818da9d89b_remove_cloud_storage_and_extra_downloaders"

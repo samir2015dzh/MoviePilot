@@ -14,7 +14,6 @@ from app.db.models.transferhistory import TransferHistory
 from tests.support.database import create_async_test_engine, create_test_engine, temp_database_url
 
 
-
 def test_transfer_history_search_is_case_insensitive(tmp_path: Path):
     """
     整理历史标题和路径搜索应忽略大小写。

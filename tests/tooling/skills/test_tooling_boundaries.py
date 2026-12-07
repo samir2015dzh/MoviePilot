@@ -12,10 +12,10 @@ import pytest
 
 from scripts.architecture import baseline, coverage_ratchet
 from scripts.perf import moviepilot_docker_ab as perf
+from tests.support.database import create_test_engine, temp_database_url
 from tests.support.tooling.scripts import (
     _load_script,
 )
-from tests.support.database import create_test_engine, temp_database_url
 
 
 def test_coverage_write_snapshot_is_internally_consistent(tmp_path, monkeypatch) -> None:
