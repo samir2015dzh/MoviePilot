@@ -34,14 +34,15 @@ class McpApiKey(Base):
     read_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # 可选权限分类子集（规范逗号分隔，如 search,subscribe）；为空表示继承账号实时权限。
     scopes: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    # 可选业务 API 操作白名单（规范逗号分隔，支持 ``前缀.*``）；为空表示不按操作裁剪。
-    operations: Mapped[str | None] = mapped_column(Text, nullable=True)
     # 创建时间的 UTC Unix 秒。
     created_at: Mapped[float] = mapped_column(Float, nullable=False)
     # 可选过期时间的 UTC Unix 秒；为空表示未设到期时间。
     expires_at: Mapped[float | None] = mapped_column(Float, nullable=True)
     # 最近一次通过 MCP 认证的 UTC Unix 秒；尚未使用时为空。
     last_used_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # 可选业务 API 操作白名单（规范逗号分隔，支持 ``前缀.*``）；为空表示不按操作裁剪。
+    # 放在最后：老库由 03eb4407ac03 把这一列追加在表尾，新库按声明顺序建表，两边物理列顺序保持一致。
+    operations: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         UniqueConstraint("key_id", name="uq_mcpapikey_key_id"),
