@@ -195,25 +195,11 @@ def test_strict_snapshot_uses_complete_strict_listing(tmp_path, monkeypatch):
     assert _names(storage.snapshot(tmp_path)) == {"a.mkv"}
 
 
-def test_transfer_process_reports_progress_and_closes_at_completion(monkeypatch):
+def test_transfer_process_reports_progress_and_logs_completion(monkeypatch):
     """
-    进度回调保留两位小数，达到 100 时结束进度任务并关闭终端进度条。
+    进度回调保留两位小数，开始与达到 100 时各记一条日志并结束进度任务。
     """
     events: list[tuple] = []
-
-    class _Bar:
-        """
-        记录刷新与关闭的进度条替身。
-        """
-
-        def __init__(self, **_kwargs) -> None:
-            self.n = 0
-
-        def refresh(self) -> None:
-            events.append(("refresh", self.n))
-
-        def close(self) -> None:
-            events.append(("close",))
 
     class _Progress:
         """
@@ -232,8 +218,8 @@ def test_transfer_process_reports_progress_and_closes_at_completion(monkeypatch)
         def end(self) -> None:
             events.append(("end",))
 
-    monkeypatch.setattr(storages_module, "tqdm", _Bar)
     monkeypatch.setattr(storages_module, "ProgressHelper", _Progress)
+    monkeypatch.setattr(storages_module.logger, "debug", lambda message: events.append(("log", message)))
 
     update = transfer_process("/media/a.mkv")
     update(12.345)
@@ -241,12 +227,11 @@ def test_transfer_process_reports_progress_and_closes_at_completion(monkeypatch)
 
     assert events[1:] == [
         ("start",),
-        ("refresh", 12.35),
+        ("log", "/media/a.mkv 开始传输"),
         ("update", 12.35, "/media/a.mkv 进度：12.35%"),
-        ("refresh", 100),
         ("update", 100, "/media/a.mkv 进度：100%"),
         ("end",),
-        ("close",),
+        ("log", "/media/a.mkv 传输完成"),
     ]
 
 

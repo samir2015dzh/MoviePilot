@@ -328,7 +328,7 @@ CI 上传 `complexity-report` 工件，门禁失败时也保留已生成的指�
 供应方导入仍使用现有 `follow_imports=skip` 边界；已接入的 Pydantic、
 FastAPI/Starlette 等读取真实供应方声明，不允许用本地类型桩遮蔽它们。
 缺失导入豁免只覆盖配置中逐一列出的既有无类型 SDK，新依赖不会自动得到豁免。
-psutil、regex、tqdm 的正式类型声明由锁文件中的开发依赖提供。
+psutil、regex 的正式类型声明由锁文件中的开发依赖提供。
 默认检查同时保留既有的异步阻塞治理脚本，并覆盖新的类型例外门禁自身。
 
 ```bash
