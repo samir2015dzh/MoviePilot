@@ -421,11 +421,6 @@
       "group": "application",
       "source_file": "app/runtime/config.py"
     },
-    "DOWNLOAD_SUBTITLE": {
-      "description": "下载站点字幕",
-      "group": "downloads",
-      "source_file": "app/runtime/config.py"
-    },
     "DOWNLOAD_TMPEXT": {
       "description": "下载器临时文件后缀",
       "group": "downloads",

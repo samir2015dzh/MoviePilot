@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any, TypeVar
 
 from app.chain.download.batch import DownloadBatchOwner
+from app.chain.download.directory import DownloadDirectoryOwner
 from app.chain.download.existence import DownloadExistenceOwner
 from app.chain.download.failure import DownloadFailureOwner
 from app.chain.download.history import DownloadHistoryOwner
@@ -13,7 +14,6 @@ from app.chain.download.pending import DownloadPendingOwner
 from app.chain.download.processing import DownloadProcessingOwner
 from app.chain.download.selection import DownloadSelectionOwner
 from app.chain.download.submission import DownloadSubmissionOwner
-from app.chain.download.subtitle import DownloadSubtitleOwner
 from app.chain.download.tasks import DownloadTaskOwner
 from app.runtime.events import Event, eventmanager
 from app.schemas.types import EventType
@@ -31,7 +31,7 @@ def _public_handler(handler: _Handler) -> _Handler:
 
 
 class DownloadChain(
-    DownloadSubtitleOwner,
+    DownloadDirectoryOwner,
     DownloadSelectionOwner,
     DownloadFailureOwner,
     DownloadPendingOwner,

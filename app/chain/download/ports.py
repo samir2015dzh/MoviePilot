@@ -1,10 +1,9 @@
 """
-下载链网络与归档技术端口。
+下载链网络技术端口。
 """
 
 import threading
 from collections.abc import Mapping
-from pathlib import Path
 from typing import Any, Optional, Protocol, Union
 
 from app.runtime.log import logger
@@ -104,82 +103,44 @@ class DownloadHttpPort(Protocol):
         ...
 
 
-class DownloadArchivePort(Protocol):
-    """
-    下载链保存压缩字幕所需的最小归档文件端口。
-    """
-
-    def unpack(
-        self,
-        archive_file: Path,
-        extract_dir: Path,
-        *,
-        archive_format: Optional[str],
-    ) -> None:
-        """
-        将字幕归档解压到指定临时目录。
-
-        :param archive_file: 已下载到本地的字幕归档文件
-        :param extract_dir: 本次操作拥有的临时解压目录
-        :param archive_format: 已识别的归档格式，None 表示由后缀或实现判断
-        """
-        ...
-
-    def list_files(self, directory: Path, extensions: tuple[str, ...]) -> list[Path]:
-        """
-        返回临时目录内匹配扩展名的字幕文件。
-
-        :param directory: 待枚举的临时解压目录
-        :param extensions: 允许的字幕文件扩展名集合
-        :return: 目录内扩展名匹配的字幕文件路径列表
-        """
-        ...
-
-
 _download_port_lock = threading.RLock()
 _download_http_port: Optional[DownloadHttpPort] = None
-_download_archive_port: Optional[DownloadArchivePort] = None
 
 
 def configure_download_ports(
     *,
     http: DownloadHttpPort,
-    archive: DownloadArchivePort,
-) -> tuple[Optional[DownloadHttpPort], Optional[DownloadArchivePort]]:
+) -> Optional[DownloadHttpPort]:
     """
-    由启动组合根装配下载链技术端口，并返回旧快照供隔离测试恢复。
+    由启动组合根装配下载链技术端口，并返回旧端口供隔离测试恢复。
     """
-    global _download_http_port, _download_archive_port
+    global _download_http_port
     with _download_port_lock:
-        previous = (_download_http_port, _download_archive_port)
+        previous = _download_http_port
         _download_http_port = http
-        _download_archive_port = archive
         return previous
 
 
 def reset_download_ports(
     http: Optional[DownloadHttpPort] = None,
-    archive: Optional[DownloadArchivePort] = None,
 ) -> None:
     """
     恢复指定下载链端口；省略参数时回到未装配状态。
     """
-    global _download_http_port, _download_archive_port
+    global _download_http_port
     with _download_port_lock:
         _download_http_port = http
-        _download_archive_port = archive
 
 
-def _download_ports_snapshot() -> tuple[DownloadHttpPort, DownloadArchivePort]:
+def _download_ports_snapshot() -> DownloadHttpPort:
     """
-    读取一致的下载链端口快照，未装配时稳定失败。
+    读取当前下载链 HTTP 端口，未装配时稳定失败。
     """
     with _download_port_lock:
         http = _download_http_port
-        archive = _download_archive_port
-    if http is None or archive is None:
+    if http is None:
         raise RuntimeError("下载链技术端口尚未由启动组合根装配")
-    return http, archive
+    return http
 
 
 def _close_download_response(response: DownloadResponsePort) -> None:

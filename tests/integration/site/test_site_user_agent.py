@@ -19,13 +19,12 @@ from app.chain.download import DownloadChain
 from app.chain.site import SiteChain
 from app.chain.torrents import TorrentsChain
 from app.domain import site as site_rules
-from app.domain.context import MediaInfo, SubtitleInfo, TorrentInfo
+from app.domain.context import TorrentInfo
 from app.modules.indexer import IndexerModule
 from app.modules.indexer.spider import SiteSpider
 from app.modules.indexer.spider.fluxtorrent import FluxTorrentSpider
 from app.modules.indexer.spider.mtorrent import MTorrentSpider
 from app.runtime.config import Settings
-from app.schemas.types import MediaSource, MediaType
 from app.startup.composition.configuration import build_chain_runtime_config
 
 
@@ -320,7 +319,7 @@ def test_download_chain_torrent_and_subtitle_use_priority_user_agent(
     http_port.post.return_value = ticket_resp
     monkeypatch.setattr(
         "app.chain.download.submission._download_ports_snapshot",
-        lambda: (http_port, Mock()),
+        lambda: http_port,
     )
     monkeypatch.setattr("app.chain.download.submission.wait_for_site_request", lambda *_args: None)
     monkeypatch.setattr(
@@ -336,42 +335,6 @@ def test_download_chain_torrent_and_subtitle_use_priority_user_agent(
     )
     assert resolved_url == "https://pt.example/signed.torrent"
     assert http_port.post.call_args.kwargs["ua"] == "Global-Download-UA/1.0"
-
-    # 字幕下载验证
-    sub_http = Mock()
-    sub_resp = Mock(status_code=200, content=b"1\n00:00:01,000 --> 00:00:02,000\nhi\n")
-    sub_http.get.return_value = sub_resp
-    monkeypatch.setattr(
-        "app.chain.download.subtitle._download_ports_snapshot",
-        lambda: (sub_http, Mock()),
-    )
-    media_info = MediaInfo(type=MediaType.MOVIE, title="Demo", year="2026")
-    media_chain = Mock(
-        recognize_media=Mock(return_value=media_info),
-        supplement_tmdb_info=Mock(return_value=media_info),
-    )
-    monkeypatch.setattr(
-        "app.chain.download.subtitle.MediaChain",
-        Mock(return_value=media_chain),
-    )
-    monkeypatch.setattr(
-        chain,
-        "_resolve_media_download_dir",
-        Mock(return_value=(Mock(), Path("/tmp/demo"), None)),
-    )
-    monkeypatch.setattr(
-        chain,
-        "_save_subtitle_response",
-        Mock(return_value=(True, "ok", ["/tmp/demo/a.srt"])),
-    )
-    ok, _msg, files = chain.download_subtitle(
-        SubtitleInfo(enclosure="https://pt.example/sub/1.srt", site_ua=None),
-        MediaSource.TMDB,
-        "123",
-    )
-    assert ok is True
-    assert files == ["/tmp/demo/a.srt"]
-    assert sub_http.get.call_args.kwargs["ua"] == "Global-Download-UA/1.0"
 
 
 def test_indexer_spiders_and_userdata_follow_priority_user_agent(

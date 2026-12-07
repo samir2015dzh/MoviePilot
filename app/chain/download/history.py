@@ -200,8 +200,6 @@ class DownloadHistoryOwner(_DownloadOwnerBase):
             context=context,
             download_dir=download_dir,
             torrent_content=torrent_content,
-            download_hash=download_hash,
-            downloader=downloader,
         )
         self.eventmanager.send_event(EventType.DownloadAdded, event_payload)
 

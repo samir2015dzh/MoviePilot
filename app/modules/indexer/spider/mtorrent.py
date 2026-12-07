@@ -34,7 +34,6 @@ class MTorrentSpider:
     _api_domain: Optional[str] = None
     _searchurl = "https://%s/api/torrent/search"
     _downloadurl = "https://%s/api/torrent/genDlToken"
-    _subtitle_list_url = "https://%s/api/subtitle/list"
     _subtitle_genlink_url = "https://%s/api/subtitle/genlink"
     _subtitle_download_url ="https://%s/api/subtitle/dlV2?credential=%s"
     _pageurl = "%sdetail/%s"
@@ -649,70 +648,6 @@ class MTorrentSpider:
             if isinstance(payload, dict) and str(payload.get("code")) == "0" and payload.get("data"):
                 return True, "连接成功"
             return False, payload.get("message", "鉴权已过期或无效") if isinstance(payload, dict) else "鉴权已过期或无效"
-
-    def get_subtitle_links(self, page_url: str) -> List[str]:
-        """
-        获取指定页面的字幕下载链接。
-
-        :param page_url: 种子详情页网址
-        :return: 字幕下载链接
-        """
-        if not page_url:
-            return []
-        # 从馒头的详情页网址中提取种子id
-        torrent_id = urlparse(page_url).path.rsplit("/", 1)[-1].strip()
-        if not torrent_id:
-            return []
-        return self.get_subtitle_links_by_id(torrent_id)
-
-    def get_subtitle_links_by_id(self, torrent_id: str) -> List[str]:
-        """
-        获取指定种子的字幕下载链接。
-
-        :param torrent_id: 种子ID
-        :return: 字幕下载链接
-        """
-        results = []
-        try:
-            for subtitle_id in self.__subtitle_ids(torrent_id) or []:
-                if link := self.__subtitle_genlink(subtitle_id):
-                    results.append(link)
-        except Exception as e:
-            logger.error(f"{self._name} 获取字幕失败：{e}")
-        return results
-
-    def __subtitle_ids(self, torrent_id: str) -> Optional[List[str]]:
-        """
-        获取指定种子的字幕列表。
-
-        :param torrent_id: 种子ID
-        :return: 字幕ID
-        """
-        url = self._subtitle_list_url % self._api_domain
-        res = RequestUtils(
-            headers={
-                "Accept": "application/json, text/plain, */*",
-                "User-Agent": f"{self._ua}",
-                "x-api-key": self._apikey,
-            },
-            proxies=self._proxy,
-            timeout=self._timeout,
-        ).post_res(url, data={"id": torrent_id})
-        if res and res.status_code == 200:
-            result = res.json()
-            if int(result.get("code", -1)) == 0:
-                return [item["id"] for item in result.get("data", []) if "id" in item]
-            else:
-                logger.warn(
-                    f'{self._name} 获取字幕列表失败，返回：{result.get("message", "未知")}'
-                )
-                return None
-        elif res is not None:
-            logger.warn(f"{self._name} 获取字幕列表失败，错误码：{res.status_code}")
-            return None
-        else:
-            logger.warn(f"{self._name} 获取字幕列表失败，无法连接 {self._domain}")
-            return None
 
     def __subtitle_genlink(self, subtitle_id: str) -> Optional[str]:
         """

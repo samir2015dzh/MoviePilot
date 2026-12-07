@@ -516,11 +516,6 @@ _METHOD_CONTRACTS = {
         result_shape=ModuleResultShape.BOOLEAN, aggregation=ModuleResultAggregation.FIRST_NON_EMPTY,
         required_parameters=("text",), public_to_plugins=False, supports_async=False,
     ),
-    "has_site_subtitle_api": ModuleMethodContract(
-        family="site", input_contract="SiteSubtitleCapabilityRequest", result_contract="bool",
-        result_shape=ModuleResultShape.BOOLEAN, aggregation=ModuleResultAggregation.FIRST_NON_EMPTY,
-        required_parameters=("site",), public_to_plugins=False, supports_async=False,
-    ),
     "encrypt_site_payload": ModuleMethodContract(
         family="site", input_contract="SitePayloadEncryptionRequest", result_contract="str",
         result_shape=ModuleResultShape.STRING, aggregation=ModuleResultAggregation.FIRST_NON_EMPTY,
@@ -532,14 +527,6 @@ _METHOD_CONTRACTS = {
         result_contract="SiteUserData | None",
         aggregation=ModuleResultAggregation.FIRST_NON_EMPTY,
         required_parameters=("site",),
-    ),
-    "site_subtitle_links": ModuleMethodContract(
-        family="site",
-        input_contract="SiteSubtitleLinksRequest",
-        result_contract="list[str]",
-        result_shape=ModuleResultShape.LIST,
-        aggregation=ModuleResultAggregation.ORDERED_LIST_MERGE,
-        required_parameters=("context",),
     ),
     "metadata_img": ModuleMethodContract(
         family="metadata",
@@ -1339,7 +1326,6 @@ _OBSERVED_HOST_METHODS = (
     "search_tvdb",
     "send_direct_message",
     "set_torrents_tag",
-    "site_subtitle_links",
     "snapshot_storage",
     "start_torrents",
     "stop_torrents",
@@ -1487,7 +1473,7 @@ def _infer_observed_family(method: str) -> str:
         return "media-discovery"
     if method == "clear_cache":
         return "category"
-    if method in {"get_search_page_size", "refresh_userdata", "site_subtitle_links"}:
+    if method in {"get_search_page_size", "refresh_userdata"}:
         return "site"
     if method == "user_authenticate":
         return "authentication"

@@ -17,7 +17,6 @@ from app.application.maintenance import CleanupPolicy, DataCleanupService
 from app.application.outbox import (
     DOWNLOAD_MODULE_TOPIC,
     DOWNLOAD_NOTIFICATION_TOPIC,
-    DOWNLOAD_SUBTITLE_TOPIC,
     ClaimedOutboxMessage,
     DurableEventCommand,
     OutboxDispatcher,
@@ -445,7 +444,7 @@ def test_handler_replays_with_stable_key_after_success_before_complete_crash() -
 
 @pytest.mark.parametrize(
     "handler_kind",
-    ["event", "notification", "download_notification", "module", "subtitle"],
+    ["event", "notification", "download_notification", "module"],
 )
 def test_startup_handler_replays_strict_boundary_with_stable_key(
     handler_kind,
@@ -484,19 +483,14 @@ def test_startup_handler_replays_strict_boundary_with_stable_key(
     else:
         import app.chain.download as download_package
 
-        topic = (DOWNLOAD_MODULE_TOPIC if handler_kind == "module" else DOWNLOAD_SUBTITLE_TOPIC)
+        topic = DOWNLOAD_MODULE_TOPIC
         payload = {
             "context": {},
             "download_dir": "/downloads",
             "torrent_content": {"kind": "bytes", "value": "dG9ycmVudA=="},
         }
         chain = MagicMock()
-        method = (
-            chain.download_added
-            if handler_kind == "module"
-            else chain.download_site_subtitles
-        )
-        method.side_effect = lambda **_kwargs: calls.append(get_correlation_id())
+        chain.download_added.side_effect = lambda **_kwargs: calls.append(get_correlation_id())
         monkeypatch.setattr(download_package, "DownloadChain", lambda: chain)
     handlers = build_outbox_handlers()
     engine = create_engine("sqlite+pysqlite:///:memory:")

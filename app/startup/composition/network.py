@@ -5,7 +5,6 @@
 import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Callable, Optional, Union, cast
 from urllib.parse import urljoin, urlsplit
 
@@ -33,7 +32,6 @@ from app.application.network import (
     reset_network_test_service,
 )
 from app.chain.download.ports import (
-    DownloadArchivePort,
     DownloadHttpPort,
     DownloadResponsePort,
     configure_download_ports,
@@ -450,30 +448,6 @@ class _DownloadHttpAdapter:
         return cast(Optional[DownloadResponsePort], response)
 
 
-class _DownloadArchiveAdapter:
-    """
-    把 SystemUtils 收窄为下载链字幕归档端口。
-    """
-
-    def unpack(
-        self,
-        archive_file: Path,
-        extract_dir: Path,
-        *,
-        archive_format: Optional[str],
-    ) -> None:
-        """
-        使用宿主统一归档实现解压字幕文件。
-        """
-        SystemUtils.unpack_archive(archive_file, extract_dir, archive_format=archive_format)
-
-    def list_files(self, directory: Path, extensions: tuple[str, ...]) -> list[Path]:
-        """
-        使用宿主统一文件扫描实现列出字幕文件。
-        """
-        return SystemUtils.list_files(directory, list(extensions))
-
-
 class _ScrapingHttpAdapter:
     """
     把 RequestUtils 收窄为刮削链流式 GET 端口。
@@ -570,7 +544,6 @@ def configure_chain_network_composition() -> None:
     try:
         configure_download_ports(
             http=cast(DownloadHttpPort, _DownloadHttpAdapter()),
-            archive=cast(DownloadArchivePort, _DownloadArchiveAdapter()),
         )
         configure_scraping_http_port(cast(ScrapingHttpPort, _ScrapingHttpAdapter()))
         configure_system_ports(

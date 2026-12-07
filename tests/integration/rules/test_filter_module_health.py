@@ -29,18 +29,6 @@ def test_filter_module_test_returns_success_directly() -> None:
     assert FilterModule().test() == (True, "模块无需探测")
 
 
-def test_subtitle_module_reports_available_without_probing() -> None:
-    """
-    字幕模块与过滤器同属“不提供独立检查”的已运行模块，应同样返回成功。
-    """
-    from app.modules.subtitle import SubtitleModule
-
-    manager = ModuleManager()
-    assert manager.get_running_module("SubtitleModule") is not None
-    assert SubtitleModule().test() == (True, "模块无需探测")
-    assert manager.test("SubtitleModule") == (True, "模块无需探测")
-
-
 def test_unselected_backend_module_keeps_old_contract() -> None:
     """
     未选中对应后端的已运行模块（如未使用 PostgreSQL）仍保持旧合同。

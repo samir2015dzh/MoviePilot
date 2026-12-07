@@ -504,7 +504,7 @@ def test_site_specific_protocols_have_one_module_owner() -> None:
     common_paths = (
         "chain/site.py", "chain/torrents.py", "chain/download/submission.py",
         "application/rss.py", "application/torrent/download.py", "application/security/token.py",
-        "domain/site.py", "domain/torrent.py", "modules/subtitle/__init__.py", "api/endpoints/site.py",
+        "domain/site.py", "domain/torrent.py", "api/endpoints/site.py",
     )
     retired_names = {
         "special_site_test", "protocol_site_test", "is_special_site", "__indexer_test",

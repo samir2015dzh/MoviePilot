@@ -5,7 +5,7 @@
 """
 
 from dataclasses import dataclass
-from typing import Mapping, Optional, Protocol
+from typing import Optional, Protocol
 
 from app.domain.context import TorrentInfo
 
@@ -75,15 +75,6 @@ class SiteProtocolPort(Protocol):
         :param text: 站点下载确认页的 HTML 文本
         :param url: 确认页的最终请求地址，作为来源和安全边界
         :return: 安全的提交地址与控件；没有合法表单时为 None
-        """
-        ...
-
-    def has_site_subtitle_api(self, site: Mapping[str, object]) -> bool:
-        """
-        判断站点字幕是否由独立协议处理，避免普通模块再探测网页。
-
-        :param site: 站点资源声明
-        :return: 适配器提供独立字幕接口时为 True
         """
         ...
 

@@ -60,7 +60,7 @@ def boundary(monkeypatch, tmp_path):
     monkeypatch.setattr(throttle, "get_configured_site_query_service", lambda: query)
     ticket_response = _response({"download_url": DOWNLOAD_URL})
     ticket = Mock(post=Mock(return_value=ticket_response))
-    monkeypatch.setattr(submission, "_download_ports_snapshot", lambda: (ticket, Mock()))
+    monkeypatch.setattr(submission, "_download_ports_snapshot", lambda: ticket)
     content_response = _response(CONTENT, 200)
     port = Mock(request=Mock(return_value=content_response))
     monkeypatch.setattr(torrent_download, "_require_torrent_port", lambda: port)

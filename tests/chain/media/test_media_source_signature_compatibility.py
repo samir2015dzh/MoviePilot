@@ -4,11 +4,9 @@
 
 import inspect
 
-from app.chain.download import DownloadChain
 from app.chain.search import SearchChain
 from app.chain.subscribe.facade import SubscribeChain
 from app.chain.transfer.facade import TransferChain
-
 
 LEGACY_MEDIA_ID_PARAMETERS = {
     "tmdbid",
@@ -46,13 +44,6 @@ def test_search_chain_uses_unified_media_identity() -> None:
         SearchChain.async_search_subtitles_by_id_stream,
     ):
         _assert_unified_media_identity(method)
-
-
-def test_download_chain_uses_unified_media_identity() -> None:
-    """
-    字幕下载必须只接收统一媒体身份。
-    """
-    _assert_unified_media_identity(DownloadChain.download_subtitle)
 
 
 def test_transfer_chain_uses_unified_media_identity() -> None:

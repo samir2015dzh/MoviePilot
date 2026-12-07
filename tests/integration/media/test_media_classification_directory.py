@@ -19,7 +19,7 @@ from app.application.directory import (
     normalize_directory_system_config_value,
     reset_directory_classification_resolver,
 )
-from app.chain.download.subtitle import DownloadSubtitleOwner
+from app.chain.download.directory import DownloadDirectoryOwner
 from app.chain.transfer.workflow import TransferWorkflowOwner
 from app.domain.classification.validation import (
     validate_classification_category_path,
@@ -419,7 +419,7 @@ def test_default_download_respects_priority_before_match_specificity(
         DirectoryHelper, "get_dirs", staticmethod(lambda: [specific, general]),
     )
 
-    result = DownloadSubtitleOwner._resolve_media_download_dir(_media(), save_path)
+    result = DownloadDirectoryOwner._resolve_media_download_dir(_media(), save_path)
 
     assert result == ("local", Path("/downloads/all"), "")
 
@@ -451,7 +451,7 @@ def test_default_download_skips_unavailable_or_mismatched_directories(
     assert DirectoryHelper(directory_resolver).get_download_dir(_media()) is fallback
 
     monkeypatch.setattr(DirectoryHelper, "get_dirs", staticmethod(lambda: [invalid]))
-    assert DownloadSubtitleOwner._resolve_media_download_dir(_media()) == (
+    assert DownloadDirectoryOwner._resolve_media_download_dir(_media()) == (
         None, None, "未找到下载目录",
     )
 
@@ -521,7 +521,7 @@ def test_download_path_uses_safe_multilevel_automatic_category(
         download_category_folder=True,
     )
 
-    target = DownloadSubtitleOwner._append_download_classification(
+    target = DownloadDirectoryOwner._append_download_classification(
         root_path=Path("/downloads"),
         dir_info=directory,
         media_info=_media(),
@@ -544,7 +544,7 @@ def test_fixed_download_category_does_not_append_duplicate_folder(
         download_category_folder=True,
     )
 
-    target = DownloadSubtitleOwner._append_download_classification(
+    target = DownloadDirectoryOwner._append_download_classification(
         root_path=Path("/downloads/anime"),
         dir_info=directory,
         media_info=_media(),

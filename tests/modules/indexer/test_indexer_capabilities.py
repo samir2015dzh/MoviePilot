@@ -17,13 +17,10 @@ from app.application.site.contract import SiteSnapshot
 from app.application.site.observation import capture_site_search_observation
 from app.chain.download import DownloadChain
 from app.chain.site import SiteChain
-from app.domain.context import Context, TorrentInfo
 from app.modules.indexer import IndexerModule
-from app.modules.subtitle import SubtitleModule
 from app.runtime.extensions.module.dispatcher import ModuleInvocationDispatcher
 from app.runtime.rate import RequestRateLimiter
 from app.schemas.exception import RateLimitExceededException
-from app.schemas.site import Site
 
 
 class _CapabilitySpider:
@@ -127,35 +124,6 @@ def test_missing_connection_module_does_not_fall_back_to_successful_page(monkeyp
     assert chain.test(site.url) == (False, "站点 Module 未提供连接检测结果")
     generic.assert_not_called()
     chain.site_repository.fail.assert_called_once_with("site.example")
-
-
-def test_registered_subtitle_capability_suppresses_page_and_uses_current_credentials(monkeypatch, capability):
-    """
-    任意注册的字幕 API 都阻止普通模块探测网页，并接收当前用户而不是资源包的旧凭据。
-    """
-    calls = []
-
-    def get_links(spider, page_url):
-        """
-        记录当前认证和详情地址，替代专站字幕网络请求。
-        """
-        calls.append((spider.indexer, page_url))
-        return ["https://subtitle.example/download"]
-
-    monkeypatch.setattr(_CapabilitySpider, "get_subtitle_links", get_links, raising=False)
-    site = Site(id=42, domain="mirror.example", url="https://mirror.example/", apikey="current-synthetic-key")
-    query = Mock(get_sync=Mock(return_value=site))
-    for name in ("app.modules.indexer", "app.modules.subtitle"):
-        monkeypatch.setattr(f"{name}.get_configured_site_query_service", Mock(return_value=query))
-        monkeypatch.setattr(f"{name}.SitesHelper", Mock(return_value=Mock(get_indexer=Mock(return_value=capability))))
-    request = Mock(side_effect=AssertionError("已支持的字幕 API 不能访问网页"))
-    monkeypatch.setattr("app.modules.subtitle.RequestUtils", request)
-    context = Context(torrent_info=TorrentInfo(site=42, page_url="https://mirror.example/detail/123"))
-    assert object.__new__(SubtitleModule).site_subtitle_links(context) is None
-    assert object.__new__(IndexerModule).site_subtitle_links(context) == ["https://subtitle.example/download"]
-    assert calls[0][0]["apikey"] == site.apikey
-    assert calls[0][1] == context.torrent_info.page_url
-    request.assert_not_called()
 
 
 @pytest.mark.parametrize("status", [None, 200, 403])

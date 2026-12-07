@@ -25,7 +25,6 @@ SUBSCRIBE_COMPLETED_TOPIC = "subscribe.complete"
 DOWNLOAD_ADDED_TOPIC = "download.added"
 DOWNLOAD_NOTIFICATION_TOPIC = "download.added.notification"
 DOWNLOAD_MODULE_TOPIC = "download.added.module"
-DOWNLOAD_SUBTITLE_TOPIC = "download.added.subtitle"
 TRANSFER_COMPLETED_TOPIC = "transfer.completed"
 TRANSFER_FAILED_TOPIC = "transfer.failed"
 SUBTITLE_TRANSFER_COMPLETED_TOPIC = "transfer.subtitle.completed"
@@ -55,7 +54,6 @@ DURABLE_EVENT_TOPICS: Mapping[EventType, str] = MappingProxyType({
 REQUIRED_OUTBOX_TOPICS = frozenset(DURABLE_EVENT_TOPICS.values()) | {
     DOWNLOAD_NOTIFICATION_TOPIC,
     DOWNLOAD_MODULE_TOPIC,
-    DOWNLOAD_SUBTITLE_TOPIC,
 }
 
 

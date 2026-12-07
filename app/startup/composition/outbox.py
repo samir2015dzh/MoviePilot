@@ -16,7 +16,6 @@ from app.application.chain.events import (
 from app.application.outbox import (
     DOWNLOAD_MODULE_TOPIC,
     DOWNLOAD_NOTIFICATION_TOPIC,
-    DOWNLOAD_SUBTITLE_TOPIC,
     DURABLE_EVENT_TOPICS,
     EVENT_HANDLER_TOPIC_PREFIX,
     ClaimedOutboxMessage,
@@ -135,22 +134,6 @@ def build_outbox_handlers() -> dict[
                 torrent_content=snapshot.torrent_content,
             )
 
-    def dispatch_download_subtitle(message: ClaimedOutboxMessage) -> None:
-        """
-        恢复站点字幕处理，避免模块成功后因字幕失败重复执行模块。
-        """
-        from app.chain.download import DownloadChain
-
-        snapshot = restore_download_processing(message.payload)
-        with correlation_scope(message.event_key):
-            DownloadChain().download_site_subtitles(
-                context=snapshot.context,
-                download_dir=snapshot.download_dir,
-                torrent_content=snapshot.torrent_content,
-                download_hash=snapshot.download_hash,
-                downloader=snapshot.downloader,
-            )
-
     handlers: dict[str, Callable[[ClaimedOutboxMessage], None]] = {
         durable_event_topic(event_type): partial(_stage_event_handlers, event_type)
         for event_type in DURABLE_EVENT_TOPICS
@@ -160,7 +143,6 @@ def build_outbox_handlers() -> dict[
         "subscribe.complete.notification": dispatch_subscribe_notification,
         DOWNLOAD_NOTIFICATION_TOPIC: dispatch_download_notification,
         DOWNLOAD_MODULE_TOPIC: dispatch_download_module,
-        DOWNLOAD_SUBTITLE_TOPIC: dispatch_download_subtitle,
         WEBHOOK_DELIVERY_TOPIC: _dispatch_webhook,
     })
     validate_durable_event_handlers(handlers)

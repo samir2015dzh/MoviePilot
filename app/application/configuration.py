@@ -344,7 +344,6 @@ class ChainRuntimeConfig:
     :param data_cleanup_subscribe_history_days: 订阅完成历史保留天数，0为不清理
     :param data_cleanup_outbox_completed_days: Outbox 已完成记录保留天数，0为不清理
     :param data_cleanup_outbox_dead_days: Outbox 死信记录保留天数，0为不清理
-    :param download_subtitle: 下载站点字幕
     :param scrap_season_image_to_root: 季图片是否额外写入剧集根目录；默认开启以兼容已有媒体库
     :param scrap_image_alias: 是否为背景图和缩略图写入兼容别名文件
     :param scrap_4k_background: 是否获取 Fanart 提供的 4K 背景图
@@ -415,7 +414,6 @@ class ChainRuntimeConfig:
     data_cleanup_subscribe_history_days: Any = 0
     data_cleanup_outbox_completed_days: Any = 0
     data_cleanup_outbox_dead_days: Any = 0
-    download_subtitle: bool = True
     scrap_season_image_to_root: bool = True
     scrap_image_alias: bool = True
     scrap_4k_background: bool = True

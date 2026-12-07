@@ -32,7 +32,6 @@ from app.application.outbox import (
     DOWNLOAD_ADDED_TOPIC,
     DOWNLOAD_MODULE_TOPIC,
     DOWNLOAD_NOTIFICATION_TOPIC,
-    DOWNLOAD_SUBTITLE_TOPIC,
     DurableEventCommand,
     DurableOutboxEffect,
     OutboxIntent,
@@ -192,7 +191,7 @@ class TransactionalChainDurableEventWriter(ChainDurableEventWriter):
 
             def build_effects(history_id: int) -> tuple[DurableOutboxEffect, ...]:
                 """
-                按同一 occurrence 构造事件、通知、模块和字幕效果。
+                按同一 occurrence 构造事件、通知和模块效果。
                 """
                 event_key = download_added_event_key(history_id)
                 event_payload["idempotency_key"] = event_key
@@ -211,15 +210,6 @@ class TransactionalChainDurableEventWriter(ChainDurableEventWriter):
                                 event_key, DOWNLOAD_MODULE_TOPIC
                             ),
                             topic=DOWNLOAD_MODULE_TOPIC,
-                            payload=processing_payload,
-                        )
-                    ),
-                    DurableOutboxEffect(
-                        intent=OutboxIntent(
-                            event_key=download_effect_event_key(
-                                event_key, DOWNLOAD_SUBTITLE_TOPIC
-                            ),
-                            topic=DOWNLOAD_SUBTITLE_TOPIC,
                             payload=processing_payload,
                         )
                     ),

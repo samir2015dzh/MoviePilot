@@ -10,11 +10,10 @@ import pytest
 from fastapi import HTTPException
 from pydantic import TypeAdapter
 
-from app.api.endpoints import bangumi, download, history, mediaserver, message, search, site, tmdb, transfer
+from app.api.endpoints import bangumi, history, mediaserver, message, search, site, tmdb, transfer
 from app.application.messaging.message import MessageViewer
 from app.domain.context import MediaInfo
 from app.schemas.context import MediaInfo as MediaInfoInput
-from app.schemas.context import SubtitleInfo
 from app.schemas.file import FileItem
 from app.schemas.site import SiteCategory
 from app.schemas.token import TokenPayload
@@ -79,14 +78,6 @@ def test_mediaserver_empty_seasons_are_a_valid_empty_result(season, monkeypatch)
     monkeypatch.setattr(mediaserver, "MediaServerChain", Mock(return_value=chain))
     result = mediaserver.exists(MediaInfoInput(type=MediaType.TV, title="剧集", season=season), _=None)
     assert result == ({} if season is None else {season: []})
-
-
-def test_subtitle_without_download_url_stops_before_signature_or_site_lookup():
-    """
-    缺少下载链接的字幕直接返回可读错误，避免把 None 交给签名校验。
-    """
-    subtitle = SubtitleInfo(site=1, title="empty.srt")
-    assert download._prepare_subtitle_download(subtitle) == (False, "字幕下载链接为空")
 
 
 @pytest.mark.parametrize("site_id", [None, "1", {}])

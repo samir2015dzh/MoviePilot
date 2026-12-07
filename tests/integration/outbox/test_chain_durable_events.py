@@ -36,7 +36,6 @@ from app.application.outbox import (
     DOWNLOAD_ADDED_TOPIC,
     DOWNLOAD_MODULE_TOPIC,
     DOWNLOAD_NOTIFICATION_TOPIC,
-    DOWNLOAD_SUBTITLE_TOPIC,
     EVENT_HANDLER_TOPIC_PREFIX,
     ClaimedOutboxMessage,
     OutboxDispatcher,
@@ -428,10 +427,9 @@ def test_download_history_and_event_intent_share_one_transaction():
         DOWNLOAD_ADDED_TOPIC,
         DOWNLOAD_NOTIFICATION_TOPIC,
         DOWNLOAD_MODULE_TOPIC,
-        DOWNLOAD_SUBTITLE_TOPIC,
     ]
     assert [message.status for message in outboxes] == [
-        "completed", "pending", "pending", "pending"
+        "completed", "pending", "pending"
     ]
     for message in outboxes:
         _assert_event_key(message.event_key, message.topic, history.id)
@@ -469,12 +467,12 @@ def test_download_history_and_event_intent_share_one_transaction():
             select(OutboxMessage).order_by(OutboxMessage.id)
         ).scalars().all()
     assert len(histories) == 2
-    assert len(outboxes) == 8
-    for history, offset in zip(histories, (0, 4), strict=True):
-        group = outboxes[offset:offset + 4]
+    assert len(outboxes) == 6
+    for history, offset in zip(histories, (0, 3), strict=True):
+        group = outboxes[offset:offset + 3]
         for message in group:
             _assert_event_key(message.event_key, message.topic, history.id)
-    assert outboxes[0].event_key != outboxes[4].event_key
+    assert outboxes[0].event_key != outboxes[3].event_key
 
 
 def test_download_post_commit_effects_do_not_run_when_commit_fails(monkeypatch):

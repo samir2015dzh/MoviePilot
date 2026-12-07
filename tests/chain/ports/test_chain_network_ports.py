@@ -19,14 +19,13 @@ def isolate_chain_network_ports():
     """
     每个用例从未装配状态开始，并恢复全局测试运行时。
     """
-    download_http, download_archive = download_ports._download_ports_snapshot()
+    download_http = download_ports._download_ports_snapshot()
     scraping_http = scraping_module._scraping_http_snapshot()
     system_http, system_environment = system_module._system_ports_snapshot()
     network_initializer.reset_chain_network_ports()
     yield
     download_ports.configure_download_ports(
         http=download_http,
-        archive=download_archive,
     )
     scraping_module.configure_scraping_http_port(scraping_http)
     system_module.configure_system_ports(

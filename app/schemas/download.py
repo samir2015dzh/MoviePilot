@@ -218,14 +218,6 @@ class DownloadAddedData(BaseModel):
     )
 
 
-class SubtitleDownloadData(BaseModel):
-    """
-    字幕下载结果。
-    """
-
-    files: list[str] = Field(default_factory=list, description="已保存字幕文件列表")
-
-
 class DownloadTaskUpdateRequest(BaseModel):
     """
     下载任务高级修改请求。

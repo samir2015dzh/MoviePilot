@@ -270,8 +270,6 @@ def test_unavailable_module_is_not_a_false_protocol_fact(protocol_boundary, monk
     with pytest.raises(RuntimeError, match="Module 不可用"):
         get_site_protocol_port().is_torrent_download_confirmation(b"page")
     with pytest.raises(RuntimeError, match="Module 不可用"):
-        get_site_protocol_port().has_site_subtitle_api({"parser": "mTorrent"})
-    with pytest.raises(RuntimeError, match="Module 不可用"):
         _require_rss_site_port().is_site_rss_expired("expired")
     with pytest.raises(RuntimeError, match="Module 不可用"):
         _require_rss_site_port().get_site_rss_recipe("https://u2.dmhy.org/")

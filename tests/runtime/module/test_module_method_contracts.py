@@ -80,7 +80,7 @@ def test_contract_v2_freezes_every_observed_host_method() -> None:
     host_internal_methods = {"plan_transfer", "execute_transfer_plan", "restore_search_torrent", "link_file",
                              "test_site", "parse_torrent_download_response", "get_site_domain", "torrent_resource_identity",
                              "is_expiring_download_url", "is_torrent_download_confirmation", "parse_torrent_download_confirmation",
-                             "get_site_rss_recipe", "is_site_rss_expired", "has_site_subtitle_api", "encrypt_site_payload"}
+                             "get_site_rss_recipe", "is_site_rss_expired", "encrypt_site_payload"}
     for method_name, contract in contracts.items():
         assert contract.version == 1
         assert contract.input_contract != "legacy_args"
@@ -278,7 +278,7 @@ def test_lookup_contracts_separate_value_routes_from_list_aggregation() -> None:
     """
     站点、元数据、认证与 TVDB 查询应声明真实的值或列表语义。
     """
-    list_methods = {"site_subtitle_links", "search_tvdb"}
+    list_methods = {"search_tvdb"}
     value_methods = {
         "get_search_page_size",
         "refresh_userdata",

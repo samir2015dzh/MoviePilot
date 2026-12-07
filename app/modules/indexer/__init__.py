@@ -14,14 +14,13 @@ from app.application.rss import RssLinkRecipe
 from app.application.site.health import get_configured_site_health_service
 from app.application.site.observation import report_site_search_outcome, report_site_search_page
 from app.application.site.protocol import SiteConnectionResult
-from app.application.site.query import get_configured_site_query_service
 
 # 站点目录由外部资源在运行时提供，静态检查环境不包含其实体模块。
 from app.application.site.sites import SitesHelper  # pylint: disable=import-error,no-name-in-module
 from app.application.site.throttle import async_wait_for_site_request, wait_for_site_request
 from app.domain import site as site_rules
 from app.domain import torrent as torrent_rules
-from app.domain.context import Context, SubtitleInfo, TorrentInfo
+from app.domain.context import SubtitleInfo, TorrentInfo
 from app.foundation import text as text_tools
 from app.foundation.reflection import ModuleHelper
 from app.foundation.url import split_netloc
@@ -392,34 +391,6 @@ class IndexerModule(_ModuleBase):
         """
         return None
 
-    def site_subtitle_links(self, context: Context) -> Optional[List[str]]:
-        """
-        解析采用API访问的站点的字幕下载链接，非API站点返回None交由页面解析模块处理。
-
-        :param context: 上下文，包括识别信息、媒体信息、种子信息
-        :return: 字幕下载链接列表，不适用时返回None
-        """
-        torrent = context.torrent_info
-        if torrent is None:
-            return None
-        if torrent.site is None:
-            return None
-        site = get_configured_site_query_service().get_sync(torrent.site)
-        if not site:
-            return None
-        if not site.domain:
-            return None
-        indexer = SitesHelper().get_indexer(site.domain)
-        if not indexer:
-            return None
-        parser_name = str(indexer.get("parser") or "")
-        parser_class = SPIDER_PARSER_CLASSES.get(_PROTOCOL_PARSER_ALIASES.get(parser_name, parser_name))
-        if parser_class is None or not callable(getattr(parser_class, "get_subtitle_links", None)) or not torrent.page_url:
-            return None
-        current_site = {**indexer, **site.model_dump(), "domain": site.url}
-        get_links = getattr(parser_class(current_site), "get_subtitle_links")
-        return cast(List[str], get_links(torrent.page_url))
-
     @staticmethod
     def __search_check(site: dict[str, Any], search_word: Optional[str] = None) -> bool:
         """
@@ -753,18 +724,6 @@ class IndexerModule(_ModuleBase):
         :return: 安全的提交地址和表单字段；缺少合法表单时为 None
         """
         return download_protocol.parse_download_confirmation(text, url)
-
-    @staticmethod
-    def has_site_subtitle_api(site: dict[str, Any]) -> bool:
-        """
-        按已注册适配器能力选择字幕协议，普通模块不判断站点名称。
-
-        :param site: 站点资源声明
-        :return: 是否提供独立字幕接口
-        """
-        parser_name = str(site.get("parser") or "")
-        parser_class = SPIDER_PARSER_CLASSES.get(_PROTOCOL_PARSER_ALIASES.get(parser_name, parser_name))
-        return callable(getattr(parser_class, "get_subtitle_links", None))
 
     @staticmethod
     def encrypt_site_payload(data_str: str, key: bytes) -> str:

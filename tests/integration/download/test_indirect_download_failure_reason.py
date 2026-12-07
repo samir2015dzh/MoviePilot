@@ -83,7 +83,7 @@ def boundary(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SimpleNamespace
     monkeypatch.setattr(submission, "TorrentHelper", lambda: helper)
     ticket_response = _response({"code": "0", "data": DOWNLOAD_URL})
     ticket = Mock(post=Mock(return_value=ticket_response), get=Mock(return_value=ticket_response))
-    monkeypatch.setattr(submission, "_download_ports_snapshot", lambda: (ticket, Mock()))
+    monkeypatch.setattr(submission, "_download_ports_snapshot", lambda: ticket)
     port = Mock(request=Mock(return_value=_response(CONTENT)))
     monkeypatch.setattr(torrent_download, "_require_torrent_port", lambda: port)
     chain = object.__new__(DownloadChain)

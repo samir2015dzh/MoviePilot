@@ -1,12 +1,10 @@
 """
-验证字幕下载签名、权限和过期校验。
+验证字幕搜索结果中下载链接的签名。
 """
 
 import asyncio
 import json
-from types import SimpleNamespace
 
-import app.api.endpoints.download as download_endpoint
 import app.api.endpoints.search as search_endpoint
 from app import schemas
 from app.application.security.url import SecurityUtils
@@ -196,117 +194,3 @@ def test_subtitle_search_sse_events_sign_enclosures(monkeypatch):
         signed_url = event["items"][0]["enclosure"]
         assert signed_url != SUBTITLE_URL
         assert SecurityUtils.verify_signed_url(signed_url, purpose=SUBTITLE_PURPOSE) == SUBTITLE_URL
-
-
-def test_download_subtitle_rejects_unsigned_enclosure(monkeypatch):
-    """
-    下载接口必须拒绝历史未签名字幕链接。
-    """
-
-    class FakeDownloadChain:
-        """
-        替代字幕下载链，隔离文件下载并记录接口调用。
-        """
-        def download_subtitle(self, **_kwargs):
-            """
-            提供可观察的下载成功替身；无效请求应在调用此前被拦截。
-            """
-            return True, "不应下载", ["unsafe.srt"]
-
-    monkeypatch.setattr(download_endpoint, "DownloadChain", FakeDownloadChain)
-
-    response = download_endpoint.download_subtitle(
-        subtitle_in=_subtitle_payload(),
-        media_source="themoviedb",
-        media_id="1",
-        current_user=SimpleNamespace(name="tester"),
-    )
-
-    assert not response.success
-    assert "签名" in response.message
-
-
-def test_download_subtitle_rejects_other_purpose_signature(monkeypatch):
-    """
-    其它用途的签名不能复用于字幕下载。
-    """
-
-    class FakeDownloadChain:
-        """
-        替代字幕下载链，隔离文件下载并记录接口调用。
-        """
-        def download_subtitle(self, **_kwargs):
-            """
-            提供可观察的下载成功替身；未通过签名校验时不应到达该入口。
-            """
-            return True, "不应下载", ["unsafe.srt"]
-
-    signed_url = SecurityUtils.sign_url(SUBTITLE_URL, purpose="image-proxy")
-    monkeypatch.setattr(download_endpoint, "DownloadChain", FakeDownloadChain)
-
-    response = download_endpoint.download_subtitle(
-        subtitle_in=_subtitle_payload(enclosure=signed_url),
-        media_source="themoviedb",
-        media_id="1",
-        current_user=SimpleNamespace(name="tester"),
-    )
-
-    assert not response.success
-    assert "签名" in response.message
-
-
-def test_download_subtitle_cleans_url_and_uses_server_site_request_fields(monkeypatch):
-    """
-    下载链只应收到去签名后的真实 URL，以及服务端站点配置中的请求凭据。
-    """
-    captured = {}
-    signed_url = SecurityUtils.sign_url(SUBTITLE_URL, purpose=SUBTITLE_PURPOSE)
-
-    class FakeSiteQuery:
-        """
-        提供站点查询结果，验证签名下载的身份和权限边界。
-        """
-        def get(self, site_id):
-            """
-            按预期站点标识返回服务端凭据，隔离真实站点配置查询。
-            """
-            assert site_id == SUBTITLE_SITE_ID
-            return SimpleNamespace(url="https://example.test/", cookie="server-cookie=1", ua="ServerUA", proxy=True)
-
-        def get_sync(self, site_id):
-            """
-            复用站点查询替身，供同步凭据读取路径使用。
-            """
-            return self.get(site_id)
-
-    class FakeDownloadChain:
-        """
-        替代字幕下载链，隔离文件下载并记录接口调用。
-        """
-        def download_subtitle(self, **kwargs):
-            """
-            记录字幕下载参数，并返回固定的本地字幕文件路径。
-            """
-            captured.update(kwargs)
-            return True, "字幕下载成功", ["/downloads/Demo.Movie.2026.zh-cn.srt"]
-
-    monkeypatch.setattr(
-        download_endpoint,
-        "get_configured_site_query_service",
-        lambda: FakeSiteQuery(),
-    )
-    monkeypatch.setattr(download_endpoint, "DownloadChain", FakeDownloadChain)
-
-    response = download_endpoint.download_subtitle(
-        subtitle_in=_subtitle_payload(enclosure=signed_url),
-        media_source="themoviedb",
-        media_id="1",
-        current_user=SimpleNamespace(name="tester"),
-    )
-
-    subtitle = captured["subtitle"]
-    assert response.success
-    assert subtitle.enclosure == SUBTITLE_URL
-    assert subtitle.site_cookie == "server-cookie=1"
-    assert subtitle.site_ua == "ServerUA"
-    assert subtitle.site_proxy is True

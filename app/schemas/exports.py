@@ -388,7 +388,6 @@ SCHEMA_EXPORTS = {
     'SubscriptionBatchStatus': ('app.schemas.subscribe', 'SubscriptionBatchStatus'),
     'SubscriptionExecutionStatus': ('app.schemas.subscribe', 'SubscriptionExecutionStatus'),
     'SubscriptionSearchSubmission': ('app.schemas.subscribe', 'SubscriptionSearchSubmission'),
-    'SubtitleDownloadData': ('app.schemas.download', 'SubtitleDownloadData'),
     'SubtitleInfo': ('app.schemas.search', 'SubtitleInfo'),
     'SystemEnvironmentUpdateData': ('app.schemas.system', 'SystemEnvironmentUpdateData'),
     'SystemErrorEventData': ('app.schemas.event', 'SystemErrorEventData'),
