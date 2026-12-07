@@ -164,8 +164,6 @@ OPERATION_DESCRIPTIONS = {
     "subscription.search_all": "立即搜索当前用户可访问的全部订阅。",
     "subscription.status.update": "把一个可访问订阅设为运行、暂停或停止。",
     "subscription.user.list": "列出指定可访问 MoviePilot 用户名下的公开订阅。",
-    "subtitle.search.media": "按规范媒体身份和可选季、集搜索字幕提供方。",
-    "subtitle.search.title": "按自由文本标题和可选媒体条件搜索字幕提供方。",
     "system.module.list": "列出已启用模块标识及本地化名称。",
     "system.module.catalog": "列出宿主模块与服务类型选项，供界面选择器使用。",
     "system.module.settings": "列出管理员可启用或停用的内置模块。",

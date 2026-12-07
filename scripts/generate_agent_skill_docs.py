@@ -290,7 +290,6 @@ _MEDIA_TYPE_FIELD_VALUES: dict[tuple[str, str, str], str] = {
     ("search.torrents", "query", "mtype"): "movie,tv",
     ("site.resource", "query", "mtype"): "movie,tv",
     ("site.searchable", "path_params", "media_type"): "movie,tv",
-    ("subtitle.search.media", "query", "mtype"): "movie,tv",
 }
 
 

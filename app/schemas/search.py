@@ -2,13 +2,12 @@
 搜索 API 输出模型。
 """
 
-from typing import Literal, Optional, Union
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
 from app.schemas.common import JsonData
 from app.schemas.context import Context as _Context
-from app.schemas.context import SubtitleInfo
 from app.schemas.context import TorrentInfo as TorrentInfo
 
 
@@ -98,5 +97,5 @@ class SearchLastContextData(BaseModel):
     """
 
     params: dict[str, JsonData] = Field(default_factory=dict, description="请求参数")
-    results: list[Union[_Context, SubtitleInfo]] = Field(default_factory=list, description="查询结果列表")
+    results: list[_Context] = Field(default_factory=list, description="查询结果列表")
     diagnostics: Optional[SearchDiagnostics] = Field(default=None, description="当前用户最近完整搜索的诊断；未覆盖入口或未搜索时为 None")

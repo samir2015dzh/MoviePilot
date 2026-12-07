@@ -584,14 +584,6 @@ _METHOD_CONTRACTS = {
         aggregation=ModuleResultAggregation.ORDERED_LIST_MERGE,
         required_parameters=("name", "media_source"),
     ),
-    "search_subtitles": ModuleMethodContract(
-        family="media-discovery",
-        input_contract="SubtitleSearchRequest",
-        result_contract="list[SubtitleInfo]",
-        result_shape=ModuleResultShape.LIST,
-        aggregation=ModuleResultAggregation.ORDERED_LIST_MERGE,
-        required_parameters=("site", "keyword", "page"),
-    ),
     "search_torrents": ModuleMethodContract(
         family="media-discovery",
         input_contract="TorrentSearchRequest",
@@ -1053,7 +1045,6 @@ _METHOD_CONTRACTS.update(
         "async_obtain_images": _METHOD_CONTRACTS["obtain_images"],
         "async_search_collections": _METHOD_CONTRACTS["search_collections"],
         "async_search_persons": _METHOD_CONTRACTS["search_persons"],
-        "async_search_subtitles": _METHOD_CONTRACTS["search_subtitles"],
         "async_search_torrents": _METHOD_CONTRACTS["search_torrents"],
         "async_douban_info": _METHOD_CONTRACTS["douban_info"],
         "async_douban_movie_credits": _METHOD_CONTRACTS["douban_movie_credits"],
@@ -1107,7 +1098,6 @@ _OBSERVED_HOST_METHODS = (
     "async_search_collections",
     "async_search_medias",
     "async_search_persons",
-    "async_search_subtitles",
     "async_search_torrents",
     "async_tmdb_collection",
     "async_tmdb_episodes",
@@ -1184,7 +1174,6 @@ _OBSERVED_HOST_METHODS = (
     "search_collections",
     "search_medias",
     "search_persons",
-    "search_subtitles",
     "search_torrents",
     "send_direct_message",
     "set_torrents_tag",
@@ -1323,7 +1312,6 @@ def _infer_observed_family(method: str) -> str:
             "search_collections",
             "search_medias",
             "search_persons",
-            "search_subtitles",
             "search_torrents",
         )
     ):

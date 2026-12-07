@@ -136,8 +136,6 @@ WEB_OPERATION_REQUIREMENTS: dict[str, tuple[WebPermissionRequirement, ...]] = {
     "search.torrents": (("search", "search.resource"),),
     "search.results": (("search", "search.resource"),),
     "search.title": (("search", "search.resource"),),
-    "subtitle.search.title": (("search", "search.resource"),),
-    "subtitle.search.media": (("search", "search.resource"),),
     "download.add": (("search", "search.resource"), ("subscribe", None)),
     "download.clients": (
         ("search", "search.resource"),

@@ -10,7 +10,7 @@ import pytest
 from fastapi import HTTPException
 from pydantic import TypeAdapter
 
-from app.api.endpoints import history, mediaserver, message, search, site, tmdb, transfer
+from app.api.endpoints import history, mediaserver, message, site, tmdb, transfer
 from app.application.messaging.message import MessageViewer
 from app.domain.context import MediaInfo
 from app.schemas.context import MediaInfo as MediaInfoInput
@@ -60,15 +60,6 @@ def test_mediaserver_empty_seasons_are_a_valid_empty_result(season, monkeypatch)
     monkeypatch.setattr(mediaserver, "MediaServerChain", Mock(return_value=chain))
     result = mediaserver.exists(MediaInfoInput(type=MediaType.TV, title="剧集", season=season), _=None)
     assert result == ({} if season is None else {season: []})
-
-
-@pytest.mark.parametrize("site_id", [None, "1", {}])
-def test_subtitle_with_invalid_site_id_cannot_leave_unsigned_url(site_id):
-    """
-    有链接但没有整数站点 ID 的字幕不能生成不受站点用途约束的下载链接。
-    """
-    with pytest.raises(ValueError, match="站点 ID"):
-        search._serialize_signed_subtitle_result({"site": site_id, "enclosure": "https://example.test/sub.srt"})
 
 
 @pytest.mark.parametrize("endpoint_name", ["refresh_userdata", "test_site", "site_icon", "site_category", "site_resource"])

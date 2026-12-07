@@ -18,12 +18,10 @@ from app.api.response import (
     ResponseAPIRouter,
 )
 from app.application.search.state import SearchStateService
-from app.application.security.url import SecurityUtils
 from app.chain.search.facade import SearchChain
 from app.domain.context import Context
 from app.runtime.log import logger
 from app.schemas.context import Context as _SchemaContext
-from app.schemas.context import SubtitleInfo as _SchemaSubtitleInfo
 from app.schemas.media import resolve_media_identity
 from app.schemas.response import Response as _SchemaResponse
 from app.schemas.search import SearchLastContextData as _SchemaSearchLastContextData
@@ -57,7 +55,7 @@ async def _save_user_search_context(
 
     :param user_id: 认证依赖提供的用户主键；缺失时不保存
     :param params: 本次实际搜索参数
-    :param results: 本次完整结果；字幕保留未签名地址，读取时重新签名
+    :param results: 本次完整结果
     """
     if user_id is not None:
         await SearchChain().async_save_search_context(user_id, _SchemaSearchLastContextData.model_validate({
@@ -71,7 +69,7 @@ async def _iter_user_search_events(
     """
     旧 SSE 仅在最终完成时发布无诊断快照，错误与取消不覆盖最近记录。
 
-    :param source: 未经传输拆包或字幕签名的原始搜索事件
+    :param source: 未经传输拆包的原始搜索事件
     :param user_id: 认证依赖提供的用户主键
     :param params: 本次实际搜索参数
     :yields: 保持原有顺序与字段的事件
@@ -141,57 +139,11 @@ def _sse_event(data: dict[str, Any]) -> str:
     return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
-def _serialize_signed_subtitle_result(subtitle: Any) -> dict[str, Any]:
-    """
-    序列化字幕结果并签名下载链接，签名用途绑定站点 ID。
-    """
-    data = subtitle.to_dict() if hasattr(subtitle, "to_dict") else dict(subtitle)
-    enclosure = data.get("enclosure")
-    site_id = data.get("site")
-    if enclosure:
-        if not isinstance(site_id, int):
-            raise ValueError("字幕结果缺少有效站点 ID，无法签名下载链接")
-        data["enclosure"] = SecurityUtils.sign_url(
-            enclosure,
-            purpose=SecurityUtils.subtitle_download_purpose(site_id),
-        )
-    return data
-
-
-def _serialize_signed_subtitle_results(subtitles: List[Any]) -> List[dict[str, Any]]:
-    """
-    批量序列化字幕结果，确保返回给客户端的下载链接均已签名。
-    """
-    return [_serialize_signed_subtitle_result(subtitle) for subtitle in subtitles]
-
-
 def _serialize_context_results(contexts: list[Context]) -> list[dict[str, Any]]:
     """
     序列化 canonical 搜索上下文，集中保持传输层投影合同。
     """
     return [context.to_dict() for context in contexts]
-
-
-def _sign_subtitle_search_event(event: dict[str, Any]) -> dict[str, Any]:
-    """
-    签名字幕搜索流事件中的下载链接。
-    """
-    signed_event = dict(event)
-    if "items" in signed_event:
-        signed_event["items"] = _serialize_signed_subtitle_results(
-            signed_event.get("items") or []
-        )
-    return signed_event
-
-
-async def _iter_signed_subtitle_search_events(
-    event_source: AsyncIterator[dict[str, Any]],
-) -> AsyncIterator[dict[str, Any]]:
-    """
-    输出仅包含签名字幕下载链接的搜索流事件。
-    """
-    async for event in event_source:
-        yield _sign_subtitle_search_event(event)
 
 
 def _merge_append_event(pending_event: Optional[dict[str, Any]], event: dict[str, Any]) -> dict[str, Any]:
@@ -403,12 +355,6 @@ async def search_latest_context(_: _SchemaTokenPayload = Depends(verify_token)) 
     """
     user_id = _search_user_id(_)
     context = await SearchChain().async_last_search_context(user_id) if user_id is not None else _SchemaSearchLastContextData()
-    if context.params.get("result_type") == "subtitle":
-        context = _SchemaSearchLastContextData.model_validate({
-            "params": context.params,
-            "results": _serialize_signed_subtitle_results([item.model_dump(mode="json") for item in context.results]),
-            "diagnostics": context.diagnostics,
-        })
     return _SchemaResponse(success=True, data=context)
 
 
@@ -612,221 +558,3 @@ async def search_by_title(
     return _SchemaResponse(
         success=True, data=serialized_results
     )
-
-
-@router.get(
-    "/subtitle/title/stream",
-    summary="渐进式模糊搜索字幕",
-    response_model=None,
-    response_class=StreamingResponse,
-    responses={
-        200: {
-            "description": "字幕搜索 SSE 事件流",
-            "content": {"text/event-stream": {"schema": {"type": "string"}}},
-        }
-    },
-)
-async def search_subtitle_by_title_stream(
-    request: Request,
-    keyword: Optional[str] = None,
-    page: Optional[int] = 0,
-    sites: Optional[str] = None,
-    _: _SchemaTokenPayload = Depends(verify_resource_token),
-) -> Any:
-    """
-    根据名称渐进式模糊搜索站点字幕资源，返回格式为SSE。
-    """
-
-    event_source = SearchChain().async_search_subtitles_by_title_stream(
-        title=keyword or "",
-        page=page,
-        sites=_parse_site_list(sites),
-        cache_local=True,
-    )
-    return StreamingResponse(
-        _stream_search_events(
-            request,
-            _iter_signed_subtitle_search_events(_iter_user_search_events(event_source, _search_user_id(_), params={
-                "keyword": keyword or "", "sites": _parse_site_list(sites), "result_type": "subtitle",
-            })),
-        ),
-        media_type="text/event-stream",
-        headers=_SSE_RESPONSE_HEADERS,
-    )
-
-
-@router.get(
-    "/subtitle/title",
-    summary="模糊搜索字幕",
-    response_model=_SchemaResponse[list[_SchemaSubtitleInfo]],
-)
-async def search_subtitle_by_title(
-    keyword: Optional[str] = None,
-    page: Optional[int] = 0,
-    sites: Optional[str] = None,
-    _: _SchemaTokenPayload = Depends(verify_token),
-) -> Any:
-    """
-    根据名称模糊搜索站点字幕资源，支持分页。
-    """
-    subtitles = await SearchChain().async_search_subtitles_by_title(
-        title=keyword or "",
-        page=page,
-        sites=_parse_site_list(sites),
-        cache_local=True,
-    )
-    await _save_user_search_context(_search_user_id(_), params={
-        "keyword": keyword or "", "sites": _parse_site_list(sites), "result_type": "subtitle",
-    }, results=[subtitle.to_dict() for subtitle in subtitles or []])
-    if not subtitles:
-        return _SchemaResponse(success=False, message="未搜索到任何字幕")
-    return _SchemaResponse(
-        success=True, data=_serialize_signed_subtitle_results(subtitles)
-    )
-
-
-async def _build_subtitle_search_source(
-    media_source: MediaSource,
-    media_id: str,
-    mtype: Optional[str] = None,
-    season: Optional[str] = None,
-    episode: Optional[str] = None,
-    sites: Optional[str] = None,
-    stream: bool = False,
-) -> Any:
-    """
-    根据媒体来源和原生 ID 构建字幕精确搜索调用。
-    """
-    media_type = _parse_media_type(mtype)
-    media_season = int(season) if season else None
-    media_episode = int(episode) if episode else None
-    site_list = _parse_site_list(sites)
-
-    def call_search(**kwargs: Any) -> Any:
-        """
-        根据调用模式返回普通搜索协程或流式搜索迭代器。
-        """
-        params = {
-            **kwargs,
-            "mtype": media_type,
-            "season": media_season,
-            "episode": media_episode,
-            "sites": site_list,
-            "cache_local": True,
-        }
-        if stream:
-            return search_chain.async_search_subtitles_by_id_stream(**params)
-        return search_chain.async_search_subtitles_by_id(**params)
-
-    search_params, message = await _resolve_media_search_params(
-        media_source=media_source,
-        media_id=media_id,
-    )
-    if not search_params:
-        return None, message
-    search_chain = SearchChain()
-    return call_search(**search_params), ""
-
-
-@router.get(
-    "/subtitle/media/{media_id}/stream",
-    summary="渐进式精确搜索字幕",
-    response_model=None,
-    response_class=StreamingResponse,
-    responses={
-        200: {
-            "description": "字幕搜索 SSE 事件流",
-            "content": {"text/event-stream": {"schema": {"type": "string"}}},
-        }
-    },
-)
-async def search_subtitle_by_id_stream(
-    request: Request,
-    media_id: str,
-    media_source: MediaSource,
-    mtype: Optional[str] = None,
-    season: Optional[str] = None,
-    episode: Optional[str] = None,
-    sites: Optional[str] = None,
-    _: _SchemaTokenPayload = Depends(verify_resource_token),
-) -> Any:
-    """
-    根据媒体来源和原生 ID 渐进式精确搜索站点字幕资源，返回格式为 SSE。
-    """
-    subtitles, message = await _build_subtitle_search_source(
-        media_source=media_source,
-        media_id=media_id,
-        mtype=mtype,
-        season=season,
-        episode=episode,
-        sites=sites,
-        stream=True,
-    )
-
-    async def event_source() -> AsyncGenerator[dict[str, Any], None]:
-        """
-        输出字幕精确搜索流事件。
-        """
-        if not subtitles:
-            yield {"type": "error", "success": False, "message": message or "未搜索到任何字幕"}
-            return
-        async for event in _iter_user_search_events(subtitles, _search_user_id(_), params={
-            "media_source": media_source, "media_id": media_id, "mtype": _parse_media_type(mtype),
-            "season": int(season) if season else None, "episode": int(episode) if episode else None,
-            "sites": _parse_site_list(sites), "result_type": "subtitle",
-        }):
-            yield event
-
-    return StreamingResponse(
-        _stream_search_events(
-            request,
-            _iter_signed_subtitle_search_events(event_source()),
-        ),
-        media_type="text/event-stream",
-        headers=_SSE_RESPONSE_HEADERS,
-    )
-
-
-@router.get(
-    "/subtitle/media/{media_id}",
-    summary="精确搜索字幕",
-    response_model=_SchemaResponse[list[_SchemaSubtitleInfo]],
-)
-async def search_subtitle_by_id(
-    media_id: str,
-    media_source: MediaSource,
-    mtype: Optional[str] = None,
-    season: Optional[str] = None,
-    episode: Optional[str] = None,
-    sites: Optional[str] = None,
-    _: _SchemaTokenPayload = Depends(verify_token),
-    page: CompatiblePageParam = None,
-    count: CompatibleCountParam = None,
-) -> Any:
-    """
-    根据媒体来源和原生 ID 精确搜索站点字幕资源。
-    """
-    subtitles, message = await _build_subtitle_search_source(
-        media_source=media_source,
-        media_id=media_id,
-        mtype=mtype,
-        season=season,
-        episode=episode,
-        sites=sites,
-    )
-    if not subtitles:
-        return _SchemaResponse(success=False, message=message or "未搜索到任何字幕")
-
-    subtitles = await subtitles
-    await _save_user_search_context(_search_user_id(_), params={
-        "media_source": media_source, "media_id": media_id, "mtype": _parse_media_type(mtype),
-        "season": int(season) if season else None, "episode": int(episode) if episode else None,
-        "sites": _parse_site_list(sites), "result_type": "subtitle",
-    }, results=[subtitle.to_dict() for subtitle in subtitles or []])
-    if not subtitles:
-        return _SchemaResponse(success=False, message="未搜索到任何字幕")
-    return _SchemaResponse(
-        success=True, data=_serialize_signed_subtitle_results(subtitles)
-    )
-
-

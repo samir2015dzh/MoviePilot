@@ -34,14 +34,12 @@ def _assert_unified_media_identity(method, *, required: bool = True) -> None:
 
 def test_search_chain_uses_unified_media_identity() -> None:
     """
-    精确资源与字幕搜索必须只接收统一媒体身份。
+    精确资源搜索必须只接收统一媒体身份。
     """
     for method in (
         SearchChain.search_by_id,
         SearchChain.async_search_by_id,
         SearchChain.async_search_by_id_stream,
-        SearchChain.async_search_subtitles_by_id,
-        SearchChain.async_search_subtitles_by_id_stream,
     ):
         _assert_unified_media_identity(method)
 

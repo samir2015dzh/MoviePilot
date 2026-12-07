@@ -16,10 +16,9 @@ from torrentool.bencode import Bencode
 from app.application import rss
 from app.application.torrent import download as torrent_download
 from app.application.torrent.cache import TorrentCacheRecognitionService
-from app.chain.search import SearchChain
 from app.chain.site import SiteChain
 from app.chain.torrents import TorrentsChain
-from app.domain.context import Context, MediaInfo, SubtitleInfo, TorrentInfo
+from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.metainfo import MetaInfo
 from app.foundation.crypto import HashUtils
 from app.modules.qbittorrent import QbittorrentModule
@@ -162,47 +161,6 @@ def test_f067_favicon_cross_origin_drops_cookie(monkeypatch):
     monkeypatch.setattr('app.chain.site._open_site_response', response)
     assert SiteChain._SiteChain__parse_favicon('https://site.invalid/', 'private=secret', '')[1]
     assert calls[1]['cookie'] is None
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize('stream', [False, True])
-async def test_f069_subtitle_alias_stops_only_after_matching(monkeypatch, stream):
-    """
-    首个名称只有无关候选时继续查询别名，列表和渐进入口一致。
-    """
-    chain = object.__new__(SearchChain)
-    chain.runtime_config = SimpleNamespace(search_multiple_name=False)
-    media = MediaInfo(title='Review Show', names=['Review Show', 'Review Alias'], year='2024',
-        tmdb_id=999999, type=MediaType.TV, season=1, season_years={1: '2024'})
-    wrong = SubtitleInfo(title='Unrelated Show 2024 S01E01', site=1, enclosure='https://site.invalid/wrong.zip')
-    correct = SubtitleInfo(title='Review Show 2024 S01E01', site=1, enclosure='https://site.invalid/correct.zip')
-
-    async def search(**kwargs):
-        """
-        第一名称候选不匹配，别名返回可匹配字幕。
-        """
-        return [wrong] if kwargs['keyword'] == 'Review Show' else [correct]
-
-    async def search_stream(**kwargs):
-        """
-        提供渐进查询相同远端结果。
-        """
-        yield {'type': 'append', 'items': await search(**kwargs)}
-
-    async def no_sleep(_delay):
-        """
-        隔离搜索退避等待。
-        """
-    monkeypatch.setattr(chain, '_async_search_subtitles_all_sites', search)
-    monkeypatch.setattr(chain, '_async_search_subtitles_all_sites_stream', search_stream)
-    monkeypatch.setattr('app.chain.search.subtitle.asyncio.sleep', no_sleep)
-    monkeypatch.setattr('app.chain.search.plan.get_chain_runtime_config_snapshot', lambda: SimpleNamespace(max_search_name_limit=None))
-    if stream:
-        events = [event async for event in chain._async_search_subtitles_for_media_stream(media, season=1, episode=1)]
-        result = events[-1]['subtitles']
-    else:
-        result = await chain._async_search_subtitles_for_media(media, season=1, episode=1)
-    assert result == [correct]
 
 
 def test_f070_tnode_instances_follow_current_configuration():

@@ -31,7 +31,6 @@ EXPECTED_SEARCH_MODULES = {
     "provider.py",
     "result.py",
     "site.py",
-    "subtitle.py",
     "title.py",
 }
 

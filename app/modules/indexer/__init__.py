@@ -20,7 +20,7 @@ from app.application.site.sites import SitesHelper  # pylint: disable=import-err
 from app.application.site.throttle import async_wait_for_site_request, wait_for_site_request
 from app.domain import site as site_rules
 from app.domain import torrent as torrent_rules
-from app.domain.context import SubtitleInfo, TorrentInfo
+from app.domain.context import TorrentInfo
 from app.foundation import text as text_tools
 from app.foundation.reflection import ModuleHelper
 from app.foundation.url import split_netloc
@@ -242,11 +242,6 @@ _SPECIALIZED_SEARCH_ARGUMENTS = {
     "FluxTorrent": ("keyword", "page"),
 }
 
-# 专站字幕入口支持的参数顺序，其余站点使用通用页面解析。
-_SPECIALIZED_SUBTITLE_SEARCH_ARGUMENTS = {
-    "mTorrent": ("keyword", "page", "search_type"),
-}
-
 _UNKNOWN_SEARCH_FAILURE_MESSAGE = "站点请求或页面解析失败"
 
 # NexusPHP、Gazelle 和 Unit3d 覆盖大多数站点，其余模型多为专站适配，
@@ -277,7 +272,7 @@ class _IndexerSearchOutcome:
     一次站点搜索完成后的结果与失败信息。
 
     :param error_flag: 爬虫或请求是否判定本次搜索失败
-    :param result: 原始种子或字幕记录列表，未获得结果时为空
+    :param result: 原始种子记录列表，未获得结果时为空
     :param seconds: 搜索耗时的整数秒部分，用于统计和日志
     :param error: 执行时捕获的异常；没有异常时为 None
     :param failure_detail: 爬虫提供的状态码或页面摘要；默认 None，仅用于展示，不参与冷却分类
@@ -324,7 +319,7 @@ def _search_failure_message(outcome: _IndexerSearchOutcome) -> Optional[str]:
 
 class IndexerModule(_ModuleBase):
     """
-    提供站点种子、字幕搜索及用户数据刷新，按站点类型选择对应解析器。
+    提供站点种子搜索及用户数据刷新，按站点类型选择对应解析器。
     """
 
     _site_schemas: list[type[SiteParserBase]] = []
@@ -503,25 +498,6 @@ class IndexerModule(_ModuleBase):
                 **result,
             ))
         return torrents
-
-    @staticmethod
-    def __parse_subtitle_result(site: dict[str, Any], result_array: list[dict[str, Any]], seconds: int) -> List[SubtitleInfo]:
-        """
-        解析字幕搜索结果为 SubtitleInfo 对象。
-        """
-        if not result_array or len(result_array) == 0:
-            logger.warn(f"{site.get('name')} 未搜索到字幕，耗时 {seconds} 秒")
-            return []
-        logger.info(
-            f"{site.get('name')} 字幕搜索完成，耗时 {seconds} 秒，返回数据：{len(result_array)}")
-        return [SubtitleInfo(site=site.get("id"),
-                             site_name=site.get("name"),
-                             site_cookie=site.get("cookie"),
-                             site_ua=IndexerModule.__site_user_agent(site),
-                             site_proxy=bool(site.get("proxy")),
-                             site_order=int(site.get("pri") or 0),
-                             **result) for result in result_array if
-                result.get("language") and result.get("enclosure") and result.get("title") and result.get("size")]
 
     @staticmethod
     def get_search_page_size(site: dict[str, Any], keyword: Optional[str] = None) -> Optional[int]:
@@ -775,46 +751,18 @@ class IndexerModule(_ModuleBase):
         mtype: Optional[MediaType] = None,
         cat: Optional[str] = None,
         page: Optional[int] = 0,
-        search_type: str = "torrents",
     ) -> Optional[_IndexerSearchRequest]:
         """
         校验搜索条件并生成同步、异步共用的解析器调用请求。
         """
-        if search_type == "subtitles" and not site.get("subtitles"):
-            return None
         if not IndexerModule.__search_check(site, keyword):
             return None
 
         parser_name = str(site.get("parser") or "")
         # 精确作品链接依赖原始标点，其他站点及猪猪普通关键词继续原有清洗。
-        keep_keyword = parser_name == "Piggo" and search_type == "torrents" and media_search_params(keyword)
+        keep_keyword = parser_name == "Piggo" and media_search_params(keyword)
         search_word = keyword if keep_keyword else IndexerModule.__clear_search_text(keyword)
         parser_class = SPIDER_PARSER_CLASSES.get(parser_name)
-        if search_type == "subtitles":
-            subtitle_argument_names = _SPECIALIZED_SUBTITLE_SEARCH_ARGUMENTS.get(parser_name)
-            if parser_class and subtitle_argument_names:
-                subtitle_available_arguments: dict[str, Any] = {
-                    "keyword": search_word,
-                    "page": page,
-                    "search_type": search_type,
-                }
-                return _IndexerSearchRequest(
-                    parser_class=parser_class,
-                    arguments=MappingProxyType({
-                        name: subtitle_available_arguments[name]
-                        for name in subtitle_argument_names
-                    }),
-                )
-            return _IndexerSearchRequest(
-                parser_class=None,
-                arguments=MappingProxyType({
-                    "search_word": search_word,
-                    "indexer": site,
-                    "page": page,
-                    "search_type": search_type,
-                }),
-            )
-
         torrent_argument_names = _SPECIALIZED_SEARCH_ARGUMENTS.get(parser_name)
         if parser_class and torrent_argument_names:
             torrent_available_arguments: dict[str, Any] = {
@@ -898,12 +846,11 @@ class IndexerModule(_ModuleBase):
         )
 
     @staticmethod
-    def __log_search_error(site: dict[str, Any], search_type: str, error: Exception) -> None:
+    def __log_search_error(site: dict[str, Any], error: Exception) -> None:
         """
-        按搜索类型记录同步、异步共用的操作失败信息。
+        记录同步、异步共用的搜索失败信息。
         """
-        resource_name = "字幕" if search_type == "subtitles" else ""
-        logger.error(f"{site.get('name')} {resource_name}搜索出错：{str(error)}")
+        logger.error(f"{site.get('name')} 搜索出错：{str(error)}")
 
     def search_torrents(self, site: dict[str, Any],
                         keyword: Optional[str] = None,
@@ -944,7 +891,7 @@ class IndexerModule(_ModuleBase):
             error_flag, result, failure_detail = self.__execute_search(site, request)
         except Exception as err:
             error = err
-            self.__log_search_error(site, "torrents", err)
+            self.__log_search_error(site, err)
 
         outcome = self.__create_search_outcome(start_time, error_flag, result, error, failure_detail)
 
@@ -964,68 +911,6 @@ class IndexerModule(_ModuleBase):
         )
 
         return self.__parse_result(
-            site=site,
-            result_array=outcome.result,
-            seconds=outcome.seconds,
-        )
-
-    def search_subtitles(self, site: dict[str, Any],
-                         keyword: Optional[str] = None,
-                         page: Optional[int] = 0) -> List[SubtitleInfo]:
-        """
-        搜索一个站点的字幕资源。
-
-        :param site: 站点
-        :param keyword: 搜索关键词
-        :param page: 页码
-        :return: 字幕列表
-        """
-
-        result: List[dict[str, object]] = []
-        start_time = datetime.now()
-        error_flag = False
-        error: Optional[Exception] = None
-        failure_detail: Optional[str] = None
-
-        request = self.__create_search_request(
-            site=site,
-            keyword=keyword,
-            page=page,
-            search_type="subtitles",
-        )
-        if not request:
-            return []
-        if not self.__wait_for_search_request(site, request):
-            return []
-
-        try:
-            error_flag, result, failure_detail = self.__execute_search(site, request)
-        except Exception as err:
-            error = err
-            self.__log_search_error(site, "subtitles", err)
-
-        outcome = self.__create_search_outcome(
-            start_time,
-            error_flag,
-            result,
-            error=error,
-            failure_detail=failure_detail,
-        )
-        self.__indexer_statistic(
-            site=site,
-            error_flag=outcome.error_flag,
-            seconds=outcome.seconds,
-        )
-        report_site_search_outcome(
-            attempted=True,
-            outcome=(
-                _classify_search_failure(outcome.error)
-                if outcome.error_flag or outcome.error is not None
-                else "success"
-            ),
-            error=_search_failure_message(outcome),
-        )
-        return self.__parse_subtitle_result(
             site=site,
             result_array=outcome.result,
             seconds=outcome.seconds,
@@ -1070,7 +955,7 @@ class IndexerModule(_ModuleBase):
             error_flag, result, failure_detail = await self.__async_execute_search(site, request)
         except Exception as err:
             error = err
-            self.__log_search_error(site, "torrents", err)
+            self.__log_search_error(site, err)
 
         outcome = self.__create_search_outcome(start_time, error_flag, result, error, failure_detail)
 
@@ -1095,75 +980,12 @@ class IndexerModule(_ModuleBase):
             seconds=outcome.seconds,
         )
 
-    async def async_search_subtitles(self, site: dict[str, Any],
-                                     keyword: Optional[str] = None,
-                                     page: Optional[int] = 0) -> List[SubtitleInfo]:
-        """
-        异步搜索一个站点的字幕资源。
-
-        :param site: 站点
-        :param keyword: 搜索关键词
-        :param page: 页码
-        :return: 字幕列表
-        """
-
-        result: List[dict[str, object]] = []
-        start_time = datetime.now()
-        error_flag = False
-        error: Optional[Exception] = None
-        failure_detail: Optional[str] = None
-
-        request = self.__create_search_request(
-            site=site,
-            keyword=keyword,
-            page=page,
-            search_type="subtitles",
-        )
-        if not request:
-            return []
-        if not await self.__async_wait_for_search_request(site, request):
-            return []
-
-        try:
-            error_flag, result, failure_detail = await self.__async_execute_search(site, request)
-        except Exception as err:
-            error = err
-            self.__log_search_error(site, "subtitles", err)
-
-        outcome = self.__create_search_outcome(
-            start_time,
-            error_flag,
-            result,
-            error=error,
-            failure_detail=failure_detail,
-        )
-        await self.__async_indexer_statistic(
-            site=site,
-            error_flag=outcome.error_flag,
-            seconds=outcome.seconds,
-        )
-        report_site_search_outcome(
-            attempted=True,
-            outcome=(
-                _classify_search_failure(outcome.error)
-                if outcome.error_flag or outcome.error is not None
-                else "success"
-            ),
-            error=_search_failure_message(outcome),
-        )
-        return self.__parse_subtitle_result(
-            site=site,
-            result_array=outcome.result,
-            seconds=outcome.seconds,
-        )
-
     @staticmethod
     def __spider_search(indexer: dict[str, Any],
                         search_word: Optional[str] = None,
                         mtype: Optional[MediaType] = None,
                         cat: Optional[str] = None,
-                        page: Optional[int] = 0,
-                        search_type: Optional[str] = "torrents") -> Tuple[bool, List[dict[str, Any]], Optional[str]]:
+                        page: Optional[int] = 0) -> Tuple[bool, List[dict[str, Any]], Optional[str]]:
         """
         根据关键字搜索单个站点。
 
@@ -1178,8 +1000,7 @@ class IndexerModule(_ModuleBase):
                              keyword=search_word,
                              mtype=mtype,
                              cat=cat,
-                             page=page,
-                             search_type=search_type)
+                             page=page)
 
         try:
             result = _spider.get_torrents()
@@ -1192,8 +1013,7 @@ class IndexerModule(_ModuleBase):
                                     search_word: Optional[str] = None,
                                     mtype: Optional[MediaType] = None,
                                     cat: Optional[str] = None,
-                                    page: Optional[int] = 0,
-                                    search_type: Optional[str] = "torrents") -> Tuple[bool, List[dict[str, Any]], Optional[str]]:
+                                    page: Optional[int] = 0) -> Tuple[bool, List[dict[str, Any]], Optional[str]]:
         """
         异步根据关键字搜索单个站点。
 
@@ -1208,8 +1028,7 @@ class IndexerModule(_ModuleBase):
                              keyword=search_word,
                              mtype=mtype,
                              cat=cat,
-                             page=page,
-                             search_type=search_type)
+                             page=page)
 
         try:
             result = await _spider.async_get_torrents()

@@ -19,7 +19,7 @@ from app.application.configuration import (
 )
 from app.chain._messaging import MessageProcessingMixin, NotificationMixin
 from app.chain._recognition import RecognitionMixin
-from app.domain.context import Context, MediaInfo, SubtitleInfo, TorrentInfo
+from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.meta.metabase import MetaBase
 from app.runtime.locks import downloader_task_locks
 from app.runtime.log import logger
@@ -691,22 +691,6 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
             or []
         )
 
-    def search_subtitles(
-        self,
-        site: dict[str, Any],
-        keyword: str,
-        page: Optional[int] = 0,
-    ) -> List[SubtitleInfo]:
-        """
-        搜索一个站点的字幕资源。
-
-        :param site: 站点
-        :param keyword: 搜索关键词
-        :param page: 页码
-        :return: 字幕列表
-        """
-        return cast(List[SubtitleInfo], self.run_module("search_subtitles", site=site, keyword=keyword, page=page))
-
     async def async_search_torrents(
         self,
         site: dict[str, Any],
@@ -757,22 +741,6 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
             )
             or []
         )
-
-    async def async_search_subtitles(
-        self,
-        site: dict[str, Any],
-        keyword: str,
-        page: Optional[int] = 0,
-    ) -> List[SubtitleInfo]:
-        """
-        异步搜索一个站点的字幕资源。
-
-        :param site: 站点
-        :param keyword: 搜索关键词
-        :param page: 页码
-        :return: 字幕列表
-        """
-        return cast(List[SubtitleInfo], await self.async_run_module("async_search_subtitles", site=site, keyword=keyword, page=page))
 
     def refresh_torrents(
         self,

@@ -6,8 +6,6 @@
 # 此用例覆盖运行时惰性导出，静态检查无法解析该公开入口。
 # pylint: disable=no-name-in-module
 
-import asyncio
-from types import SimpleNamespace
 
 import pytest
 
@@ -54,10 +52,10 @@ def test_api_domain_can_come_from_site_resource(mteam_spider):
     """
     indexer = {
         **_build_indexer(),
-        "api_domain": "https://subtitle-api.example/api",
+        "api_domain": "https://custom-api.example/api",
     }
 
-    assert mteam_spider._MTorrentSpider__resolve_api_domain(indexer) == "subtitle-api.example"
+    assert mteam_spider._MTorrentSpider__resolve_api_domain(indexer) == "custom-api.example"
 
 
 def test_parse_result_marks_category_media_type(mteam_spider):
@@ -73,122 +71,6 @@ def test_parse_result_marks_category_media_type(mteam_spider):
         MediaType.MOVIE.value,
         MediaType.UNKNOWN.value,
     ]
-
-
-def test_subtitle_search_uses_api_and_generates_download_links(monkeypatch, mteam_spider):
-    """
-    M-Team 字幕搜索应使用 JSON API，并把字幕 ID 转换为下载链接。
-    """
-    calls = []
-
-    class FakeRequest:
-        """
-        记录请求适配器收到的配置。
-        """
-
-        def __init__(self, **kwargs):
-            """
-            保存请求头和超时配置。
-            """
-            self.kwargs = kwargs
-
-        def post_res(self, url, json=None, data=None):
-            """
-            记录请求地址与 JSON 请求体。
-            """
-            calls.append((self.kwargs, url, json, data))
-            return SimpleNamespace(
-                status_code=200,
-                json=lambda: {
-                    "code": 0,
-                    "data": {
-                        "data": [{
-                            "id": "subtitle-1",
-                            "name": "Kill Bill 简中",
-                            "filename": "Kill.Bill.zh.srt",
-                            "torrent": "torrent-1",
-                            "size": "12 KB",
-                            "lang": "简中",
-                            "hits": 3,
-                            "author": "uploader",
-                            "createdDate": "2026-01-01 00:00:00",
-                        }],
-                    },
-                },
-            )
-
-    monkeypatch.setattr(mtorrent_module, "RequestUtils", FakeRequest)
-    monkeypatch.setattr(
-        mteam_spider,
-        "_MTorrentSpider__subtitle_genlink",
-        lambda subtitle_id: f"https://api.m-team.io/api/subtitle/dlV2?credential={subtitle_id}",
-    )
-
-    error, subtitles = mteam_spider.search_subtitles("杀死比尔", page=2)
-
-    assert error is False
-    assert subtitles[0]["subtitle_id"] == "subtitle-1"
-    assert subtitles[0]["enclosure"].endswith("credential=subtitle-1")
-    assert subtitles[0]["size"] == 12 * 1024
-    request_kwargs, url, payload, data = calls[0]
-    assert data is None
-    assert url == "https://api.m-team.io/api/subtitle/search"
-    assert payload == {"keyword": "杀死比尔", "pageNumber": 3, "pageSize": 20}
-    assert request_kwargs["headers"]["x-api-key"] == "mteam-secret"
-
-
-def test_async_subtitle_search_uses_same_api_contract(monkeypatch, mteam_spider):
-    """
-    M-Team 字幕搜索的异步入口应保持同步入口的地址和请求体。
-    """
-    calls = []
-
-    class FakeAsyncRequest:
-        """
-        记录异步请求适配器收到的配置。
-        """
-
-        def __init__(self, **kwargs):
-            """
-            保存请求头和超时配置。
-            """
-            self.kwargs = kwargs
-
-        async def post_res(self, url, json=None, data=None):
-            """
-            记录异步请求地址与 JSON 请求体。
-            """
-            calls.append((self.kwargs, url, json, data))
-            return SimpleNamespace(
-                status_code=200,
-                json=lambda: {"code": 0, "data": {"data": []}},
-            )
-
-    monkeypatch.setattr(mtorrent_module, "AsyncRequestUtils", FakeAsyncRequest)
-
-    error, subtitles = asyncio.run(mteam_spider.async_search_subtitles("杀死比尔", page=1))
-
-    assert error is False
-    assert subtitles == []
-    request_kwargs, url, payload, data = calls[0]
-    assert data is None
-    assert url == "https://api.m-team.io/api/subtitle/search"
-    assert payload == {"keyword": "杀死比尔", "pageNumber": 2, "pageSize": 20}
-    assert request_kwargs["headers"]["x-api-key"] == "mteam-secret"
-
-
-@pytest.mark.parametrize("status_code", [401, 403, 404, 405])
-def test_subtitle_search_reports_http_errors(mteam_spider, status_code):
-    """
-    字幕接口鉴权或路径错误应保留明确的 HTTP 状态原因。
-    """
-    error, subtitles = mteam_spider._MTorrentSpider__process_subtitle_response(
-        SimpleNamespace(status_code=status_code, json=lambda: {})
-    )
-
-    assert error is True
-    assert subtitles == []
-    assert mteam_spider.error_detail == f"HTTP {status_code}"
 
 
 def test_restored_candidate_rebuilds_download_link_from_detail_page_id(mteam_spider):

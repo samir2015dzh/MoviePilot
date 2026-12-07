@@ -27,7 +27,7 @@ from app.application.subscription.sitebudget import (
     SubscriptionSiteBudgetUnavailable,
 )
 from app.chain.search.contract import _SearchOwnerBase
-from app.domain.context import MediaInfo, SubtitleInfo, TorrentInfo
+from app.domain.context import MediaInfo, TorrentInfo
 from app.foundation import text as text_tools
 from app.runtime.log import logger
 from app.runtime.progress import AsyncProgressHelper, ProgressHelper
@@ -202,7 +202,7 @@ class ProviderBatch:
 
     :param site: 产生本页结果的站点索引配置
     :param page: 当前站点返回结果所对应的页码
-    :param items: 该页返回的资源或字幕条目
+    :param items: 该页返回的资源条目
     :param finished: 本轮已经完成并发布的站点页数量
     :param total: 计划站点数与请求页数的乘积，作为进度分母
     :param total_items: 包含初始插件结果在内的累计返回条目数
@@ -238,8 +238,6 @@ class _SearchProviderSyncOwner(_SearchOwnerBase):
     def _select_indexers(
         indexers: List[SiteIndexer],
         selected_sites: List[int],
-        *,
-        subtitles: bool,
     ) -> List[SiteIndexer]:
         """
         按启用 ID 和能力筛选 indexer，保持目录顺序。
@@ -247,15 +245,12 @@ class _SearchProviderSyncOwner(_SearchOwnerBase):
         return [
             indexer
             for indexer in indexers
-            if (not subtitles or indexer.get("subtitles"))
-            and (not selected_sites or indexer.get("id") in selected_sites)
+            if not selected_sites or indexer.get("id") in selected_sites
         ]
 
     def _sync_indexers(
         self,
         sites: Optional[List[int]],
-        *,
-        subtitles: bool = False,
     ) -> List[SiteIndexer]:
         """
         从同步站点目录构造本次 provider 集合。
@@ -263,14 +258,11 @@ class _SearchProviderSyncOwner(_SearchOwnerBase):
         return self._select_indexers(
             SitesHelper().get_indexers(),
             self._selected_site_ids(sites),
-            subtitles=subtitles,
         )
 
     async def _async_indexers(
         self,
         sites: Optional[List[int]],
-        *,
-        subtitles: bool = False,
     ) -> List[SiteIndexer]:
         """
         从异步站点目录构造本次 provider 集合。
@@ -278,7 +270,6 @@ class _SearchProviderSyncOwner(_SearchOwnerBase):
         return self._select_indexers(
             await SitesHelper().async_get_indexers(),
             self._selected_site_ids(sites),
-            subtitles=subtitles,
         )
 
     @staticmethod
@@ -734,17 +725,12 @@ class SearchProviderOwner(_SearchProviderSyncOwner):
         *,
         initial_items: List[Any],
         initial_page: Optional[int],
-        subtitle: bool,
     ) -> List[Dict[str, Any]]:
         """
         返回无站点场景的完整事件序列，保持插件先于完成事件。
         """
-        if subtitle and not initial_items:
-            text = "未开启任何支持字幕搜索的有效站点，无法搜索字幕"
-            logger.warning(text)
-        else:
-            text = f"搜索完成，共 {len(initial_items)} 条资源"
-            logger.info(f"未开启有效站点，插件资源源返回 {len(initial_items)} 条资源")
+        text = f"搜索完成，共 {len(initial_items)} 条资源"
+        logger.info(f"未开启有效站点，插件资源源返回 {len(initial_items)} 条资源")
 
         events = []
         if initial_items:
@@ -790,17 +776,16 @@ class SearchProviderOwner(_SearchProviderSyncOwner):
         *,
         batch: ProviderBatch,
         keyword: str,
-        label: str,
         progress: AsyncProgressHelper,
     ) -> Dict[str, Any]:
         """
         更新异步进度并把单页 batch 投影为追加事件。
         """
         if not batch.continued:
-            logger.debug(f"{batch.site.get('name')} {label}第 {batch.page} 页返回 {len(batch.items)} 条，停止继续翻页")
+            logger.debug(f"{batch.site.get('name')} 第 {batch.page} 页返回 {len(batch.items)} 条，停止继续翻页")
         progress_value = batch.finished / batch.total * 100
-        progress_text = f"正在搜索{label}{keyword or ''}，已完成 {batch.finished} / {batch.total} 个请求 ..."
-        logger.debug(f"站点{label}搜索进度：{batch.finished} / {batch.total}")
+        progress_text = f"正在搜索{keyword or ''}，已完成 {batch.finished} / {batch.total} 个请求 ..."
+        logger.debug(f"站点搜索进度：{batch.finished} / {batch.total}")
         await progress.update(value=progress_value, text=progress_text)
         return {
             "type": "append",
@@ -827,18 +812,15 @@ class SearchProviderOwner(_SearchProviderSyncOwner):
         search_page: Callable[[SiteIndexer, int], Awaitable[Optional[List[Any]]]],
         should_continue: Callable[[SiteIndexer, List[Any]], bool],
         task_owner: str,
-        subtitle: bool,
     ) -> AsyncGenerator[Dict[str, Any], None]:
         """
         统一管理 provider 进度生命周期，并把 batch 投影为流式事件。
         """
         total = len(indexer_sites) * len(search_pages)
-        label = "字幕" if subtitle else ""
         if not indexer_sites:
             for event in SearchProviderOwner._events_without_indexers(
                 initial_items=initial_items,
                 initial_page=initial_page,
-                subtitle=subtitle,
             ):
                 yield event
             return
@@ -858,7 +840,7 @@ class SearchProviderOwner(_SearchProviderSyncOwner):
         progress = AsyncProgressHelper(ProgressKey.Search)
         try:
             await progress.start()
-            start_text = f"开始搜索{label}，共 {len(indexer_sites)} 个站点，{len(search_pages)} 页 ..."
+            start_text = f"开始搜索，共 {len(indexer_sites)} 个站点，{len(search_pages)} 页 ..."
             await progress.update(value=0, text=start_text)
             yield SearchProviderOwner._progress_event(
                 text=start_text,
@@ -886,13 +868,12 @@ class SearchProviderOwner(_SearchProviderSyncOwner):
                     yield await SearchProviderOwner._batch_event(
                         batch=batch,
                         keyword=keyword,
-                        label=label,
                         progress=progress,
                     )
 
             elapsed = (datetime.now() - started_at).seconds
             done_text = (
-                f"站点{label}搜索完成，有效{'字幕' if subtitle else '资源'}数：{last_total_items}，总耗时 {elapsed} 秒"
+                f"站点搜索完成，有效资源数：{last_total_items}，总耗时 {elapsed} 秒"
             )
             await progress.update(value=100, text=done_text)
             logger.info(f"{done_text}{_format_site_durations(site_durations)}")
@@ -957,7 +938,6 @@ class SearchProviderOwner(_SearchProviderSyncOwner):
             search_page=search_site_page,
             should_continue=should_continue,
             task_owner="chain.search.media.site_page",
-            subtitle=False,
         )
         async with aclosing(events):
             async for event in events:
@@ -1009,97 +989,6 @@ class SearchProviderOwner(_SearchProviderSyncOwner):
             page=page,
             area=area,
             mtype=mtype,
-        )
-        async with aclosing(events):
-            async for event in events:
-                yield event
-
-    async def _iter_subtitle_events(
-        self,
-        *,
-        keyword: str,
-        sites: Optional[List[int]],
-        page: Optional[int],
-    ) -> AsyncGenerator[Dict[str, Any], None]:
-        """
-        构造字幕 provider 的 canonical 事件流。
-        """
-        indexer_sites = await self._async_indexers(sites, subtitles=True)
-        search_pages = self._build_search_pages(page)
-
-        async def search_site_page(
-            site: SiteIndexer,
-            page_number: int,
-        ) -> List[SubtitleInfo]:
-            """
-            在统一分页器调度下请求一页字幕资源。
-            """
-            return await self.async_search_subtitles(
-                site=site,
-                keyword=keyword,
-                page=page_number,
-            )
-
-        def should_continue(site: SiteIndexer, page_results: List[Any]) -> bool:
-            """
-            按字幕站点页容量决定是否请求下一页。
-            """
-            return bool(
-                self._should_continue_subtitle_search_pages(
-                    site=site,
-                    page_results=page_results,
-                )
-            )
-
-        events = self._iter_provider_events(
-            keyword=keyword,
-            indexer_sites=indexer_sites,
-            search_pages=search_pages,
-            initial_items=[],
-            initial_page=None,
-            search_page=search_site_page,
-            should_continue=should_continue,
-            task_owner="chain.search.subtitle.site_page",
-            subtitle=True,
-        )
-        async with aclosing(events):
-            async for event in events:
-                yield event
-
-    async def _async_search_subtitles_all_sites(
-        self,
-        keyword: str,
-        sites: Optional[List[int]] = None,
-        page: Optional[int] = 0,
-    ) -> Optional[List[SubtitleInfo]]:
-        """
-        收集 canonical 字幕事件流并返回完整字幕列表。
-        """
-        results: List[SubtitleInfo] = []
-        events = self._iter_subtitle_events(
-            keyword=keyword,
-            sites=sites,
-            page=page,
-        )
-        async with aclosing(events):
-            async for event in events:
-                if event.get("type") == "append":
-                    results.extend(event.get("items") or [])
-        return results
-
-    async def _async_search_subtitles_all_sites_stream(
-        self,
-        keyword: str,
-        sites: Optional[List[int]] = None,
-        page: Optional[int] = 0,
-    ) -> AsyncGenerator[Dict[str, Any], None]:
-        """
-        直接转发 canonical 字幕 provider 事件流。
-        """
-        events = self._iter_subtitle_events(
-            keyword=keyword,
-            sites=sites,
-            page=page,
         )
         async with aclosing(events):
             async for event in events:

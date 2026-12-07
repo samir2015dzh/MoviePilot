@@ -409,36 +409,6 @@ class TorrentInfo(OptionalMediaIdentityMixin, BaseModel):
     freedate_diff: Optional[str] = Field(default=None, description="剩余免费时间")
 
 
-class SubtitleInfo(BaseModel):
-    """
-    搜索字幕信息。
-    """
-    site: Optional[int] = Field(default=None, description="站点ID")
-    site_name: Optional[str] = Field(default=None, description="站点名称")
-    site_cookie: Optional[str] = Field(default=None, description="站点Cookie")
-    site_ua: Optional[str] = Field(default=None, description="站点UA")
-    site_proxy: Optional[bool] = Field(default=False, description="站点是否使用代理")
-    site_order: Optional[int] = Field(default=0, description="站点优先级")
-    title: Optional[str] = Field(default=None, description="字幕标题")
-    description: Optional[str] = Field(default=None, description="字幕描述")
-    enclosure: Optional[str] = Field(default=None, description="字幕下载链接")
-    page_url: Optional[str] = Field(default=None, description="详情页面")
-    language: Optional[str] = Field(default=None, description="语言")
-    language_icon: Optional[str] = Field(default=None, description="语言图标")
-    size: Optional[float] = Field(default=0.0, description="字幕文件大小，单位为字节")
-    pubdate: Optional[str] = Field(default=None, description="发布时间")
-    date_elapsed: Optional[str] = Field(default=None, description="已过时间")
-    grabs: Optional[int] = Field(default=0, description="点击/下载次数")
-    uploader: Optional[str] = Field(default=None, description="上传者")
-    report_url: Optional[str] = Field(default=None, description="举报页面")
-    torrent_id: Optional[str] = Field(default=None, description="种子ID")
-    subtitle_id: Optional[str] = Field(default=None, description="字幕ID")
-    file_name: Optional[str] = Field(default=None, description="下载文件名")
-    meta_info: Optional[MetaInfo] = Field(default=None, description="识别元数据")
-    season_episode: Optional[str] = Field(default=None, description="季集信息的展示文本")
-    episode_list: Optional[List[int]] = Field(default_factory=list, description="集列表")
-
-
 class Context(BaseModel):
     """
     上下文。

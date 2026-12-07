@@ -343,8 +343,6 @@ API_EXTENDED_OPERATION_SPECS: tuple[ApiOperationSpec, ...] = (
     _public_read("media.episode_group.seasons"),
     _public_read("media.seasons"),
     _spec("search.title", effect=ActionEffect.EXTERNAL_SIDE_EFFECT, recovery=_IDEMPOTENT),
-    _spec("subtitle.search.title", effect=ActionEffect.EXTERNAL_SIDE_EFFECT, recovery=_IDEMPOTENT),
-    _spec("subtitle.search.media", effect=ActionEffect.EXTERNAL_SIDE_EFFECT, recovery=_IDEMPOTENT),
     _write("site.add", recovery=RecoveryMode.TRANSACTION, sensitivity=ResultSensitivity.PRIVATE),
     _write(
         "site.delete",
@@ -678,8 +676,6 @@ API_OPERATION_ROUTES: dict[str, ApiOperationRoute] = {
     "media.episode_group.seasons": ApiOperationRoute("GET", "/api/v1/media/group/seasons/{episode_group}"),
     "media.seasons": ApiOperationRoute("GET", "/api/v1/media/seasons"),
     "search.title": ApiOperationRoute("GET", "/api/v1/search/title"),
-    "subtitle.search.title": ApiOperationRoute("GET", "/api/v1/search/subtitle/title"),
-    "subtitle.search.media": ApiOperationRoute("GET", "/api/v1/search/subtitle/media/{media_id}"),
     "site.add": ApiOperationRoute("POST", "/api/v1/site/"),
     "site.delete": ApiOperationRoute("DELETE", "/api/v1/site/{site_id}"),
     "site.auth.options": ApiOperationRoute("GET", "/api/v1/site/auth"),

@@ -74,7 +74,7 @@ def test_contract_v2_freezes_every_observed_host_method() -> None:
     """
     contracts = list_explicit_module_contracts()
 
-    assert len(contracts) >= 145
+    assert len(contracts) >= 143
     host_internal_methods = {"plan_transfer", "execute_transfer_plan", "restore_search_torrent", "link_file",
                              "test_site", "parse_torrent_download_response", "get_site_domain", "torrent_resource_identity",
                              "is_expiring_download_url", "is_torrent_download_confirmation", "parse_torrent_download_confirmation",
@@ -475,7 +475,6 @@ def test_sync_and_async_search_lists_share_contracts() -> None:
     sync_methods = (
         "search_collections",
         "search_persons",
-        "search_subtitles",
         "search_torrents",
     )
 

@@ -211,8 +211,8 @@ Web 影视精确与标题 SSE 的 `manual_paging=true` 模式在最终 `done` �
 
 `GET /api/v1/search/last/context` 按认证用户返回完整的 `params`、`results` 和可选
 `diagnostics`。同一用户并发搜索按完成顺序保存，异常或取消保留上次完整记录。普通
-影视、标题、字幕 API 和旧 SSE 完成后也保存结果（含空结果），`diagnostics=null`；
-字幕链接在读取时重新签名。旧全局缓存不迁移，升级后需重新搜索；首次搜索前返回
+影视、标题 API 和旧 SSE 完成后也保存结果（含空结果），`diagnostics=null`。
+旧全局缓存不迁移，升级后需重新搜索；首次搜索前返回
 空参数、空结果和 `diagnostics=null`。
 
 ### 大集合查询窗口

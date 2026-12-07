@@ -1,5 +1,5 @@
 """
-按站点配置抓取并解析种子或字幕，兼容 HTML、RSS 和 Rust 加速解析。
+按站点配置抓取并解析种子，兼容 HTML、RSS 和 Rust 加速解析。
 """
 
 import datetime
@@ -105,7 +105,7 @@ def resolve_category_media_type(category_value: Any, category: Optional[JsonDict
 
 class SiteSpider:
     """
-    按站点资源中的路径、选择器和模板完成种子或字幕搜索解析。
+    按站点资源中的路径、选择器和模板完成种子搜索解析。
     """
 
     _default_result_num = 100
@@ -146,8 +146,7 @@ class SiteSpider:
                  mtype: Optional[MediaType] = None,
                  cat: Optional[str] = None,
                  page: Optional[int] = 0,
-                 referer: Optional[str] = None,
-                 search_type: Optional[str] = "torrents"):
+                 referer: Optional[str] = None):
         """
         根据站点资源配置保存搜索参数、认证信息和字段解析规则。
 
@@ -157,38 +156,26 @@ class SiteSpider:
         :param cat: 用户显式选择的站点分类
         :param page: 从 0 开始的页码
         :param referer: 请求来源地址，用于需要来源校验的站点
-        :param search_type: subtitles 选择字幕配置，空值按 torrents 处理
         """
         if not indexer:
             return
         self.keyword = keyword
         self.cat = cat
         self.mtype = mtype
-        self.search_type = search_type or "torrents"
         self.indexerid = indexer.get('id')
         self.indexername = indexer.get('name')
         media_type = indexer.get('media_type')
         self.site_media_type = MediaType.from_agent(str(media_type)) if media_type else None
-        if self.search_type == "subtitles":
-            subtitle_conf = indexer.get('subtitles') or {}
-            self.search = subtitle_conf.get('search')
-            self.batch = subtitle_conf.get('batch')
-            self.browse = subtitle_conf.get('browse')
-            self.category = subtitle_conf.get('category')
-            self.list = subtitle_conf.get('list') or {}
-            self.fields = subtitle_conf.get('fields') or {}
-            result_num = subtitle_conf.get('result_num') or indexer.get('result_num')
-        else:
-            self.search = indexer.get('search')
-            self.batch = indexer.get('batch')
-            self.browse = indexer.get('browse')
-            self.category = indexer.get('category')
-            self.list = (indexer.get('torrents') or {}).get('list', {})
-            self.fields = (indexer.get('torrents') or {}).get('fields') or {}
-            if not keyword and self.browse:
-                self.list = self.browse.get('list') or self.list
-                self.fields = self.browse.get('fields') or self.fields
-            result_num = indexer.get('result_num')
+        self.search = indexer.get('search')
+        self.batch = indexer.get('batch')
+        self.browse = indexer.get('browse')
+        self.category = indexer.get('category')
+        self.list = (indexer.get('torrents') or {}).get('list', {})
+        self.fields = (indexer.get('torrents') or {}).get('fields') or {}
+        if not keyword and self.browse:
+            self.list = self.browse.get('list') or self.list
+            self.fields = self.browse.get('fields') or self.fields
+        result_num = indexer.get('result_num')
         self.result_media_type_from_request = (
             (self.search or {}).get("result_media_type") == "requested"
         )
@@ -433,7 +420,7 @@ class SiteSpider:
 
     def get_torrents(self) -> JsonList:
         """
-        同步请求站点搜索页面并解析种子或字幕结果。
+        同步请求站点搜索页面并解析种子结果。
 
         完整请求地址只写入 DEBUG 日志，并先遮盖 URL 凭据。
 
@@ -460,7 +447,7 @@ class SiteSpider:
 
     async def async_get_torrents(self) -> JsonList:
         """
-        异步请求站点搜索页面，再在线程池中解析种子或字幕结果。
+        异步请求站点搜索页面，再在线程池中解析种子结果。
 
         完整请求地址只写入 DEBUG 日志，并先遮盖 URL 凭据。
 
@@ -590,30 +577,6 @@ class SiteSpider:
                         self.torrents_info['enclosure'] = f"{self.domain}{download_link}"
             else:
                 self.torrents_info['enclosure'] = download_link
-
-    def __get_report_url(self, torrent: Any) -> None:
-        """
-        获取字幕举报页面链接。
-        """
-        if 'report' not in self.fields:
-            return
-        selector = self.fields.get('report', {})
-        item = self._safe_query(torrent, selector)
-        report_link = self.__filter_text(item, selector.get('filters'))
-        if report_link:
-            self.torrents_info['report_url'] = self.__normalize_link(report_link)
-
-    def __get_language_icon(self, torrent: Any) -> None:
-        """
-        获取字幕语言图标链接。
-        """
-        if 'language_icon' not in self.fields:
-            return
-        selector = self.fields.get('language_icon', {})
-        item = self._safe_query(torrent, selector)
-        icon_link = self.__filter_text(item, selector.get('filters'))
-        if icon_link:
-            self.torrents_info['language_icon'] = self.__normalize_link(icon_link)
 
     def __get_imdbid(self, torrent: Any) -> None:
         """
@@ -951,52 +914,6 @@ class SiteSpider:
                 torrent["category"] = self.site_media_type.value
         return results
 
-    def __get_subtitle_field(self, torrent: Any, field_name: str) -> None:
-        """
-        按配置读取字幕字段。
-        """
-        selector = self.fields.get(field_name, {})
-        if not selector:
-            return
-        item = self._safe_query(torrent, selector)
-        value = self.__filter_text(item, selector.get('filters'))
-        if value is not None:
-            self.torrents_info[field_name] = value
-
-    def __fill_subtitle_ids(self) -> None:
-        """
-        从字幕下载链接中补充站点种子ID和字幕ID。
-        """
-        enclosure = self.torrents_info.get("enclosure")
-        if not enclosure:
-            return
-        query_params = parse_qs(urlparse(enclosure).query)
-        if not self.torrents_info.get("torrent_id"):
-            torrent_id = query_params.get("torrentid") or query_params.get("torrent_id")
-            if torrent_id:
-                self.torrents_info["torrent_id"] = torrent_id[0]
-        if not self.torrents_info.get("subtitle_id"):
-            subtitle_id = query_params.get("subid") or query_params.get("subtitle")
-            if subtitle_id:
-                self.torrents_info["subtitle_id"] = subtitle_id[0]
-
-    def __normalize_link(self, link: Optional[str]) -> Optional[str]:
-        """
-        将站点相对链接转换为绝对链接。
-        """
-        if not link:
-            return None
-        parsed_link = urlparse(link)
-        if parsed_link.scheme:
-            return link
-        if not link.startswith("http"):
-            if link.startswith("//"):
-                return (self.domain or "").split(":")[0] + ":" + link
-            if link.startswith("/"):
-                return (self.domain or "") + link[1:]
-            return (self.domain or "") + link
-        return link
-
     def _safe_query(self, torrent: Any, selector_config: Optional[JsonDict]) -> Optional[str]:
         """
         安全地执行PyQuery查询并自动清理资源。
@@ -1052,39 +969,6 @@ class SiteSpider:
             return self.torrents_info.copy() if self.torrents_info else {}
         except Exception as err:
             logger.error("%s 搜索出现错误：%s" % (self.indexername, str(err)))
-            return {}
-        finally:
-            self.torrents_info.clear()
-
-    def get_subtitle_info(self, subtitle: Any) -> JsonDict:
-        """
-        按站点字段配置解析单条字幕，并补齐字幕和种子标识。
-
-        :param subtitle: 当前字幕条目对应的页面查询对象
-        :return: 字幕字段字典的副本；缺少标题、下载地址或解析失败时返回空字典
-        """
-        self.torrents_info = {}
-        try:
-            self.__get_title(subtitle)
-            self.__get_description(subtitle)
-            self.__get_detail(subtitle)
-            self.__get_download(subtitle)
-            self.__get_size(subtitle)
-            self.__get_pubdate(subtitle)
-            self.__get_date_elapsed(subtitle)
-            self.__get_grabs(subtitle)
-            self.__get_language_icon(subtitle)
-            self.__get_report_url(subtitle)
-            for field_name in (
-                    "language", "uploader", "torrent_id", "subtitle_id", "file_name"
-            ):
-                self.__get_subtitle_field(subtitle, field_name)
-            self.__fill_subtitle_ids()
-            if not self.torrents_info.get("title") or not self.torrents_info.get("enclosure"):
-                return {}
-            return self.torrents_info.copy() if self.torrents_info else {}
-        except Exception as err:
-            logger.error("%s 字幕搜索出现错误：%s" % (self.indexername, str(err)))
             return {}
         finally:
             self.torrents_info.clear()
@@ -1211,7 +1095,7 @@ class SiteSpider:
         优先尝试 Rust 解析，不可用时使用 Python 选择器；读取结果后清理临时页面对象。
 
         :param html_text: 已解码的站点响应正文
-        :return: 当前页的种子或字幕记录；空正文、登录提示页或解析失败时为空列表
+        :return: 当前页的种子记录；空正文、登录提示页或解析失败时为空列表
         """
         if not html_text:
             self.is_error = True
@@ -1238,27 +1122,16 @@ class SiteSpider:
                 status_doc.clear()  # noqa
                 del status_doc
 
-        if self.search_type == "subtitles":
-            rust_subtitles = rust_accel.parse_indexer_subtitles(
-                html_text=html_text,
-                domain=self.domain or "",
-                list_config=self.list,
-                fields=self.fields,
-                result_num=self.result_num
-            )
-            if rust_subtitles is not None:
-                return rust_subtitles
-        else:
-            rust_torrents = rust_accel.parse_indexer_torrents(
-                html_text=html_text,
-                domain=self.domain or "",
-                list_config=self.list,
-                fields=self.fields,
-                category=self.category,
-                result_num=self.result_num
-            )
-            if rust_torrents is not None:
-                return self.__apply_result_media_type(rust_torrents)
+        rust_torrents = rust_accel.parse_indexer_torrents(
+            html_text=html_text,
+            domain=self.domain or "",
+            list_config=self.list,
+            fields=self.fields,
+            category=self.category,
+            result_num=self.result_num
+        )
+        if rust_torrents is not None:
+            return self.__apply_result_media_type(rust_torrents)
 
         # 清空旧结果
         self.torrents_info_array = []
@@ -1277,10 +1150,7 @@ class SiteSpider:
                 torrent_query = PyQuery(torn)
                 try:
                     # 直接获取种子信息，避免深拷贝
-                    if self.search_type == "subtitles":
-                        torrent_info = self.get_subtitle_info(torrent_query)
-                    else:
-                        torrent_info = self.get_info(torrent_query)
+                    torrent_info = self.get_info(torrent_query)
                     if torrent_info:
                         # 浅拷贝即可，减少内存使用
                         self.torrents_info_array.append(torrent_info)

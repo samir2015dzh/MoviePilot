@@ -9,7 +9,6 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Set, Union
 
 from app.domain.meta.metabase import MetaBase
-from app.domain.metainfo import MetaInfo
 from app.foundation import temporal as time_tools
 from app.schemas.category import ClassificationFactValue, ClassificationResult
 from app.schemas.common import JsonData
@@ -236,99 +235,6 @@ class TorrentInfo:
         dicts["volume_factor"] = self.volume_factor
         dicts["freedate_diff"] = self.freedate_diff
         dicts.pop("search_resource_id", None)
-        return dicts
-
-
-@dataclass
-class SubtitleInfo:
-    """
-    字幕搜索结果信息。
-
-    :param site: 站点配置标识
-    :param site_name: 站点名称
-    :param site_cookie: 访问站点所需的 Cookie
-    :param site_ua: 访问站点使用的 User-Agent
-    :param site_proxy: 站点是否使用代理
-    :param site_order: 站点优先级
-    :param title: 字幕标题
-    :param description: 字幕描述
-    :param enclosure: 字幕下载链接
-    :param page_url: 详情页面
-    :param language: 语言
-    :param language_icon: 语言图标
-    :param size: 字幕文件大小，单位为字节
-    :param pubdate: 发布时间
-    :param date_elapsed: 来源提供的距发布时间的可读文本
-    :param grabs: 点击/下载次数
-    :param uploader: 上传者
-    :param report_url: 举报页面
-    :param torrent_id: 关联种子的站点内标识
-    :param subtitle_id: 字幕的站点内标识
-    :param file_name: 下载文件名
-    """
-
-    site: Optional[int] = None
-    site_name: Optional[str] = None
-    site_cookie: Optional[str] = None
-    site_ua: Optional[str] = None
-    site_proxy: bool = False
-    site_order: int = 0
-    title: Optional[str] = None
-    description: Optional[str] = None
-    enclosure: Optional[str] = None
-    page_url: Optional[str] = None
-    language: Optional[str] = None
-    language_icon: Optional[str] = None
-    size: float = 0.0
-    pubdate: Optional[str] = None
-    date_elapsed: Optional[str] = None
-    grabs: int = 0
-    uploader: Optional[str] = None
-    report_url: Optional[str] = None
-    torrent_id: Optional[str] = None
-    subtitle_id: Optional[str] = None
-    file_name: Optional[str] = None
-
-    def __build_meta_info(self) -> Optional[dict[str, Any]]:
-        """
-        从字幕标题、文件名和描述中识别可展示的季集信息。
-        """
-        for title in (self.title, self.file_name, self.description):
-            if not title:
-                continue
-            try:
-                meta_dict: dict[str, Any] = MetaInfo(title=title, subtitle=self.description).to_dict()
-            except Exception:
-                continue
-            if meta_dict.get("season_episode") or meta_dict.get("episode_list"):
-                return meta_dict
-        return None
-
-    def __setattr__(self, name: str, value: Any) -> None:
-        """
-        直接写入字幕运行时字段，保留历史动态属性行为。
-        """
-        self.__dict__[name] = value
-
-    def from_dict(self, data: dict[str, Any]) -> None:
-        """
-        将字典字段写入当前种子对象，跳过只读属性后规范化媒体身份。
-
-        :param data: 待恢复的字段字典，未知字段保留为动态属性
-        """
-        for key, value in data.items():
-            setattr(self, key, value)
-
-    def to_dict(self) -> dict[str, Any]:
-        """
-        返回字典。
-        """
-        dicts = vars(self).copy()
-        meta_info = self.__build_meta_info()
-        if meta_info:
-            dicts["meta_info"] = meta_info
-            dicts["season_episode"] = meta_info.get("season_episode")
-            dicts["episode_list"] = meta_info.get("episode_list")
         return dicts
 
 

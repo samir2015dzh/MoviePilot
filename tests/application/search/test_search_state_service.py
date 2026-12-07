@@ -20,7 +20,6 @@ def test_search_state_normalizes_identity_and_preserves_cache_contract():
         async_load_cache=lambda _key: None,
         params_key="params",
         result_key="results",
-        subtitle_result_key="subtitles",
     )
 
     service.save_params(
@@ -77,15 +76,12 @@ def test_search_state_async_paths_use_injected_ports():
         async_load_cache=load,
         params_key="params",
         result_key="results",
-        subtitle_result_key="subtitles",
     )
 
     asyncio.run(service.async_save_params(keyword="hello"))
     asyncio.run(service.async_save_results(["resource"]))
-    asyncio.run(service.async_save_subtitle_results(["subtitle"]))
     assert asyncio.run(service.async_load_params())["keyword"] == "hello"
     assert asyncio.run(service.async_load_results()) == ["resource"]
-    assert asyncio.run(service.async_load_subtitle_results()) == ["subtitle"]
 
 
 def test_scoped_context_is_atomic_and_never_falls_back_to_legacy_results():
@@ -115,7 +111,7 @@ def test_scoped_context_is_atomic_and_never_falls_back_to_legacy_results():
     service = SearchStateService(
         save_cache=lambda *_args: None, load_cache=lambda _key: None,
         async_save_cache=save, async_load_cache=load,
-        params_key="params", result_key="results", subtitle_result_key="subtitles",
+        params_key="params", result_key="results",
     )
 
     async def execute():

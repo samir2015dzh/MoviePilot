@@ -463,7 +463,7 @@ MP 已有 API Key 搜索及临时下载地址的实现案例，但不会自动�
   接口失败、权限不足、非 JSON 和 HTTP 429 不视为成功，限流沿用同站点共享冷却。
 - V3「站点自动签到」插件从 `3.0.8` 起使用 `POST /user/signin`；只配置 Cookie 的旧签到方式继续可用。
   未配置 API Key 的搜索和用户统计不自动回退到 Cookie。
-- 既有字幕页面规则未删除，本次未接入字幕 REST API，字幕搜索仍使用 Cookie。
+- 本分支已删除站点字幕功能，不接入字幕 REST API。
   批量辅种接口接收的是 `info_hash`，不能将青蛙辅种插件的 `pieces_hash` 当成同一种指纹。
 
 离线回归只使用合成凭据并替换网络边界；实际 API 验收结果需另外记录，HTTP 200 本身不能证明种子文件有效。
@@ -497,7 +497,7 @@ MP 已有 API Key 搜索及临时下载地址的实现案例，但不会自动�
   接口失败、范围不足、非 JSON 和 HTTP 429 不视为成功，限流沿用同站点共享冷却。
 - 错误统一为 `{"error":{"code","message","request_id","fields"}}`，按 `code` 区分失效密钥、缺少范围、需改密码、
   无权限和限流，不按 HTTP 状态猜测。
-- 本次未接入字幕（`listMediaSubtitles` / `downloadSubtitle`）、站内信列表和哈希反查辅种接口。
+- 本次未接入字幕（`listMediaSubtitles` / `downloadSubtitle`，本分支已删除站点字幕功能）、站内信列表和哈希反查辅种接口。
 
 ### 好学 FluxTorrent 兼容层适配
 

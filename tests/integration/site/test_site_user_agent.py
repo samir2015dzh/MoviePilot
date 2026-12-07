@@ -272,11 +272,11 @@ def test_rss_generation_and_torrents_chain_respect_site_user_agent_priority(
     assert parse_mock.call_args.kwargs["ua"] == "Updated-Global-RSS-UA/2.0"
 
 
-def test_download_chain_torrent_and_subtitle_use_priority_user_agent(
+def test_download_chain_torrent_downloads_use_priority_user_agent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
-    种子直接下载、间接换票下载与字幕下载在候选未携带自定义 UA 时回退通用站点默认 UA。
+    种子直接下载与间接换票下载在候选未携带自定义 UA 时回退通用站点默认 UA。
     """
     runtime_cfg = ChainRuntimeConfig(
         media_extensions=(".mkv",),
@@ -380,10 +380,3 @@ def test_indexer_spiders_and_userdata_follow_priority_user_agent(
         seconds=1,
     )
     assert torrents[0].site_ua == "Global-Browser-UA/1.0"
-
-    subtitles = IndexerModule._IndexerModule__parse_subtitle_result(
-        {"id": 1, "name": "PT", "ua": None},
-        [{"title": "Demo.srt", "enclosure": "https://pt.example/1.srt", "language": "zh", "size": 100}],
-        seconds=1,
-    )
-    assert subtitles[0].site_ua == "Global-Browser-UA/1.0"

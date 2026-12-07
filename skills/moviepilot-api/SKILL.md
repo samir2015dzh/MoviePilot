@@ -33,12 +33,12 @@ allowed-api-operations: >-
   media.classification.policy.preview media.classification.policy.impact
   media.classification.policy.history media.classification.policy.update
   media.classification.policy.rollback media.episode_groups media.episode_group.seasons
-  media.seasons search.title subtitle.search.title subtitle.search.media site.add site.delete
-  site.auth.options site.authenticate site.cookiecloud.sync site.cookie.set site.reset
-  site.priorities.update site.userdata.refresh site.userdata.latest site.category site.resource
-  site.searchable site.rss site.statistics site.statistic site.mapping site.supporting
-  subscription.get subscription.find subscription.delete_by_media subscription.status.update
-  subscription.reset subscription.search_all subscription.refresh subscription.metadata.refresh
+  media.seasons search.title site.add site.delete site.auth.options site.authenticate
+  site.cookiecloud.sync site.cookie.set site.reset site.priorities.update site.userdata.refresh
+  site.userdata.latest site.category site.resource site.searchable site.rss site.statistics
+  site.statistic site.mapping site.supporting subscription.get subscription.find
+  subscription.delete_by_media subscription.status.update subscription.reset
+  subscription.search_all subscription.refresh subscription.metadata.refresh
   subscription.history.delete subscription.user.list subscription.files
   subscription.execution.list subscription.execution.get subscription.execution.cancel
   storage.manage storage.mkdir storage.rename storage.delete transfer.queue transfer.queue.delete
@@ -223,15 +223,14 @@ Use the category contracts and frontmatter allowlist as the operation source of 
 | Filter | [api/filter.md](api/filter.md) | `filter.*` | built-in/custom rules, groups, and testing |
 | Library | [api/library.md](api/library.md) | `library.*` | existence and latest-media checks |
 | Media | [api/media.md](api/media.md) | `media.*` | media search/detail, recognition, scraping, schedules, sources, people, seasons, and classification |
-| Plugin | [api/plugin.md](api/plugin.md) | `plugin.*` | plugin market, install/runtime, configuration, source, folders, ratings, releases, and statistics |
+| Plugin | [api/plugin.md](api/plugin.md) | `plugin.*` | plugin market, install/runtime, configuration, source, ratings, releases, and statistics |
 | Scheduler | [api/scheduler.md](api/scheduler.md) | `scheduler.*` | scheduler listing, progress, and execution |
 | Search | [api/search.md](api/search.md) | `search.*` | title, torrent, result, and recommendation search |
 | Site | [api/site.md](api/site.md) | `site.*` | site discovery, authentication, cookies, user data, resources, RSS, priorities, and statistics |
 | Slash | [api/slash.md](api/slash.md) | `slash.*` | slash-command discovery and execution |
 | Storage | [api/storage.md](api/storage.md) | `storage.*` | storage settings, browsing, directories, rename, and delete |
 | Subscription | [api/subscription.md](api/subscription.md) | `subscription.*` | subscription CRUD, search/refresh, history, files, sharing, following, and status |
-| Subtitle | [api/subtitle.md](api/subtitle.md) | `subtitle.search.*` | subtitle title and media search |
-| System | [api/system.md](api/system.md) | `system.*` | versions, update, restart, modules, network, and usage |
+| System | [api/system.md](api/system.md) | `system.*` | versions, update, restart, modules, and network |
 | Torrent cache | [api/torrent.md](api/torrent.md) | `torrent.cache.*` | torrent-cache inspection, refresh, re-identification, and deletion |
 | Transfer | [api/transfer.md](api/transfer.md) | `transfer.*` | transfer queue/history, file, naming, manual review, retry, and target path |
 

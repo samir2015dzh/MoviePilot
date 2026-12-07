@@ -77,42 +77,30 @@ async def test_manual_stream_passes_user_identity_from_dependency(monkeypatch, b
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("kind", ["title", "media", "subtitle-title", "subtitle-media"])
+@pytest.mark.parametrize("kind", ["title", "media"])
 @pytest.mark.parametrize("empty", [False, True])
 async def test_ordinary_search_publishes_owned_context_without_old_diagnostics(monkeypatch, kind, empty):
     """
     普通搜索的成功与空结果均替换所属用户的完整快照，不保留上次页诊断。
     """
-    from app.domain.context import Context, SubtitleInfo, TorrentInfo
+    from app.domain.context import Context, TorrentInfo
 
-    result = [] if empty else ([SubtitleInfo(title="字幕", site=1, enclosure="https://example.test/subtitle")]
-                              if kind.startswith("subtitle") else [Context(torrent_info=TorrentInfo(title="Show"))])
+    result = [] if empty else [Context(torrent_info=TorrentInfo(title="Show"))]
     search = AsyncMock(return_value=result)
     save = AsyncMock()
-    chain = SimpleNamespace(async_search_by_title=search, async_search_by_id=search,
-                            async_search_subtitles_by_title=search, async_save_search_context=save)
+    chain = SimpleNamespace(async_search_by_title=search, async_search_by_id=search, async_save_search_context=save)
     monkeypatch.setattr(endpoint, "SearchChain", lambda: chain)
     monkeypatch.setattr(endpoint, "_resolve_media_search_params", AsyncMock(return_value=(
         {"media_source": "themoviedb", "media_id": "1"}, "")))
     principal = TokenPayload(sub=51)
     if kind == "title":
         response = await endpoint.search_by_title(keyword="Show", _=principal)
-    elif kind == "media":
-        response = await endpoint.search_by_id(media_id="1", media_source="themoviedb", _=principal)
-    elif kind == "subtitle-title":
-        response = await endpoint.search_subtitle_by_title(keyword="Show", _=principal)
     else:
-        async def subtitle_source(**_params):
-            """
-            提供未签名字幕搜索协程，保留入口真实 await 顺序。
-            """
-            return search(), ""
-        monkeypatch.setattr(endpoint, "_build_subtitle_search_source", subtitle_source)
-        response = await endpoint.search_subtitle_by_id(media_id="1", media_source="themoviedb", _=principal)
+        response = await endpoint.search_by_id(media_id="1", media_source="themoviedb", _=principal)
     user_id, snapshot = save.await_args.args
     assert user_id == 51 and snapshot.diagnostics is None
     assert len(snapshot.results) == (0 if empty else 1)
-    assert snapshot.params["result_type"] == ("subtitle" if kind.startswith("subtitle") else "torrent")
+    assert snapshot.params["result_type"] == "torrent"
     assert response.success is not empty
 
 
@@ -177,33 +165,6 @@ async def test_ordinary_search_failure_does_not_publish_context(monkeypatch):
     with pytest.raises(ValueError, match="mock failure"):
         await endpoint.search_by_title(keyword="Show", _=TokenPayload(sub=51))
     save.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_last_subtitle_context_signs_again_without_modifying_saved_snapshot(monkeypatch):
-    """
-    最近字幕每次读取都重新签名，持久快照不保存临时签名且不被读取过程修改。
-    """
-    from app.schemas.context import SubtitleInfo
-
-    snapshot = SearchLastContextData(params={"keyword": "Show", "result_type": "subtitle"}, results=[
-        SubtitleInfo(title="字幕", site=1, enclosure="https://example.test/subtitle"),
-    ])
-    monkeypatch.setattr(endpoint, "SearchChain", lambda: SimpleNamespace(async_last_search_context=AsyncMock(return_value=snapshot)))
-    signed = []
-
-    def sign(url, **params):
-        """
-        记录签名用途，确保读取时才生成访问链接。
-        """
-        signed.append((url, params))
-        return "https://example.test/signed"
-
-    monkeypatch.setattr(endpoint.SecurityUtils, "sign_url", sign)
-    response = await endpoint.search_latest_context(TokenPayload(sub=1))
-    assert response.data.results[0].enclosure == "https://example.test/signed"
-    assert snapshot.results[0].enclosure == "https://example.test/subtitle"
-    assert signed[0][1]["purpose"] == endpoint.SecurityUtils.subtitle_download_purpose(1)
 
 
 @pytest.mark.asyncio

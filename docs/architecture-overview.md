@@ -346,7 +346,7 @@ flowchart LR
     MM --> M3["emby"]
     MM --> M4["telegram / wechat / wechatclawbot"]
     MM --> M5["themoviedb / douban / fanart ..."]
-    MM --> M6["indexer / subtitle / filter ..."]
+    MM --> M6["indexer / filter ..."]
 ```
 
 - 模块由 `runtime/extensions/module/manager.py` 发现并管理生命周期；
