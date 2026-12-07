@@ -86,21 +86,6 @@
       "group": "authentication",
       "source_file": "app/runtime/config.py"
     },
-    "BANGUMI_API_DOMAIN": {
-      "description": "Bangumi API代理地址，留空使用官方地址",
-      "group": "bangumi",
-      "source_file": "app/runtime/config.py"
-    },
-    "BANGUMI_IMAGE_DOMAIN": {
-      "description": "Bangumi图片代理地址，非空时把响应里的官方图片域名替换为该地址，留空则由后端代理端点直接拉取原始图片",
-      "group": "bangumi",
-      "source_file": "app/runtime/config.py"
-    },
-    "BANGUMI_PROXY_ENABLE": {
-      "description": "是否启用 Bangumi 数据与图片代理",
-      "group": "bangumi",
-      "source_file": "app/runtime/config.py"
-    },
     "BATCH_WRITE_SIZE": {
       "description": "单批文件日志最大写入条数",
       "group": "logging",
@@ -697,7 +682,7 @@
       "source_file": "app/runtime/config.py"
     },
     "RECOGNIZE_SOURCE": {
-      "description": "媒体识别来源 themoviedb/douban/bangumi/anilist/imdb",
+      "description": "媒体识别来源 themoviedb/douban",
       "group": "media_metadata",
       "source_file": "app/runtime/config.py"
     },
@@ -767,7 +752,7 @@
       "source_file": "app/runtime/config.py"
     },
     "SCRAP_SOURCE": {
-      "description": "刮削来源 themoviedb/douban/bangumi/anilist/imdb",
+      "description": "刮削来源 themoviedb/douban",
       "group": "media_metadata",
       "source_file": "app/runtime/config.py"
     },
@@ -782,7 +767,7 @@
       "source_file": "app/runtime/config.py"
     },
     "SEARCH_SOURCE": {
-      "description": "媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb，多个用,分隔",
+      "description": "媒体搜索来源 themoviedb/douban，多个用,分隔",
       "group": "media_metadata",
       "source_file": "app/runtime/config.py"
     },
@@ -919,16 +904,6 @@
     "TRANSFER_WEBHOOK_URL": {
       "description": "整理失败与 AI 队列事件推送的 Webhook 地址，留空不推送",
       "group": "mcp",
-      "source_file": "app/runtime/config.py"
-    },
-    "TVDB_V4_API_KEY": {
-      "description": "TVDB 接口访问密钥",
-      "group": "tvdb",
-      "source_file": "app/runtime/config.py"
-    },
-    "TVDB_V4_API_PIN": {
-      "description": "TVDB V4 订阅 PIN",
-      "group": "tvdb",
       "source_file": "app/runtime/config.py"
     },
     "TV_RENAME_FORMAT": {

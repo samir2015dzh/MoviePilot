@@ -4,8 +4,6 @@
 
 from typing import Any
 
-import pytest
-
 from app.application.nettest.catalogue import build_network_rules
 
 
@@ -58,36 +56,6 @@ def test_official_tmdb_domain_does_not_add_configured_target():
     使用官方 TMDB 域名时不重复生成自定义域名目标。
     """
     assert "tmdb_api_configured" not in _rules_by_id(TMDB_API_DOMAIN="api.tmdb.org")
-
-
-def test_bangumi_image_proxy_target_hides_path_in_name():
-    """
-    配置 Bangumi 图片代理时按主机和端口命名，并只允许同一路径前缀内跳转。
-    """
-    rule = _rules_by_id(BANGUMI_IMAGE_DOMAIN=" https://img.example:8443/bgm ")["bangumi_image_proxy"]
-
-    assert rule.name == "Bangumi 图片代理"
-    assert rule.url == "https://img.example:8443/bgm/"
-    assert rule.allowed_redirect_prefixes == ("https://img.example:8443/bgm/",)
-    assert rule.module_ids == ("BangumiModule",)
-    assert rule.proxy is True
-
-
-@pytest.mark.parametrize(
-    "configured_url",
-    [
-        "http://img.example/bgm",
-        "https://user:secret@img.example/bgm",
-        "https://img.example/bgm?token=1",
-        "https://img.example:99999/bgm",
-        "https://[invalid/bgm",
-    ],
-)
-def test_bangumi_image_proxy_rejects_unsafe_or_invalid_urls(configured_url):
-    """
-    非 HTTPS、携带凭据或查询参数、端口非法及无法解析的图片代理地址不生成探测目标。
-    """
-    assert "bangumi_image_proxy" not in _rules_by_id(BANGUMI_IMAGE_DOMAIN=configured_url)
 
 
 def test_network_proxy_rejects_unparseable_address():

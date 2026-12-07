@@ -99,8 +99,6 @@ def build_network_rules(
     rules = _build_network_proxy_rules(settings, github_proxy, pip_proxy)
     rules.extend(_build_metadata_module_rules(settings))
     rules.extend(_build_notification_module_rules())
-    rules.extend(_build_external_media_rules(settings))
-    rules.extend(_build_configured_module_rules(settings))
     rules.extend(_build_fixed_service_rules(settings, github_proxy))
     if enabled_module_ids is None:
         return tuple(rules)
@@ -109,7 +107,7 @@ def build_network_rules(
 
 def _build_metadata_module_rules(settings: SettingsReader) -> list[NetworkTestRule]:
     """
-    构建 TMDB、TVDB、Fanart 和豆瓣等启用时使用的媒体服务目标。
+    构建 TMDB、Fanart 和豆瓣等启用时使用的媒体服务目标。
     """
     tmdb_key = settings("TMDB_API_KEY", None)
     tmdb_domain = settings("TMDB_API_DOMAIN", None) or "api.themoviedb.org"
@@ -143,16 +141,6 @@ def _build_metadata_module_rules(settings: SettingsReader) -> list[NetworkTestRu
             # 站点对自称浏览器、但 TLS 握手特征不符的请求返回 403 人机校验页，
             # 使用程序自身 UA 才能反映真实连通性
             headers=_freeze_headers({"User-Agent": settings("USER_AGENT", None)}),
-        ),
-        NetworkTestRule(
-            id="tvdb_api",
-            name="TVDB API",
-            icon="tvdb",
-            url="https://api4.thetvdb.com/v4/series/81189",
-            proxy=True,
-            allowed_redirect_prefixes=("https://api4.thetvdb.com/v4/",),
-            module_ids=("TheTvDbModule",),
-            success_status_codes=(200, 401),
         ),
         NetworkTestRule(
             id="fanart_api",
@@ -263,111 +251,6 @@ def _build_notification_module_rules() -> list[NetworkTestRule]:
             success_status_codes=(200, 400, 403, 404),
         ),
     ]
-
-
-def _build_external_media_rules(settings: SettingsReader) -> list[NetworkTestRule]:
-    """
-    构建 AniList 与 IMDb 等外部媒体来源探测目标。
-    """
-    return [
-        NetworkTestRule(
-            id="anilist_api",
-            name="AniList 番剧元数据",
-            icon="anilist",
-            url="https://graphql.anilist.co",
-            proxy=True,
-            allowed_redirect_prefixes=("https://graphql.anilist.co/",),
-            module_ids=("AniListModule",),
-            http_method="POST",
-            request_json=(("query", "{ Media(id: 1) { id } }"),),
-            headers=(
-                ("Accept", "application/json"),
-                ("Content-Type", "application/json"),
-            ),
-        ),
-        NetworkTestRule(
-            id="anilist_trace",
-            name="trace.moe 番剧识别",
-            icon="tracemoe",
-            url="https://trace.moe",
-            proxy=True,
-            allowed_redirect_prefixes=("https://trace.moe/",),
-            module_ids=("AniListModule",),
-        ),
-        NetworkTestRule(
-            id="imdb_api",
-            name="IMDb 元数据",
-            icon="imdb",
-            url="https://v2.sg.media-imdb.com/suggestion/x/inception.json",
-            proxy=True,
-            allowed_redirect_prefixes=("https://v2.sg.media-imdb.com/",),
-            module_ids=("ImdbModule",),
-        ),
-        NetworkTestRule(
-            id="imdb_graphql",
-            name="IMDb GraphQL 服务",
-            icon="imdb",
-            url="https://caching.graphql.imdb.com/",
-            proxy=True,
-            allowed_redirect_prefixes=("https://caching.graphql.imdb.com/",),
-            module_ids=("ImdbModule",),
-            http_method="POST",
-            request_json=(("query", "{ __typename }"),),
-            headers=(
-                ("Accept", "application/graphql+json, application/json"),
-                ("Content-Type", "application/json"),
-                ("x-imdb-client-name", "imdb-web-next-localized"),
-            ),
-        ),
-    ]
-
-
-def _build_configured_module_rules(settings: SettingsReader) -> list[NetworkTestRule]:
-    """
-    根据模块配置构建 Bangumi 和自定义代理目标。
-    """
-    rules: list[NetworkTestRule] = []
-    bangumi_proxy = bool(settings("BANGUMI_PROXY_ENABLE", False))
-    bangumi_domain = (
-        (settings("BANGUMI_API_DOMAIN", None) or "https://api.bgm.tv") if bangumi_proxy else "https://api.bgm.tv"
-    )
-    bangumi_rule = _configured_service_rule(
-        target_id="bangumi_api",
-        url=str(bangumi_domain or ""),
-        icon="bangumi",
-        proxy=True,
-        module_ids=("BangumiModule",),
-        name_suffix="Bangumi API",
-    )
-    if bangumi_rule:
-        rules.append(bangumi_rule)
-
-    configured_targets = (
-        (
-            "bangumi_image_proxy",
-            "BANGUMI_IMAGE_DOMAIN",
-            "bangumi",
-            ("BangumiModule",),
-            "",
-            "Bangumi 图片代理",
-        ),
-    )
-    for target_id, setting_key, icon, module_ids, request_path, name in configured_targets:
-        configured_url = str(settings(setting_key, "") or "").strip()
-        if not configured_url:
-            continue
-        rule = _configured_service_rule(
-            target_id=target_id,
-            url=configured_url,
-            icon=icon,
-            proxy=True,
-            module_ids=module_ids,
-            name_suffix=name,
-            request_path=request_path,
-        )
-        if rule:
-            rules.append(rule)
-    return rules
 
 
 def _build_network_proxy_rules(

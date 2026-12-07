@@ -262,18 +262,6 @@ def test_explicit_tmdb_endpoints_reject_zero_before_external_chain(
             {"douban_info": {"episodes_count": 12, "id": "7301", "subtype": "tv"}},
             12,
         ),
-        (
-            MediaSource.Bangumi,
-            "7302",
-            {"bangumi_info": {"id": 7302, "platform": "TV", "total_episodes": 13}},
-            13,
-        ),
-        (
-            MediaSource.AniList,
-            "7303",
-            {"anilist_info": {"episodes": 14, "format": "TV", "id": 7303}},
-            14,
-        ),
     ],
 )
 def test_media_seasons_uses_source_episode_count(

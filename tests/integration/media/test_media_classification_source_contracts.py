@@ -10,9 +10,6 @@ from app.domain.classification.sources import (
     builtin_source_field_support,
 )
 from app.domain.context import MediaInfo
-from app.modules.imdb import ImdbModule
-from app.modules.imdb.api import ImdbTitle
-from app.modules.thetvdb import TheTvDbModule
 from app.schemas.category import ClassificationFacts
 from app.schemas.types import MediaSource, MediaType
 
@@ -100,127 +97,9 @@ def _douban_fixtures() -> tuple[ClassificationFacts, ...]:
     )
 
 
-def _bangumi_fixtures() -> tuple[ClassificationFacts, ...]:
-    """
-    构造 Bangumi 详情投影。
-    """
-    return _facts(
-        [
-            MediaInfo(
-                bangumi_info={
-                    "id": 301,
-                    "name_cn": "示例番剧",
-                    "platform": "TV",
-                    "date": "2022-10-01",
-                    "tags": [{"name": "动画"}, {"name": "奇幻"}],
-                    "infobox": [
-                        {"key": "动画制作", "value": [{"v": "Studio B"}]}
-                    ],
-                }
-            ),
-            MediaInfo(
-                bangumi_info={
-                    "id": 302,
-                    "name": "Summary Anime",
-                }
-            ),
-        ]
-    )
-
-
-def _anilist_fixtures() -> tuple[ClassificationFacts, ...]:
-    """
-    构造 AniList 详情投影。
-    """
-    return _facts(
-        [
-            MediaInfo(
-                anilist_info={
-                    "id": 401,
-                    "title": {"native": "示例动画"},
-                    "format": "TV",
-                    "startDate": {"year": 2021, "month": 4, "day": 1},
-                    "countryOfOrigin": "JP",
-                    "genres": ["Fantasy", "Drama"],
-                    "isAdult": False,
-                    "duration": 25,
-                    "studios": {"nodes": [{"name": "Studio C"}]},
-                }
-            ),
-            MediaInfo(
-                anilist_info={
-                    "id": 402,
-                    "title": {"native": "示例国创"},
-                    "format": "ONA",
-                    "startDate": {"year": 2022},
-                    "countryOfOrigin": "CN",
-                    "genres": ["Drama"],
-                    "isAdult": False,
-                    "duration": 20,
-                    "studios": {"nodes": [{"name": "Studio D"}]},
-                }
-            ),
-        ]
-    )
-
-
-def _imdb_fixtures() -> tuple[ClassificationFacts, ...]:
-    """
-    通过 IMDb Module 的统一投影构造详情事实。
-    """
-    media = ImdbModule._to_media_info(
-        ImdbTitle(
-            id="tt0000501",
-            type="movie",
-            primaryTitle="Example Movie",
-            startYear=2020,
-            runtimeSeconds=7200,
-            genres=["Crime", "Drama"],
-            originCountries=[{"code": "US", "name": "United States"}],
-            spokenLanguages=[{"code": "eng", "name": "English"}],
-            isAdult=False,
-        )
-    )
-    summary = ImdbModule._to_media_info(
-        ImdbTitle(
-            id="tt0000502",
-            type="movie",
-            primaryTitle="Summary Movie",
-            startYear=2021,
-        )
-    )
-    return _facts([media, summary])
-
-
-def _tvdb_fixtures() -> tuple[ClassificationFacts, ...]:
-    """
-    通过 TVDB 候选解析构造带年份和缺年份的标准投影。
-    """
-    module = object.__new__(TheTvDbModule)
-    base = MediaInfo(
-        media_source=MediaSource.Douban,
-        media_id="base",
-        type=MediaType.TV,
-        title="示例剧",
-    )
-    with_year = module._resolve_auxiliary_candidates(
-        base,
-        [{"id": 501, "name": "示例剧", "year": "2025"}],
-    )[0]
-    without_year = module._resolve_auxiliary_candidates(
-        base,
-        [{"id": 502, "name": "示例剧"}],
-    )[0]
-    return _facts([with_year, without_year])
-
-
 _SOURCE_FIXTURE_BUILDERS = {
     MediaSource.TMDB.value: _tmdb_fixtures,
     MediaSource.Douban.value: _douban_fixtures,
-    MediaSource.Bangumi.value: _bangumi_fixtures,
-    MediaSource.AniList.value: _anilist_fixtures,
-    MediaSource.IMDb.value: _imdb_fixtures,
-    MediaSource.TVDB.value: _tvdb_fixtures,
 }
 
 
@@ -269,12 +148,9 @@ def test_country_and_genre_normalization_produce_cross_source_keys() -> None:
     来源名称差异必须收敛为稳定国家代码和类型键。
     """
     douban = _douban_fixtures()[0]
-    anilist = _anilist_fixtures()
 
     assert douban.media.countries == ["CN"]
     assert douban.media.genre_keys == ["drama", "animation"]
-    assert any(item.media.countries == ["JP"] for item in anilist)
-    assert any(item.media.genre_keys == ["fantasy", "drama"] for item in anilist)
 
 
 def test_unknown_genre_name_does_not_create_unstable_key() -> None:

@@ -109,6 +109,25 @@ def _normalize_api_token(value: Any, original_value: Any) -> Tuple[Any, bool]:
     return value, str(value) != str(original_value)
 
 
+# 已删除的内置媒体元数据来源；旧配置中残留的这些值在加载与保存时剔除。
+_REMOVED_MEDIA_SOURCES = frozenset({"bangumi", "anilist", "imdb", "tvdb"})
+
+
+def _drop_removed_media_sources(value: Any, original_value: Any) -> Tuple[Any, bool]:
+    """
+    从媒体来源配置中剔除已删除的内置来源，剔除后为空时回到默认来源 themoviedb。
+
+    :param value: 待规范化的配置值，多个来源以英文逗号分隔
+    :param original_value: 配置原值，用于判断是否需要回写
+    :return: 规范化后的来源配置及是否需要回写
+    """
+    text = str(value or "").strip()
+    sources = [item.strip() for item in text.split(",") if item.strip()]
+    kept = [item for item in sources if item.lower() not in _REMOVED_MEDIA_SOURCES]
+    normalized = ",".join(kept) if kept else "themoviedb"
+    return normalized, normalized != str(original_value)
+
+
 def _validate_rust_accel(value: Any) -> Optional[str]:
     """
     校验 free-threaded 运行时的 Rust 加速约束。
@@ -149,9 +168,6 @@ class SystemConfModel(BaseModel):
     refresh: int = Field(default=0, description='订阅刷新处理数量')
     tmdb: int = Field(default=0, description='TMDB请求缓存数量')
     douban: int = Field(default=0, description='豆瓣请求缓存数量')
-    bangumi: int = Field(default=0, description='Bangumi请求缓存数量')
-    anilist: int = Field(default=0, description='AniList请求缓存数量')
-    imdb: int = Field(default=0, description='IMDb请求缓存数量')
     fanart: int = Field(default=0, description='Fanart请求缓存数量')
     meta: int = Field(default=0, description='元数据缓存过期时间（秒）')
     scheduler: int = Field(default=0, description='调度器数量')
@@ -292,17 +308,26 @@ class ConfigModel(BaseModel):
 
     # 媒体元数据配置
     MODULE_ENABLE: Dict[str, bool] = Field(default_factory=dict, description='无独立配置项的内置模块开关；未列出的模块默认开启。')
-    SEARCH_SOURCE: str = Field(
+    SEARCH_SOURCE: Annotated[
+        str,
+        SettingPolicy(converter=_drop_removed_media_sources),
+    ] = Field(
         default="themoviedb",
-        description='媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb，多个用,分隔',
+        description='媒体搜索来源 themoviedb/douban，多个用,分隔',
     )
-    RECOGNIZE_SOURCE: str = Field(
+    RECOGNIZE_SOURCE: Annotated[
+        str,
+        SettingPolicy(converter=_drop_removed_media_sources),
+    ] = Field(
         default="themoviedb",
-        description='媒体识别来源 themoviedb/douban/bangumi/anilist/imdb',
+        description='媒体识别来源 themoviedb/douban',
     )
-    SCRAP_SOURCE: str = Field(
+    SCRAP_SOURCE: Annotated[
+        str,
+        SettingPolicy(converter=_drop_removed_media_sources),
+    ] = Field(
         default="themoviedb",
-        description='刮削来源 themoviedb/douban/bangumi/anilist/imdb',
+        description='刮削来源 themoviedb/douban',
     )
     SCRAP_SEASON_IMAGE_TO_ROOT: bool = Field(
         default=True,
@@ -325,15 +350,6 @@ class ConfigModel(BaseModel):
     EMPTY_RESULT_CACHE_TTL: int = Field(default=30 * 60, description='TMDB空结果缓存独立过期时间（秒），故障期间产生的空响应快速过期，故障自愈后可自然恢复')
     TMDB_SCRAP_ORIGINAL_IMAGE: bool = Field(default=False, description='刮削使用TMDB原始语种图片')
     TMDB_API_KEY: str = Field(default="db55323b8d3e4154498498a75642b381", description='TMDB 接口访问密钥')
-
-    # Bangumi配置
-    BANGUMI_PROXY_ENABLE: bool = Field(default=False, description='是否启用 Bangumi 数据与图片代理')
-    BANGUMI_API_DOMAIN: str = Field(default="", description='Bangumi API代理地址，留空使用官方地址')
-    BANGUMI_IMAGE_DOMAIN: str = Field(default="", description='Bangumi图片代理地址，非空时把响应里的官方图片域名替换为该地址，留空则由后端代理端点直接拉取原始图片')
-
-    # TVDB配置
-    TVDB_V4_API_KEY: str = Field(default="ed2aa66b-7899-4677-92a7-67bc9ce3d93a", description='TVDB 接口访问密钥')
-    TVDB_V4_API_PIN: str = Field(default="", description='TVDB V4 订阅 PIN')
 
     # Fanart配置
     FANART_ENABLE: bool = Field(default=True, description='Fanart开关')
@@ -1163,8 +1179,6 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
                 refresh=100,
                 tmdb=1024,
                 douban=512,
-                bangumi=512,
-                imdb=512,
                 fanart=512,
                 meta=(self.META_CACHE_EXPIRE or 72) * 3600,
                 scheduler=100,
@@ -1175,8 +1189,6 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
             refresh=50,
             tmdb=256,
             douban=256,
-            bangumi=256,
-            imdb=256,
             fanart=128,
             meta=(self.META_CACHE_EXPIRE or 24) * 3600,
             scheduler=50,

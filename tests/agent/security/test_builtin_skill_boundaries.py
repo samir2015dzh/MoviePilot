@@ -116,7 +116,7 @@ def test_modified_builtin_skills_have_incremented_versions() -> None:
         "moviepilot-api": "93",
         "organize-files": "8",
         "transfer-failed-retry": "9",
-        "generate-identifiers": "5",
+        "generate-identifiers": "6",
         "downloader-operation": "4",
         "mediaserver-operation": "8",
     }

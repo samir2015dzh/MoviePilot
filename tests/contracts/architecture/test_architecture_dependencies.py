@@ -99,7 +99,6 @@ RETIRED_CANONICAL_FILES = (
     "app/modules/_base/media_auxiliary.py",
     "app/modules/indexer/parser/ipt_project.py",
     "app/modules/themoviedb/tmdb_cache.py",
-    "app/modules/thetvdb/tvdb_v4_official.py",
     "app/runtime/compat/resource_imports.py",
     "app/runtime/extensions/host_module_adapter.py",
     "app/runtime/extensions/module_manager.py",
@@ -634,8 +633,6 @@ def test_domain_media_projection_uses_single_word_owner_package() -> None:
     package = APP_ROOT / "domain" / "projection"
     assert {path.name for path in package.glob("*.py")} == {
         "__init__.py",
-        "anilist.py",
-        "bangumi.py",
         "douban.py",
         "mapping.py",
         "tmdb.py",
@@ -661,8 +658,6 @@ def test_domain_media_projection_uses_single_word_owner_package() -> None:
     for name in (
         "set_tmdb_info",
         "set_douban_info",
-        "set_bangumi_info",
-        "set_anilist_info",
     ):
         method = methods[name]
         executable = [

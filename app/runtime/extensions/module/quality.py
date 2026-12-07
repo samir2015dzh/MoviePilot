@@ -67,21 +67,17 @@ COMMON_ASSESSED_RULES = frozenset(
 # 但不再使用无法区分“未审查”和“已审查有缺口”的 legacy 状态。
 BASELINE_ASSESSED_MODULES = frozenset(
     {
-        "anilist",
         "douban",
         "emby",
         "fanart",
         "filemanager",
         "filter",
-        "imdb",
         "indexer",
         "postgresql",
         "qbittorrent",
         "redis",
-        "subtitle",
         "telegram",
         "themoviedb",
-        "thetvdb",
         "wechat",
         "wechatclawbot",
     }
@@ -101,29 +97,6 @@ MODULE_QUALITY_PROFILES = {
     )
     for module in BASELINE_ASSESSED_MODULES
 }
-
-MODULE_QUALITY_PROFILES.update({
-    "bangumi": ModuleQualityProfile(
-        module="bangumi",
-        level=ModuleQualityLevel.ASSESSED,
-        owner="MoviePilot core",
-        verified_rules=frozenset(
-            {
-                "fake-client-or-fixture",
-                "zero-real-network-tests",
-                "sync-async-boundary",
-                "reload-stop-idempotent",
-                "module-contract-v2",
-                "sensitive-log-redaction",
-                "owner-declared",
-            }
-        ),
-        exemption_reason=(
-            "外部 Bangumi API 的限流与并发策略仍沿用通用 HTTP adapter；"
-            "本轮仅对配置快照改动面启用 assessed 门禁"
-        ),
-    ),
-})
 
 
 def get_module_quality_profile(module: str) -> ModuleQualityProfile:

@@ -151,9 +151,9 @@ def test_catalog_source_candidates_preserve_original_values_and_are_isolated() -
     genres = fields["media.genre_names"]
     assert genres.allow_custom_values
     assert any(item.value == "动画" for item in genres.source_options["douban"])
-    assert any(item.value == "Action" for item in genres.source_options["anilist"])
-    assert "bangumi" not in genres.source_options
-    assert genres.model_dump()["source_options"]["anilist"][0]["value"] == "Action"
-    genres.source_options["anilist"].clear()
+    assert any(item.value == "动作" for item in genres.source_options["themoviedb"])
+    assert set(genres.source_options) == {"themoviedb", "douban"}
+    assert genres.model_dump()["source_options"]["themoviedb"][0]["value"] == "动作"
+    genres.source_options["themoviedb"].clear()
     fresh = {item.id: item for item in build_classification_field_catalog()}
-    assert fresh["media.genre_names"].source_options["anilist"]
+    assert fresh["media.genre_names"].source_options["themoviedb"]

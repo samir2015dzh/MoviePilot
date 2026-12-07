@@ -1,6 +1,6 @@
 ---
 name: generate-identifiers
-version: 5
+version: 6
 description: >-
   Use this skill when a user provides a torrent name or file name and wants to fix recognition issues,
   or asks to add/manage custom identifiers (自定义识别词).
@@ -58,7 +58,7 @@ Regex substitution. The left side is a regex pattern, the right side is the repl
 被替换词 => {[doubanid=xxx;type=movie/tv;s=xxx;e=xxx]}
 ```
 Use the source-specific field that matches the target metadata provider:
-`tmdbid`, `doubanid`, `bangumiid`, or `anilistid`. Where `s` (season) and `e`
+`tmdbid` or `doubanid`. Where `s` (season) and `e`
 (episode) are optional. For TMDB TV recognition, add `g=xxx` to specify an
 episode group:
 

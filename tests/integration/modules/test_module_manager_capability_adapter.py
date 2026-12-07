@@ -839,7 +839,7 @@ from app.runtime.extensions.module.adapter import (
 
 registry = build_host_module_registry()
 specs = registry.list_specs()
-assert len(specs) == 17
+assert len(specs) == 13
 
 adapter = HostModuleAdapter()
 lifecycle_events = []
@@ -890,7 +890,7 @@ from app.schemas.types import EventType
 
 registry = build_host_module_registry()
 specs = registry.list_specs()
-assert len(specs) == 17
+assert len(specs) == 13
 spec_by_id = {spec.id: spec for spec in specs}
 
 events = {spec.id: [] for spec in specs}
@@ -1062,7 +1062,7 @@ from app.runtime.extensions.module.adapter import (
 
 registry = build_host_module_registry()
 specs = registry.list_specs()
-assert len(specs) == 17
+assert len(specs) == 13
 configured_specs = tuple(
     spec for spec in specs
     if spec.activation is ActivationPolicy.WHEN_CONFIGURED
@@ -1170,12 +1170,12 @@ from app.application.module import configure_module_runtime
 configure_module_runtime(lambda: ModuleManager())
 
 manager = ModuleManager()
-assert len(manager.list_specs()) == 17
+assert len(manager.list_specs()) == 13
 assert manager.get_specs() == manager.list_specs()
 
 from app.api.endpoints.module import modulelist
 response = modulelist(None)
-assert len(response.data["modules"]) == 11
+assert len(response.data["modules"]) == 7
 
 switchable_ids = {spec.id for spec in manager.list_switchable_specs()}
 assert {
@@ -1292,7 +1292,7 @@ from app.runtime.extensions.module.manager import ModuleManager
 
 manager = ModuleManager()
 modules = manager.get_modules()
-assert len(modules) == len(manager.list_specs()) == 17
+assert len(modules) == len(manager.list_specs()) == 13
 for spec in manager.list_specs():
     implementation = modules[spec.id]
     assert implementation.get_name() == spec.metadata["name"]

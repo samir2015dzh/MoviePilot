@@ -225,7 +225,7 @@ class ApiRuntimeConfig:
     :param temp_path: 本次请求使用的临时文件目录
     :param media_recognize_share: 共享使用媒体识别数据
     :param subscribe_mode: 订阅刷新模式：spider 使用站点搜索，rss 使用 RSS 订阅
-    :param search_source: 媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb，多个用,分隔
+    :param search_source: 媒体搜索来源 themoviedb/douban，多个用,分隔
     :param media_extensions: 受支持的媒体文件扩展名集合
     :param subtitle_extensions: 受支持的字幕文件扩展名集合
     :param audio_extensions: 受支持的音频文件扩展名集合
@@ -352,7 +352,7 @@ class ChainRuntimeConfig:
     :param search_resource_pages: 搜索资源获取页数
     :param max_search_name_limit: 最大搜索名称数量
     :param search_multiple_name: 搜索多个名称
-    :param search_source: 媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb，多个用,分隔
+    :param search_source: 媒体搜索来源 themoviedb/douban，多个用,分隔
     :param search_threadpool_size: 搜索用例可使用的线程池容量
     :param transfer_threads: 文件整理线程数
     :param transfer_failure_notification_aggregation: 是否按媒体聚合整理失败通知，关闭时保持逐条发送

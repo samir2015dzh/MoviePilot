@@ -604,14 +604,6 @@ class MediaRecognizeType(Enum):
     Douban = "豆瓣"
     # TMDB 媒体识别数据源
     TMDB = "TheMovieDb"
-    # TVDB 媒体识别数据源
-    TVDB = "TheTvDb"
-    # Bangumi 媒体识别数据源
-    Bangumi = "Bangumi"
-    # AniList 媒体识别数据源
-    AniList = "AniList"
-    # IMDb 媒体识别数据源
-    IMDb = "IMDb"
 
 
 # 用户配置Key字典

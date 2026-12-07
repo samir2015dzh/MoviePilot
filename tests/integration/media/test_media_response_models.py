@@ -64,8 +64,6 @@ async def test_media_search_response_preserves_core_collection_fields() -> None:
     assert result["season_years"] == {"1": "2024"}
     assert "tmdb_info" in result
     assert "douban_info" in result
-    assert "bangumi_info" in result
-    assert "anilist_info" in result
 
 
 @pytest.mark.asyncio

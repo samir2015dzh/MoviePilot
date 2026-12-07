@@ -229,7 +229,7 @@ Web 影视精确与标题 SSE 的 `manual_paging=true` 模式在最终 `done` �
 `subscription.find` 也先按原生身份、再按共同 TMDB 身份查找；可通过 `episode_group`
 限定剧集组。创建影视订阅时，同用户、同类型、同季和同剧集组的跨源身份若已确认等价，
 返回已有订阅 ID，不覆盖旧配置、进度或重复发出新增通知。标题、年份相似只用于展示回退，
-不据此合并或删除订阅。TMDB、豆瓣、Bangumi 和 AniList 使用同一确认规则。
+不据此合并或删除订阅。TMDB 和豆瓣使用同一确认规则。
 
 `search.recommend` 的 `check_only=true` 只读当前状态，不读取全量搜索结果缓存；
 推荐禁用时也直接返回 `disabled`。`force=true` 保留优先级，确实启动任务时才读取候选。

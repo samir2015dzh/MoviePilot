@@ -745,14 +745,12 @@ def _request_body_schema(
 
 def _person_credits_operation(openapi: Mapping[str, Any]) -> dict[str, Any]:
     """
-    合并四个来源端点为稳定 media.person.credits 网关合同。
+    合并两个来源端点为稳定 media.person.credits 网关合同。
     """
     paths = openapi.get("paths", {})
     source_paths = {
         "douban": "/api/v1/douban/person/credits/{person_id}",
         "tmdb": "/api/v1/tmdb/person/credits/{person_id}",
-        "bangumi": "/api/v1/bangumi/person/credits/{person_id}",
-        "anilist": "/api/v1/anilist/person/credits/{person_id}",
     }
     for source_path in source_paths.values():
         if source_path not in paths:
@@ -781,13 +779,6 @@ def _person_credits_operation(openapi: Mapping[str, Any]) -> dict[str, Any]:
                 "in": "query",
                 "required": False,
                 "schema": {"type": "integer", "minimum": 1, "default": 1},
-            },
-            {
-                "name": "count",
-                "in": "query",
-                "required": False,
-                "schema": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
-                "description": "Bangumi 和 AniList 使用的每页条数；其他来源忽略此值。",
             },
         ],
         "responses": responses,

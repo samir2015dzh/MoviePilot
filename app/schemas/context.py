@@ -358,8 +358,6 @@ class MediaInfo(OptionalMediaIdentityMixin, BaseModel):
         description="各数据源原始信息；Core MediaInfo.to_dict() 保留这些键供兼容调用方使用",
     )
     douban_info: Optional[dict[str, JsonData]] = Field(default=None, description="豆瓣返回的媒体详情")
-    bangumi_info: Optional[dict[str, JsonData]] = Field(default=None, description="Bangumi 返回的媒体详情")
-    anilist_info: Optional[dict[str, JsonData]] = Field(default=None, description="AniList 返回的媒体详情")
 
     @model_validator(mode="before")
     @classmethod
@@ -464,7 +462,7 @@ class MediaPerson(BaseModel):
     """
     媒体人物信息。
     """
-    source: Optional[str] = Field(default=None, description="来源：themoviedb、douban、bangumi、anilist")
+    source: Optional[str] = Field(default=None, description="来源：themoviedb、douban")
     id: Optional[int | str] = Field(default=None, description="公共")
     type: Optional[Union[str, int]] = Field(default=1, description="类型标识")
     name: Optional[str] = Field(default=None, description="显示名称")

@@ -322,8 +322,6 @@ def test_login_global_settings_only_expose_whitelisted_fields(
     from app.api.endpoints import system as system_endpoint
 
     values = {
-        "BANGUMI_PROXY_ENABLE": True,
-        "BANGUMI_IMAGE_DOMAIN": "lain.bgm.tv",
         "TMDB_IMAGE_DOMAIN": "image.tmdb.org",
         "GLOBAL_IMAGE_CACHE": False,
         "API_TOKEN": "secret-token",
@@ -348,8 +346,6 @@ def test_login_global_settings_only_expose_whitelisted_fields(
     response = system_endpoint.get_global_setting("moviepilot")
 
     expected = {
-        "BANGUMI_PROXY_ENABLE": True,
-        "BANGUMI_IMAGE_DOMAIN": "lain.bgm.tv",
         "TMDB_IMAGE_DOMAIN": "image.tmdb.org",
         "GLOBAL_IMAGE_CACHE": False,
         "FRONTEND_VERSION": "v3-frontend",
@@ -360,7 +356,7 @@ def test_login_global_settings_only_expose_whitelisted_fields(
     assert response.success is True
     assert response.data == expected
     assert requested == [
-        {"BANGUMI_PROXY_ENABLE", "BANGUMI_IMAGE_DOMAIN", "TMDB_IMAGE_DOMAIN", "GLOBAL_IMAGE_CACHE"}
+        {"TMDB_IMAGE_DOMAIN", "GLOBAL_IMAGE_CACHE"}
     ]
 
 

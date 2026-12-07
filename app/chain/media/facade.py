@@ -77,7 +77,6 @@ class MediaChain(ChainBase, metaclass=Singleton):
         _ProjectionCall, MediaProjectionOwner.convert_media_identity
     )
     _dispatch_projection_event = MediaProjectionOwner._dispatch_projection_event
-    _extract_year_from_bangumi = staticmethod(MediaProjectionOwner._extract_year_from_bangumi)
     _extract_year_from_tmdb = staticmethod(MediaProjectionOwner._extract_year_from_tmdb)
     _match_tmdb_with_names = MediaProjectionOwner._match_tmdb_with_names
     _async_match_tmdb_with_names = MediaProjectionOwner._async_match_tmdb_with_names

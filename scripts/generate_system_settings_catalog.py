@@ -41,8 +41,6 @@ SECTION_GROUPS = {
     "网络代理配置": "network",
     "媒体元数据配置": "media_metadata",
     "TMDB配置": "tmdb",
-    "Bangumi配置": "bangumi",
-    "TVDB配置": "tvdb",
     "Fanart配置": "fanart",
     "站点资源更新配置": "system_update",
     "媒体文件格式配置": "media_formats",

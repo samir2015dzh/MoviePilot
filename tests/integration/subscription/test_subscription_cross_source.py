@@ -13,7 +13,6 @@ from app.api.endpoints.subscribe import subscribe_media_identity
 from app.application.subscription.contract import SubscriptionIdentity, SubscriptionSnapshot
 from app.application.subscription.lookup import SubscriptionIdentityLookup
 from app.application.subscription.query import SubscriptionQueryService
-from app.chain.media import MediaChain
 from app.chain.subscribe import identity as identity_owner
 from app.chain.subscribe.context import _SubscribeCreateContext
 from app.chain.subscribe.create import SubscribeCreateOwner
@@ -169,11 +168,11 @@ async def test_creation_lookup_keeps_explicit_empty_user_contract():
     repository.async_list.assert_not_called()
 
 
-def test_anilist_metadata_retry_uses_the_existing_refresh_cycle():
+def test_imdb_metadata_retry_uses_the_existing_refresh_cycle():
     """
-    AniList 存量订阅也使用既有元数据巡检转换身份，成功时原位保留其订阅与进度。
+    IMDb 存量订阅使用既有元数据巡检转换身份，成功时原位保留其订阅与进度。
     """
-    record = _record(MediaSource.AniList)
+    record = _record(MediaSource.IMDb, media_id="tt0637802")
     converted = MediaInfo(media_source=MediaSource.TMDB, media_id="259140", type=MediaType.TV,
                           title="统一后的作品", year="2024", seasons={2: [1, 2, 3]})
     media = SimpleNamespace(convert_media_identity=Mock(return_value={"id": 259140}),
@@ -185,6 +184,23 @@ def test_anilist_metadata_retry_uses_the_existing_refresh_cycle():
     assert result is updated
     assert result.id == record.id and result.lack_episode == record.lack_episode
     assert owner._SubscribeChain__apply_subscribe_update.call_args.args[1]["media_source"] == MediaSource.TMDB
+
+
+@pytest.mark.parametrize("source", [MediaSource.Bangumi, MediaSource.AniList])
+def test_removed_source_subscription_is_kept_without_conversion(source):
+    """
+    已删除数据源的存量订阅不再自动转换身份，原订阅保持不变。
+    """
+    record = _record(source)
+    media_factory = Mock()
+    owner = SimpleNamespace(_SubscribeChain__is_tmdb_recognize_source=lambda: True,
+                            _SubscribeChain__apply_subscribe_update=Mock())
+    result = SubscribeMetadataOwner._retry_subscribe_media_identity(
+        owner, record, MetaInfo("作品 S02"), media_factory,
+    )
+    assert result is None
+    media_factory.assert_not_called()
+    owner._SubscribeChain__apply_subscribe_update.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -255,31 +271,3 @@ async def test_detail_and_card_status_use_projection_before_title_fallback(proje
     assert statuses[0].subscribed is True and statuses[0].seasons == {2: "normal"}
     repository.async_list_by_title.assert_not_awaited()
     repository.async_list.assert_awaited_once()
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("async_mode", [False, True])
-async def test_anilist_projection_uses_native_dispatch_and_season_aliases(async_mode):
-    """
-    AniList 内置转换通过模块分发读取多语言条目，保留续季和年份，并隔离对目标详情的修改。
-    """
-    source = {"id": 187999, "title": {"chinese": "青之蘆葦 第二季", "native": "アオアシ"},
-              "format": "TV", "startDate": {"year": 2026}, "episodes": 12}
-    target = {"id": 259140, "name": "青之芦苇"}
-    owner = SimpleNamespace(run_module=Mock(return_value=source),
-                            async_run_module=AsyncMock(return_value=source),
-                            _match_tmdb_with_names=Mock(return_value=target),
-                            _async_match_tmdb_with_names=AsyncMock(return_value=target))
-    kwargs = dict(target_source=MediaSource.TMDB, media_source=MediaSource.AniList, media_id="187999")
-    if async_mode:
-        result = await MediaChain.async_convert_media_identity(owner, **kwargs)
-        owner.async_run_module.assert_awaited_once_with("async_anilist_info", anilist_id=187999)
-        matched = owner._async_match_tmdb_with_names.await_args.kwargs
-    else:
-        result = MediaChain.convert_media_identity(owner, **kwargs)
-        owner.run_module.assert_called_once_with("anilist_info", anilist_id=187999)
-        matched = owner._match_tmdb_with_names.call_args.kwargs
-    assert result == {**target, "season": 2}
-    assert "青之蘆葦" in matched["meta_names"]
-    assert matched["year"] == "2026" and matched["season"] == 2
-    assert "season" not in target

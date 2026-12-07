@@ -6930,9 +6930,7 @@
               "description": "人物标识所属的元数据来源。",
               "enum": [
                 "douban",
-                "tmdb",
-                "bangumi",
-                "anilist"
+                "tmdb"
               ],
               "type": "string"
             }
@@ -6947,13 +6945,6 @@
           "additionalProperties": false,
           "description": "media.person.credits 的筛选和控制参数。读取选定元数据来源中指定人物的作品。仅使用下列已声明字段。",
           "properties": {
-            "count": {
-              "default": 20,
-              "description": "Bangumi 和 AniList 使用的每页条数；其他来源忽略此值。",
-              "maximum": 50,
-              "minimum": 1,
-              "type": "integer"
-            },
             "page": {
               "default": 1,
               "description": "从 1 开始的结果页码。",

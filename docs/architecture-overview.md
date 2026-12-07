@@ -36,7 +36,7 @@ flowchart LR
         Site["PT 站点 / 索引器"]
         DL["下载器<br/>qBittorrent"]
         MS["媒体服务器<br/>Emby"]
-        Meta["元数据源<br/>TMDB / Douban / Bangumi ..."]
+        Meta["元数据源<br/>TMDB / Douban / Fanart"]
     end
 
     DB[("PostgreSQL / SQLite<br/>+ Alembic 迁移")]
@@ -345,7 +345,7 @@ flowchart LR
     MM -->|扫描 app/modules/* 一级子包| M1["qbittorrent"]
     MM --> M3["emby"]
     MM --> M4["telegram / wechat / wechatclawbot"]
-    MM --> M5["themoviedb / douban / bangumi ..."]
+    MM --> M5["themoviedb / douban / fanart ..."]
     MM --> M6["indexer / subtitle / filter ..."]
 ```
 

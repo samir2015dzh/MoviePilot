@@ -44,30 +44,6 @@ def _project_douban(
     return project(state, info)
 
 
-def _project_bangumi(
-    state: Mapping[str, Any],
-    info: Mapping[str, Any],
-) -> dict[str, Any]:
-    """
-    按需加载 Bangumi 投影 owner，避免领域上下文冷导入全部来源实现。
-    """
-    from app.domain.projection.bangumi import project
-
-    return project(state, info)
-
-
-def _project_anilist(
-    state: Mapping[str, Any],
-    info: Mapping[str, Any],
-) -> dict[str, Any]:
-    """
-    按需加载 AniList 投影 owner，避免领域上下文冷导入全部来源实现。
-    """
-    from app.domain.projection.anilist import project
-
-    return project(state, info)
-
-
 def _classification_result(value: object) -> ClassificationResult | None:
     """
     将分类结果字典恢复为独立模型，避免领域对象共享可变标签列表。
@@ -402,8 +378,6 @@ class MediaInfo:
     :param classification_facts: 插件来源提交的受控扩展分类事实，统一收口时由宿主注册表校验
     :param tmdb_info: TMDB 原始详情，用于来源字段投影
     :param douban_info: 豆瓣原始详情，用于来源字段投影
-    :param bangumi_info: Bangumi 原始详情，用于来源字段投影
-    :param anilist_info: AniList 原始详情，用于来源字段投影
     :param directors: 导演
     :param actors: 演员
     :param adult: 是否成人内容
@@ -478,8 +452,6 @@ class MediaInfo:
     classification_facts: dict[str, ClassificationFactValue] = field(default_factory=dict)
     tmdb_info: dict[str, Any] = field(default_factory=dict)
     douban_info: dict[str, Any] = field(default_factory=dict)
-    bangumi_info: dict[str, Any] = field(default_factory=dict)
-    anilist_info: dict[str, Any] = field(default_factory=dict)
     directors: List[dict[str, Any]] = field(default_factory=list)
     actors: List[dict[str, Any]] = field(default_factory=list)
     adult: Optional[bool] = None
@@ -518,10 +490,6 @@ class MediaInfo:
             self.set_tmdb_info(self.tmdb_info)
         if self.douban_info:
             self.set_douban_info(self.douban_info)
-        if self.bangumi_info:
-            self.set_bangumi_info(self.bangumi_info)
-        if self.anilist_info:
-            self.set_anilist_info(self.anilist_info)
         self.media_source, self.media_id = resolve_media_identity(media=self)
         library_category = str(self.library_category or self.category or "").strip()
         self.__dict__["library_category"] = library_category
@@ -618,54 +586,6 @@ class MediaInfo:
         通过豆瓣来源 owner 初始化统一媒体字段。
         """
         self._apply_source_projection(_project_douban(vars(self), info))
-
-    @staticmethod
-    def get_bangumi_media_type(info: dict[str, Any]) -> MediaType:
-        """
-        兼容旧方法，委托 Bangumi 来源 owner 解析媒体类型。
-        """
-        from app.domain.projection.bangumi import resolve_media_type
-
-        return resolve_media_type(info)
-
-    def set_bangumi_info(self, info: dict[str, Any]) -> None:
-        """
-        通过 Bangumi 来源 owner 初始化统一媒体字段。
-        """
-        self._apply_source_projection(_project_bangumi(vars(self), info))
-
-    @staticmethod
-    def get_anilist_media_type(info: dict[str, Any]) -> MediaType:
-        """
-        兼容旧方法，委托 AniList 来源 owner 解析媒体类型。
-        """
-        from app.domain.projection.anilist import resolve_media_type
-
-        return resolve_media_type(info)
-
-    @staticmethod
-    def _anilist_date(date_info: dict[str, Any]) -> Optional[str]:
-        """
-        兼容旧私有补丁点，委托 AniList owner 格式化模糊日期。
-        """
-        from app.domain.projection.anilist import format_date
-
-        return format_date(date_info)
-
-    @staticmethod
-    def _anilist_chinese_title(info: dict[str, Any]) -> Optional[str]:
-        """
-        兼容旧私有补丁点，委托 AniList owner 选择中文标题。
-        """
-        from app.domain.projection.anilist import select_chinese_title
-
-        return select_chinese_title(info)
-
-    def set_anilist_info(self, info: dict[str, Any]) -> None:
-        """
-        通过 AniList 来源 owner 初始化统一媒体字段。
-        """
-        self._apply_source_projection(_project_anilist(vars(self), info))
 
     @property
     def title_year(self) -> str:
@@ -821,8 +741,6 @@ class MediaInfo:
         dicts["title_year"] = self.title_year
         dicts["tmdb_info"] = None
         dicts["douban_info"] = None
-        dicts["bangumi_info"] = None
-        dicts["anilist_info"] = None
         dicts["media_source"] = (
             self.media_source.value
             if isinstance(self.media_source, MediaSource)
@@ -837,8 +755,6 @@ class MediaInfo:
         """
         self.tmdb_info = {}
         self.douban_info = {}
-        self.bangumi_info = {}
-        self.anilist_info = {}
         self.seasons = {}
         self.genres = []
         self.season_info = []

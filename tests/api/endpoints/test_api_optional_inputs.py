@@ -10,7 +10,7 @@ import pytest
 from fastapi import HTTPException
 from pydantic import TypeAdapter
 
-from app.api.endpoints import bangumi, history, mediaserver, message, search, site, tmdb, transfer
+from app.api.endpoints import history, mediaserver, message, search, site, tmdb, transfer
 from app.application.messaging.message import MessageViewer
 from app.domain.context import MediaInfo
 from app.schemas.context import MediaInfo as MediaInfoInput
@@ -19,24 +19,6 @@ from app.schemas.site import SiteCategory
 from app.schemas.token import TokenPayload
 from app.schemas.transfer import ManualTransferItem
 from app.schemas.types import MediaType
-
-
-@pytest.mark.parametrize("endpoint_name", ["bangumi_credits", "bangumi_recommend", "bangumi_person_credits"])
-@pytest.mark.parametrize(("page", "count", "expected"), [(None, None, slice(0, 20)), (2, 3, slice(3, 6))])
-def test_bangumi_optional_pagination(endpoint_name, page, count, expected, monkeypatch):
-    """
-    演职员与推荐列表的空分页参数使用默认页，显式分页仍按原顺序截取。
-    """
-    values = [MediaInfo(title=f"作品 {index}") for index in range(25)]
-    chain = SimpleNamespace(
-        async_bangumi_credits=AsyncMock(return_value=values),
-        async_bangumi_recommend=AsyncMock(return_value=values),
-        async_person_credits=AsyncMock(return_value=values),
-    )
-    monkeypatch.setattr(bangumi, "BangumiChain", Mock(return_value=chain))
-    result = asyncio.run(getattr(bangumi, endpoint_name)(1, page=page, count=count, _=None))
-    selected = values[expected]
-    assert result == (selected if endpoint_name == "bangumi_credits" else [value.to_dict() for value in selected])
 
 
 def test_tmdb_collection_defaults_optional_pagination(monkeypatch):
