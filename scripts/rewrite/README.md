@@ -1,5 +1,14 @@
 # Rust 重写准备工具
 
+本目录有两类工具：
+
+- **契约快照与对拍语料**：`openapi_snapshot.py`、`recognition_corpus.py`、`filter_corpus.py`
+  （辅助模块 `environment.py`、`recognition_recorder.py`），用法与字段说明见
+  `docs/development-setup.md` §6.4。
+- **数据库结构基线**：`schema_baseline.py`，见下文。
+
+所有产物都写到仓库外，由 Rust 仓 `MoviePilot-RS` 的 `contracts/` 收录。
+
 ## 数据库结构基线 `schema_baseline.py`
 
 Rust 版用 sqlx 接管现有 PostgreSQL 库，以 Alembic head 的结构作为 `0001_baseline.sql`。
