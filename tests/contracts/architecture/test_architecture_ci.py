@@ -367,3 +367,22 @@ def test_dependency_compatibility_covers_windows_free_threaded_profile():
     )
     assert postgres_step["if"] == "matrix.expected-profile == 'free-threaded'"
     assert "Test-Path -LiteralPath $env:PGBIN -PathType Container" in postgres_step["run"]
+
+
+def test_dependency_compatibility_starts_postgresql_for_windows_lifecycle():
+    """
+    只支持 PostgreSQL 后，Windows 应用生命周期验证必须先启动镜像自带的 PostgreSQL 并建库，
+    凭据只取镜像环境变量，不写进仓库。
+    """
+    workflow = _load_workflow("dependency-compat.yml")
+    steps = workflow["jobs"]["install"]["steps"]
+    names = [step.get("name") for step in steps]
+    start_index = names.index("Start PostgreSQL for application lifecycle")
+    assert start_index < names.index("Verify runtime profile")
+    start = steps[start_index]
+    assert start["if"] == "matrix.expected-system == 'Windows'"
+    assert "Start-Service" in start["run"]
+    assert "pg_isready.exe" in start["run"]
+    assert "createdb.exe" in start["run"]
+    assert "DB_POSTGRESQL_PASSWORD=$env:PGPASSWORD" in start["run"]
+    assert "$env:GITHUB_ENV" in start["run"]
