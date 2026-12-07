@@ -292,8 +292,8 @@ def _leftover_databases():
 
 def test_compare_runs_install_paths_and_writes_replayable_baseline(tmp_path):
     """
-    在临时 PostgreSQL 上走全新安装和只跑迁移链两条路径：全新安装成功并写出可回放的基线，
-    只跑迁移链的失败只作记录，临时库全部删除。
+    在临时 PostgreSQL 上走全新安装和只跑迁移链两条路径：全新安装成功、与 ORM 元数据没有偏差，写出可回放的
+    基线；只跑迁移链的失败只作记录；临时库全部删除。ORM 与迁移结果再出现偏差时本用例失败。
     """
     output = tmp_path / "out"
 
@@ -306,8 +306,11 @@ def test_compare_runs_install_paths_and_writes_replayable_baseline(tmp_path):
 
     report = json.loads((output / "report.json").read_text(encoding="utf-8"))
     paths = {item["label"]: item for item in report["paths"]}
-    assert code in {0, 1}
     assert paths["fresh"]["ok"] is True
+    assert paths["fresh"]["drift"] == []
+    assert paths["fresh"]["drift_error"] == ""
+    assert report["clean"] is True
+    assert code == 0
     assert paths["fresh"]["revision"] == report["meta"]["alembic_head"]
     assert paths["alembic-only"]["counted"] is False
     assert report["baseline_replay"]["count"] == 0
