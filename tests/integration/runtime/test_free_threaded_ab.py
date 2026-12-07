@@ -204,10 +204,6 @@ def sample(harness, variant: str, index: int, multiplier: float = 1.0) -> dict:
                 "scheme": "postgresql" if variant == "v3" else "postgresql+psycopg",
             },
         },
-        "sqlite": {
-            "sync": {"throughput_ops_s": 1000.0, "checksum": checksum},
-            "async": {"throughput_ops_s": 900.0, "checksum": checksum},
-        },
     }
 
 
@@ -470,3 +466,69 @@ def test_markdown_and_exit_codes_preserve_machine_verdict(tmp_path: Path, monkey
             lambda _args, value=verdict: {"verdict": value},
         )
         assert harness.main(argv) == expected
+
+
+class _FakeContainer:
+    """
+    记录 exec 探针调用并按预设序列返回退出码的容器替身。
+    """
+
+    def __init__(self, exit_codes: list[int]) -> None:
+        self.id = "postgres-sidecar-id"
+        self.exit_codes = list(exit_codes)
+        self.commands: list[list[str]] = []
+        self.removed: dict | None = None
+
+    def exec_run(self, command: list[str]) -> SimpleNamespace:
+        """
+        返回下一个预设退出码。
+        """
+        self.commands.append(command)
+        return SimpleNamespace(exit_code=self.exit_codes.pop(0))
+
+    def remove(self, **kwargs) -> None:
+        """
+        记录移除参数。
+        """
+        self.removed = kwargs
+
+
+def test_startup_database_sidecar_is_offline_and_waits_for_readiness(monkeypatch) -> None:
+    """
+    启动样本的数据库边车不接任何网络，用实验室账号初始化，并在接受连接后才交给主程序。
+    """
+    harness = load_harness("free_threaded_ab_sidecar")
+    container = _FakeContainer([2, 0])
+    client = SimpleNamespace(containers=SimpleNamespace(run=Mock(return_value=container)))
+    monkeypatch.setattr(harness.time, "sleep", lambda _seconds: None)
+    args = argparse.Namespace(postgres_image="postgres:16", ready_timeout=30)
+
+    result = harness.start_database_sidecar(client, args, "sidecar", {"role": "ft-ab"})
+
+    assert result is container
+    kwargs = client.containers.run.call_args.kwargs
+    assert client.containers.run.call_args.args == ("postgres:16",)
+    assert kwargs["network_mode"] == "none"
+    assert kwargs["environment"]["POSTGRES_HOST_AUTH_METHOD"] == "trust"
+    assert "POSTGRES_PASSWORD" not in kwargs["environment"]
+    assert harness.LAB_ENVIRONMENT["DB_POSTGRESQL_PASSWORD"] == ""
+    assert harness.LAB_ENVIRONMENT["DB_POSTGRESQL_HOST"] == "127.0.0.1"
+    assert "DB_TYPE" not in harness.LAB_ENVIRONMENT
+    assert len(container.commands) == 2
+    assert container.commands[0][0] == "pg_isready"
+    assert container.removed is None
+
+
+def test_startup_database_sidecar_timeout_invalidates_sample(monkeypatch) -> None:
+    """
+    边车迟迟不就绪时移除容器并判定样本无效。
+    """
+    harness = load_harness("free_threaded_ab_sidecar_timeout")
+    container = _FakeContainer([2])
+    client = SimpleNamespace(containers=SimpleNamespace(run=Mock(return_value=container)))
+    args = argparse.Namespace(postgres_image="postgres:16", ready_timeout=0)
+
+    with pytest.raises(harness.HarnessInvalid, match="PostgreSQL 边车就绪超时"):
+        harness.start_database_sidecar(client, args, "sidecar", {})
+
+    assert container.removed == {"force": True, "v": True}

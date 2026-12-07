@@ -49,8 +49,19 @@ CRITICAL_SUBSTRATE_PATHS = (
     "uv.lock",
     "docker/Dockerfile",
 )
-# 数据库迁移变动会影响已生成 SQLite 种子卷的可复用性。
+# 数据库迁移变动会影响已生成 PostgreSQL 种子卷的可复用性。
 SEED_COMPATIBILITY_PATHS = ("database/versions",)
+DEFAULT_POSTGRES_IMAGE = "postgres:16"
+POSTGRES_DATA_DIR = "/var/lib/postgresql/data"
+# 实验室专用的固定库账号，只存在于无外网的一次性边车里；边车使用免密 trust 认证，
+# 仓库里不保存数据库密码。
+LAB_DATABASE_ENVIRONMENT = {
+    "DB_POSTGRESQL_HOST": "127.0.0.1",
+    "DB_POSTGRESQL_PORT": "5432",
+    "DB_POSTGRESQL_DATABASE": "moviepilot",
+    "DB_POSTGRESQL_USERNAME": "moviepilot",
+    "DB_POSTGRESQL_PASSWORD": "",
+}
 AGENT_HEAVY_MODULE_PREFIXES = (
     "app.agent.tools.base",
     "app.agent.tools.catalog",
@@ -576,7 +587,7 @@ def command_build(args: argparse.Namespace) -> dict[str, Any]:
         SEED_COMPATIBILITY_PATHS,
     ):
         raise HarnessError(
-            "Before/After 的数据库迁移集合不同，禁止复用同一个迁移后 SQLite seed"
+            "Before/After 的数据库迁移集合不同，禁止复用同一个迁移后 PostgreSQL seed"
         )
 
     substrate_fingerprint = image_fingerprint(client, args.substrate)
@@ -636,7 +647,8 @@ def fixed_environment(args: argparse.Namespace, instrument: bool) -> dict[str, s
         "PORT": "3001",
         "NGINX_PORT": "3000",
         "API_WORKERS": "1",
-        "DB_TYPE": "sqlite",
+        # 数据库是与主程序共享网络命名空间的一次性 PostgreSQL 边车，只经回环地址访问。
+        **LAB_DATABASE_ENVIRONMENT,
         "DEV": "false",
         "DEBUG": "false",
         "MOVIEPILOT_SAFE_MODE": "false",
@@ -793,11 +805,13 @@ def create_app_container(
     role: str,
     config_volume: str,
     browser_volume: str,
-    network_name: str,
+    database_container,
     output_dir: Optional[Path],
 ):
     """
     按固定资源和挂载合同创建 MoviePilot 容器。
+
+    主程序与数据库边车共享网络命名空间，经回环地址连库，外网可达性由边车所在网络决定。
     """
     remove_owned_container(client, args, name)
     volume_mounts: dict[str, dict[str, str]] = {
@@ -821,7 +835,7 @@ def create_app_container(
         detach=True,
         environment=fixed_environment(args, instrument=instrument),
         volumes=volume_mounts,
-        network=network_name,
+        network_mode=f"container:{database_container.id}",
         nano_cpus=int(args.cpus * 1_000_000_000),
         mem_limit=args.memory,
         memswap_limit=args.memory,
@@ -829,6 +843,53 @@ def create_app_container(
         shm_size="256m",
         labels=labels(args, role),
     )
+
+
+def start_database_container(
+    client,
+    args: argparse.Namespace,
+    *,
+    name: str,
+    role: str,
+    data_volume: str,
+    network_name: str,
+):
+    """
+    在指定网络上启动挂载数据卷的 PostgreSQL 边车，等待其接受连接后返回容器。
+
+    空数据卷由镜像初始化出实验室库账号；从种子克隆来的数据卷直接沿用已迁移的库。
+    """
+    remove_owned_container(client, args, name)
+    container = client.containers.run(
+        args.postgres_image,
+        name=name,
+        detach=True,
+        environment={
+            "POSTGRES_DB": LAB_DATABASE_ENVIRONMENT["DB_POSTGRESQL_DATABASE"],
+            "POSTGRES_USER": LAB_DATABASE_ENVIRONMENT["DB_POSTGRESQL_USERNAME"],
+            "POSTGRES_HOST_AUTH_METHOD": "trust",
+        },
+        volumes={data_volume: {"bind": POSTGRES_DATA_DIR, "mode": "rw"}},
+        network=network_name,
+        labels=labels(args, role),
+    )
+    try:
+        wait_for_exec_success(
+            container,
+            [
+                "pg_isready",
+                "-h",
+                "127.0.0.1",
+                "-U",
+                LAB_DATABASE_ENVIRONMENT["DB_POSTGRESQL_USERNAME"],
+            ],
+            args.ready_timeout,
+            "PostgreSQL 边车就绪",
+        )
+    except Exception:
+        container.remove(force=True, v=False)
+        raise
+    return container
 
 
 def container_running(container) -> bool:
@@ -1098,22 +1159,22 @@ def stop_and_remove_container(container, timeout: int) -> dict[str, Any]:
     return outcome
 
 
-def seed_volume_names(args: argparse.Namespace) -> tuple[str, str]:
+def seed_volume_names(args: argparse.Namespace) -> tuple[str, str, str]:
     """
-    返回迁移后 SQLite 和预热浏览器两个种子卷名称。
+    返回配置、预热浏览器和迁移后 PostgreSQL 数据三个种子卷名称。
     """
     prefix = resource_prefix(args)
-    return f"{prefix}-config-seed", f"{prefix}-browser-seed"
+    return f"{prefix}-config-seed", f"{prefix}-browser-seed", f"{prefix}-database-seed"
 
 
 def command_seed(args: argparse.Namespace) -> dict[str, Any]:
     """
-    生成不含 app.env 的迁移后 SQLite 和预热浏览器种子卷。
+    生成不含 app.env 的配置、预热浏览器和迁移后 PostgreSQL 数据种子卷。
     """
     client = require_docker_client()
     build = load_build_manifest(args)
     before_image = build["images"]["before"]["tag"]
-    config_seed_name, browser_seed_name = seed_volume_names(args)
+    config_seed_name, browser_seed_name, database_seed_name = seed_volume_names(args)
     if not args.browser_source_volume and not args.allow_browser_download:
         raise HarnessError(
             "seed 需要 --browser-source-volume，或显式 --allow-browser-download 执行一次预热"
@@ -1128,6 +1189,9 @@ def command_seed(args: argparse.Namespace) -> dict[str, Any]:
     )
     browser_seed = prepare_volume(
         client, args, browser_seed_name, "browser-seed", args.replace
+    )
+    database_seed = prepare_volume(
+        client, args, database_seed_name, "database-seed", args.replace
     )
     if args.browser_source_volume:
         clone_volume(
@@ -1145,6 +1209,14 @@ def command_seed(args: argparse.Namespace) -> dict[str, Any]:
     container_name = f"{resource_prefix(args)}-seed"
     seed_dir = campaign_directory(args) / "seed"
     seed_dir.mkdir(parents=True, exist_ok=True)
+    database = start_database_container(
+        client,
+        args,
+        name=f"{container_name}-postgres",
+        role="seed-database",
+        data_volume=database_seed.name,
+        network_name=network_name,
+    )
     container = create_app_container(
         client,
         args,
@@ -1153,7 +1225,7 @@ def command_seed(args: argparse.Namespace) -> dict[str, Any]:
         role="seed",
         config_volume=config_seed.name,
         browser_volume=browser_seed.name,
-        network_name=network_name,
+        database_container=database,
         output_dir=None,
     )
     started_at = time.monotonic()
@@ -1192,13 +1264,15 @@ def command_seed(args: argparse.Namespace) -> dict[str, Any]:
     finally:
         save_container_logs(container, seed_dir / "container.log")
         result["shutdown"] = stop_and_remove_container(container, args.stop_timeout)
+        # 数据库在主程序之后正常关闭，种子卷里留下的是干净停机的数据目录。
+        result["database_shutdown"] = stop_and_remove_container(database, args.stop_timeout)
         if success:
             result["browser_after"] = volume_fingerprint(
                 client, before_image, browser_seed.name
             )
         atomic_write_json(campaign_directory(args) / "seed.json", result)
         if not success:
-            for volume in (config_seed, browser_seed):
+            for volume in (config_seed, browser_seed, database_seed):
                 try:
                     volume.remove(force=True)
                 except Exception:
@@ -1207,9 +1281,9 @@ def command_seed(args: argparse.Namespace) -> dict[str, Any]:
     return result
 
 
-def require_seed_volumes(client, args: argparse.Namespace) -> tuple[str, str]:
+def require_seed_volumes(client, args: argparse.Namespace) -> tuple[str, str, str]:
     """
-    确认种子卷已完成且两个命名卷仍然存在。
+    确认种子卷已完成且三个命名卷仍然存在。
     """
     seed_path = campaign_directory(args) / "seed.json"
     if not seed_path.exists():
@@ -1238,6 +1312,18 @@ def sample_volume_names(
     scenario_segment = "" if scenario == DEFAULT_SCENARIO else f"-{scenario}"
     prefix = f"{resource_prefix(args)}{scenario_segment}-{variant}-{index}"
     return f"{prefix}-config", f"{prefix}-browser"
+
+
+def sample_database_volume_name(
+    args: argparse.Namespace,
+    variant: str,
+    index: int,
+) -> str:
+    """
+    返回单个样本的隔离 PostgreSQL 数据卷名称。
+    """
+    config_volume_name, _browser_volume_name = sample_volume_names(args, variant, index)
+    return config_volume_name.removesuffix("-config") + "-database"
 
 
 def sample_result_directory(
@@ -1624,7 +1710,7 @@ def command_sample(args: argparse.Namespace) -> dict[str, Any]:
         raise HarnessError("非默认场景只用于验证包含候选公共 API 的 After 版本")
     client = require_docker_client()
     build = load_build_manifest(args)
-    config_seed, browser_seed = require_seed_volumes(client, args)
+    config_seed, browser_seed, database_seed = require_seed_volumes(client, args)
     image = build["images"][args.variant]["tag"]
     output_dir = sample_result_directory(args, args.variant, args.index)
     if output_dir.exists():
@@ -1644,8 +1730,16 @@ def command_sample(args: argparse.Namespace) -> dict[str, Any]:
     browser_volume = prepare_volume(
         client, args, browser_volume_name, "sample-browser", replace=True
     )
+    database_volume = prepare_volume(
+        client,
+        args,
+        sample_database_volume_name(args, args.variant, args.index),
+        "sample-database",
+        replace=True,
+    )
     clone_volume(client, image, config_seed, config_volume.name)
     clone_volume(client, image, browser_seed, browser_volume.name)
+    clone_volume(client, image, database_seed, database_volume.name)
     browser_before = volume_fingerprint(client, image, browser_volume.name)
     network = ensure_internal_network(client, args)
     scenario_segment = "" if scenario == DEFAULT_SCENARIO else f"-{scenario}"
@@ -1657,6 +1751,14 @@ def command_sample(args: argparse.Namespace) -> dict[str, Any]:
         if scenario == DEFAULT_SCENARIO
         else f"sample-{scenario}-{args.variant}-{args.index}"
     )
+    database = start_database_container(
+        client,
+        args,
+        name=f"{container_name}-postgres",
+        role=f"{role}-database",
+        data_volume=database_volume.name,
+        network_name=network.name,
+    )
     container = create_app_container(
         client,
         args,
@@ -1665,7 +1767,7 @@ def command_sample(args: argparse.Namespace) -> dict[str, Any]:
         role=role,
         config_volume=config_volume.name,
         browser_volume=browser_volume.name,
-        network_name=network.name,
+        database_container=database,
         output_dir=output_dir,
     )
     result: dict[str, Any] = {
@@ -1682,7 +1784,7 @@ def command_sample(args: argparse.Namespace) -> dict[str, Any]:
             "cpus": args.cpus,
             "memory": args.memory,
             "network": "internal",
-            "database": "sqlite-seed-clone",
+            "database": "postgresql-seed-clone",
             "browser": "prewarmed-seed-clone",
             "scenario": scenario,
         },
@@ -1748,6 +1850,7 @@ def command_sample(args: argparse.Namespace) -> dict[str, Any]:
     finally:
         save_container_logs(container, output_dir / "container.log")
         result["shutdown"] = stop_and_remove_container(container, args.stop_timeout)
+        result["database_shutdown"] = stop_and_remove_container(database, args.stop_timeout)
         try:
             result["browser_after"] = volume_fingerprint(
                 client, image, browser_volume.name
@@ -1758,7 +1861,7 @@ def command_sample(args: argparse.Namespace) -> dict[str, Any]:
         atomic_write_json(output_dir / "result.json", result)
         partial = output_dir / "result.partial.json"
         partial.unlink(missing_ok=True)
-        for volume in (config_volume, browser_volume):
+        for volume in (config_volume, browser_volume, database_volume):
             try:
                 volume.remove(force=True)
             except Exception:
@@ -1853,7 +1956,7 @@ def build_markdown_report(
         f"- After：`{build['after_commit']}`",
         f"- Substrate：`{build['substrate']['reference']}`",
         "- working set：`memory.current - inactive_file`",
-        "- 配置：迁移后 SQLite seed、空插件配置、Agent 关闭、浏览器缓存预热、internal network",
+        "- 配置：迁移后 PostgreSQL seed、空插件配置、Agent 关闭、浏览器缓存预热、internal network",
         "",
     ]
     if seed:
@@ -2424,6 +2527,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="进程内场景激活完成 marker 的等待秒数",
     )
     parser.add_argument("--stop-timeout", type=int, default=120)
+    parser.add_argument(
+        "--postgres-image",
+        default=DEFAULT_POSTGRES_IMAGE,
+        help="seed 与样本使用的一次性 PostgreSQL 边车镜像",
+    )
 
     subparsers = parser.add_subparsers(dest="command", required=True)
     build = subparsers.add_parser(
@@ -2432,7 +2540,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_common_build_arguments(build)
 
     seed = subparsers.add_parser(
-        "seed", help="创建迁移后 SQLite 和预热浏览器 seed volume"
+        "seed", help="创建迁移后 PostgreSQL、配置和预热浏览器 seed volume"
     )
     add_seed_arguments(seed)
 

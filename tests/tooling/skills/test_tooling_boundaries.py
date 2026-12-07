@@ -7,6 +7,7 @@ import json
 import sys
 from argparse import Namespace
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -50,6 +51,81 @@ def test_perf_container_reads_config_labels() -> None:
     """
     container = SimpleNamespace(name="isolated-review", attrs={"Config": {"Labels": {perf.CAMPAIGN_LABEL: "review"}}})
     perf.assert_owned(container, Namespace(campaign="review"), "container")
+
+
+def test_perf_samples_reach_postgresql_through_the_sidecar_namespace(monkeypatch) -> None:
+    """
+    A/B 样本的数据库是同网络命名空间的一次性 PostgreSQL 边车，主程序经回环地址连库。
+    """
+    sidecar = Mock(id="sidecar-id")
+    sidecar.exec_run.return_value = SimpleNamespace(exit_code=0)
+    sidecar.reload.return_value = None
+    sidecar.status = "running"
+    containers = Mock()
+    containers.get.side_effect = perf.docker.errors.NotFound("absent")
+    containers.run.return_value = sidecar
+    client = SimpleNamespace(containers=containers)
+    args = Namespace(
+        campaign="review",
+        postgres_image="postgres:16",
+        ready_timeout=5,
+        cpus=1.0,
+        memory="1g",
+    )
+
+    database = perf.start_database_container(
+        client,
+        args,
+        name="review-postgres",
+        role="sample-database",
+        data_volume="review-database",
+        network_name="review-internal",
+    )
+    perf.create_app_container(
+        client,
+        args,
+        image="moviepilot:after",
+        name="review-app",
+        role="sample",
+        config_volume="review-config",
+        browser_volume="review-browser",
+        database_container=database,
+        output_dir=None,
+    )
+
+    run_kwargs = containers.run.call_args.kwargs
+    assert containers.run.call_args.args == ("postgres:16",)
+    assert run_kwargs["network"] == "review-internal"
+    assert run_kwargs["volumes"] == {"review-database": {"bind": perf.POSTGRES_DATA_DIR, "mode": "rw"}}
+    assert sidecar.exec_run.call_args.args[0][0] == "pg_isready"
+    assert run_kwargs["environment"]["POSTGRES_HOST_AUTH_METHOD"] == "trust"
+    assert "POSTGRES_PASSWORD" not in run_kwargs["environment"]
+    app_kwargs = containers.create.call_args.kwargs
+    assert app_kwargs["network_mode"] == "container:sidecar-id"
+    assert "network" not in app_kwargs
+    assert app_kwargs["environment"]["DB_POSTGRESQL_HOST"] == "127.0.0.1"
+    assert "DB_TYPE" not in app_kwargs["environment"]
+
+
+def test_database_skill_script_only_connects_to_postgresql(monkeypatch) -> None:
+    """
+    数据库技能脚本只按 PostgreSQL 配置建引擎，动作合同只声明 postgresql。
+    """
+    module = _load_script("skills/database-operation/scripts/mp-db.py", monkeypatch)
+    settings = SimpleNamespace(
+        DB_POSTGRESQL_URL=lambda: "postgresql://moviepilot:secret@db:5432/moviepilot",
+        DB_POOL_PRE_PING=True,
+        DB_POOL_RECYCLE=300,
+    )
+    monkeypatch.setattr(module, "_load_settings", lambda: settings)
+
+    engine = module._build_engine()
+    try:
+        assert engine.dialect.name == "postgresql"
+        assert engine.url.host == "db"
+    finally:
+        engine.dispose()
+    assert module.ACTIONS["tables"].to_dict("tables")["providers"] == ["postgresql"]
 
 
 @pytest.mark.parametrize("sql", ["SELECT 'update' AS action", "SELECT 'chapter; title' AS title",
