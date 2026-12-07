@@ -89,7 +89,7 @@ def test_notification_history_only_lists_sent_messages() -> None:
     oper = MessageOper()
     oper.add(title="系统通知", text="下载完成", action=1, mtype=MessageType.Download)
     oper.add(title="用户消息", text="帮我搜索", action=0)
-    oper.add(title="智能体回复", text="已处理", action=1, mtype=MessageType.Agent)
+    oper.add(title="插件通知", text="已处理", action=1, mtype=MessageType.Plugin)
 
     async def _load_notifications() -> list[tuple[str | None, int | None]]:
         """
@@ -105,7 +105,7 @@ def test_notification_history_only_lists_sent_messages() -> None:
         return [(item.title, item.action) for item in items]
 
     assert asyncio.run(_load_notifications()) == [
-        ("智能体回复", 1),
+        ("插件通知", 1),
         ("系统通知", 1),
     ]
 
@@ -121,7 +121,7 @@ def test_message_history_endpoint_returns_all_directions_and_keeps_web_compat() 
     from app.api.dependencies.message import get_message_query_service
     _clear_messages()
     oper = MessageOper()
-    oper.add(title="智能体回复", text="已处理", action=1, mtype=MessageType.Agent)
+    oper.add(title="插件通知", text="已处理", action=1, mtype=MessageType.Plugin)
     oper.add(title="用户消息", text="/ai 帮我处理", action=0)
     oper.add(title="普通通知", text="下载完成", action=1, mtype=MessageType.Download)
 
@@ -141,7 +141,7 @@ def test_message_history_endpoint_returns_all_directions_and_keeps_web_compat() 
     assert asyncio.run(_load_history()) == [
         ("普通通知", 1),
         ("用户消息", 0),
-        ("智能体回复", 1),
+        ("插件通知", 1),
     ]
 
     app = FastAPI()
@@ -208,11 +208,11 @@ def test_message_history_endpoint_returns_all_directions_and_keeps_web_compat() 
     assert [(row["title"], row["action"]) for row in history_res.json()["data"]] == [
         ("普通通知", 1),
         ("用户消息", 0),
-        ("智能体回复", 1),
+        ("插件通知", 1),
     ]
     assert [(row["title"], row["action"]) for row in notification_res.json()["data"]] == [
         ("普通通知", 1),
-        ("智能体回复", 1),
+        ("插件通知", 1),
     ]
     assert "get" in openapi_paths["/api/v1/message/history"]
     assert not openapi_paths["/api/v1/message/history"]["get"].get("deprecated")
@@ -506,41 +506,6 @@ def test_notification_post_message_is_persisted_without_sse_queue(monkeypatch) -
     send_message.assert_called_once()
 
 
-def test_agent_notification_post_message_is_persisted_without_sse_queue(monkeypatch) -> None:
-    """
-    智能体消息通过消息链发送时登记数据库，但不进入前端 SSE 队列。
-    """
-    _clear_messages()
-    helper = MessageHelper()
-    _reset_message_helper(helper)
-    chain = ChainBase()
-
-    # messagequeue 是全局单例，用 monkeypatch 避免用例间污染
-    monkeypatch.setattr(
-        chain.user_repository,
-        "get_notification_settings",
-        lambda _username: {"telegram_userid": "admin-1"},
-    )
-    send_message = Mock()
-    monkeypatch.setattr(chain.messagequeue, "send_message", send_message)
-    monkeypatch.setattr(chain.eventmanager, "send_event", Mock())
-
-    chain.post_message(
-        Message(
-            mtype=MessageType.Agent,
-            title="MoviePilot助手",
-            text="已完成处理",
-        )
-    )
-
-    messages = MessageOper().list_by_page(page=1, count=10)
-    assert len(messages) == 1
-    assert messages[0].title == "MoviePilot助手"
-    assert messages[0].mtype == MessageType.Agent.value
-    assert helper.get() is None
-    send_message.assert_called_once()
-
-
 def test_transient_notification_post_message_skips_history_but_dispatches(monkeypatch) -> None:
     """
     标记为不保存历史的过程消息应跳过数据库登记，但仍正常派发。
@@ -726,3 +691,53 @@ def test_message_endpoints_filter_admin_scope_for_normal_user(monkeypatch) -> No
 
     assert [row["title"] for row in history] == ["本人提问", "入库广播"]
     assert [row["title"] for row in notifications] == ["入库广播"]
+
+
+def test_legacy_agent_message_type_remains_readable(monkeypatch) -> None:
+    """
+    已删除的“智能体”通知类型只存在于历史记录和旧开关配置中：读取历史与通知不报错，
+    旧开关值不会让普通用户看到这类记录。
+    """
+    from app.application import notification as notification_application
+    from app.schemas.system import NotificationSwitchConf
+
+    _clear_messages()
+    MessageOper().add(title="下载完成", text="影片已下载", action=1, mtype=MessageType.Download)
+    with SessionFactory() as db:
+        db.add(MessageModel(
+            title="历史智能体回复",
+            text="已处理",
+            action=1,
+            mtype="智能体",
+            reg_time="2099-01-01 00:00:00",
+        ))
+        db.commit()
+
+    async def _load() -> tuple[list[tuple[str | None, str | None]], list[tuple[str | None, str | None]]]:
+        """
+        以超管身份读取消息历史与通知列表。
+        """
+        async with AsyncSessionFactory() as db:
+            service = MessageQueryService(MessageOper(db))
+            history = await get_message_history(token_data=_admin_token(), service=service, page=1, count=10)
+            notifications = await get_notification_message(
+                token_data=_admin_token(), service=service, page=1, count=10
+            )
+        return (
+            [(item.title, item.mtype) for item in history],
+            [(item.title, item.mtype) for item in notifications],
+        )
+
+    history, notifications = asyncio.run(_load())
+    assert history == [("历史智能体回复", "智能体"), ("下载完成", MessageType.Download.value)]
+    assert notifications == history
+
+    monkeypatch.setattr(
+        notification_application,
+        "get_service_configs",
+        lambda _key, _conf: [
+            NotificationSwitchConf(type="智能体", action="all"),
+            NotificationSwitchConf(type=MessageType.Download.value, action="all"),
+        ],
+    )
+    assert notification_application.get_user_notification_types() == (MessageType.Download.value,)

@@ -87,7 +87,8 @@ def test_identity_upgrade_chain_preserves_plugin_installation_snapshot(monkeypat
     config = Config()
     config.set_main_option("script_location", "database")
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["69818da9d89b"]
+    assert script.get_heads() == ["b2a52885da85"]
+    assert script.get_revision("b2a52885da85").down_revision == "69818da9d89b"
     assert script.get_revision("69818da9d89b").down_revision == "ea0697a12475"
     assert script.get_revision("ea0697a12475").down_revision == "11aaca98caf3"
     assert script.get_revision("11aaca98caf3").down_revision == "03eb4407ac03"
