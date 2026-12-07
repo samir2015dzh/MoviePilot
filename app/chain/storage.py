@@ -22,7 +22,7 @@ class StorageChain(ChainBase):
     @storage_module_invocation('storage_manage')
     def manage_storage(self, storage: str, action: str, **params: Any) -> Dict[str, Any]:
         """
-        对指定网盘存储执行管理动作
+        对指定存储执行管理动作
 
         不包含任何存储特定逻辑：存储标识、动作语义与参数解释全部封闭在
         实现 storage_manage 契约的模块内部
@@ -72,33 +72,6 @@ class StorageChain(ChainBase):
         :param path: 本地保存路径
         """
         return cast(Optional[Path], self.run_module("download_file", fileitem=fileitem, path=path))
-
-    @storage_module_invocation('supports_file_stream')
-    def supports_file_stream(self, storage: str) -> bool:
-        """
-        查询目标存储是否支持渐进式 Range 流媒体读取。
-        """
-        return bool(self.run_module("supports_file_stream", storage=storage))
-
-    @storage_module_invocation('get_file_stream_url')
-    def get_file_stream_url(self, fileitem: _SchemaFileItem) -> Optional[tuple[str, dict[str, str]]]:
-        """
-        查询远端存储的 HTTP(S) 直链与上游请求头。
-        """
-        return cast(
-            Optional[tuple[str, dict[str, str]]],
-            self.run_module("get_file_stream_url", fileitem=fileitem),
-        )
-
-    @storage_module_invocation('open_file_stream')
-    def open_file_stream(self, fileitem: _SchemaFileItem) -> Optional[tuple[Any, int]]:
-        """
-        以可随机定位二进制流打开远端存储文件（如 SMB）。
-        """
-        return cast(
-            Optional[tuple[Any, int]],
-            self.run_module("open_file_stream", fileitem=fileitem),
-        )
 
     @storage_module_invocation('upload_file')
     def upload_file(self, fileitem: _SchemaFileItem, path: Path,

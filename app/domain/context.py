@@ -6,7 +6,7 @@ import typing
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Callable, Dict, List, Optional, Set, Union
+from typing import Any, Dict, List, Optional, Set, Union
 
 from app.domain.meta.metabase import MetaBase
 from app.domain.metainfo import MetaInfo
@@ -18,17 +18,6 @@ from app.schemas.types import (
     MediaSource,
     MediaType,
 )
-
-
-def configure_tmdb_image_url_builder(
-    builder: Callable[[str], Optional[str]],
-) -> None:
-    """
-    兼容旧入口，将 TMDB 图片地址构造器交给来源投影 owner。
-    """
-    from app.domain.projection.tmdb import configure_image_url_builder
-
-    configure_image_url_builder(builder)
 
 
 def _project_tmdb(

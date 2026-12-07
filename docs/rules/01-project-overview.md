@@ -6,7 +6,7 @@ MoviePilot is a self-hosted media automation platform targeting Chinese-language
 
 1. **Discovery** — monitors RSS feeds and subscription lists for new media releases.
 2. **Search** — queries configured torrent indexers to locate suitable torrents for subscribed media.
-3. **Download** — sends torrent tasks to a configured download client (qBittorrent, Transmission, rTorrent).
+3. **Download** — sends torrent tasks to a configured download client (qBittorrent).
 4. **Transfer** — moves or hard-links completed downloads into a structured media library.
 5. **Scraping** — fetches metadata (posters, descriptions, episode info) from TMDB, TheTVDB, Douban, and Bangumi.
 6. **Media Server Integration** — notifies and refreshes Emby after files are organized.
@@ -69,7 +69,7 @@ An alternative for users running from source. The `moviepilot` CLI handles insta
 | Service Type | Supported Backends |
 |---|---|
 | Torrent indexers | Site-specific spiders, Jackett/Prowlarr compatible |
-| Download clients | qBittorrent, Transmission, rTorrent |
+| Download clients | qBittorrent |
 | Media servers | Emby |
 | Metadata sources | TMDB, TheTVDB, Douban, Bangumi, Fanart |
 | Message channels | Telegram, WeChat, WeChatClawBot |

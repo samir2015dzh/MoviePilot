@@ -1962,7 +1962,7 @@ def test_chain_does_not_import_downloader_sdks():
     """
     链层不得引入下载器后端协议类型，避免后端细节泄漏到编排层。
     """
-    forbidden_sdks = {"qbittorrentapi", "transmission_rpc"}
+    forbidden_sdks = {"qbittorrentapi"}
     violations: list[str] = []
     for path in (APP_ROOT / "chain").rglob("*.py"):
         tree = _parse_source(path)

@@ -659,22 +659,6 @@ class RuleHelper:
         )
 
 
-def replace_group_name_in_list(
-    values: Optional[Iterable[str]],
-    old_name: str,
-    new_name: str,
-) -> list[str]:
-    """
-    更新配置里的规则组名引用，并顺手去重。
-    """
-    result = []
-    for value in values or []:
-        mapped = new_name if value == old_name else value
-        if mapped not in result:
-            result.append(mapped)
-    return result
-
-
 # 内置规则只在这里维护一份，便于过滤模块和 Agent 工具共享同一套事实来源。
 BUILTIN_RULE_SET: Dict[str, dict[str, Any]] = {
     # 蓝光原盘

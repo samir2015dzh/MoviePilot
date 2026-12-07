@@ -538,12 +538,6 @@ def _build_fixed_service_rules(
             "CookieCloud 服务",
             "https://movie-pilot.org/cookiecloud",
         ),
-        (
-            "u115_auth_service",
-            "U115_AUTH_SERVER",
-            "115 授权服务",
-            "https://movie-pilot.org",
-        ),
     )
     for target_id, setting_key, service_name, default_url in services:
         if setting_key == "COOKIECLOUD_HOST" and (

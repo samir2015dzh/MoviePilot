@@ -277,23 +277,6 @@ def extract_plugin_market_repos_from_wiki(
     return repos
 
 
-def merge_plugin_market_repos(
-    local_repos: list[str], wiki_repos: list[str]
-) -> list[str]:
-    """
-    合并本地与 Wiki 插件仓库地址，并保持来源中的既有顺序。
-    """
-    merged_repos: list[str] = []
-    seen_repos = set()
-    for repo in local_repos + wiki_repos:
-        normalized_repo = normalize_plugin_market_repo_url(repo)
-        if not normalized_repo or normalized_repo.lower() in seen_repos:
-            continue
-        merged_repos.append(normalized_repo)
-        seen_repos.add(normalized_repo.lower())
-    return merged_repos
-
-
 class PluginMarketTransport(metaclass=WeakSingleton):
     """
     负责插件市场、本地仓库和 GitHub 元数据读取。

@@ -62,8 +62,6 @@
 | Module | Directory |
 |---|---|
 | qBittorrent | `app/modules/qbittorrent/` |
-| Transmission | `app/modules/transmission/` |
-| rTorrent | `app/modules/rtorrent/` |
 
 ### Media Servers
 | Module | Directory |

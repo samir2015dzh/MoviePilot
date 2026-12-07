@@ -2,7 +2,6 @@
 订阅入库事实同步：整理入库后立即把交付集号写回订阅。
 """
 
-from dataclasses import replace
 from typing import Any, Dict, List, Optional, Tuple
 from unittest.mock import Mock
 
@@ -345,80 +344,6 @@ def test_transfer_complete_syncs_variant_only_to_matching_variant_subscription()
         _build_event("后会友期.花絮.I.Miss.You.S01E05.Extra.2026.1080p-ADWeb.mkv")
     )
     assert applied == []
-
-
-@pytest.mark.asyncio
-async def test_calendar_reports_delivered_episode_as_in_library(monkeypatch) -> None:
-    """
-    入库事实同步后，订阅日历把已交付的剧集投影为已入库而不是未入库。
-    """
-    from datetime import date
-
-    from app.chain.subscribe.calendar import SubscribeCalendarChain
-    from app.schemas.calendar import CalendarDate, CalendarEpisode
-    from app.schemas.subscribe import Subscribe
-
-    async def schedule(_source, _media_id, _mtype, _season, _group):
-        """
-        用固定播出日期模拟已缓存的媒体源。
-        """
-        return [CalendarDate(date="2026-10-01", episodes=[CalendarEpisode(episode_number=5)])]
-
-    monkeypatch.setattr(SubscribeCalendarChain, "_schedule", staticmethod(schedule))
-    subscribe = _build_subscribe()
-    owner, applied = _build_owner(subscribe)
-    owner._sync_library_progress_after_transfer(_build_event("Test.Show.S01E05.mkv"))
-    synced = replace(subscribe, **applied[0][1])
-
-    page = await SubscribeCalendarChain().window(
-        [Subscribe.model_validate(synced.to_dict())],
-        date(2026, 10, 1),
-        date(2026, 11, 1),
-        1,
-        50,
-    )
-
-    calendar_subscribe = page.items[0].subscribe
-    assert calendar_subscribe.note == [5]
-    assert calendar_subscribe.lack_episode == 11
-    assert calendar_subscribe.completed_episode == 1
-
-
-@pytest.mark.asyncio
-async def test_calendar_preserves_start_episode_for_range_progress(monkeypatch: pytest.MonkeyPatch) -> None:
-    """
-    订阅日历窗口摘要保留开始集数，供前端区分起始集前跳过集数与真实入库集数。
-
-    :param monkeypatch: 隔离外部日程查询并在用例结束后恢复的测试夹具
-    """
-    from datetime import date
-
-    from app.chain.subscribe.calendar import SubscribeCalendarChain
-    from app.schemas.calendar import CalendarDate, CalendarEpisode
-    from app.schemas.subscribe import Subscribe
-
-    async def schedule(_source: Any, _media_id: Any, _mtype: Any, _season: Any, _group: Any) -> List[CalendarDate]:
-        """
-        返回包含起始集号的单日播出日程。
-        """
-        return [CalendarDate(date="2026-10-01", episodes=[CalendarEpisode(episode_number=20)])]
-
-    monkeypatch.setattr(SubscribeCalendarChain, "_schedule", staticmethod(schedule))
-    subscribe = _build_subscribe(start_episode=20, total_episode=22, lack_episode=3, note=[])
-
-    page = await SubscribeCalendarChain().window(
-        [Subscribe.model_validate(subscribe.to_dict())],
-        date(2026, 10, 1),
-        date(2026, 11, 1),
-        1,
-        50,
-    )
-
-    calendar_subscribe = page.items[0].subscribe
-    assert calendar_subscribe.start_episode == 20
-    assert calendar_subscribe.total_episode == 22
-    assert calendar_subscribe.lack_episode == 3
-    assert calendar_subscribe.completed_episode == 19
 
 
 @pytest.mark.parametrize(

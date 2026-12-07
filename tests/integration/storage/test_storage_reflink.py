@@ -12,8 +12,6 @@ from app.adapters.system.host import SystemUtils
 from app.modules.filemanager.module import FileManagerModule
 from app.modules.filemanager.storages import StorageBase
 from app.modules.filemanager.storages.local import LocalStorage
-from app.modules.filemanager.storages.rclone import Rclone
-from app.modules.filemanager.storages.smb import SMB as SmbStorage
 from app.schemas.file import FileItem
 
 
@@ -40,17 +38,6 @@ def test_local_storage_is_support_transtype_reflink() -> None:
     """
     storage = _make_local_storage()
     assert storage.is_support_transtype("reflink") is True
-
-
-def test_remote_storages_do_not_support_reflink() -> None:
-    """
-    测试非本地存储（如 SmbStorage 和 Rclone）的 is_support_transtype("reflink") 返回 False。
-    """
-    smb_storage = object.__new__(SmbStorage)
-    assert smb_storage.is_support_transtype("reflink") is False
-
-    rclone_storage = object.__new__(Rclone)
-    assert rclone_storage.is_support_transtype("reflink") is False
 
 
 def test_storage_base_reflink_defaults_to_false(tmp_path: Path) -> None:
@@ -239,15 +226,14 @@ def test_filemanager_check_reflink_unsupported_storage(monkeypatch: pytest.Monke
         name="测试远端目录",
         download_path=str(download_dir),
         library_path=str(library_dir),
-        storage="smb",
-        library_storage="smb",
+        storage="nas",
+        library_storage="nas",
         transfer_type="reflink",
     )
 
     monkeypatch.setattr(module.directoryhelper, "get_dirs", lambda: [dir_conf])
-    smb_storage = object.__new__(SmbStorage)
-    monkeypatch.setattr(smb_storage, "check", lambda: True)
-    monkeypatch.setattr(module, "_FileManagerModule__get_storage_oper", lambda storage: smb_storage)
+    remote_storage = SimpleNamespace(check=lambda: True, support_transtype=lambda: {"copy": "复制", "move": "移动"})
+    monkeypatch.setattr(module, "_FileManagerModule__get_storage_oper", lambda storage: remote_storage)
 
     success, message = module.test()
     assert success is False

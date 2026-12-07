@@ -2,7 +2,6 @@
 文件管理模块的存储路由、整理计划边界和标准媒体库查询。
 """
 
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
@@ -10,7 +9,7 @@ from app.adapters.system.fsproxy import fsproxy
 from app.adapters.system.host import SystemUtils
 from app.application.directory import DirectoryHelper
 from app.application.messaging.message import MessageHelper
-from app.application.storage import StorageHelper, StorageModuleCallPolicy, StorageSnapshot
+from app.application.storage import StorageModuleCallPolicy, StorageSnapshot
 from app.application.transfer.execution import TransferPlanningRejectedError, TransferStepRunner
 from app.application.transfer.storage import transfer_storage_invocation
 from app.application.transfer.workflow import TransferPlanCheckpoint, TransferPlanningInput
@@ -21,10 +20,8 @@ from app.foundation.reflection import ModuleHelper
 from app.modules import _ModuleBase
 from app.modules.filemanager.storages import StorageBase
 from app.modules.filemanager.transhandler import TransHandler
-from app.runtime.events import Event, eventmanager
 from app.runtime.log import logger
 from app.runtime.settings import get_runtime_setting
-from app.schemas.event import ConfigChangeEventData
 from app.schemas.exception import StorageQueryError
 from app.schemas.file import FileItem, FileItemQueryResult, StorageUsage
 from app.schemas.mediaserver import ExistMediaInfo
@@ -32,12 +29,10 @@ from app.schemas.system import TransferDirectoryConf
 from app.schemas.tmdb import TmdbEpisode
 from app.schemas.transfer import TransferInfo
 from app.schemas.types import (
-    EventType,
     MediaType,
     ModuleType,
     OtherModulesType,
     StorageAction,
-    SystemConfigKey,
 )
 
 
@@ -107,62 +102,11 @@ class FileManagerModule(_ModuleBase):
 
     def stop(self) -> bool:
         """
-        关闭所有已创建的存储实例并释放对应单例键。
+        本地存储不持有需要释放的连接或客户端。
 
-        未使用的实现不会因关停而创建；关闭返回 False 或抛出异常时保留实例供后续清理。
-
-        :return: 所有已创建实例均关闭并释放成功时为 True；任一失败时为 False
+        :return: 固定为 True
         """
-        converged = True
-        for storage_schema, instance in self._existing_storage_instances():
-            if not self._close_storage_instance(storage_schema, instance):
-                converged = False
-        return converged
-
-    def _existing_storage_instances(self) -> Iterator[tuple[type[StorageBase], Any]]:
-        """
-        只枚举已物化的存储 owner，兼容旧的无参数单例实现。
-        """
-        for storage_schema in self._storage_schemas:
-            get_existing = getattr(storage_schema, "get_existing_instance", None)
-            get_all = getattr(storage_schema, "get_existing_instances", None)
-            release_existing = getattr(storage_schema, "release_existing_instance", None)
-            if not get_existing or not release_existing:
-                continue
-            instances = get_all() if get_all else (get_existing(),)
-            for instance in instances:
-                if instance is None:
-                    continue
-                yield storage_schema, instance
-
-    @staticmethod
-    def _close_storage_instance(storage_schema: type[StorageBase], instance: Any) -> bool:
-        """
-        先关闭资源再释放单例键；失败时保留原 owner，供下次配置事件或关停重试。
-        """
-        try:
-            if instance.close() is False:
-                return False
-        except Exception as err:
-            logger.error(f"关闭存储 {storage_schema.schema.value} 失败：{str(err)}")
-            return False
-        release = getattr(storage_schema, "release_existing_instance")
-        return bool(release(instance))
-
-    @eventmanager.register(EventType.ConfigChanged)
-    def _retire_deleted_storages(self, event: Event) -> None:
-        """
-        配置提交后只回收已删除账号，不重载兄弟存储或构造未使用的客户端。
-
-        :param event: 已提交的配置事件；只处理 Storages，重复保存亦可重试未收敛资源
-        """
-        payload = event.event_data
-        if not isinstance(payload, ConfigChangeEventData) or SystemConfigKey.Storages.value not in payload.key:
-            return
-        configured = {item.id or item.type for item in StorageHelper.get_storagies()}
-        for storage_schema, instance in self._existing_storage_instances():
-            if instance.bound_storage_id not in configured:
-                self._close_storage_instance(storage_schema, instance)
+        return True
 
     def test(self) -> Tuple[bool, str]:
         """
@@ -248,13 +192,13 @@ class FileManagerModule(_ModuleBase):
         self, storage: str, action: StorageAction, **params: Any
     ) -> Dict[str, Any]:
         """
-        按存储标识路由配置、容量和登录管理操作。
+        按存储标识路由配置、容量和整理方式查询操作。
 
         不支持的存储或动作返回失败结果；具体实现抛出的异常不在此处统一捕获。
 
         :param storage: 已注册的存储标识
         :param action: 存储管理动作枚举或其对应值
-        :param params: 具体动作参数；保存配置读取 conf，登录动作原样透传
+        :param params: 具体动作参数；保存配置读取 conf
         :return: 含 success 的结果字典；按动作附带 message 或 data
         """
         try:
@@ -282,23 +226,12 @@ class FileManagerModule(_ModuleBase):
                 return {"success": False, "message": f"不支持 {storage} 的整理方式获取"}
             # 与旧契约一致：返回值包装为 transtype，空结果同样返回成功空结构
             return {"success": True, "data": {"transtype": storage_oper.support_transtype() or {}}}
-        if action == StorageAction.USAGE:
-            storage_oper = self.__get_storage_oper(storage)
-            if not storage_oper:
-                return {"success": False, "message": f"不支持 {storage} 的存储使用情况"}
-            # 实现返回 pydantic 模型，转为 dict 后才能透过通用响应的开放映射校验
-            return {"success": True, "data": (storage_oper.usage() or StorageUsage()).model_dump()}
-
-        # 登录类动作：存储实现不支持时返回失败信息
-        oper_method = action.value
-        storage_oper = self.__get_storage_oper(storage, oper_method)
+        # 其余唯一动作为 USAGE
+        storage_oper = self.__get_storage_oper(storage)
         if not storage_oper:
-            return {"success": False, "message": f"{storage} 不支持 {oper_method}"}
-        result = getattr(storage_oper, oper_method)(**params)
-        if result is None:
-            return {"success": False, "message": f"{storage} 的 {oper_method} 执行失败"}
-        data, errmsg = result
-        return {"success": bool(data), "message": errmsg, "data": data}
+            return {"success": False, "message": f"不支持 {storage} 的存储使用情况"}
+        # 实现返回 pydantic 模型，转为 dict 后才能透过通用响应的开放映射校验
+        return {"success": True, "data": (storage_oper.usage() or StorageUsage()).model_dump()}
 
     @staticmethod
     def recommend_name(meta: MetaBase, mediainfo: MediaInfo,
@@ -488,45 +421,6 @@ class FileManagerModule(_ModuleBase):
             logger.error(f"不支持 {fileitem.storage} 的下载处理")
             return None
         return storage_oper.download(fileitem, path=path)
-
-    def supports_file_stream(self, storage: str) -> bool:
-        """
-        检查指定存储实现是否支持按需 HTTP Range 流式读取（无需整文件落盘）。
-        """
-        if storage == "local":
-            return True
-        if not self._supports_storage(storage):
-            return False
-        storage_oper = self.__get_storage_oper(storage)
-        if not storage_oper:
-            return False
-        storage_cls = type(storage_oper)
-        return (
-            storage_cls.get_stream_url is not StorageBase.get_stream_url
-            or storage_cls.open_file_stream is not StorageBase.open_file_stream
-        )
-
-    def get_file_stream_url(self, fileitem: FileItem) -> Optional[tuple[str, dict[str, str]]]:
-        """
-        委托远端存储解析可 Range 代理的 HTTP(S) 直链与上游请求头。
-        """
-        if not self._supports_storage(fileitem.storage):
-            return None
-        storage_oper = self.__get_storage_oper(fileitem.storage)
-        if not storage_oper:
-            return None
-        return storage_oper.get_stream_url(fileitem)
-
-    def open_file_stream(self, fileitem: FileItem) -> Optional[tuple[Any, int]]:
-        """
-        委托远端存储以可 seek 二进制流打开文件用于 HTTP Range 渐进传输。
-        """
-        if not self._supports_storage(fileitem.storage):
-            return None
-        storage_oper = self.__get_storage_oper(fileitem.storage)
-        if not storage_oper:
-            return None
-        return storage_oper.open_file_stream(fileitem)
 
     def upload_file(self, fileitem: FileItem, path: Path, new_name: Optional[str] = None) -> Optional[FileItem]:
         """

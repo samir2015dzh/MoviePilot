@@ -1,5 +1,5 @@
 """
-三个下载器在选集、附属文件保留和已有任务增量追加上的一致性回归。
+qBittorrent 下载器在选集、附属文件保留和已有任务增量追加上的回归。
 """
 
 from pathlib import Path
@@ -13,11 +13,8 @@ from app.chain.download.facade import DownloadChain
 from app.domain import torrent as torrent_rules
 from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.metainfo import MetaInfo
-from app.modules import transmission as transmission_module
 from app.modules._base import downloader as downloader_base
 from app.modules.qbittorrent import QbittorrentModule
-from app.modules.rtorrent import RtorrentModule
-from app.modules.transmission import TransmissionModule
 from app.schemas.download import (
     DOWNLOAD_TASK_ALREADY_EXISTS,
     DOWNLOAD_TASK_FILES_APPENDED,
@@ -31,22 +28,22 @@ from tests.support.download.episodes import (
 )
 
 
-@pytest.fixture(params=[QbittorrentModule, TransmissionModule, RtorrentModule])
-def selected_downloader(request):
+@pytest.fixture
+def selected_downloader():
     """
     构造真实模块和离线下载器边界，保留下载链的识别词传递。
     """
-    module = request.param.__new__(request.param)
+    module = QbittorrentModule.__new__(QbittorrentModule)
     content = Bencode.encode({"info": {
         "name": "Show.S01", "piece length": 16384, "pieces": b"x" * 20,
         "files": [{"length": 42, "path": ["Show.S01E05.mkv"]}],
     }})
     torrent_hash = next(iter(torrent_rules.download_hashes(content)))
     server = Mock()
-    server.add_torrent.return_value = (True, [torrent_hash]) if request.param is QbittorrentModule else True
+    server.add_torrent.return_value = (True, [torrent_hash])
     server.add_torrent_with_status.return_value = (SimpleNamespace(hashString=torrent_hash), False)
     server.get_torrent_id_by_tag.return_value = torrent_hash
-    # 下载器里还没有同一任务；rTorrent 添加前会按 hash 查一次（load.raw 异步判重，见模块说明）。
+    # 下载器里还没有同一任务。
     server.get_torrents.return_value = ([], False)
     server.get_content_layout.return_value = "Original"
     server.is_force_resume.return_value = False
@@ -62,25 +59,18 @@ def selected_downloader(request):
 
 def _set_files(module, server, names: list[str]) -> None:
     """
-    按各客户端的文件对象协议构造列表，目录集号不参与匹配。
+    按 qBittorrent 文件对象协议构造列表，目录集号不参与匹配。
     """
     files = [{"id": index, "name": f"Folder.S09E99/{name}"} for index, name in enumerate(names)]
-    server.get_files.side_effect = lambda *_args, **_kwargs: (
-        [SimpleNamespace(**item) for item in files]
-        if isinstance(module, TransmissionModule) else list(files)
-    )
+    server.get_files.side_effect = lambda *_args, **_kwargs: list(files)
 
 
 def _assert_selected_files(module, server, torrent_hash, wanted, unwanted) -> None:
     """
     验证真实模块发送的文件选择 RPC，防止附属文件落入不下载列表。
     """
-    if isinstance(module, TransmissionModule):
-        server.set_files.assert_called_once_with(torrent_hash, wanted)
-        server.set_unwanted_files.assert_called_once_with(torrent_hash, unwanted)
-    else:
-        priorities = {call.kwargs["priority"]: call.kwargs["file_ids"] for call in server.set_files.call_args_list}
-        assert priorities == {1: wanted, **({0: unwanted} if unwanted else {})}
+    priorities = {call.kwargs["priority"]: call.kwargs["file_ids"] for call in server.set_files.call_args_list}
+    assert priorities == {1: wanted, **({0: unwanted} if unwanted else {})}
     server.start_torrents.assert_called_once_with(torrent_hash)
 
 
@@ -113,21 +103,17 @@ def test_incomplete_video_coverage_never_starts(selected_downloader, names, epis
     """
     module, server, _content, torrent_hash = selected_downloader
     _set_files(module, server, names)
-    if isinstance(module, RtorrentModule):
-        selected, _message = module._select_episode_files(server, torrent_hash, episodes)
-    else:
-        selected, _message = module._select_download_files(server, torrent_hash, episodes, None)
+    selected, _message = module._select_download_files(server, torrent_hash, episodes, None)
 
     assert selected is False
     server.set_files.assert_not_called()
-    server.set_unwanted_files.assert_not_called()
     server.start_torrents.assert_not_called()
 
 
 @pytest.mark.parametrize("video", ["Show.S01E54.mkv", "Show.mkv"])
 def test_unique_video_fallback_keeps_unnumbered_attachments(selected_downloader, video) -> None:
     """
-    唯一视频兜底在三个下载器上一致，并保留字体及无集号字幕。
+    唯一视频兜底选中唯一视频，并保留字体及无集号字幕。
     """
     module, server, content, torrent_hash = selected_downloader
     _set_files(module, server, [video, "Fonts.7z", "Show.ass"])
@@ -151,7 +137,7 @@ def _offline_chain(module):
 
 def test_subscription_words_reach_all_downloader_modules(selected_downloader) -> None:
     """
-    从下载链传入识别词，让多视频种子的修正集号在三个下载器上均能选中。
+    从下载链传入识别词，让多视频种子的修正集号能被选中。
     """
     module, server, content, torrent_hash = selected_downloader
     _set_files(module, server, ["Show.S01E54.mkv", "Show.S01E55.mkv", "Fonts.7z"])
@@ -184,7 +170,6 @@ def _assert_never_removes_or_deselects(server) -> None:
     """
     for call in server.set_files.call_args_list:
         assert call.kwargs.get("priority", 1) > 0
-    server.set_unwanted_files.assert_not_called()
     server.stop_torrents.assert_not_called()
     server.delete_torrents.assert_not_called()
 
@@ -193,10 +178,7 @@ def _assert_files_enabled(module, server, torrent_hash, file_ids) -> None:
     """
     验证只把指定文件设为下载，且只调用一次。
     """
-    if isinstance(module, TransmissionModule):
-        server.set_files.assert_called_once_with(torrent_hash, file_ids)
-    else:
-        server.set_files.assert_called_once_with(torrent_hash=torrent_hash, file_ids=file_ids, priority=1)
+    server.set_files.assert_called_once_with(torrent_hash=torrent_hash, file_ids=file_ids, priority=1)
 
 
 def _assert_task_untouched(server) -> None:
@@ -204,7 +186,7 @@ def _assert_task_untouched(server) -> None:
     拒绝时不能对任务做任何改动：不写文件选择、不启停、不改标签。
     """
     for method in ("set_files", "start_torrents", "torrents_set_force_start", "remove_torrents_tag",
-                   "set_torrents_tag", "set_torrent_tag", "replace_torrent_labels"):
+                   "set_torrents_tag"):
         getattr(server, method).assert_not_called()
     _assert_never_removes_or_deselects(server)
 
@@ -278,7 +260,6 @@ def test_user_specified_torrent_resumes_paused_task(selected_downloader, target_
     assert task["stopped"] is False
     for call in server.set_files.call_args_list:
         assert call.kwargs.get("priority", 1) > 0
-    server.set_unwanted_files.assert_not_called()
 
 
 def test_resume_failure_fails_acceptance(selected_downloader) -> None:
@@ -296,7 +277,6 @@ def test_resume_failure_fails_acceptance(selected_downloader) -> None:
     assert files[1]["wanted"] is True and task["stopped"] is True
 
 
-@pytest.mark.parametrize("selected_downloader", [QbittorrentModule], indirect=True)
 def test_qbittorrent_resume_honours_force_resume(selected_downloader) -> None:
     """
     qBittorrent 开启了强制继续时，恢复已暂停的任务与新建任务选集后一样强制开始，不走普通开始。
@@ -511,8 +491,6 @@ def test_existing_task_failure_never_settles_success(selected_downloader, failur
     已有任务失败时绝不能套用新任务的清理逻辑（#7419），否则会删掉正在做种的整包。
     """
     module, server, content, torrent_hash = selected_downloader
-    if failure == "error" and isinstance(module, RtorrentModule):
-        pytest.skip("rTorrent 没有可靠的任务错误状态")
     existing_task(module, server, torrent_hash, _SEASON, wanted={0}, tags=["已整理"], error=failure == "error")
     if failure == "unconfirmed":
         server.set_files.side_effect = None
@@ -555,8 +533,6 @@ def test_archive_tag_removal_failure_fails_acceptance(selected_downloader) -> No
     existing_task(module, server, torrent_hash, _SEASON, wanted={0}, completed={0}, tags=["MOVIEPILOT", "已整理"])
     server.remove_torrents_tag.side_effect = None
     server.remove_torrents_tag.return_value = False
-    server.replace_torrent_labels.side_effect = None
-    server.replace_torrent_labels.return_value = False
 
     result = module.download(content, Path("/downloads"), "", episodes={6})
 
@@ -574,10 +550,8 @@ def test_torrent_tag_must_be_confirmed(selected_downloader, failure) -> None:
     files, task = existing_task(module, server, torrent_hash, _SEASON, wanted={0}, completed={0}, tags=["PT站"])
     if failure == "write":
         server.set_torrents_tag.side_effect = lambda *_args, **_kwargs: False
-        server.replace_torrent_labels.side_effect = lambda *_args, **_kwargs: False
     else:
         server.set_torrents_tag.side_effect = lambda *_args, **_kwargs: True
-        server.replace_torrent_labels.side_effect = lambda *_args, **_kwargs: True
 
     result = module.download(content, Path("/downloads"), "", episodes={6})
 
@@ -587,24 +561,6 @@ def test_torrent_tag_must_be_confirmed(selected_downloader, failure) -> None:
     assert task["tags"] == ["PT站"]
     # 已追加的文件不回滚，下一轮按原样复用重试补写标签。
     assert files[1]["wanted"] is True
-
-
-@pytest.mark.parametrize("selected_downloader", [TransmissionModule], indirect=True)
-def test_transmission_clears_only_archive_label_without_torrent_tag(selected_downloader, monkeypatch) -> None:
-    """
-    未配置系统种子标签且只剩"已整理"时也要清空：旧实现把移除嵌在系统标签判断里，永远清不掉。
-    """
-    module, server, content, torrent_hash = selected_downloader
-    original = downloader_base.get_runtime_setting
-    monkeypatch.setattr(
-        downloader_base, "get_runtime_setting",
-        lambda key, *args: "" if key == "TORRENT_TAG" else original(key, *args),
-    )
-    existing_task(module, server, torrent_hash, _SEASON, wanted={0}, completed={0}, tags=["已整理"])
-
-    module.download(content, Path("/downloads"), "", episodes={6})
-
-    server.replace_torrent_labels.assert_called_once_with(ids=torrent_hash, labels=[])
 
 
 @pytest.mark.parametrize("appended", [True, False])
@@ -637,10 +593,9 @@ def test_transfer_completed_rolls_back_tag_when_file_state_is_unreadable(selecte
     assert task["tags"] == ["MOVIEPILOT"]
 
 
-@pytest.mark.parametrize("selected_downloader", [TransmissionModule, RtorrentModule], indirect=True)
 def test_transfer_completed_never_overwrites_labels_when_read_fails(selected_downloader) -> None:
     """
-    读不到当前标签时不写"已整理"：旧实现把读取失败当成没有标签再整体覆盖，会清掉 PT 站标签。
+    读不到当前标签时不写"已整理"，避免把读取失败当成没有标签后改动 PT 站标签。
     """
     module, server, _content, torrent_hash = selected_downloader
     _files, task = existing_task(
@@ -648,91 +603,12 @@ def test_transfer_completed_never_overwrites_labels_when_read_fails(selected_dow
     )
     server.get_torrents.side_effect = None
     server.get_torrents.return_value = ([], True)
-    # rTorrent 客户端在合并模式下读取 d.custom1 失败时返回 False，不写入。
     server.set_torrents_tag.side_effect = None
     server.set_torrents_tag.return_value = False
 
     module.transfer_completed(torrent_hash)
 
     assert task["tags"] == ["PT站", "MOVIEPILOT"]
-    server.replace_torrent_labels.assert_not_called()
-    server.set_torrent_tag.assert_not_called()
-
-
-@pytest.mark.parametrize("failed_reads,expected", [
-    (0, ["PT站", "新标签"]),
-    (1, ["PT站", "新标签"]),
-    (3, ["PT站", "已整理", "新标签"]),
-])
-@pytest.mark.parametrize("selected_downloader", [TransmissionModule], indirect=True)
-def test_transmission_rollback_rereads_labels(selected_downloader, monkeypatch, failed_reads, expected) -> None:
-    """
-    Transmission 只能整体覆盖标签：写入"已整理"后复核期间别处新加了标签，撤回时基于重新读到的标签计算，保留新标签。
-    读取失败时短暂重试；一直读不到就不撤回，绝不用写入前的旧列表覆盖（那会清掉刚加的标签）。
-    """
-    module, server, _content, torrent_hash = selected_downloader
-    monkeypatch.setattr(transmission_module, "_LABEL_REREAD_INTERVAL", 0)
-    _files, task = existing_task(module, server, torrent_hash, _SEASON, wanted={0, 1}, completed={0}, tags=["PT站"])
-    read_files = server.get_files.side_effect
-    read_torrents = server.get_torrents.side_effect
-    failures = {"left": failed_reads}
-
-    def flaky_torrents(*args, **kwargs):
-        """
-        复核之后的标签读取先失败指定次数。
-        """
-        if failures["left"] > 0:
-            failures["left"] -= 1
-            return [], True
-        return read_torrents(*args, **kwargs)
-
-    def tag_during_review(*args, **kwargs):
-        """
-        复核逐文件状态时，别处给任务加了新标签；之后的标签读取按需失败。
-        """
-        task["tags"].append("新标签")
-        server.get_torrents.side_effect = flaky_torrents
-        return read_files(*args, **kwargs)
-
-    server.get_files.side_effect = tag_during_review
-
-    module.transfer_completed(torrent_hash)
-
-    assert task["tags"] == expected
-
-
-@pytest.mark.parametrize("failed_writes,expected", [
-    (1, ["PT站"]),
-    (3, ["PT站", "已整理"]),
-])
-@pytest.mark.parametrize("selected_downloader", [TransmissionModule], indirect=True)
-def test_transmission_rollback_retries_failed_label_write(
-        selected_downloader, monkeypatch, failed_writes, expected,
-) -> None:
-    """
-    撤回"已整理"的写入失败时同样短暂重试，每次都重新读取当前标签；只失败一次不能就此放弃，否则"已整理"留在任务上，
-    之后追加的剧集下完也会被下载器整理轮询跳过。一直写不进去才放弃并记录。
-    """
-    module, server, _content, torrent_hash = selected_downloader
-    monkeypatch.setattr(transmission_module, "_LABEL_REREAD_INTERVAL", 0)
-    _files, task = existing_task(module, server, torrent_hash, _SEASON, wanted={0, 1}, completed={0}, tags=["PT站"])
-    replace = server.replace_torrent_labels.side_effect
-    failures = {"left": failed_writes}
-
-    def flaky_withdraw(*args, labels=(), **kwargs):
-        """
-        写入"已整理"成功；之后撤回它的写入先失败指定次数。
-        """
-        if "已整理" not in labels and failures["left"] > 0:
-            failures["left"] -= 1
-            return False
-        return replace(*args, labels=labels, **kwargs)
-
-    server.replace_torrent_labels.side_effect = flaky_withdraw
-
-    module.transfer_completed(torrent_hash)
-
-    assert task["tags"] == expected
 
 
 @pytest.mark.parametrize("existing,written", [
@@ -759,9 +635,6 @@ def test_multiple_torrent_tags_are_checked_one_by_one(selected_downloader, monke
     assert set(task["tags"]) == {*existing, "MOVIEPILOT", "TV"}
     if written is None:
         server.set_torrents_tag.assert_not_called()
-        server.replace_torrent_labels.assert_not_called()
-    elif isinstance(module, TransmissionModule):
-        server.replace_torrent_labels.assert_called_once_with(ids=torrent_hash, labels=[*existing, *written])
     else:
         server.set_torrents_tag.assert_called_once_with(ids=torrent_hash, tags=written)
 
@@ -771,7 +644,7 @@ def _admit(module, server, torrent_hash, *, selected_size, size=126, save_path="
     """
     以整理轮询查到的已完成任务调用逐文件准入。
 
-    默认保存目录就是任务目录（rTorrent 多文件任务、qBittorrent 无顶层目录的布局），文件名即相对内容路径；
+    默认保存目录就是任务目录（qBittorrent 无顶层目录的布局），文件名即相对内容路径；
     ``save_path`` 与 ``content_path`` 是下载器返回的原始路径。
     """
     torrent = DownloaderTorrent(downloader="test-downloader", hash=torrent_hash, size=size, selected_size=selected_size)
@@ -793,7 +666,7 @@ def test_partial_task_reports_incomplete_files_for_transfer(selected_downloader)
 
 def test_incomplete_files_are_reported_relative_to_content_path(selected_downloader) -> None:
     """
-    qBittorrent、Transmission 的文件名相对保存目录、带顶层目录名：换算为相对任务内容路径（整理根目录），
+    qBittorrent 的文件名相对保存目录、带顶层目录名：换算为相对任务内容路径（整理根目录），
     整理链据此逐级精确比较，不靠文件名后缀匹配。
     """
     module, server, _content, torrent_hash = selected_downloader
@@ -811,7 +684,6 @@ def test_incomplete_files_are_reported_relative_to_content_path(selected_downloa
     # 只把季包目录映射到远程存储，保存目录不在映射范围内：映射后的两者没有共同前缀，必须按原始路径换算。
     ([("smb:/incoming/Show.S01", "/data/Show.S01")], "smb:/incoming/Show.S01"),
 ], ids=["unmapped", "content-dir-only-mapping"])
-@pytest.mark.parametrize("selected_downloader", [QbittorrentModule], indirect=True)
 def test_qbittorrent_transfer_polling_attaches_incomplete_files(selected_downloader, mapping, expected_path) -> None:
     """
     qBittorrent 整理轮询查到只选中部分文件的已完成任务（size 小于 total_size）时，经逐文件准入附上未下载完成的文件，
@@ -867,20 +739,6 @@ def test_partial_task_with_unreadable_files_waits_for_next_round(selected_downlo
     assert _admit(module, server, torrent_hash, selected_size=42) == []
 
 
-@pytest.mark.parametrize("selected_downloader", [RtorrentModule], indirect=True)
-def test_rtorrent_pending_target_refreshes_priorities_on_retry(selected_downloader) -> None:
-    """
-    rTorrent 上次写入中途失败、重试时目标读回已是选中：仍要刷新优先级，否则写入永远不生效。
-    """
-    module, server, content, torrent_hash = selected_downloader
-    existing_task(module, server, torrent_hash, _SEASON, wanted={1})
-
-    result = module.download(content, Path("/downloads"), "", episodes={6})
-
-    assert result[3] == DOWNLOAD_TASK_ALREADY_EXISTS
-    server.update_priorities.assert_called_once_with(torrent_hash)
-
-
 def test_transferred_tag_written_after_snapshot_is_still_removed(selected_downloader) -> None:
     """
     受理前读取的标签里没有"已整理"，追加期间却被写上（MP 进程外或锁管不到的写入）：移除前重新读取标签，
@@ -915,115 +773,12 @@ def test_transferred_tag_removal_must_be_read_back(selected_downloader) -> None:
         module, server, torrent_hash, _SEASON, wanted={0}, completed={0}, tags=["MOVIEPILOT", "已整理"],
     )
     server.remove_torrents_tag.side_effect = lambda *_args, **_kwargs: True
-    server.replace_torrent_labels.side_effect = lambda *_args, **_kwargs: True
 
     result = module.download(content, Path("/downloads"), "", episodes={5})
 
     assert result[1] is None
     assert ExistingTaskRejection.from_message(result[3]) is ExistingTaskRejection.NOT_CONFIRMED
     assert "已整理" in task["tags"]
-
-
-@pytest.mark.parametrize("selected_downloader", [RtorrentModule], indirect=True)
-def test_rtorrent_finds_existing_task_before_adding(selected_downloader) -> None:
-    """
-    rTorrent 的 load.raw 先返回成功、再在内部判重并静默丢弃重复种子，不会出现带临时标签的新任务：
-    添加前按 hash 查到已有任务就直接走已有任务流程，不发起添加。
-    """
-    module, server, content, torrent_hash = selected_downloader
-    _files, task = existing_task(module, server, torrent_hash, _SEASON, wanted={0}, completed={0})
-    server.add_torrent.return_value = True
-    server.get_torrent_id_by_tag.return_value = None
-
-    result = module.download(content, Path("/downloads"), "", episodes={6})
-
-    assert result[1] == torrent_hash
-    assert result[3] == DOWNLOAD_TASK_FILES_APPENDED
-    server.add_torrent.assert_not_called()
-    server.get_torrent_id_by_tag.assert_not_called()
-
-
-@pytest.mark.parametrize("selected_downloader", [RtorrentModule], indirect=True)
-def test_rtorrent_task_added_after_precheck_falls_back_to_existing_task(selected_downloader) -> None:
-    """
-    添加前没查到、添加后又找不到临时标签：同一 hash 的任务可能刚被别处加入，本次种子被判重丢弃，
-    再按 hash 查一次并按已有任务处理。
-    """
-    module, server, content, torrent_hash = selected_downloader
-    _files, _task = existing_task(module, server, torrent_hash, _SEASON, wanted={0}, completed={0})
-    read_torrents = server.get_torrents.side_effect
-    calls = []
-
-    def appear_after_first_query(*args, **kwargs):
-        """
-        第一次查询（添加前）时任务还不存在。
-        """
-        calls.append(args or kwargs)
-        return ([], False) if len(calls) == 1 else read_torrents(*args, **kwargs)
-
-    server.get_torrents.side_effect = appear_after_first_query
-    server.add_torrent.return_value = True
-    server.get_torrent_id_by_tag.return_value = None
-
-    result = module.download(content, Path("/downloads"), "", episodes={6})
-
-    assert result[1] == torrent_hash
-    assert result[3] == DOWNLOAD_TASK_FILES_APPENDED
-    server.add_torrent.assert_called_once()
-
-
-@pytest.mark.parametrize("selected_downloader", [RtorrentModule], indirect=True)
-def test_rtorrent_own_task_found_by_hash_is_still_a_new_task(selected_downloader, monkeypatch) -> None:
-    """
-    按临时标签轮询没读到、按 hash 查到的任务却带着本次临时标签：是本次新建的任务，按新任务选集，
-    不能当成已有任务（否则通知、确认记录都会按复用处理）。
-    """
-    module, server, content, torrent_hash = selected_downloader
-    monkeypatch.setattr("app.modules.rtorrent.text_tools.random_string", lambda _length: "tmp-tag")
-    _set_files(module, server, ["Show.S01E05.mkv", "Show.S01E06.mkv"])
-    calls = []
-
-    def appear_after_add(*args, **kwargs):
-        """
-        添加前下载器里没有该任务，添加后出现带临时标签的新任务。
-        """
-        calls.append(args or kwargs)
-        if len(calls) == 1:
-            return [], False
-        return [{"hash": torrent_hash.upper(), "tags": "tmp-tag,MOVIEPILOT", "state": 0, "is_active": 0}], False
-
-    server.get_torrents.side_effect = appear_after_add
-    server.add_torrent.return_value = True
-    server.get_torrent_id_by_tag.return_value = None
-
-    result = module.download(content, Path("/downloads"), "", episodes={5})
-
-    assert result[1] == torrent_hash.upper()
-    assert result[3].startswith("添加下载成功")
-    server.remove_torrents_tag.assert_called_once_with(ids=torrent_hash.upper(), tag=["tmp-tag"])
-    server.set_files.assert_any_call(torrent_hash=torrent_hash.upper(), file_ids=[1], priority=0)
-
-
-@pytest.mark.parametrize("state,active,checking,expected", [
-    (0, 0, None, torrent_rules.ExistingTaskState.PAUSED),
-    (1, 1, None, torrent_rules.ExistingTaskState.RUNNING),
-    (1, 0, True, torrent_rules.ExistingTaskState.RUNNING),
-    (1, 0, False, torrent_rules.ExistingTaskState.PAUSED),
-    (1, 0, None, torrent_rules.ExistingTaskState.UNKNOWN),
-])
-def test_rtorrent_hash_checking_task_is_not_treated_as_paused(state, active, checking, expected) -> None:
-    """
-    rTorrent 启动后校验数据期间任务不活动（state=1、is_active=0），校验完会自动开始，按运行处理；
-    不在校验的不活动任务是被 d.pause 暂停的；读不到校验状态时不猜。
-    """
-    module = RtorrentModule.__new__(RtorrentModule)
-    server = Mock()
-    server.get_torrents.return_value = ([{"hash": "ABC", "state": state, "is_active": active}], False)
-    server.is_hash_checking.return_value = checking
-
-    assert module._existing_task_state(server, "abc") is expected
-    if state == 0 or active == 1:
-        server.is_hash_checking.assert_not_called()
 
 
 def test_stop_and_start_leave_tags_alone(selected_downloader) -> None:
@@ -1037,7 +792,7 @@ def test_stop_and_start_leave_tags_alone(selected_downloader) -> None:
     assert task == {"stopped": True, "tags": ["MOVIEPILOT"]}
     module.start_torrents(torrent_hash)
     assert task == {"stopped": False, "tags": ["MOVIEPILOT"]}
-    for method in ("set_torrents_tag", "remove_torrents_tag", "replace_torrent_labels"):
+    for method in ("set_torrents_tag", "remove_torrents_tag"):
         getattr(server, method).assert_not_called()
 
 

@@ -944,7 +944,7 @@ def test_ordered_mapping_contract_merges_system_downloader_results() -> None:
 
     dispatcher, _, _, _ = _dispatcher(
         modules=[
-            TrackerModule("transmission", 20),
+            TrackerModule("qbittorrent-b", 20),
             TrackerModule("qbittorrent", 10),
         ]
     )
@@ -955,7 +955,7 @@ def test_ordered_mapping_contract_merges_system_downloader_results() -> None:
         downloader=None,
     ) == {
         "qbittorrent": ["https://qbittorrent.test/announce"],
-        "transmission": ["https://transmission.test/announce"],
+        "qbittorrent-b": ["https://qbittorrent-b.test/announce"],
     }
 
 

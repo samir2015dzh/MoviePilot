@@ -366,15 +366,6 @@ class FileKeyMixin(_TransferOwnerBase):
         normalized = Path(dir_path).as_posix().rstrip("/")
         return normalized or "/"
 
-    def _get_dir_key(self, dir_item: FileItem) -> Tuple[str, str]:
-        """
-        获取目录缓存键。
-        """
-        return (
-            dir_item.storage or "local",
-            self._normalize_dir_path(dir_item.path or ""),
-        )
-
     def _get_file_parent_key(self, current_item: FileItem) -> Tuple[str, str]:
         """
         获取文件父目录缓存键。

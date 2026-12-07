@@ -69,13 +69,6 @@ class CustomizationMatcher(metaclass=Singleton):
             return []
         return list(filter(None, customization))
 
-    @staticmethod
-    def _normalize_customization(customization: Iterable[object] | None) -> list[object]:
-        """
-        兼容旧调用，统一转到公开的自定义占位符规范化入口。
-        """
-        return CustomizationMatcher.normalize_customization(customization)
-
     def match(self, title: str | None = None) -> str:
         """
         按当前配置匹配标题中的自定义占位符。

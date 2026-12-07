@@ -44,7 +44,6 @@ from app.runtime.extensions.plugin.monitor import PluginChangeMonitor
 from app.runtime.extensions.plugin.projection import PluginProjection
 from app.runtime.extensions.plugin.registry import PluginRegistry
 from app.runtime.extensions.plugin.runtime import PluginRuntime
-from app.runtime.extensions.plugin.tools import PluginToolCatalog
 from app.runtime.log import clear_plugin_instance_log_level as clear_instance_log_level_override
 from app.runtime.log import logger
 from app.runtime.observability import observe_compat_facade
@@ -1160,15 +1159,6 @@ class PluginManager(ConfigReloadMixin, metaclass=Singleton):
         """
         return self._plugin_classification.facts(media)
 
-    @staticmethod
-    def _copy_plugin_agent_tools(
-        tools_info: List[Dict[str, Any]]
-    ) -> List[Dict[str, Any]]:
-        """
-        复制插件智能体工具注册信息，避免调用方修改缓存内容。
-        """
-        return PluginToolCatalog.copy(tools_info)
-
     def get_plugin_agent_tools(self, pid: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         收集运行中插件声明的智能体工具。
@@ -1366,29 +1356,6 @@ class PluginManager(ConfigReloadMixin, metaclass=Singleton):
         return self._plugin_catalog_view.merge(
             higher_version_plugins,
             base_version_plugins,
-        )
-
-    def _process_plugin_info(self, pid: str, plugin_info: Dict[str, Any], market: str,
-                             installed_apps: List[str], add_time: int,
-                             package_version: Optional[str] = None) -> Optional[_SchemaPlugin]:
-        """
-        处理单个插件信息，创建 schemas.Plugin 对象。
-
-        :param pid: 插件ID
-        :param plugin_info: 插件信息字典
-        :param market: 市场URL
-        :param installed_apps: 已安装插件列表
-        :param add_time: 添加顺序
-        :param package_version: 包版本
-        :return: 创建的插件对象，如果验证失败返回None
-        """
-        return self._plugin_metadata.map(
-            plugin_id=pid,
-            plugin_info=plugin_info,
-            market=market,
-            installed_plugins=installed_apps,
-            add_time=add_time,
-            package_version=package_version,
         )
 
     @staticmethod

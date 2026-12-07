@@ -13,7 +13,6 @@ import pytest
 from app.testing.bootstrap import ensure_optional_stub
 
 ensure_optional_stub("qbittorrentapi", TorrentFilesList=list)
-ensure_optional_stub("transmission_rpc", File=object)
 ensure_optional_stub("psutil")
 ensure_optional_stub("aioshutil")
 ensure_optional_stub("pyquery", PyQuery=object)

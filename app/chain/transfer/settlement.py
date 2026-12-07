@@ -198,15 +198,11 @@ def _selected_part_downloaded(torrent: Any) -> bool:
     """
     判断下载器任务选中下载的文件是否都已下完，用于打"已整理"标签前的确认。
 
-    qBittorrent、Transmission 的完成百分比只算选中的文件；rTorrent 按全部数据计算，只选了部分文件时选中部分下完也
-    不到 100，由下载器模块提供的 ``selected_completed`` 表示。
+    qBittorrent 的完成百分比只算选中的文件，达到 100 即表示选中部分已下完。
 
-    :param torrent: 按 hash 查询到的下载器任务；没有 ``selected_completed`` 时按完成百分比判断
+    :param torrent: 按 hash 查询到的下载器任务
     :return: 选中的文件都已下完时返回 True
     """
-    selected_completed = getattr(torrent, "selected_completed", None)
-    if selected_completed is not None:
-        return bool(selected_completed)
     return (torrent.progress or 0) >= 100
 
 

@@ -5,16 +5,13 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from threading import Barrier
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import create_engine, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
-from app.api.servarr import arr_add_series
-from app.application.servarr import ServarrSubscriptionService
 from app.application.subscription.contract import SubscriptionIdentityConflictError, SubscriptionSnapshot
 from app.application.subscription.mutation import (
     SubscriptionActor,
@@ -30,7 +27,6 @@ from app.db.models.subscribe import Subscribe
 from app.db.models.subscriptionsearch import SubscriptionSearchBatch, SubscriptionSearchTask
 from app.db.oper.subscribe import SubscribeOper
 from app.db.uow import SqlAlchemyUnitOfWork
-from app.schemas.servarr import SonarrSeason, SonarrSeries
 from app.schemas.types import MediaSource
 
 
@@ -341,19 +337,3 @@ def test_retarget_clears_old_episode_progress(changed):
     assert values["episode_priority"] == {}
     assert values["current_priority"] is None
     assert values["lack_episode"] == 12
-
-
-@pytest.mark.asyncio
-async def test_servarr_duplicate_series_returns_existing_id():
-    """
-    重复添加的兼容接口返回实际记录 ID，后续读取和删除不会误用 1。
-    """
-    record = SimpleNamespace(id=47, name="示例", year="2026", type="电视剧", season=1,
-                             poster=None, media_source="themoviedb", media_id="123")
-    repository = Mock(async_exists=AsyncMock(return_value=record))
-    service = ServarrSubscriptionService(async_repository=repository, sync_repository=Mock())
-    result = await arr_add_series(
-        SonarrSeries(tmdbId=123, title="示例", seasons=[SonarrSeason(seasonNumber=1, monitored=True)]),
-        "fake-api-key", service, Mock(),
-    )
-    assert result.id == 47

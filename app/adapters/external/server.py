@@ -1204,16 +1204,6 @@ class MoviePilotServerHelper:
             return ""
 
     @classmethod
-    def _build_plugin_report_payload(
-            cls,
-            items: Optional[List[Tuple[str, Optional[str]]]] = None,
-    ) -> List[Dict[str, Any]]:
-        """
-        构建批量插件安装统计载荷。
-        """
-        return cls._report_service().build_plugin_payload(items)
-
-    @classmethod
     def _parse_local_repo_plugin_id(cls, repo_url: str) -> Optional[str]:
         """
         从本地插件来源标识中解析插件 ID。

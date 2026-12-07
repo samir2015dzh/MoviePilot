@@ -2,6 +2,7 @@
 订阅仓储的短 Session 投影与请求事务所有权测试。
 """
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -9,7 +10,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.context import get_sync_subscription_repository
-from app.application.servarr import ServarrSubscriptionService
 from app.application.subscription.complete import CompleteSubscriptionCommand
 from app.application.subscription.contract import (
     SubscriptionIdentity,
@@ -95,137 +95,6 @@ def test_sync_api_repository_dependency_binds_sync_session(db) -> None:
     repository = get_sync_subscription_repository(db.session, runtime)
 
     assert repository.get(-1) is None
-
-
-def test_servarr_sync_lookup_reads_session_repository(db) -> None:
-    """
-    Servarr 同步 lookup 应从请求级订阅仓储读取媒体身份投影。
-    """
-    row = db.add(
-        Subscribe(
-            name="同步 lookup 订阅",
-            type=MediaType.MOVIE.value,
-            media_source=MediaSource.TMDB.value,
-            media_id="550",
-        )
-    )
-    db.add(
-        Subscribe(
-            name="其他媒体",
-            type=MediaType.MOVIE.value,
-            media_source=MediaSource.TMDB.value,
-            media_id="551",
-        )
-    )
-
-    repository = SessionSubscriptionRepository(db.session)
-    service = ServarrSubscriptionService(
-        async_repository=repository,
-        sync_repository=repository,
-    )
-
-    result = service.list_by_media_identity_sync(MediaSource.TMDB, "550")
-
-    assert [(item.id, item.name, item.media_id) for item in result] == [(row.id, "同步 lookup 订阅", "550")]
-
-
-def test_servarr_async_exists_reads_session_repository(db) -> None:
-    """
-    Servarr 异步查重应从请求级订阅仓储读取命中的订阅。
-    """
-    row = db.add(
-        Subscribe(
-            name="异步查重订阅",
-            type=MediaType.TV.value,
-            media_source=MediaSource.TMDB.value,
-            media_id="async-servarr-exists",
-            season=1,
-        )
-    )
-
-    async def query(session: AsyncSession) -> bool:
-        """
-        通过真实请求仓储执行 Servarr 异步查重。
-        """
-        service = ServarrSubscriptionService(
-            async_repository=SessionSubscriptionRepository(session),
-            sync_repository=SessionSubscriptionRepository(db.session),
-        )
-        return await service.exists(
-            media_source=MediaSource.TMDB,
-            media_id="async-servarr-exists",
-            season=1,
-        )
-
-    assert db.run_async_session(query)
-    assert row.id is not None
-
-
-def test_servarr_delete_commits_session_repository_transaction(db) -> None:
-    """
-    Servarr 删除应提交请求仓储暂存的删除，而不是随会话关闭回滚。
-    """
-    row = db.add(
-        Subscribe(
-            name="待删除 Servarr 订阅",
-            type=MediaType.TV.value,
-            media_source=MediaSource.TMDB.value,
-            media_id="servarr-delete",
-            season=1,
-        )
-    )
-    subscribe_id = row.id
-
-    async def delete(session: AsyncSession) -> bool:
-        """
-        通过真实请求仓储和 UoW 执行 Servarr 删除。
-        """
-        service = ServarrSubscriptionService(
-            async_repository=SessionSubscriptionRepository(session),
-            sync_repository=SessionSubscriptionRepository(db.session),
-            unit_of_work=SqlAlchemyAsyncUnitOfWork(session),
-        )
-        return await service.delete(subscribe_id)
-
-    assert db.run_async_session(delete)
-    db.session.expire_all()
-    assert db.session.get(Subscribe, subscribe_id) is None
-
-
-def test_transactional_repository_supports_servarr_async_contract(db) -> None:
-    """
-    独立订阅仓储应提供 Servarr 查重与删除所需的异步事务能力。
-    """
-    row = db.add(
-        Subscribe(
-            name="独立 Servarr 订阅",
-            type=MediaType.TV.value,
-            media_source=MediaSource.TMDB.value,
-            media_id="transactional-servarr",
-            season=1,
-        )
-    )
-    subscribe_id = row.id
-    repository = TransactionalSubscriptionRepository(
-        sync_session=SessionFactory,
-        async_session=async_session_scope,
-    )
-
-    async def execute(_session: AsyncSession) -> bool:
-        """
-        执行独立仓储的查重与删除操作。
-        """
-        assert await repository.async_exists(
-            media_source=MediaSource.TMDB,
-            media_id="transactional-servarr",
-            season=1,
-        ) is not None
-        await repository.async_delete(subscribe_id)
-        return True
-
-    assert db.run_async_session(execute)
-    db.session.expire_all()
-    assert db.session.get(Subscribe, subscribe_id) is None
 
 
 def test_session_repository_leaves_commit_and_rollback_to_caller(db) -> None:
@@ -699,3 +568,71 @@ def test_sync_mutation_rolls_back_row_and_outbox_together(db) -> None:
         .filter(OutboxMessage.id > intent_watermark)
         .all()
     )
+
+
+def test_session_repository_lists_deletion_candidates_by_identity_and_season(db) -> None:
+    """
+    请求级仓储按媒体身份读取删除候选，指定季时只保留该季，未指定季时返回全部季。
+    """
+    rows = [
+        db.add(
+            Subscribe(
+                name="删除候选剧集",
+                type=MediaType.TV.value,
+                media_source=MediaSource.TMDB.value,
+                media_id="deletion-candidates",
+                season=season,
+                username="alice",
+            )
+        )
+        for season in (1, 2)
+    ]
+
+    async def candidates(session: AsyncSession) -> tuple[list, list]:
+        """
+        在同一请求 Session 中分别按季与全部季读取候选。
+        """
+        repository = SessionSubscriptionRepository(session)
+        season_one = await repository.list_candidates_by_identity(
+            SubscriptionIdentity(media_source=MediaSource.TMDB, media_id="deletion-candidates", season=1)
+        )
+        every_season = await repository.list_candidates_by_identity(
+            SubscriptionIdentity(media_source=MediaSource.TMDB, media_id="deletion-candidates")
+        )
+        return season_one, every_season
+
+    season_one, every_season = db.run_async_session(candidates)
+
+    assert [candidate.subscribe_id for candidate in season_one] == [rows[0].id]
+    assert season_one[0].username == "alice"
+    assert season_one[0].event_payload["season"] == 1
+    assert sorted(candidate.subscribe_id for candidate in every_season) == sorted(row.id for row in rows)
+
+
+def test_reference_rewrite_requires_matching_session_kind(db) -> None:
+    """
+    规则组引用重写在同步 Session 中锁定读取全部订阅；会话类型不匹配时直接拒绝。
+    """
+    row = db.add(
+        Subscribe(
+            name="引用重写订阅",
+            type=MediaType.MOVIE.value,
+            media_source=MediaSource.TMDB.value,
+            media_id="reference-rewrite",
+        )
+    )
+
+    with SessionFactory() as session:
+        snapshots = SessionSubscriptionRepository(session).list_for_reference_rewrite()
+        assert row.id in [snapshot.id for snapshot in snapshots]
+
+    async def mismatched(session: AsyncSession) -> None:
+        """
+        异步 Session 调用同步重写入口应被拒绝。
+        """
+        SessionSubscriptionRepository(session).list_for_reference_rewrite()
+
+    with pytest.raises(RuntimeError, match="同步 Session"):
+        db.run_async_session(mismatched)
+    with SessionFactory() as session, pytest.raises(RuntimeError, match="AsyncSession"):
+        asyncio.run(SessionSubscriptionRepository(session).async_list_for_reference_rewrite())

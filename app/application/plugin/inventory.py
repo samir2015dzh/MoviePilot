@@ -262,22 +262,6 @@ class PluginCandidateInventoryReader:
         return LocalCandidateRead.present(candidates)
 
 
-def build_plugin_candidate_inventory(
-    markets: Iterable[str],
-    *,
-    market_loader: MarketLoader,
-    local_candidate_loader: LocalCandidateLoader | None = None,
-    force: bool = False,
-) -> CandidateInventory:
-    """
-    使用注入的同步读取端口构建一次候选库存。
-    """
-    return PluginCandidateInventoryReader(
-        market_loader=market_loader,
-        local_candidate_loader=local_candidate_loader,
-    ).load(markets, force=force)
-
-
 def normalize_github_plugin_source(value: str) -> tuple[str, str]:
     """
     把 GitHub 仓库 URL 或来源键归一为持久来源键和公开地址。

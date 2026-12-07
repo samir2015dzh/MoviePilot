@@ -140,16 +140,6 @@ class TransferPlanningInput:
             raise ValueError("整理规划输入缺少源文件存储或路径")
         checkpoint_codec.canonical_json(self.to_payload())
 
-    def get_storage_type(self, storage: str) -> str:
-        """
-        只从冻结输入读取提供方语义，旧输入保留字面类型而不查询当前配置。
-
-        :param storage: 已冻结实例 ID 或旧提供方类型
-        :return: 快照中的提供方类型；未知引用保持原样
-        """
-        payload = self.options.get("_storage_identity")
-        return StorageSnapshot.from_payload(payload).get_type(storage) if payload is not None else storage
-
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> "TransferPlanningInput":
         """
@@ -613,16 +603,6 @@ class TransferPlanCheckpoint:
         返回该检查点是否只冻结提供方调用、尚未生成宿主计划。
         """
         return self.provider_invocation is not None
-
-    def allows_native_move(self, storage: str) -> bool:
-        """
-        仅允许已支持原生覆盖的冻结版本在 SMB 实例内采用改名搬运策略。
-
-        :param storage: 计划项的精确目标身份
-        :return: 当前计划版本和冻结提供方语义是否允许原生搬运
-        """
-        return (self.schema_version == TRANSFER_PLAN_CHECKPOINT_VERSION
-                and self.planning_input.get_storage_type(storage) == "smb")
 
     @property
     def fingerprint(self) -> str:

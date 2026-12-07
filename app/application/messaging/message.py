@@ -950,14 +950,6 @@ class MessageQueueManager(metaclass=SingletonClass):
                 continue
         return parsed
 
-    @staticmethod
-    def _time_to_minutes(time_str: str) -> int:
-        """
-        将 'HH:MM' 格式转换为分钟数
-        """
-        hours, minutes = map(int, time_str.split(':'))
-        return hours * 60 + minutes
-
     def _is_in_scheduled_time(self, current_time: datetime) -> bool:
         """
         检查当前时间是否在允许发送的时间段内

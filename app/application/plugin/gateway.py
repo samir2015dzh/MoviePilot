@@ -276,14 +276,6 @@ def get_plugin_install_service() -> PluginInstallGateway:
     return _plugin_install_gateway
 
 
-def reset_plugin_install_service() -> None:
-    """
-    清除当前 lifespan 的安装网关，供停机和隔离测试使用。
-    """
-    global _plugin_install_gateway
-    _plugin_install_gateway = None
-
-
 def _plugin_market_urls(inventory: CandidateInventory, plugin_id: str) -> tuple[str, ...]:
     """
     收集索引里出现该插件的市场，供强制更新只重读这些仓库。

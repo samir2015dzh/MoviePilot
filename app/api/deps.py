@@ -37,7 +37,6 @@ from app.api.dependencies.subscription import (
     get_delete_subscribe_command,
     get_delete_subscriptions_by_identity_command,
     get_search_subscriptions_command,
-    get_servarr_subscription_service,
     get_subscription_mutation_service,
     get_subscription_query_service,
 )
@@ -63,7 +62,6 @@ __all__ = [
     "get_passkey_service",
     "get_plugin_config_command",
     "get_search_subscriptions_command",
-    "get_servarr_subscription_service",
     "get_site_mutation_command",
     "get_site_query_service",
     "get_site_sync_query_service",

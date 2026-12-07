@@ -8,14 +8,12 @@ from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from contextlib import asynccontextmanager, contextmanager
 from typing import Any
 
-from app.application.outbox import AsyncOutboxDispatchStore
 from app.application.rules import (
     AsyncRuleGroupMutationService,
     SyncRuleGroupMutationService,
 )
 from app.application.site.mutation import SyncSiteReferenceMutationService
 from app.application.subscription.complete import CompleteSubscriptionCommand
-from app.application.subscription.contract import SubscriptionStagingPort
 from app.application.subscription.delete import (
     DeleteSubscribeCommand,
     SyncDeleteSubscribeCommand,
@@ -23,11 +21,6 @@ from app.application.subscription.delete import (
 from app.application.subscription.mutation import (
     SubscriptionMutationService,
     SyncSubscriptionMutationService,
-)
-from app.application.subscription.write import (
-    AsyncSubscriptionOutboxStager,
-    AsyncUnitOfWork,
-    SubscriptionBatchWritePort,
 )
 from app.db.adapters.configuration import SessionSystemConfigurationRepository
 from app.db.adapters.outbox import (
@@ -37,7 +30,6 @@ from app.db.adapters.outbox import (
     SqlAlchemyOutboxStager,
 )
 from app.db.adapters.subscription import (
-    SessionSubscriptionBatchWriter,
     SessionSubscriptionHistoryRepository,
     SessionSubscriptionRepository,
 )
@@ -50,24 +42,6 @@ from app.schemas.types import EventType, SystemConfigKey
 
 _reference_mutation_lock = threading.Lock()
 SystemConfigPublisher = Callable[[Mapping[SystemConfigKey, JsonData]], None]
-
-
-def build_subscription_batch_writer(
-    *,
-    repository: SubscriptionStagingPort,
-    unit_of_work: AsyncUnitOfWork,
-    outbox: AsyncSubscriptionOutboxStager,
-    dispatch_store: AsyncOutboxDispatchStore,
-) -> SubscriptionBatchWritePort:
-    """
-    组装复用请求级事务且在提交后结算 durable intents 的批量写端口。
-    """
-    return SessionSubscriptionBatchWriter(
-        repository=repository,
-        unit_of_work=unit_of_work,
-        outbox=outbox,
-        dispatch_store=dispatch_store,
-    )
 
 
 @contextmanager

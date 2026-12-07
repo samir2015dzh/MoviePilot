@@ -78,12 +78,10 @@ BASELINE_ASSESSED_MODULES = frozenset(
         "postgresql",
         "qbittorrent",
         "redis",
-        "rtorrent",
         "subtitle",
         "telegram",
         "themoviedb",
         "thetvdb",
-        "transmission",
         "wechat",
         "wechatclawbot",
     }

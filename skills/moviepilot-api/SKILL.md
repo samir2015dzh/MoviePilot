@@ -1,6 +1,6 @@
 ---
 name: moviepilot-api
-version: 91
+version: 92
 description: >-
   Use this skill for MoviePilot product operations such as media search, torrent
   search, downloads, subscriptions, library checks, sites, storage, schedulers,
@@ -156,18 +156,6 @@ Never provide a URL, method, authentication header, API key, or access token.
 Never fall back to a retired tool name or `moviepilot tool` MCP command. If an
 operation is not listed in this skill, do not simulate it through arbitrary HTTP;
 use a more specific skill or explain that the structured operation is unavailable.
-
-For SMB organization, keep the source `FileItem.storage` and share-relative
-`path` together. Downloader task paths mapped to SMB retain the `smb:` prefix;
-never interpret them as local filesystem paths. Same-storage SMB copy, move,
-and hard-link operations execute on the server and fail without downloading
-and re-uploading the media when the server cannot perform them. This does not
-change separate content-processing operations such as scraping.
-With `shares: ["video", "downloads"]`, paths start with the share name, such as
-`/downloads/Movie.mkv` and `/video/Movie.mkv`. Legacy `share` keeps share-relative
-paths. Cross-share moves copy on the server before deleting the source and are
-not atomic; cross-share hard links are unsupported. Update saved directory and
-downloader mappings when switching path modes.
 
 ## Overall Workflow
 
@@ -347,8 +335,8 @@ Call the gateway with this shape:
 `search.recommend` with `check_only=true` reads current status without loading search results.
 Disabled recommendations return `disabled` immediately. `force=true` takes precedence over
 the read-only flag and loads candidates to start a new task.
-The browser endpoints `/media/status` and `/subscribe/calendar` are outside the Agent
-operation catalog; do not invent gateway calls for them.
+The browser endpoint `/media/status` is outside the Agent operation catalog; do not
+invent gateway calls for it.
 
 Select the operation for the task first, then send only fields declared by that operation. Common verification contracts are:
 
@@ -407,7 +395,7 @@ token exchange downloads retain their existing credential rules.
 - Preserve media type, source, media ID, season, and episode group when finding or creating a subscription. Movies and TV series with the same numeric ID are distinct targets. Keep the episode group in source-based lookup.
 - Concurrent creation for the same user and identity returns the existing subscription ID. An update to an existing target identity cancels that update; reread both subscriptions before deciding the next step.
 - Changing the work, season, or episode group resets the previous target's download and upgrade progress. Missing episodes restart from the new total; clearing the episode group also changes the target.
-- Servarr duplicate series additions return the real existing subscription ID. If a cancelled search loses its executor, lease expiry settles the cancellation and permits a new search.
+- If a cancelled search loses its executor, lease expiry settles the cancellation and permits a new search.
 
 ## Collection Counts And Pagination
 

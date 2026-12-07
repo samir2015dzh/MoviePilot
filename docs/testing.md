@@ -84,18 +84,6 @@ focused 测试验证，不要求启动产品全套测试。
 `tests/integration/event/test_event_runtime_components.py` 验证 `SystemError` 处理器失败时只记日志，
 不再调用通知回调或派生错误广播。此回归不模拟真实磁盘故障，也不保证持续 I/O 故障时数据库可用。
 
-### 浏览器空闲回收与生命周期
-
-`tests/integration/lifecycle/test_lifecycle_shutdown.py` 冻结“浏览器空闲回收”的正常/安全模式清单、模块与任务登记器依赖、
-启动顺序和预算，保留真实 TaskRegistry 与扫描协程验证正常关闭及后段启动失败回滚。
-登记器必须在模块释放前取消扫描，不能借取消提前全关活动浏览器；最终全关仍由
-`modules.close_browser_sessions` 在托管资源释放前执行。
-
-通用生命周期夹具打桩回收启动入口；专用用例隔离回收任务句柄、已投递关闭队列及扫描/全关边界，
-并在失败路径取消等待任务、恢复原登记器和类状态，不启动真实浏览器。
-空闲合同为每 60 秒扫描、最后操作结束满 15 分钟且没有排队/运行中操作才可回收；
-专属线程内复核关闭和等待已投递关闭的并发细节由浏览器适配器测试负责，生命周期用例不代替真浏览器验收。
-
 ## 隔离模型（`tests/conftest.py`）
 
 收集任何测试模块、`import app.*` **之前**，conftest 完成两件事：
@@ -204,34 +192,7 @@ CloudDrive 的移动后改名失败，验证重新取得租约后仅补改名、
 文件项构造、快照遍历及轮询逻辑。仅替换 `snapshot_storage` 的返回值可以验证轮询器，
 但不能证明存储适配器正确区分了空目录与查询失败。
 
-`tests/modules/filemanager/test_smb_storage.py` 提供以下离线场景：
-
-- 单共享和多共享下，祖先目录时间不变时仍发现后代新增、修改、保留旧 mtime 的文件移入和删除。
-- 根目录、子目录、单个文件或类型查询失败时，不提交空快照或部分快照。
-- 连接失效保留旧基线；恢复后发现新文件，再次轮询不重复派发。
-- 真正清空的目录和确认不存在的根路径可以提交空快照。
-- 完整遍历仍遵守递归深度上限，不因本次修复增加扫描频率。
-- 断线、会话丢失、SDK 超时和 credits 耗尽时，查询清理当前主机的缓存会话并重试一次；
-  重连失败后退避 30 秒，并发查询共用一次重连，旧代请求的迟到异常不清除新会话。
-- 移动、复制和删除请求中途失败不自动重放；严格查询仍区分缺失、权限和连接错误。
-- 真实 `smbclient` 缓存注册与删除逻辑确认旧连接确实被替换，关闭失效连接报错也能恢复。
-
-这些场景使用离线 SDK 边界，不代表真实 SMB 服务器断线验收。为其他存储接入严格快照时，
-应在其 SDK/API 边界复现同样的状态转换，并评估目录时间语义、分页和请求成本。
-
-`tests/modules/filemanager/test_u115_storage.py` 在 115 API 边界验证目录时间不推进时的深层新增、修改、
-保留旧时间的文件移入和删除，兼容空基线，并覆盖千条分页、递归深度和重复派发。
-115 快照不再按目录时间剪枝；扫描间隔、深度和接口限流不变，但每轮可能增加目录列表请求。
-这些用例不代表 115 已接入严格查询或验证了查询失败时的快照原子性。
-
 ### 存储严格查询回执回归
-
-`tests/modules/filemanager/test_u115_storage.py` 在 OSS 和 115 API 边界模拟分片完成返回 203、HTTP 200 回调失败、
-目录暂不可见及身份冲突，核对目标目录/名称、文件标识、精确字节数和可用的 SHA1。
-身份未确认时保留源文件，不能合成成功元数据；跨存储移动只在核验成功后删除源文件。
-`tests/integration/transfer/test_transfer_execution_runner.py` 使用独立数据库验证这种不确定结果持久进入人工复核，
-通用路径查询不能把它降级为可重试失败，旧 worker 也不能再次上传。这些离线用例不代表真实
-115 回调故障已复现或报告者 Docker 环境已验收。
 
 `tests/integration/storage/test_storage_cleanup_receipts.py` 通过真实 StorageChain、模块调度器和 FileManager，
 验证未知存储、未初始化模块、缺失模块和适配器不可用均保留整理历史。自定义存储提供方
@@ -239,7 +200,7 @@ CloudDrive 的移动后改名失败，验证重新取得租约后仅补改名、
 
 ## 种子下载重试回归
 
-下载选集回归使用真实 qBittorrent/Transmission/rTorrent Module 与离线下载器端口，验证自定义识别词
+下载选集回归使用真实 qBittorrent Module 与离线下载器端口，验证自定义识别词
 从订阅计划一直传到下载器文件选择；目标集数不匹配或优先级未确认时不启动任务，不能写成功历史。
 启动结果未知时尝试确认暂停；无法确认则明确要求检查下载器，不能宣称任务已停止。
 已有下载任务只按原始种子 info 字节或磁力中的 v1/v2 哈希确认，名称与大小相同不能接管任务。
@@ -256,15 +217,11 @@ MP 曾确认选中（下载历史 note 中的 `confirmed_selection`）、现在�
 蓝光原盘盘内有未完成文件时整盘跳过，同时本轮不写“已整理”。读不到
 文件状态或路径对应不上时本轮不整理。打“已整理”前确认选中部分已下完、选中大小与交给整理时一致；移动整理后删除任务前
 确认任务目录里没有未整理的媒体文件。见 `tests/chain/transfer/test_transfer_downloader_storage.py`、
-`tests/integration/transfer/test_transfer_mark_torrent_completed.py` 与 `tests/chain/transfer/test_transfer_torrent_cleanup.py`。rTorrent 按
-`d.is_partially_done` 合成完成标记（进度仍按全部数据计算），添加前按 hash 预查，校验期间按运行处理，恢复时补
-`d.resume`，见 `tests/modules/rtorrent/test_rtorrent_responses.py`；这些命令按文档实现，尚未在真实 rTorrent 实例上验证。
+`tests/integration/transfer/test_transfer_mark_torrent_completed.py` 与 `tests/chain/transfer/test_transfer_torrent_cleanup.py`。
 
 新任务的视频文件按目标集交集选择，允许多集文件连带下载相邻集；无集号的非视频附属文件保留，
 无集号视频不随整包附件自动选中。只有视频可证明目标集完整覆盖，单集请求仍允许唯一视频兜底。
-`tests/integration/download/test_episode_file_selection.py` 覆盖三种下载器的一致规则，历史明细也按交集保留多集视频。
-`tests/modules/transmission/test_transmission_add_status.py` 在 SDK HTTP 边界回放新增、重复和 409 会话握手，验证
-重复添加及响应丢失后的重试不会被宿主误当作可以暂停重选的新任务。
+`tests/integration/download/test_episode_file_selection.py` 覆盖这些规则，历史明细也按交集保留多集视频。
 
 `tests/integration/download/test_download_category.py` 从真实下载链经过 qBittorrent 模块和客户端，在 SDK 边界检查
 已有分类优先，以及自动管理开关和指定路径的传递。

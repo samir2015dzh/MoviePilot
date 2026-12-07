@@ -28,22 +28,12 @@ from app.application.subscription.contract import (
     SessionSubscriptionPort,
     SubscriptionHistoryStagingPort,
     SubscriptionRepository,
-    SubscriptionSnapshot,
-    SubscriptionStagingPort,
 )
 from app.application.subscription.delete import AsyncUnitOfWork
-from app.application.subscription.write import (
-    AsyncSubscriptionOutboxStager,
-    SubscriptionBatchWritePort,
-)
-from app.application.subscription.write import (
-    AsyncUnitOfWork as SubscriptionAsyncUnitOfWork,
-)
 from app.application.system import SystemService
 from app.application.transfer.aiqueue import TransferAiQueueRepository
 from app.application.transfer.execution import TransferExecutionRepository
 from app.runtime.tasks import TaskRegistry
-from app.schemas.types import MediaSource
 
 if TYPE_CHECKING:
     from app.application.messaging.message import MessageHelper, MessageQueueManager
@@ -79,54 +69,6 @@ class AsyncOutboxFactory(Protocol):
         ...
 
 
-class RequestSubscriptionRepository(SessionSubscriptionPort, Protocol):
-    """
-    请求会话仓储提供的订阅读写和 Servarr 兼容查询能力。
-    """
-
-    def list_by_media_identity(
-        self,
-        media_source: MediaSource,
-        media_id: str,
-    ) -> list[SubscriptionSnapshot]:
-        """
-        按规范媒体身份同步读取订阅快照。
-
-        :param media_source: 媒体所属来源
-        :param media_id: 来源内的媒体标识
-        :return: 符合媒体身份的订阅快照列表
-        """
-        ...
-
-    async def async_exists(
-        self,
-        media_source: MediaSource,
-        media_id: str,
-        season: int | None = None,
-        episode_group: str | None = None,
-        mtype: str | None = None,
-    ) -> SubscriptionSnapshot | None:
-        """
-        按媒体身份、季和剧集组异步读取命中的订阅快照。
-
-        :param media_source: 媒体所属来源
-        :param media_id: 来源内的媒体标识
-        :param season: 限定的季号；None 表示不按季过滤
-        :param episode_group: 限定的剧集组；None 表示不按组过滤
-        :param mtype: 媒体类型；None 表示不按类型过滤
-        :return: 命中的订阅快照；不存在时为 None
-        """
-        ...
-
-    async def async_delete(self, subscribe_id: int) -> None:
-        """
-        在当前请求事务中暂存删除，不自行提交。
-
-        :param subscribe_id: 待删除订阅的数据库主键
-        """
-        ...
-
-
 class SubscriptionRepositoryFactory(Protocol):
     """
     由请求会话构造订阅读写仓储的工厂。
@@ -135,7 +77,7 @@ class SubscriptionRepositoryFactory(Protocol):
     def __call__(
         self,
         session: object,
-    ) -> RequestSubscriptionRepository:
+    ) -> SessionSubscriptionPort:
         """
         绑定请求会话并返回订阅领域仓储。
 
@@ -156,31 +98,6 @@ class SubscriptionHistoryRepositoryFactory(Protocol):
 
         :param session: 当前请求持有的数据库会话
         :return: 使用该会话暂存历史记录的仓储
-        """
-        ...
-
-
-class SubscriptionBatchWriterFactory(Protocol):
-    """
-    由请求事务组件构造原子批量订阅写端口的工厂。
-    """
-
-    def __call__(
-        self,
-        *,
-        repository: SubscriptionStagingPort,
-        unit_of_work: SubscriptionAsyncUnitOfWork,
-        outbox: AsyncSubscriptionOutboxStager,
-        dispatch_store: AsyncOutboxDispatchStore,
-    ) -> SubscriptionBatchWritePort:
-        """
-        组合共享 Session、UoW 与 outbox 并返回批量写端口。
-
-        :param repository: 暂存订阅记录变更的仓储
-        :param unit_of_work: 控制共享会话提交与回滚的事务端口
-        :param outbox: 在同一事务内暂存待发送事件的端口
-        :param dispatch_store: 查询和更新待分发事件的存储端口
-        :return: 在同一事务中执行批量订阅写入的端口
         """
         ...
 
@@ -389,7 +306,6 @@ class SubscriptionRuntime:
     :param transaction: 当前会话的异步提交与回滚端口工厂
     :param outbox: 当前会话的持久事件暂存端口工厂
     :param dispatch_store: 事务提交后分发已持久化事件的存储端口
-    :param batch_writer: 构造同事务批量订阅写入端口的工厂
     :param rule_group_mutation_scope: 为同步规则组变更创建独占事务范围的工厂
     :param async_rule_group_mutation_scope: 为异步规则组变更创建独占事务范围的工厂
     :param site_reference_mutation_scope: 为站点关联关系变更创建独占事务范围的工厂
@@ -405,7 +321,6 @@ class SubscriptionRuntime:
     transaction: AsyncUnitOfWorkFactory
     outbox: AsyncOutboxFactory
     dispatch_store: AsyncOutboxDispatchStore
-    batch_writer: SubscriptionBatchWriterFactory
     rule_group_mutation_scope: Callable[[], AbstractContextManager[SyncRuleGroupMutationService]]
     async_rule_group_mutation_scope: Callable[[], AbstractAsyncContextManager[AsyncRuleGroupMutationService]]
     site_reference_mutation_scope: Callable[[], AbstractContextManager[SyncSiteReferenceMutationService]]

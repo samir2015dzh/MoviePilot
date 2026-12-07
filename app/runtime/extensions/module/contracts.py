@@ -8,7 +8,7 @@ import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any, Protocol
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -70,21 +70,6 @@ class ModuleErrorPolicy(StrEnum):
 
     # 隔离单个实现方的异常，按聚合规则处理其余实现
     ISOLATE_PROVIDER = "isolate_provider"
-
-
-class ModuleCapability(Protocol):
-    """
-    宿主和新插件可用于声明动态能力的最小 Protocol。
-    """
-
-    def __call__(self, *args: Any, **kwargs: Any) -> Any:
-        """
-        执行模块能力并返回契约声明的结果。
-
-        :param args: 模块方法契约规定的位置参数
-        :param kwargs: 模块方法契约规定的关键字参数
-        :return: 该模块方法契约规定的业务结果；异步实现返回供调度器等待的对象
-        """
 
 
 @dataclass(frozen=True, slots=True)
@@ -310,28 +295,6 @@ _METHOD_CONTRACTS = {
         result_contract="FileItem | None",
         aggregation=ModuleResultAggregation.FIRST_NON_EMPTY,
         required_parameters=("fileitem", "path"),
-    ),
-    "supports_file_stream": ModuleMethodContract(
-        family="storage",
-        input_contract="StorageStreamSupportRequest",
-        result_contract="bool | None",
-        result_shape=ModuleResultShape.BOOLEAN,
-        aggregation=ModuleResultAggregation.FIRST_NON_EMPTY,
-        required_parameters=("storage",),
-    ),
-    "get_file_stream_url": ModuleMethodContract(
-        family="storage",
-        input_contract="StorageStreamUrlRequest",
-        result_contract="tuple[str, dict[str, str]] | None",
-        aggregation=ModuleResultAggregation.FIRST_NON_EMPTY,
-        required_parameters=("fileitem",),
-    ),
-    "open_file_stream": ModuleMethodContract(
-        family="storage",
-        input_contract="StorageOpenStreamRequest",
-        result_contract="tuple[BinaryIO, int] | None",
-        aggregation=ModuleResultAggregation.FIRST_NON_EMPTY,
-        required_parameters=("fileitem",),
     ),
     "upload_file": ModuleMethodContract(
         family="storage",

@@ -2,17 +2,12 @@
 订阅创建与批量写入编排
 """
 
-from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import replace
+from collections.abc import Awaitable, Callable
 from typing import Any, Dict, Optional, Tuple
 
-from app.application.subscription.lookup import subscription_identity
 from app.application.subscription.write import (
-    SubscriptionBatchWritePort,
-    SubscriptionCreateRequest,
     add_subscribe,
     async_add_subscribe,
-    build_subscription_create_request,
 )
 from app.chain.media import MediaChain
 from app.chain.subscribe.context import _SubscribeCreateContext, _SubscribePostCommitContext
@@ -26,7 +21,6 @@ from app.domain.context import MediaInfo
 from app.domain.metainfo import MetaInfo
 from app.runtime.log import logger
 from app.runtime.settings import get_runtime_setting
-from app.schemas.common import JsonData
 from app.schemas.media import normalize_media_source, resolve_media_identity
 from app.schemas.types import (
     MediaSource,
@@ -780,74 +774,3 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
             return None, error
         await self._SubscribeChain__async_finalize_subscribe_create_context(context)
         return context, None
-
-    async def async_add_batch(
-        self,
-        *,
-        title: str,
-        year: str,
-        seasons: Sequence[int],
-        batch_writer: SubscriptionBatchWritePort,
-        mtype: Optional[MediaType] = None,
-        episode_group: Optional[str] = None,
-        channel: Optional[NotificationChannel] = None,
-        source: Optional[str] = None,
-        userid: Optional[str] = None,
-        username: Optional[str] = None,
-        message: Optional[bool] = True,
-        exist_ok: Optional[bool] = False,
-        media_source: Optional[MediaSource] = None,
-        media_id: Optional[str] = None,
-        **kwargs: JsonData,
-    ) -> Tuple[Optional[int], str]:
-        """
-        先完整准备各季订阅，再交给共享事务批量写端口原子提交。
-        """
-        requests: list[SubscriptionCreateRequest] = []
-        for season in seasons:
-            context, error = await self._SubscribeChain__async_prepare_subscribe_create(
-                title,
-                year,
-                mtype,
-                episode_group,
-                season,
-                channel,
-                source,
-                userid,
-                username,
-                bool(message),
-                bool(exist_ok),
-                media_source,
-                media_id,
-                dict(kwargs),
-            )
-            if error or context is None:
-                return None, error or "订阅准备失败"
-            assert context.mediainfo is not None
-            notification = self._SubscribeChain__build_subscribe_notification(context)
-            post_commit_context = self._SubscribeChain__subscribe_post_commit_context(
-                context,
-                notification,
-            )
-
-            request = build_subscription_create_request(
-                context.mediainfo,
-                notification=notification,
-                after_commit=_build_async_post_commit_callback(self, post_commit_context),
-                occurrence_id=post_commit_context.occurrence_id,
-                season=context.season,
-                username=context.username,
-                **context.options,
-            )
-            if request is None:
-                return None, "媒体身份不完整"
-            existing = await async_find_existing_subscription(context, self.subscription_repository)
-            if existing:
-                request = replace(request, identity=subscription_identity(existing))
-            requests.append(request)
-
-        results = await batch_writer.async_add(requests)
-        if not results:
-            return None, "未提供订阅季"
-        result = results[-1]
-        return result.subscribe_id or None, result.message

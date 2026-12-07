@@ -1,9 +1,9 @@
 ---
 name: downloader-operation
-version: 3
+version: 4
 description: >-
   Use this skill when the user asks to inspect, diagnose, or directly control a
-  configured qBittorrent, Transmission, or rTorrent instance. It exposes
+  configured qBittorrent instance. It exposes
   provider capabilities on demand without adding permanent Agent tools, and is
   suitable for task files and selection, trackers, peers, queue order, limits,
   tags, locations, rechecks, direct provider submissions, or batch task control.
@@ -159,7 +159,6 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 | `capabilities.list` | 列出支持的下载器动作及完整参数契约。; arguments: `action_name` |
 | `instances.list` | 列出已配置的下载器实例，不返回连接凭据。; no arguments |
 | `session.content_layout` | 读取 qBittorrent 默认的种子内容布局。; no arguments |
-| `session.details` | 读取 Transmission 会话配置与容量详情。; no arguments |
 | `session.speed_limits.get` | 读取全局速率限制。; no arguments |
 | `session.speed_limits.set` | 设置全局速率限制，单位为 KB/s。; arguments: `download_limit`, `upload_limit` |
 | `session.stats` | 读取下载器传输或会话统计。; no arguments |
@@ -184,42 +183,38 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 | `tasks.trackers.update` | 添加或替换任务 Tracker。; arguments: `task_id*`, `trackers*` |
 
 ### `capabilities.list`
-列出支持的下载器动作及完整参数契约。 Effect: `safe_read`. Providers: `qbittorrent, transmission, rtorrent`.
+列出支持的下载器动作及完整参数契约。 Effect: `safe_read`. Providers: `qbittorrent`.
 - `action_name` (string): 可选的精确动作名称，填写时只返回该动作的能力契约。
 
 ### `instances.list`
-列出已配置的下载器实例，不返回连接凭据。 Effect: `safe_read`. Providers: `qbittorrent, transmission, rtorrent`.
+列出已配置的下载器实例，不返回连接凭据。 Effect: `safe_read`. Providers: `qbittorrent`.
 - `arguments`: `{}`
 
 ### `session.content_layout`
 读取 qBittorrent 默认的种子内容布局。 Effect: `safe_read`. Providers: `qbittorrent`.
 - `arguments`: `{}`
 
-### `session.details`
-读取 Transmission 会话配置与容量详情。 Effect: `safe_read`. Providers: `transmission`.
-- `arguments`: `{}`
-
 ### `session.speed_limits.get`
-读取全局速率限制。 Effect: `safe_read`. Providers: `qbittorrent, transmission`.
+读取全局速率限制。 Effect: `safe_read`. Providers: `qbittorrent`.
 - `arguments`: `{}`
 
 ### `session.speed_limits.set`
-设置全局速率限制，单位为 KB/s。 Effect: `reversible_write`. Providers: `qbittorrent, transmission`.
+设置全局速率限制，单位为 KB/s。 Effect: `reversible_write`. Providers: `qbittorrent`.
 - `download_limit` (number): 全局下载上限，单位为 KB/s；0 或省略表示不限速。
 - `upload_limit` (number): 全局上传上限，单位为 KB/s；0 或省略表示不限速。
 
 ### `session.stats`
-读取下载器传输或会话统计。 Effect: `safe_read`. Providers: `qbittorrent, transmission, rtorrent`.
+读取下载器传输或会话统计。 Effect: `safe_read`. Providers: `qbittorrent`.
 - `arguments`: `{}`
 
 ### `tasks.add.direct`
-直接向下载器提交磁力链接、URL 或本地种子文件。 Effect: `external_side_effect`. Providers: `qbittorrent, transmission, rtorrent`.
+直接向下载器提交磁力链接、URL 或本地种子文件。 Effect: `external_side_effect`. Providers: `qbittorrent`.
 - `content*` (string): 磁力链接或种子 URL；torrent_file=true 时为本地种子路径。
 - `torrent_file` (boolean; default `False`): 是否将 content 解释为本地种子文件路径。
 - `paused` (boolean; default `False`): 以暂停状态添加任务。
 - `download_dir` (string): 下载器端的保存路径。
 - `tags` (string[]): 为新任务设置的标签。
-- `category` (string): qBittorrent 分类；其他下载器忽略此参数。
+- `category` (string): qBittorrent 分类。
 
 ### `tasks.category.set`
 设置 qBittorrent 分类。 Effect: `reversible_write`. Providers: `qbittorrent`.
@@ -227,20 +222,20 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 - `category*` (string): 非空的 qBittorrent 分类名称。
 
 ### `tasks.delete`
-删除任务，并可选删除对应数据。 Effect: `destructive_write`. Providers: `qbittorrent, transmission, rtorrent`.
+删除任务，并可选删除对应数据。 Effect: `destructive_write`. Providers: `qbittorrent`.
 - `task_id` (string): 下载器自身返回的单个任务哈希或标识。
 - `task_ids` (string[]): 下载器自身返回的多个任务哈希或标识，与 task_id 互斥。
 - `delete_files` (boolean; default `False`): 同时永久删除任务的数据文件。
 - Rule: task_id 和 task_ids 必须且只能提供一项。
 
 ### `tasks.files`
-列出单个任务的文件及下载优先级。 Effect: `safe_read`. Providers: `qbittorrent, transmission, rtorrent`.
+列出单个任务的文件及下载优先级。 Effect: `safe_read`. Providers: `qbittorrent`.
 - `task_id*` (string): 下载器自身返回的单个任务哈希或标识。
 - `offset` (integer; default `0`): 列表偏移量，从 0 开始。
 - `limit` (integer; default `50`): 返回条目数量，范围为 1 至 200。
 
 ### `tasks.files.selection.set`
-设置单个任务中需要下载或跳过的文件。 Effect: `reversible_write`. Providers: `qbittorrent, transmission, rtorrent`.
+设置单个任务中需要下载或跳过的文件。 Effect: `reversible_write`. Providers: `qbittorrent`.
 - `task_id*` (string): 下载器自身返回的单个任务哈希或标识。
 - `wanted_file_ids` (integer[]): 需要下载的文件在下载器中的索引；须提供本字段或 unwanted_file_ids。
 - `unwanted_file_ids` (integer[]): 需要跳过的文件在下载器中的索引；须提供本字段或 wanted_file_ids。
@@ -254,7 +249,7 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 - Rule: task_id 和 task_ids 必须且只能提供一项。
 
 ### `tasks.list`
-查询并筛选下载器任务。 Effect: `safe_read`. Providers: `qbittorrent, transmission, rtorrent`.
+查询并筛选下载器任务。 Effect: `safe_read`. Providers: `qbittorrent`.
 - `task_id` (string): 下载器自身返回的单个任务哈希或标识。
 - `task_ids` (string[]): 下载器自身返回的多个任务哈希或标识，与 task_id 互斥。
 - `status` (string): 按下载器原生任务状态筛选。
@@ -263,7 +258,7 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 - `limit` (integer; default `50`): 返回条目数量，范围为 1 至 200。
 
 ### `tasks.location.set`
-移动任务数据或将任务保存位置指向下载器端路径。 Effect: `external_side_effect`. Providers: `qbittorrent, transmission, rtorrent`.
+移动任务数据或将任务保存位置指向下载器端路径。 Effect: `external_side_effect`. Providers: `qbittorrent`.
 - `task_id*` (string): 下载器自身返回的单个任务哈希或标识。
 - `location*` (string): 下载器端的新保存路径。
 
@@ -272,61 +267,61 @@ A field name ending in `*` is required. Put every action parameter in the `argum
 - `task_id*` (string): 下载器自身返回的单个任务哈希或标识。
 
 ### `tasks.properties.set`
-设置任务速率、分享率或做种时长限制。 Effect: `reversible_write`. Providers: `qbittorrent, transmission, rtorrent`.
+设置任务速率、分享率或做种时长限制。 Effect: `reversible_write`. Providers: `qbittorrent`.
 - `task_id*` (string): 下载器自身返回的单个任务哈希或标识。
 - `upload_limit` (number): 上传上限，单位为 KB/s；0 表示不限速。
 - `download_limit` (number): 下载上限，单位为 KB/s；0 表示不限速。
-- `ratio_limit` (number): 分享率上限；rTorrent 不支持。
-- `seeding_time_limit` (integer): 做种时长上限，单位为分钟；rTorrent 不支持。
+- `ratio_limit` (number): 分享率上限。
+- `seeding_time_limit` (integer): 做种时长上限，单位为分钟。
 
 ### `tasks.queue.move`
-将任务移至队首、上移、下移或移至队尾。 Effect: `reversible_write`. Providers: `qbittorrent, transmission`.
+将任务移至队首、上移、下移或移至队尾。 Effect: `reversible_write`. Providers: `qbittorrent`.
 - `task_id` (string): 下载器自身返回的单个任务哈希或标识。
 - `task_ids` (string[]): 下载器自身返回的多个任务哈希或标识，与 task_id 互斥。
 - `position*` (string; allowed values `top,up,down,bottom`): 目标队列位置。
 - Rule: task_id 和 task_ids 必须且只能提供一项。
 
 ### `tasks.reannounce`
-强制向 Tracker 重新汇报。 Effect: `external_side_effect`. Providers: `qbittorrent, transmission`.
+强制向 Tracker 重新汇报。 Effect: `external_side_effect`. Providers: `qbittorrent`.
 - `task_id` (string): 下载器自身返回的单个任务哈希或标识。
 - `task_ids` (string[]): 下载器自身返回的多个任务哈希或标识，与 task_id 互斥。
 - Rule: task_id 和 task_ids 必须且只能提供一项。
 
 ### `tasks.recheck`
-强制校验任务数据。 Effect: `external_side_effect`. Providers: `qbittorrent, transmission, rtorrent`.
+强制校验任务数据。 Effect: `external_side_effect`. Providers: `qbittorrent`.
 - `task_id` (string): 下载器自身返回的单个任务哈希或标识。
 - `task_ids` (string[]): 下载器自身返回的多个任务哈希或标识，与 task_id 互斥。
 - Rule: task_id 和 task_ids 必须且只能提供一项。
 
 ### `tasks.start`
-启动或恢复一个或多个任务。 Effect: `reversible_write`. Providers: `qbittorrent, transmission, rtorrent`.
+启动或恢复一个或多个任务。 Effect: `reversible_write`. Providers: `qbittorrent`.
 - `task_id` (string): 下载器自身返回的单个任务哈希或标识。
 - `task_ids` (string[]): 下载器自身返回的多个任务哈希或标识，与 task_id 互斥。
 - Rule: task_id 和 task_ids 必须且只能提供一项。
 
 ### `tasks.stop`
-暂停一个或多个任务。 Effect: `reversible_write`. Providers: `qbittorrent, transmission, rtorrent`.
+暂停一个或多个任务。 Effect: `reversible_write`. Providers: `qbittorrent`.
 - `task_id` (string): 下载器自身返回的单个任务哈希或标识。
 - `task_ids` (string[]): 下载器自身返回的多个任务哈希或标识，与 task_id 互斥。
 - Rule: task_id 和 task_ids 必须且只能提供一项。
 
 ### `tasks.tags.get`
-读取任务标签。 Effect: `safe_read`. Providers: `qbittorrent, transmission, rtorrent`.
+读取任务标签。 Effect: `safe_read`. Providers: `qbittorrent`.
 - `task_id*` (string): 下载器自身返回的单个任务哈希或标识。
 
 ### `tasks.tags.set`
-设置或添加任务标签。 Effect: `reversible_write`. Providers: `qbittorrent, transmission, rtorrent`.
+设置或添加任务标签。 Effect: `reversible_write`. Providers: `qbittorrent`.
 - `task_id` (string): 下载器自身返回的单个任务哈希或标识。
 - `task_ids` (string[]): 下载器自身返回的多个任务哈希或标识，与 task_id 互斥。
 - `tags*` (string[]): 需要设置或添加的标签。
 - Rule: task_id 和 task_ids 必须且只能提供一项。
 
 ### `tasks.trackers`
-列出单个任务的 Tracker。 Effect: `safe_read`. Providers: `qbittorrent, transmission`.
+列出单个任务的 Tracker。 Effect: `safe_read`. Providers: `qbittorrent`.
 - `task_id*` (string): 下载器自身返回的单个任务哈希或标识。
 
 ### `tasks.trackers.update`
-添加或替换任务 Tracker。 Effect: `reversible_write`. Providers: `qbittorrent, transmission`.
+添加或替换任务 Tracker。 Effect: `reversible_write`. Providers: `qbittorrent`.
 - `task_id*` (string): 下载器自身返回的单个任务哈希或标识。
 - `trackers*` (string[]): Tracker URL 列表。
 

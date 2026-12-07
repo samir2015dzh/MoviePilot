@@ -114,14 +114,14 @@ def test_modified_builtin_skills_have_incremented_versions() -> None:
         "command-dispatch": "3",
         "database-operation": "26",
         "feedback-issue": "13",
-        "moviepilot-api": "91",
+        "moviepilot-api": "92",
         "moviepilot-update": "9",
         "organize-files": "8",
         "transfer-failed-retry": "9",
         "generate-identifiers": "5",
         "create-moviepilot-plugin": "11",
         "publish-moviepilot-plugin": "7",
-        "downloader-operation": "3",
+        "downloader-operation": "4",
         "mediaserver-operation": "8",
     }
 

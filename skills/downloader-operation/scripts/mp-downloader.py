@@ -37,11 +37,9 @@ def _find_project_root() -> Optional[Path]:
 PROJECT_ROOT = _find_project_root()
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
-ALL_PROVIDERS = ("qbittorrent", "transmission", "rtorrent")
+ALL_PROVIDERS = ("qbittorrent",)
 PROVIDER_CLASSES = {
     "qbittorrent": "app.modules.qbittorrent.qbittorrent:Qbittorrent",
-    "transmission": "app.modules.transmission.transmission:Transmission",
-    "rtorrent": "app.modules.rtorrent.rtorrent:Rtorrent",
 }
 _UNSET = object()
 
@@ -187,8 +185,7 @@ ACTIONS: dict[str, ActionSpec] = {
     "tasks.trackers": ActionSpec(
         "列出单个任务的 Tracker。",
         "safe_read",
-        ("qbittorrent", "transmission"),
-        (ArgumentSpec("task_id", "string", TASK_ID.description, required=True),),
+        arguments=(ArgumentSpec("task_id", "string", TASK_ID.description, required=True),),
     ),
     "tasks.tags.get": ActionSpec(
         "读取任务标签。",
@@ -232,15 +229,13 @@ ACTIONS: dict[str, ActionSpec] = {
     "tasks.reannounce": ActionSpec(
         "强制向 Tracker 重新汇报。",
         "external_side_effect",
-        ("qbittorrent", "transmission"),
-        (TASK_ID, TASK_IDS),
-        ("task_id 和 task_ids 必须且只能提供一项。",),
+        arguments=(TASK_ID, TASK_IDS),
+        argument_rules=("task_id 和 task_ids 必须且只能提供一项。",),
     ),
     "tasks.queue.move": ActionSpec(
         "将任务移至队首、上移、下移或移至队尾。",
         "reversible_write",
-        ("qbittorrent", "transmission"),
-        (
+        arguments=(
             TASK_ID,
             TASK_IDS,
             ArgumentSpec(
@@ -251,7 +246,7 @@ ACTIONS: dict[str, ActionSpec] = {
                 enum=("top", "up", "down", "bottom"),
             ),
         ),
-        ("task_id 和 task_ids 必须且只能提供一项。",),
+        argument_rules=("task_id 和 task_ids 必须且只能提供一项。",),
     ),
     "tasks.force_start.set": ActionSpec(
         "启用或关闭 qBittorrent 任务的强制启动。",
@@ -271,8 +266,8 @@ ACTIONS: dict[str, ActionSpec] = {
             ArgumentSpec("task_id", "string", TASK_ID.description, required=True),
             ArgumentSpec("upload_limit", "number", "上传上限，单位为 KB/s；0 表示不限速。"),
             ArgumentSpec("download_limit", "number", "下载上限，单位为 KB/s；0 表示不限速。"),
-            ArgumentSpec("ratio_limit", "number", "分享率上限；rTorrent 不支持。"),
-            ArgumentSpec("seeding_time_limit", "integer", "做种时长上限，单位为分钟；rTorrent 不支持。"),
+            ArgumentSpec("ratio_limit", "number", "分享率上限。"),
+            ArgumentSpec("seeding_time_limit", "integer", "做种时长上限，单位为分钟。"),
         ),
     ),
     "tasks.location.set": ActionSpec(
@@ -305,8 +300,7 @@ ACTIONS: dict[str, ActionSpec] = {
     "tasks.trackers.update": ActionSpec(
         "添加或替换任务 Tracker。",
         "reversible_write",
-        ("qbittorrent", "transmission"),
-        (
+        arguments=(
             ArgumentSpec("task_id", "string", TASK_ID.description, required=True),
             ArgumentSpec("trackers", "string[]", "Tracker URL 列表。", required=True),
         ),
@@ -320,24 +314,18 @@ ACTIONS: dict[str, ActionSpec] = {
             ArgumentSpec("paused", "boolean", "以暂停状态添加任务。", default=False),
             ArgumentSpec("download_dir", "string", "下载器端的保存路径。"),
             ArgumentSpec("tags", "string[]", "为新任务设置的标签。"),
-            ArgumentSpec("category", "string", "qBittorrent 分类；其他下载器忽略此参数。"),
+            ArgumentSpec("category", "string", "qBittorrent 分类。"),
         ),
     ),
     "session.stats": ActionSpec("读取下载器传输或会话统计。", "safe_read"),
-    "session.speed_limits.get": ActionSpec("读取全局速率限制。", "safe_read", ("qbittorrent", "transmission")),
+    "session.speed_limits.get": ActionSpec("读取全局速率限制。", "safe_read"),
     "session.speed_limits.set": ActionSpec(
         "设置全局速率限制，单位为 KB/s。",
         "reversible_write",
-        ("qbittorrent", "transmission"),
-        (
+        arguments=(
             ArgumentSpec("download_limit", "number", "全局下载上限，单位为 KB/s；0 或省略表示不限速。"),
             ArgumentSpec("upload_limit", "number", "全局上传上限，单位为 KB/s；0 或省略表示不限速。"),
         ),
-    ),
-    "session.details": ActionSpec(
-        "读取 Transmission 会话配置与容量详情。",
-        "safe_read",
-        ("transmission",),
     ),
     "session.content_layout": ActionSpec(
         "读取 qBittorrent 默认的种子内容布局。",
@@ -593,25 +581,6 @@ def _validate_action_arguments(action: str, spec: ActionSpec, arguments: Mapping
         raise ValueError("参数校验失败：" + "；".join(errors))
 
 
-def _validate_provider_arguments(action: str, provider: str, arguments: Mapping[str, Any]) -> None:
-    """
-    拒绝会被特定服务实现静默忽略的参数。
-    """
-    errors: list[str] = []
-    if action == "tasks.properties.set" and provider == "rtorrent":
-        unsupported = [
-            name
-            for name in ("ratio_limit", "seeding_time_limit")
-            if arguments.get(name) is not None
-        ]
-        if unsupported:
-            errors.append(f"rTorrent 不支持参数: {', '.join(unsupported)}")
-    if action == "tasks.add.direct" and provider != "qbittorrent" and arguments.get("category") is not None:
-        errors.append(f"{provider} 不支持参数: category")
-    if errors:
-        raise ValueError("参数校验失败：" + "；".join(errors))
-
-
 def _tasks_list(client: Any, arguments: Mapping[str, Any]) -> dict[str, Any]:
     """
     查询并分页返回下载任务。
@@ -626,50 +595,38 @@ def _tasks_list(client: Any, arguments: Mapping[str, Any]) -> dict[str, Any]:
     return _page(tasks or [], arguments)
 
 
-def _tags_get(client: Any, provider: str, arguments: Mapping[str, Any]) -> Any:
+def _tags_get(client: Any, arguments: Mapping[str, Any]) -> Any:
     """
-    按服务实现读取任务标签。
+    从任务详情读取 qBittorrent 逗号分隔的标签。
     """
     task_id = str(_require(arguments, "task_id"))
-    getter = getattr(client, "get_torrent_tags", None)
-    if callable(getter):
-        return getter(task_id)
     tasks, error = client.get_torrents(ids=task_id)
     if error or not tasks:
         raise OperationError("任务标签查询失败")
     task = _jsonable(tasks[0])
-    if provider == "qbittorrent":
-        tags = task.get("tags") if isinstance(task, dict) else None
-        return [item.strip() for item in str(tags or "").split(",") if item.strip()]
-    return []
+    tags = task.get("tags") if isinstance(task, dict) else None
+    return [item.strip() for item in str(tags or "").split(",") if item.strip()]
 
 
-def _tags_set(client: Any, provider: str, arguments: Mapping[str, Any]) -> Any:
+def _tags_set(client: Any, arguments: Mapping[str, Any]) -> Any:
     """
     按服务实现设置任务标签。
     """
     ids = _task_ids(arguments)
     tags = [str(item) for item in _require(arguments, "tags")]
-    if provider == "qbittorrent":
-        return client.set_torrents_tag(ids=ids, tags=tags)
-    if provider == "transmission":
-        return client.set_torrent_tag(ids=ids, tags=tags)
     return client.set_torrents_tag(ids=ids, tags=tags)
 
 
-def _reannounce(client: Any, provider: str, arguments: Mapping[str, Any]) -> bool:
+def _reannounce(client: Any, arguments: Mapping[str, Any]) -> bool:
     """
     调用服务实现 SDK 的固定重新汇报动作。
     """
     ids = _task_ids(arguments)
-    if provider == "qbittorrent":
-        client.qbc.torrents_reannounce(torrent_hashes=ids)
-    else:
-        client.trc.reannounce_torrent(ids=ids)
+    client.qbc.torrents_reannounce(torrent_hashes=ids)
     return True
 
 
-def _queue_move(client: Any, provider: str, arguments: Mapping[str, Any]) -> bool:
+def _queue_move(client: Any, arguments: Mapping[str, Any]) -> bool:
     """
     按固定枚举调整任务队列位置。
     """
@@ -677,22 +634,18 @@ def _queue_move(client: Any, provider: str, arguments: Mapping[str, Any]) -> boo
     position = str(_require(arguments, "position")).lower()
     if position not in {"top", "up", "down", "bottom"}:
         raise ValueError("position 仅支持 top、up、down、bottom")
-    if provider == "qbittorrent":
-        method_name = {
-            "top": "torrents_top_priority",
-            "up": "torrents_increase_priority",
-            "down": "torrents_decrease_priority",
-            "bottom": "torrents_bottom_priority",
-        }[position]
-        method = getattr(client.qbc, method_name)
-        method(torrent_hashes=ids)
-    else:
-        method = getattr(client.trc, f"queue_{position}")
-        method(ids=ids)
+    method_name = {
+        "top": "torrents_top_priority",
+        "up": "torrents_increase_priority",
+        "down": "torrents_decrease_priority",
+        "bottom": "torrents_bottom_priority",
+    }[position]
+    method = getattr(client.qbc, method_name)
+    method(torrent_hashes=ids)
     return True
 
 
-def _set_file_selection(client: Any, provider: str, arguments: Mapping[str, Any]) -> bool:
+def _set_file_selection(client: Any, arguments: Mapping[str, Any]) -> bool:
     """
     按统一 wanted/unwanted 合同设置任务内文件选择。
     """
@@ -703,10 +656,6 @@ def _set_file_selection(client: Any, provider: str, arguments: Mapping[str, Any]
         raise ValueError("wanted_file_ids 与 unwanted_file_ids 至少提供一项")
     if set(wanted) & set(unwanted):
         raise ValueError("同一文件不能同时设为 wanted 和 unwanted")
-    if provider == "transmission":
-        wanted_ok = not wanted or client.set_files(task_id, wanted)
-        unwanted_ok = not unwanted or client.set_unwanted_files(task_id, unwanted)
-        return bool(wanted_ok and unwanted_ok)
     wanted_ok = not wanted or client.set_files(
         torrent_hash=task_id,
         file_ids=wanted,
@@ -720,7 +669,7 @@ def _set_file_selection(client: Any, provider: str, arguments: Mapping[str, Any]
     return bool(wanted_ok and unwanted_ok)
 
 
-def _add_direct(client: Any, provider: str, arguments: Mapping[str, Any]) -> Any:
+def _add_direct(client: Any, arguments: Mapping[str, Any]) -> Any:
     """
     将显式内容直接提交到下载器，不接收 Cookie 或连接参数。
     """
@@ -734,18 +683,14 @@ def _add_direct(client: Any, provider: str, arguments: Mapping[str, Any]) -> Any
         "is_paused": bool(arguments.get("paused", False)),
         "download_dir": arguments.get("download_dir"),
     }
-    if provider == "qbittorrent":
-        return client.add_torrent(
-            **common,
-            tag=tags,
-            category=arguments.get("category"),
-        )
-    if provider == "transmission":
-        return client.add_torrent(**common, labels=tags)
-    return client.add_torrent(**common, tags=tags)
+    return client.add_torrent(
+        **common,
+        tag=tags,
+        category=arguments.get("category"),
+    )
 
 
-def _dispatch(client: Any, provider: str, action: str, arguments: Mapping[str, Any]) -> Any:
+def _dispatch(client: Any, action: str, arguments: Mapping[str, Any]) -> Any:
     """
     执行动作注册表中允许的下载器调用。
     """
@@ -754,13 +699,13 @@ def _dispatch(client: Any, provider: str, action: str, arguments: Mapping[str, A
     if action == "tasks.files":
         return _page(client.get_files(str(_require(arguments, "task_id"))) or [], arguments)
     if action == "tasks.files.selection.set":
-        return _set_file_selection(client, provider, arguments)
+        return _set_file_selection(client, arguments)
     if action == "tasks.trackers":
         return client.get_trackers(str(_require(arguments, "task_id")))
     if action == "tasks.tags.get":
-        return _tags_get(client, provider, arguments)
+        return _tags_get(client, arguments)
     if action == "tasks.tags.set":
-        return _tags_set(client, provider, arguments)
+        return _tags_set(client, arguments)
     if action == "tasks.peers":
         return client.qbc.sync_torrent_peers(str(_require(arguments, "task_id")))
     if action == "tasks.start":
@@ -772,9 +717,9 @@ def _dispatch(client: Any, provider: str, action: str, arguments: Mapping[str, A
     if action == "tasks.recheck":
         return client.recheck_torrents(_task_ids(arguments))
     if action == "tasks.reannounce":
-        return _reannounce(client, provider, arguments)
+        return _reannounce(client, arguments)
     if action == "tasks.queue.move":
-        return _queue_move(client, provider, arguments)
+        return _queue_move(client, arguments)
     if action == "tasks.force_start.set":
         client.qbc.torrents_set_force_start(
             enable=bool(_require(arguments, "enabled")),
@@ -782,19 +727,13 @@ def _dispatch(client: Any, provider: str, action: str, arguments: Mapping[str, A
         )
         return True
     if action == "tasks.properties.set":
-        properties = {
-            "hash_string": str(_require(arguments, "task_id")),
-            "upload_limit": arguments.get("upload_limit"),
-            "download_limit": arguments.get("download_limit"),
-        }
-        if provider != "rtorrent":
-            properties.update(
-                {
-                    "ratio_limit": arguments.get("ratio_limit"),
-                    "seeding_time_limit": arguments.get("seeding_time_limit"),
-                }
-            )
-        return client.change_torrent(**properties)
+        return client.change_torrent(
+            hash_string=str(_require(arguments, "task_id")),
+            upload_limit=arguments.get("upload_limit"),
+            download_limit=arguments.get("download_limit"),
+            ratio_limit=arguments.get("ratio_limit"),
+            seeding_time_limit=arguments.get("seeding_time_limit"),
+        )
     if action == "tasks.location.set":
         return client.set_torrent_location(
             str(_require(arguments, "task_id")),
@@ -811,7 +750,7 @@ def _dispatch(client: Any, provider: str, action: str, arguments: Mapping[str, A
             list(_require(arguments, "trackers")),
         )
     if action == "tasks.add.direct":
-        return _add_direct(client, provider, arguments)
+        return _add_direct(client, arguments)
     if action == "session.stats":
         return client.transfer_info()
     if action == "session.speed_limits.get":
@@ -822,8 +761,6 @@ def _dispatch(client: Any, provider: str, action: str, arguments: Mapping[str, A
             download_limit=arguments.get("download_limit"),
             upload_limit=arguments.get("upload_limit"),
         )
-    if action == "session.details":
-        return client.get_session()
     if action == "session.content_layout":
         return client.get_content_layout()
     raise ValueError(f"未知 downloader action: {action}")
@@ -901,8 +838,7 @@ def call_action(client_name: Optional[str], action: str, arguments: Mapping[str,
     provider = str(config.type or "").lower()
     if provider not in spec.providers:
         raise ValueError(f"{provider} 不支持 action: {action}")
-    _validate_provider_arguments(action, provider, arguments)
-    result = _dispatch(_build_client(config), provider, action, arguments)
+    result = _dispatch(_build_client(config), action, arguments)
     if spec.effect != "safe_read" and result is False:
         raise OperationError("下载器 action 返回失败")
     return {

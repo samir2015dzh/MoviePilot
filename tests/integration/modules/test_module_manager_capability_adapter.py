@@ -839,7 +839,7 @@ from app.runtime.extensions.module.adapter import (
 
 registry = build_host_module_registry()
 specs = registry.list_specs()
-assert len(specs) == 20
+assert len(specs) == 18
 
 adapter = HostModuleAdapter()
 lifecycle_events = []
@@ -890,7 +890,7 @@ from app.schemas.types import EventType
 
 registry = build_host_module_registry()
 specs = registry.list_specs()
-assert len(specs) == 20
+assert len(specs) == 18
 spec_by_id = {spec.id: spec for spec in specs}
 
 events = {spec.id: [] for spec in specs}
@@ -1062,7 +1062,7 @@ from app.runtime.extensions.module.adapter import (
 
 registry = build_host_module_registry()
 specs = registry.list_specs()
-assert len(specs) == 20
+assert len(specs) == 18
 configured_specs = tuple(
     spec for spec in specs
     if spec.activation is ActivationPolicy.WHEN_CONFIGURED
@@ -1170,7 +1170,7 @@ from app.application.module import configure_module_runtime
 configure_module_runtime(lambda: ModuleManager())
 
 manager = ModuleManager()
-assert len(manager.list_specs()) == 20
+assert len(manager.list_specs()) == 18
 assert manager.get_specs() == manager.list_specs()
 
 from app.api.endpoints.module import modulelist
@@ -1191,7 +1191,6 @@ assert {
 heavy_prefixes = (
     "qbittorrentapi",
     "telegramify_markdown",
-    "transmission_rpc",
 )
 loaded = sorted(
     name
@@ -1234,7 +1233,7 @@ prepare_backend()
 import sys
 from typing import List, Optional, get_type_hints
 
-provider_prefixes = ("qbittorrentapi", "transmission_rpc")
+provider_prefixes = ("qbittorrentapi",)
 
 def loaded_provider_modules():
     return sorted(
@@ -1294,7 +1293,7 @@ from app.runtime.extensions.module.manager import ModuleManager
 
 manager = ModuleManager()
 modules = manager.get_modules()
-assert len(modules) == len(manager.list_specs()) == 20
+assert len(modules) == len(manager.list_specs()) == 18
 for spec in manager.list_specs():
     implementation = modules[spec.id]
     assert implementation.get_name() == spec.metadata["name"]

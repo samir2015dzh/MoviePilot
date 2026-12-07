@@ -89,7 +89,6 @@ WEB_PERMISSION_FEATURE_LABELS = {
     "search.resource": "资源搜索",
     "subscribe.movie": "电影订阅",
     "subscribe.tv": "电视剧订阅",
-    "subscribe.calendar": "订阅日历",
     "manage.downloading": "正在下载",
     "manage.history": "历史记录",
     "manage.filemanager": "文件管理",
@@ -125,7 +124,6 @@ WEB_OPERATION_REQUIREMENTS: dict[str, tuple[WebPermissionRequirement, ...]] = {
     ),
     "media.episode_schedule": (
         ("search", None),
-        ("subscribe", "subscribe.calendar"),
         ("subscribe", None),
     ),
     "media.detail": (("search", None), ("subscribe", None)),
@@ -251,30 +249,6 @@ def normalize_web_permissions(permissions: Mapping[str, Any] | None) -> dict[str
     return normalized
 
 
-def web_permissions_signature(
-    is_superuser: bool,
-    permissions: Mapping[str, Any] | None,
-    *,
-    is_active: bool = True,
-) -> tuple[Any, ...]:
-    """
-    构造用于 Agent 缓存键的确定性网页用户权限签名。
-
-    :param is_superuser: 是否为超级管理员
-    :param permissions: 网页用户权限字典
-    :param is_active: 账号是否处于激活状态
-    :return: 可哈希的权限状态元组
-    """
-    normalized = normalize_web_permissions(permissions)
-    features = tuple(sorted(normalized["features"].items()))
-    return (
-        bool(is_active),
-        bool(is_superuser),
-        *(normalized[category] for category in WEB_PERMISSION_CATEGORIES),
-        features,
-    )
-
-
 def has_web_permission(
     is_superuser: bool,
     permissions: Mapping[str, Any] | None,
@@ -369,45 +343,3 @@ def authorize_web_operation(
             labels.append(label)
     needed = "或".join(f"「{label}」" for label in labels)
     return False, f"权限不足：当前账号缺少{needed}权限，无法执行操作 {operation_id}"
-
-
-def describe_web_permissions(
-    is_superuser: bool,
-    permissions: Mapping[str, Any] | None,
-) -> str:
-    """
-    生成用于注入系统提示词的当前用户权限摘要，防止模型假定自己拥有管理员能力。
-
-    :param is_superuser: 是否为超级管理员
-    :param permissions: 网页用户权限字典
-    :return: 面向模型的中文权限边界描述；管理员返回空字符串
-    """
-    if is_superuser:
-        return ""
-
-    normalized = normalize_web_permissions(permissions)
-    features = normalized["features"]
-    granted_categories = [
-        WEB_PERMISSION_CATEGORY_LABELS[category]
-        for category in WEB_PERMISSION_CATEGORIES
-        if normalized[category] is True
-    ]
-    denied_features = [
-        WEB_PERMISSION_FEATURE_LABELS.get(key, key)
-        for key, value in sorted(features.items())
-        if value is False
-    ]
-    granted_text = "、".join(granted_categories) if granted_categories else "无业务功能权限（仅基础对话与基础配置读取）"
-    lines = [
-        "- 当前会话身份：普通网页登录用户（非系统管理员）。",
-        f"- 当前已开通权限：{granted_text}。",
-    ]
-    if denied_features:
-        lines.append(f"- 当前已关闭的子功能：{'、'.join(denied_features)}。")
-    lines.extend(
-        [
-            "- 严禁越权：无权执行系统配置修改、插件安装/配置/调用、定时任务调度、宿主机命令/代码执行、后台任务或查看他人下载与管理敏感信息。",
-            "- 若用户请求超出上述权限范围，请直接说明权限不足，并建议联系系统管理员调整账号权限。",
-        ]
-    )
-    return "\n".join(lines)

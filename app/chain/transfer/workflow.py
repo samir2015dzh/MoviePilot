@@ -286,7 +286,7 @@ class TransferWorkflowOwner(_TransferOwnerBase):
             ):
                 logger.warning(
                     f"下载器 {torrent.downloader} 返回的路径 {file_uri.uri} 缺少远程存储标识，"
-                    "请在下载器设置中配置含存储类型前缀的路径映射（如 smb:/downloads → /downloads）"
+                    "请在下载器设置中配置含存储类型前缀的路径映射（如 my-nas:/downloads → /downloads）"
                 )
             else:
                 logger.debug(f"文件 {file_uri.uri} 不在下载器监控目录中，不通过下载器进行整理")

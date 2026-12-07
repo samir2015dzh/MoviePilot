@@ -211,7 +211,6 @@ def compose_runtime(inputs: RuntimeInputs) -> RuntimeComposition:
     from app.db.uow import SqlAlchemyAsyncUnitOfWork, SqlAlchemyUnitOfWork
     from app.startup.composition.subscription import (
         async_rule_group_mutation_scope,
-        build_subscription_batch_writer,
         rule_group_mutation_scope,
         site_reference_mutation_scope,
     )
@@ -269,7 +268,6 @@ def compose_runtime(inputs: RuntimeInputs) -> RuntimeComposition:
             transaction=SqlAlchemyAsyncUnitOfWork,
             outbox=SqlAlchemyAsyncOutboxStager,
             dispatch_store=SqlAlchemyAsyncOutboxDispatchStore(async_session_scope),
-            batch_writer=build_subscription_batch_writer,
             rule_group_mutation_scope=partial(
                 rule_group_mutation_scope,
                 configuration.system_config.publish_many,
