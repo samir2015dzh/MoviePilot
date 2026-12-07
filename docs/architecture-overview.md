@@ -659,8 +659,8 @@ flowchart TB
 - 每次 MCP 工具调用在交互作用域内执行，见[交互执行优先策略](agent-execution.md)。
 - 官方插件使用的 `MoviePilotTool` 与 `moviepilot_tool_manager` 继续由
   `agent/tools/base.py`、`agent/tools/manager.py` 原位拥有，现有 `_load_tools()` 调用保持兼容。
-- 工具不直接 import API / 调度器 / 命令：插件动态路由与文件夹操作使用
-  `application/plugin/routes.py`、`application/plugin/folders.py`，调度和命令分别使用
+- 工具不直接 import API / 调度器 / 命令：插件动态路由操作使用
+  `application/plugin/routes.py`，调度和命令分别使用
   `application/scheduling.py`、`application/commands.py`。
 - MCP 端点 `/api/v1/mcp` 的错误响应在 `app/factory.py` 中按 JSON-RPC 原生格式处理（不走统一 `Response` 包装）。
 - 整理失败 AI 队列（`application/transfer/aiqueue.py`）与 Webhook 推送（`application/webhook.py`）

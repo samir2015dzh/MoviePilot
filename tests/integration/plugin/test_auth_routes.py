@@ -1,24 +1,19 @@
 """
-验证动态插件认证、路由卸载与文件夹JSON持久化边界。
+验证动态插件认证与路由卸载边界。
 """
 
-from contextlib import nullcontext
 from types import SimpleNamespace
 from typing import Optional
 from unittest.mock import Mock
 
 import pytest
-import sqlalchemy as sa
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
 from fastapi.testclient import TestClient
 
 from app.adapters.web.plugin.routes import FastAPIDynamicRouteRegistry
-from app.api.endpoints import pluginfolder
-from app.application.plugin.folders import PluginFolderService
 from app.runtime.extensions.plugin.manager import PluginManager
 from app.runtime.extensions.plugin.projection import PluginProjection
 from app.runtime.log import current_plugin_instance_id
-from app.schemas.plugin import PluginFoldersData
 
 
 @pytest.mark.parametrize("plugin_id", [None, "Demo"])
@@ -194,41 +189,3 @@ def test_unloading_root_and_children_preserves_other_plugin_prefix():
         assert client.get("/plugin/Demo").status_code == 404
         assert client.get("/plugin/Demo/child").status_code == 404
         assert client.get("/plugin/DemoOther").status_code == 200
-
-
-@pytest.mark.asyncio
-async def test_folder_endpoint_persists_objects_and_legacy_lists_as_json(tmp_path, monkeypatch):
-    """
-    实际JSON列必须接收可序列化对象，保存后保留showIcon别名与旧列表格式。
-    """
-    engine = sa.create_engine(f"sqlite:///{tmp_path / 'folders.db'}")
-    table = sa.Table("folder_config", sa.MetaData(), sa.Column("value", sa.JSON))
-    table.metadata.create_all(engine)
-
-    async def write(folders):
-        """
-        在真实临时SQLite事务中触发JSON序列化和持久化。
-        """
-        with engine.begin() as connection:
-            connection.execute(table.insert().values(value=folders))
-
-    service = PluginFolderService(
-        read=dict, write=write, write_sync=lambda _: None,
-        mutation=lambda _: nullcontext(),
-    )
-    monkeypatch.setattr(pluginfolder, "get_plugin_folder_service", lambda: service)
-    payload = PluginFoldersData.model_validate({
-        "object": {"plugins": ["Demo"], "showIcon": True, "color": "red"},
-        "legacy": ["Other"],
-    })
-    try:
-        result = await pluginfolder.save_plugin_folders(payload, None)
-        assert result.success
-        with engine.connect() as connection:
-            saved = connection.execute(sa.select(table.c.value)).scalar_one()
-        assert saved["object"]["showIcon"] is True
-        assert "show_icon" not in saved["object"]
-        assert saved["object"]["plugins"] == ["Demo"]
-        assert saved["legacy"] == ["Other"]
-    finally:
-        engine.dispose()

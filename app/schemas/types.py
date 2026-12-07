@@ -393,8 +393,6 @@ class SystemConfigKey(Enum):
     # 上面那个旧键各条目导入独立表时的内容指纹 {实例ID: 摘要}，据此识别回滚到旧版本
     # 后新增或改写过的条目，同时避免把用户删掉的分身重新导回
     PluginInstancesImported = "PluginInstancesImported"
-    # 插件文件夹分组配置
-    PluginFolders = "PluginFolders"
     # 默认电影订阅规则
     DefaultMovieSubscribeConfig = "DefaultMovieSubscribeConfig"
     # 默认电视剧订阅规则

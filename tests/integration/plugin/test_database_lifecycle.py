@@ -15,7 +15,6 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 import pytest
 
 import app.api.endpoints.plugin as plugin_endpoint
-import app.application.plugin.folders as plugin_folders
 import app.application.plugin.management as plugin_management
 import app.application.plugin.routes as plugin_routes
 import app.application.scheduling as scheduling_module
@@ -567,7 +566,6 @@ def test_http_uninstall_stops_the_plugin_before_deleting_its_data(monkeypatch):
     monkeypatch.setattr(plugin_endpoint, "get_configured_system_config", lambda: config)
     monkeypatch.setattr(plugin_endpoint, "remove_plugin_api", MagicMock())
     monkeypatch.setattr(plugin_endpoint, "remove_plugin_job", MagicMock())
-    monkeypatch.setattr(plugin_endpoint, "remove_plugin_from_folders", MagicMock())
 
     result = plugin_endpoint.uninstall_plugin("DemoPluginwork", None)
 
@@ -591,7 +589,6 @@ def test_runtime_uninstall_stops_the_plugin_before_deleting_its_data(monkeypatch
     )
     monkeypatch.setattr(plugin_routes, "remove_plugin_api", MagicMock())
     monkeypatch.setattr(scheduling_module, "remove_plugin_job", MagicMock())
-    monkeypatch.setattr(plugin_folders, "remove_plugin_from_folders", MagicMock())
 
     result = asyncio.run(plugin_management.uninstall_plugin_runtime("DemoPluginwork"))
 
@@ -616,7 +613,6 @@ def test_uninstall_virtual_instance_also_stops_before_deleting(monkeypatch):
     monkeypatch.setattr(plugin_endpoint, "get_configured_system_config", lambda: config)
     monkeypatch.setattr(plugin_endpoint, "remove_plugin_api", MagicMock())
     monkeypatch.setattr(plugin_endpoint, "remove_plugin_job", MagicMock())
-    monkeypatch.setattr(plugin_endpoint, "remove_plugin_from_folders", MagicMock())
 
     result = plugin_endpoint.uninstall_plugin("DemoPluginwork", None)
 

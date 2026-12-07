@@ -183,16 +183,6 @@
       "reason": "fastapi-response-default"
     },
     {
-      "path": "app/api/endpoints/pluginclone.py",
-      "owner": "plugin_restorable_instances",
-      "codes": [
-        "assignment"
-      ],
-      "fingerprint": "d18fd318165eae7ef0aff5a8b88d0a1ea4c8b4d93a01d00155c6d779279a3d93",
-      "statement": "@router.get('/clone/{plugin_id}/restorable', summary='列出可恢复的已停用分身', response_model=List[_SchemaPluginRestorableInstance], openapi_extra={COLLECTION_TOTAL_OPENAPI_KEY: True})\ndef plugin_restorable_instances(plugin_id: str, _: ApiPrincipal=Depends(get_current_active_superuser), page: CompatiblePageParam=None, count: CompatibleCountParam=None, response: Response=None) -> Any:",
-      "reason": "fastapi-response-default"
-    },
-    {
       "path": "app/api/endpoints/site.py",
       "owner": "read_agent_sites",
       "codes": [

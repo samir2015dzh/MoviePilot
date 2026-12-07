@@ -275,7 +275,6 @@ async def test_sealed_manager_blocks_direct_persistent_mutations(
     plugin_manager._plugin_config_store = MagicMock()
     plugin_manager._plugin_instance_store = MagicMock()
     plugin_manager._plugin_sync = MagicMock()
-    plugin_manager._plugin_clone = MagicMock()
     plugin_manager._plugin_mutation_admission.seal()
     plugin_manager._plugin_runtime_closed = True
 
@@ -284,9 +283,6 @@ async def test_sealed_manager_blocks_direct_persistent_mutations(
     assert plugin_manager.delete_plugin_config("DemoPlugin") is False
     assert plugin_manager.delete_plugin_data("DemoPlugin") is False
     assert plugin_manager.delete_plugin_instance("DemoPlugin") is False
-    clone_result = plugin_manager.clone_plugin("DemoPlugin", "Work", "", "")
-    assert clone_result[0] is False
-    assert "停机阶段" in clone_result[1]
     with pytest.raises(PluginMutationRejectedError):
         plugin_manager.sync()
 
@@ -296,4 +292,3 @@ async def test_sealed_manager_blocks_direct_persistent_mutations(
     plugin_manager._plugin_config_store.delete_data.assert_not_called()
     plugin_manager._plugin_instance_store.delete.assert_not_called()
     plugin_manager._plugin_sync.sync.assert_not_called()
-    plugin_manager._plugin_clone.clone.assert_not_called()

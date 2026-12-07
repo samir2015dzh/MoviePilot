@@ -17,7 +17,6 @@ from app.runtime.extensions.plugin.access import PluginAccessPolicy
 from app.runtime.extensions.plugin.admission import PluginMutationAdmission
 from app.runtime.extensions.plugin.catalog import PluginCatalogFacade
 from app.runtime.extensions.plugin.classification import PluginClassificationRegistry
-from app.runtime.extensions.plugin.clone import PluginCloneService
 from app.runtime.extensions.plugin.contracts import supports_plugin_hook
 from app.runtime.extensions.plugin.database import PluginDatabase
 from app.runtime.extensions.plugin.dependency import PluginDependencyService
@@ -155,7 +154,6 @@ class PluginRuntime:
     :param lifecycle: 插件启动、停止和重载服务
     :param metadata: 插件元数据映射服务
     :param sync: 插件目录与运行状态同步服务
-    :param clone: 插件分身创建和恢复服务
     :param log_level: 插件实例日志等级控制
     :param default_target: 插件默认调用目标控制
     :param projection: 插件运行信息展示投影
@@ -180,7 +178,6 @@ class PluginRuntime:
     lifecycle: PluginLifecycle
     metadata: PluginMetadataMapper
     sync: PluginSyncService
-    clone: PluginCloneService
     log_level: PluginLogLevelControl
     default_target: PluginDefaultTargetControl
     projection: PluginProjection
@@ -393,13 +390,6 @@ def build_plugin_runtime(
         log=environment.logger,
     )
 
-    def source_plugin_id(plugin_id: str) -> str:
-        """
-        把虚拟实例归一到持久化的物理源码插件。
-        """
-        instance = instances.get(plugin_id)
-        return instance.source_plugin_id if instance else plugin_id
-
     def plugin_registered(plugin_id: str) -> bool:
         """
         判断插件是否在册：装过（安装清单里有）或留有持久化的实例行。
@@ -412,7 +402,7 @@ def build_plugin_runtime(
         目标，也调不出它的日志等级设置，而那份设置正是排查它为什么被停用时要看的。
 
         「当前是否装载」是另一个问题，由各自的端口回答：插件配置读写看类注册表，
-        分身建号与安装前置看包在不在磁盘上，都不走这里。
+        安装前置看包在不在磁盘上，都不走这里。
 
         :param plugin_id: 插件 ID
         :return: 该插件是否在册
@@ -426,70 +416,6 @@ def build_plugin_runtime(
         ) or []
         return plugin_id in installed
 
-    def instance_id_taken(
-        instance_id: str,
-        *,
-        ignore_instance_row: bool = False,
-    ) -> bool:
-        """
-        判断一个候选实例 ID 是否已被占用。
-
-        创建分身的判存与自动分配后缀共用这一个判据，自动分配因此不可能挑中一个手填
-        时会被拒绝的 ID。四条依据各自覆盖一类占用者，缺一条就会让新分身顶掉一个真实
-        存在的插件身份：
-
-        * 类注册表——当前已装载的本体与分身；
-        * 实例行——含已停用的分身与本体，它们的配置还留在行上，不是空位；
-        * 安装清单——装过但此刻未装载的物理插件；
-        * 插件包目录——卸载不删源码，磁盘上因此会留下不在前三者里的插件包，占了它的
-          号会让那个插件以后再也装不回来（实例行的归属列对不上，写入直接被拒）。
-
-        判存不能只看运行态：源插件本次加载失败时，已有的同名分身会被判成「不存在」
-        而放行，随后它的描述符被覆盖，再在回滚里连同配置一起删掉。``catalog.exists``
-        不足以充当磁盘判据——它要从**运行中**的实例上取版本号，未装载的插件包一律
-        报告不存在，因而这里直接看包目录。
-
-        :param instance_id: 候选实例 ID
-        :param ignore_instance_row: 是否把实例行这一类占用者排除在外。恢复一个已停用的
-            分身时为真：那一行正是本次要拿回来的东西，它自己不构成冲突。一个 ID 在实例
-            表里至多一行，忽略这一类即等于只豁免待恢复的那一行，另外三类仍然要挡——否则
-            恢复会绕开全部判存，把一个真实插件的身份顶掉
-        :return: 该 ID 是否已被占用
-        """
-        if registry.plugin_class(instance_id) is not None:
-            return True
-        if not ignore_instance_row:
-            if instances.get(instance_id) is not None:
-                return True
-            if instances.get_host(instance_id) is not None:
-                return True
-        installed = environment.storage().read(
-            SystemConfigKey.UserInstalledPlugins
-        ) or []
-        if instance_id in installed:
-            return True
-        return (environment.plugins_root / instance_id.lower()).is_dir()
-
-    clone = PluginCloneService(
-        plugin_class=registry.plugin_class,
-        instance_id_taken=instance_id_taken,
-        get_instance=instances.get,
-        instances_for_source=instances.for_source,
-        source_plugin_id=source_plugin_id,
-        save_instance=instances.save,
-        delete_instance=instances.delete,
-        disable_instance=instances.disable,
-        read_config=configs.read,
-        save_config=lambda plugin_id, config: configs.write(
-            plugin_id,
-            config,
-            force=True,
-        ),
-        delete_config=lambda plugin_id: configs.delete(plugin_id, force=True),
-        reload_plugin=host.reload_plugin,
-        remove_plugin=host.remove_plugin,
-        log=environment.logger,
-    )
     log_level = PluginLogLevelControl(
         plugin_exists=plugin_registered,
         get_instance=instances.get,
@@ -531,7 +457,6 @@ def build_plugin_runtime(
         lifecycle=lifecycle,
         metadata=metadata,
         sync=sync,
-        clone=clone,
         log_level=log_level,
         default_target=default_target,
         projection=projection,

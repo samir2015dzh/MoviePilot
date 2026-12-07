@@ -265,7 +265,7 @@ policy).
 | `entrypoint -> chain / application / injected persistence Port` | Allowed according to workflow complexity |
 | `chain -> module (via run_module only) / application / injected Port / canonical capability` | Allowed, while direct `chain -> module`, `chain -> Oper` and `chain -> concrete adapter` imports are forbidden |
 | `chain -> agent implementation` | Forbidden — chains use `app/application/agent.py` (providers registered in `app/startup/initializers/agent.py`) |
-| `agent.tools -> api / scheduler / command` | Forbidden — tools use `app/application/plugin/routes.py`, `plugin/folders.py`, `scheduling.py` and `commands.py` |
+| `agent.tools -> api / scheduler / command` | Forbidden — tools use `app/application/plugin/routes.py`, `scheduling.py` and `commands.py` |
 | `api -> factory` | Forbidden — route registration is injected into `app/application/plugin/routes.py` by startup |
 | `application -> domain / runtime contract` | Allowed |
 | `application -> DB / Oper / concrete adapter` | Forbidden — define a `Protocol` in Application and inject via startup |

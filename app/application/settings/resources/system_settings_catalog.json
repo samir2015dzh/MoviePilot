@@ -1063,11 +1063,6 @@
       "enum_name": "Notifications",
       "source_file": "app/schemas/types.py"
     },
-    "PluginFolders": {
-      "description": "插件文件夹分组配置",
-      "enum_name": "PluginFolders",
-      "source_file": "app/schemas/types.py"
-    },
     "PluginInstances": {
       "description": "共享源码插件的虚拟运行实例（已迁移到独立表，本键保留作回滚依据）",
       "enum_name": "PluginInstances",
