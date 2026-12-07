@@ -576,7 +576,7 @@ class ConfigModel(BaseModel):
     GITHUB_TOKEN: Annotated[
         Optional[str],
         SettingPolicy(sensitive=True),
-    ] = Field(default=None, description='GitHub Token 供 Agent 提交 Issue/PR 和访问 API；原文只保留在服务端运行配置中')
+    ] = Field(default=None, description='GitHub Token 用于访问 GitHub API；原文只保留在服务端运行配置中')
     GITHUB_PROXY: Optional[str] = Field(default="", description='Github代理服务器，格式：https://mirror.ghproxy.com/')
     PIP_PROXY: Optional[str] = Field(
         default="",

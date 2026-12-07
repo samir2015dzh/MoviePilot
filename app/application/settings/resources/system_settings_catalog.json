@@ -492,7 +492,7 @@
       "source_file": "app/runtime/config.py"
     },
     "GITHUB_TOKEN": {
-      "description": "GitHub Token 供 Agent 提交 Issue/PR 和访问 API；原文只保留在服务端运行配置中",
+      "description": "GitHub Token 用于访问 GitHub API；原文只保留在服务端运行配置中",
       "group": "dependencies",
       "source_file": "app/runtime/config.py"
     },

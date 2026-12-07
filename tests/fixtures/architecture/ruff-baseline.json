@@ -64,8 +64,5 @@
   },
   "tests/modules/themoviedb/test_tmdb_retry_and_errors.py": {
     "F811": 1
-  },
-  "tests/tooling/skills/test_feedback_issue_repository_routing.py": {
-    "I001": 1
   }
 }
