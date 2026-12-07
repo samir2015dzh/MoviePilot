@@ -50,7 +50,7 @@ def _seed(connection):
 def test_upgrade_removes_native_shell_data_and_keeps_web_passkeys(monkeypatch):
     """
     升级删除小组件授权表、原生通行密钥记录及其列与索引、原生入口与弹幕配置；
-    网页通行密钥、其余索引与无关配置不变，重复执行与降级无副作用。
+    网页通行密钥、其余索引与无关配置不变，重复执行无副作用。
     """
     migration = importlib.import_module(_MIGRATION)
     engine = sa.create_engine("sqlite://")
@@ -61,7 +61,6 @@ def test_upgrade_removes_native_shell_data_and_keeps_web_passkeys(monkeypatch):
 
         migration.upgrade()
         migration.upgrade()
-        migration.downgrade()
 
         inspector = sa.inspect(connection)
         assert "widgetregistration" not in inspector.get_table_names()
@@ -69,6 +68,46 @@ def test_upgrade_removes_native_shell_data_and_keeps_web_passkeys(monkeypatch):
         assert {index["name"] for index in inspector.get_indexes("passkey")} == {"ix_passkey_user_id"}
         assert connection.execute(sa.text("SELECT id, credential_id FROM passkey")).all() == [(1, "web-key")]
         assert connection.execute(sa.text("SELECT key FROM systemconfig")).scalars().all() == ["MediaServers"]
+    engine.dispose()
+
+
+def test_downgrade_restores_native_shell_structure(monkeypatch):
+    """
+    降级补回空的小组件授权表与原生通行密钥的可空列和索引，旧代码可以照常查询；
+    已删除的数据不恢复，网页通行密钥保持不变，再次升级回到删除后的结构。
+    """
+    migration = importlib.import_module(_MIGRATION)
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as connection:
+        _create_tables(connection)
+        _seed(connection)
+        _bind(monkeypatch, migration, connection)
+
+        migration.upgrade()
+        migration.downgrade()
+        migration.downgrade()
+
+        inspector = sa.inspect(connection)
+        assert {column["name"] for column in inspector.get_columns("widgetregistration")} == {
+            "id", "registration_id", "installation_id", "user_id", "owner", "secret_digest", "expires_at",
+        }
+        assert {index["name"] for index in inspector.get_indexes("widgetregistration")} == {
+            "ix_widgetregistration_owner"
+        }
+        assert connection.execute(sa.text("SELECT COUNT(*) FROM widgetregistration")).scalar_one() == 0
+        assert [column["name"] for column in inspector.get_columns("passkey")] == [
+            "id", "user_id", "credential_id", "rp_id", "platform", "user_handle",
+        ]
+        assert {index["name"] for index in inspector.get_indexes("passkey")} == {"ix_passkey_user_id", "ix_passkey_rp_id"}
+        assert connection.execute(
+            sa.text("SELECT id, credential_id, rp_id, platform, user_handle FROM passkey")
+        ).all() == [(1, "web-key", None, None, None)]
+
+        migration.upgrade()
+
+        inspector = sa.inspect(connection)
+        assert "widgetregistration" not in inspector.get_table_names()
+        assert [column["name"] for column in inspector.get_columns("passkey")] == ["id", "user_id", "credential_id"]
     engine.dispose()
 
 

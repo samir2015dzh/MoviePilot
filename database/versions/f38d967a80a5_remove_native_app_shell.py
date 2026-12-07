@@ -64,7 +64,42 @@ def upgrade() -> None:
         )
 
 
+def _id_column() -> sa.Column:
+    """
+    按方言构造与模型一致的自增主键列。
+    """
+    if op.get_bind().dialect.name == "postgresql":
+        return sa.Column("id", sa.Integer(), sa.Identity(start=1, cycle=True), primary_key=True)
+    return sa.Column("id", sa.Integer(), primary_key=True)
+
+
 def downgrade() -> None:
     """
-    已删除的小组件授权、原生通行密钥与原生配置无法恢复，降级不做处理。
+    补回空的小组件授权表与原生通行密钥的可空列和索引，使旧版本代码可以启动；
+    已删除的小组件授权、原生通行密钥与原生配置无法恢复。
     """
+    bind = op.get_bind()
+    tables = set(sa.inspect(bind).get_table_names())
+    if _WIDGET_TABLE not in tables:
+        op.create_table(
+            _WIDGET_TABLE,
+            _id_column(),
+            sa.Column("registration_id", sa.String(36), nullable=False),
+            sa.Column("installation_id", sa.String(36), nullable=False),
+            sa.Column("user_id", sa.Integer(), sa.ForeignKey("user.id", ondelete="CASCADE"), nullable=False),
+            sa.Column("owner", sa.String(32), nullable=False),
+            sa.Column("secret_digest", sa.String(64), nullable=False),
+            sa.Column("expires_at", sa.Float(), nullable=False),
+            sa.UniqueConstraint("registration_id", name="uq_widgetregistration_registration"),
+            sa.UniqueConstraint("user_id", "installation_id", name="uq_widgetregistration_installation"),
+        )
+        op.create_index("ix_widgetregistration_owner", _WIDGET_TABLE, ["owner"])
+    if _PASSKEY_TABLE not in tables:
+        return
+    columns = {column["name"] for column in sa.inspect(bind).get_columns(_PASSKEY_TABLE)}
+    for column in _NATIVE_PASSKEY_COLUMNS:
+        if column not in columns:
+            op.add_column(_PASSKEY_TABLE, sa.Column(column, sa.String(), nullable=True))
+    indexes = {index["name"] for index in sa.inspect(bind).get_indexes(_PASSKEY_TABLE)}
+    if _PASSKEY_RP_INDEX not in indexes:
+        op.create_index(_PASSKEY_RP_INDEX, _PASSKEY_TABLE, ["rp_id"], unique=False)

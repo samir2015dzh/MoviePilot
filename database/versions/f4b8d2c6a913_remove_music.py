@@ -177,7 +177,7 @@ def _delete_music_rows() -> None:
         for key in sorted(activity_keys - surviving):
             bind.execute(sa.text(f"DELETE FROM {_ACTIVITY_TABLE} WHERE activity_key = :key"), {"key": key})
     if _TRANSFER_PENDING_TABLE in tables:
-        rows = bind.execute(sa.text(f"SELECT task_id, planning_input FROM {_TRANSFER_PENDING_TABLE}"))
+        rows = bind.execute(sa.text(f"SELECT task_id, CAST(planning_input AS TEXT) AS planning_input FROM {_TRANSFER_PENDING_TABLE}"))
         task_ids = [row[0] for row in rows if _is_music_planning_input(row[1])]
         for task_id in task_ids:
             # SQLite 默认不启用外键级联，执行步骤需显式删除。
@@ -299,7 +299,7 @@ def _scrub_system_config() -> None:
     for key in _MUSIC_CONFIG_KEYS:
         bind.execute(sa.text(f"DELETE FROM {_SYSTEMCONFIG_TABLE} WHERE key = :key"), {"key": key})
     keys = ("MediaClassificationPolicy", "Directories", "MediaServers", "ScrapingSwitchs", "SubscribeDefaultParams")
-    statement = sa.text(f"SELECT id, key, value FROM {_SYSTEMCONFIG_TABLE} WHERE key IN :keys").bindparams(
+    statement = sa.text(f"SELECT id, key, CAST(value AS TEXT) AS value FROM {_SYSTEMCONFIG_TABLE} WHERE key IN :keys").bindparams(
         sa.bindparam("keys", expanding=True)
     )
     for row in bind.execute(statement, {"keys": list(keys)}).mappings().all():
@@ -347,9 +347,14 @@ def _rebuild_subscribe_identity_keys(*, legacy: bool = False) -> None:
     ).mappings().all()
     # 先清空再写入，避免新旧键在唯一索引上短暂冲突。
     bind.execute(sa.text("UPDATE subscribe SET identity_key = NULL"))
-    for row in rows:
+    # 上游 c9e2f6a04173 有意保留同一身份的重复订阅，只给其中一行写键、其余为 NULL。
+    # 这里沿用原先持有键的那一行（其次按 id 最小），其余重复行保持 NULL，避免撞唯一索引。
+    ordered = sorted(rows, key=lambda row: (row["identity_key"] is None, row["id"]))
+    assigned: set[str] = set()
+    for row in ordered:
         key = _identity_key(dict(row), legacy=legacy)
-        if key is not None:
+        if key is not None and key not in assigned:
+            assigned.add(key)
             bind.execute(
                 sa.text("UPDATE subscribe SET identity_key = :key WHERE id = :id"),
                 {"key": key, "id": row["id"]},

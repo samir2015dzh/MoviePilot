@@ -108,7 +108,7 @@ def _scrub_notifications() -> set[str]:
     bind = op.get_bind()
     removed: set[str] = set()
     rows = bind.execute(
-        sa.text(f"SELECT key, value FROM {_SYSTEMCONFIG_TABLE} WHERE key = :key"), {"key": _NOTIFICATIONS_KEY}
+        sa.text(f"SELECT key, CAST(value AS TEXT) AS value FROM {_SYSTEMCONFIG_TABLE} WHERE key = :key"), {"key": _NOTIFICATIONS_KEY}
     ).mappings().all()
     for row in rows:
         configs = _json_value(row["value"])
@@ -164,7 +164,7 @@ def _scrub_user_bindings() -> None:
     删除用户设置中只服务已移除渠道的身份绑定键；值未变化的行不写回。
     """
     bind = op.get_bind()
-    rows = bind.execute(sa.text(f'SELECT id, settings FROM "{_USER_TABLE}"')).mappings().all()
+    rows = bind.execute(sa.text(f'SELECT id, CAST(settings AS TEXT) AS settings FROM "{_USER_TABLE}"')).mappings().all()
     update = _json_update(_USER_TABLE, "settings", "id")
     for row in rows:
         settings = _json_value(row["settings"])
