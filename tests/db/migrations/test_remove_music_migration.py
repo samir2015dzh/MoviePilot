@@ -216,3 +216,38 @@ def test_remove_music_migration_upgrade_and_downgrade(monkeypatch):
         assert _values(connection, "SELECT identity_key FROM subscribe") == [
             _legacy_key("alice", "电视剧", "themoviedb", "1", 1, None)
         ]
+
+
+def test_remove_music_migration_keeps_upstream_duplicate_subscriptions_unkeyed(monkeypatch):
+    """
+    上游身份迁移保留的重复订阅（同一身份只有一行持有键、其余为 NULL）在升级和降级时都不撞唯一索引，
+    且仍由原先持有键的那一行持有新键。
+    """
+    migration = importlib.import_module("database.versions.f4b8d2c6a913_remove_music")
+    alias_migration = importlib.import_module("database.versions.a6d9e4c2b731_music_artist_alias")
+    engine = sa.create_engine("sqlite://")
+    legacy = _legacy_key("alice", "电视剧", "themoviedb", "1", 1, None)
+    with engine.begin() as connection:
+        _create_schema(connection)
+        # id 2 是上游选定的持有者；id 1 和 3 是保留下来的重复行，身份键为 NULL。
+        connection.execute(
+            sa.text(
+                "INSERT INTO subscribe (id, name, type, username, media_source, media_id, season, identity_key)"
+                " VALUES (1, 'dup-a', '电视剧', 'alice', 'themoviedb', '1', 1, NULL),"
+                f" (2, 'kept', '电视剧', 'alice', 'themoviedb', '1', 1, '{legacy}'),"
+                " (3, 'dup-b', '电视剧', 'alice', 'themoviedb', '1', 1, NULL)"
+            )
+        )
+        operations = Operations(MigrationContext.configure(connection))
+        monkeypatch.setattr(migration, "op", operations)
+        monkeypatch.setattr(alias_migration, "op", operations)
+
+        migration.upgrade()
+
+        keys = dict(connection.execute(sa.text("SELECT id, identity_key FROM subscribe")).all())
+        assert keys == {1: None, 2: _new_key("alice", "电视剧", "themoviedb", "1", 1, None), 3: None}
+
+        migration.downgrade()
+
+        keys = dict(connection.execute(sa.text("SELECT id, identity_key FROM subscribe")).all())
+        assert keys == {1: None, 2: legacy, 3: None}

@@ -347,9 +347,14 @@ def _rebuild_subscribe_identity_keys(*, legacy: bool = False) -> None:
     ).mappings().all()
     # 先清空再写入，避免新旧键在唯一索引上短暂冲突。
     bind.execute(sa.text("UPDATE subscribe SET identity_key = NULL"))
-    for row in rows:
+    # 上游 c9e2f6a04173 有意保留同一身份的重复订阅，只给其中一行写键、其余为 NULL。
+    # 这里沿用原先持有键的那一行（其次按 id 最小），其余重复行保持 NULL，避免撞唯一索引。
+    ordered = sorted(rows, key=lambda row: (row["identity_key"] is None, row["id"]))
+    assigned: set[str] = set()
+    for row in ordered:
         key = _identity_key(dict(row), legacy=legacy)
-        if key is not None:
+        if key is not None and key not in assigned:
+            assigned.add(key)
             bind.execute(
                 sa.text("UPDATE subscribe SET identity_key = :key WHERE id = :id"),
                 {"key": key, "id": row["id"]},
