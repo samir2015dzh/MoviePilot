@@ -7,7 +7,6 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.application.download.failures import (
@@ -18,6 +17,7 @@ from app.db.adapters.download import TransactionalDownloadFailureRepository
 from app.db.base import Base
 from app.db.models.downloadfailure import DownloadFailure
 from app.db.session import SessionFactory
+from tests.support.database import create_test_engine, temp_database_url
 
 
 def _session_factory(session: MagicMock) -> MagicMock:
@@ -46,7 +46,7 @@ def real_session_factory(tmp_path):
     """
     创建隔离的下载失败冷却数据库与会话工厂。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'download-failure.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'download-failure.db'))
     factory = sessionmaker(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield factory
@@ -105,9 +105,9 @@ def test_active_failures_are_projected_to_detached_frozen_snapshots() -> None:
     session.__exit__.assert_called_once()
 
 
-def test_sqlite_snapshot_survives_repository_session_close(db) -> None:
+def test_snapshot_survives_repository_session_close(db) -> None:
     """
-    真实 SQLite 查询关闭适配器 Session 后仍可完整读取快照。
+    真实数据库查询关闭适配器 Session 后仍可完整读取快照。
     """
     db.watermark(DownloadFailure)
     repository = TransactionalDownloadFailureRepository(SessionFactory)

@@ -6,7 +6,6 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app import schemas
@@ -17,6 +16,7 @@ from app.db.base import Base
 from app.db.models.mediaserver import MediaServerItem
 from app.db.oper.mediaserver import MediaServerOper
 from app.runtime.config import global_vars
+from tests.support.database import create_test_engine, temp_database_url
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def database(tmp_path):
     """
     创建隔离的媒体服务器测试数据库。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'mediaserver.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'mediaserver.db'))
     session_factory = sessionmaker(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield session_factory

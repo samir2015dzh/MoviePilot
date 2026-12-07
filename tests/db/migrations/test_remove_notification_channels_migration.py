@@ -10,6 +10,7 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
 from app.db.models.authorization import ChannelAuthorization
+from tests.support.database import create_test_engine
 
 _MIGRATION = "database.versions.9eed91893943_remove_notification_channels"
 
@@ -19,14 +20,14 @@ def _create_schema(connection, *, aliases=True, task_authorization=True):
     建出迁移涉及的最小旧结构：系统配置、渠道授权（含别名列）、用户与 Agent 定时任务表。
     """
     statements = [
-        "CREATE TABLE systemconfig (id INTEGER PRIMARY KEY, key VARCHAR, value JSON)",
+        "CREATE TABLE systemconfig (id SERIAL PRIMARY KEY, key VARCHAR, value JSON)",
         "CREATE TABLE channelauthorization (id VARCHAR(32) PRIMARY KEY, notification_id VARCHAR(128) NOT NULL,"
         " channel VARCHAR(64) NOT NULL, sender_id VARCHAR(256) NOT NULL"
         + (", aliases JSON NOT NULL" if aliases else "") + ")",
-        'CREATE TABLE "user" (id INTEGER PRIMARY KEY, name VARCHAR, settings JSON)',
-        "CREATE TABLE agenttask (id INTEGER PRIMARY KEY, name VARCHAR, channel VARCHAR"
+        'CREATE TABLE "user" (id SERIAL PRIMARY KEY, name VARCHAR, settings JSON)',
+        "CREATE TABLE agenttask (id SERIAL PRIMARY KEY, name VARCHAR, channel VARCHAR"
         + (", execution_authorization_id VARCHAR(32)" if task_authorization else "") + ")",
-        "CREATE TABLE agenttaskrun (id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL)",
+        "CREATE TABLE agenttaskrun (id SERIAL PRIMARY KEY, task_id INTEGER NOT NULL)",
     ]
     for statement in statements:
         connection.execute(sa.text(statement))
@@ -94,7 +95,7 @@ def _seed(connection, *, aliases=True, task_authorization=True):
 
 def _decoded(value):
     """
-    把 SQLite 返回的 JSON 文本解码为 Python 对象。
+    把以文本形式返回的 JSON 值解码为 Python 对象。
     """
     return json.loads(value) if isinstance(value, str) else value
 
@@ -118,7 +119,7 @@ def test_remove_notification_channels_migration_scrubs_removed_channels(monkeypa
     升级只删除已移除渠道的数据并去掉别名列，保留渠道与其余配置不变；重复执行无副作用，降级恢复别名列结构。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_schema(connection)
         _seed(connection)
@@ -161,7 +162,7 @@ def test_remove_notification_channels_migration_handles_current_schema_without_o
     按当前模型建出的库没有别名列，旧库定时任务可能缺少授权列；升级仍只按渠道名称清理。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_schema(connection, aliases=False, task_authorization=False)
         _seed(connection, aliases=False, task_authorization=False)
@@ -179,7 +180,7 @@ def test_remove_notification_channels_migration_skips_missing_tables(monkeypatch
     缺少系统配置、授权、用户与定时任务表的旧库升级和降级时直接跳过，不报错也不建表。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _bind(monkeypatch, migration, connection)
         migration.upgrade()
@@ -192,9 +193,9 @@ def test_remove_notification_channels_migration_tolerates_task_table_without_cha
     定时任务表尚无渠道列时不清理任务，也不访问执行记录表。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
-        connection.execute(sa.text("CREATE TABLE agenttask (id INTEGER PRIMARY KEY, name VARCHAR)"))
+        connection.execute(sa.text("CREATE TABLE agenttask (id SERIAL PRIMARY KEY, name VARCHAR)"))
         connection.execute(sa.text("INSERT INTO agenttask (id, name) VALUES (1, 'kept')"))
         _bind(monkeypatch, migration, connection)
         migration.upgrade()
@@ -206,7 +207,7 @@ def test_remove_notification_channels_migration_matches_current_model(monkeypatc
     升级后的授权表列与当前 ORM 模型一致。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         metadata = sa.MetaData()
         table = ChannelAuthorization.__table__.to_metadata(metadata)

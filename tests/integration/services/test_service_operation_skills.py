@@ -170,7 +170,7 @@ def test_service_operation_script_loads_configs_without_lifespan(
     )
 
     assert result.returncode == 0, result.stdout or result.stderr
-    # SQLite 首次建引擎会先输出 journal mode 诊断，取随后固定 JSON envelope。
+    # 首次建引擎前可能先输出诊断日志，取随后固定 JSON envelope。
     payload = json.loads(result.stdout[result.stdout.index("{") :])
     assert payload["success"] is True
     assert payload[instances_key] == []

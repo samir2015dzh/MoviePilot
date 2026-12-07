@@ -6,7 +6,6 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.adapters.network.http import RequestUtils
@@ -21,6 +20,7 @@ from app.modules._base.mediaserver import emby_episode_numbers
 from app.modules.emby.emby import Emby
 from app.schemas.mediaserver import ExistMediaInfo, MediaServerLibrary
 from app.schemas.types import MediaSource, MediaType
+from tests.support.database import create_test_engine, temp_database_url
 
 
 def _response(payload, status=200):
@@ -100,9 +100,9 @@ def test_tv_existence_merges_all_servers_independently_of_order(server_order, mo
 @pytest.fixture
 def sync_repository(tmp_path):
     """
-    为每次同步场景创建独占临时 SQLite 缓存，预存一条旧媒体。
+    为每次同步场景创建独占临时测试库缓存，预存一条旧媒体。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'library.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'library.db'))
     factory = sessionmaker(bind=engine)
     CachedItem.__table__.create(bind=engine)
     repository = TransactionalMediaServerRepository(factory)
@@ -139,7 +139,7 @@ _EMPTY_PAYLOAD = {"Items": [], "TotalRecordCount": 0}
 
 
 @pytest.mark.parametrize("state", ["network", "rejected", "empty"])
-def test_remote_library_failure_preserves_sqlite_cache(state, monkeypatch, sync_repository):
+def test_remote_library_failure_preserves_cache(state, monkeypatch, sync_repository):
     """
     真实同步链只在确认成功的空库后删除旧缓存，网络失败必须保留旧记录。
     """
@@ -171,7 +171,7 @@ def test_remote_library_failure_preserves_sqlite_cache(state, monkeypatch, sync_
 
 
 @pytest.mark.parametrize("failure", ["network", "rejected"])
-def test_partial_library_failure_preserves_older_sqlite_rows(failure, monkeypatch, sync_repository):
+def test_partial_library_failure_preserves_older_rows(failure, monkeypatch, sync_repository):
     """
     后续页或子目录失败时，即使已写入部分新媒体，也不能清理尚未枚举的旧媒体。
     """

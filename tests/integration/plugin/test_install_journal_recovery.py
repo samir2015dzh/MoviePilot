@@ -19,6 +19,7 @@ from app.db.adapters.plugininstallation import TransactionalPluginInstallationSt
 from app.db.models.plugininstallation import PluginInstallation
 from app.db.models.plugininstance import PluginInstance
 from app.db.models.systemconfig import SystemConfig
+from tests.support.database import create_test_engine, temp_database_url
 from tests.support.plugin.recovery import _packages, _Persistence
 from tests.support.plugin.transactions import _AtomicSystemConfig, _record
 
@@ -28,7 +29,7 @@ def test_host_enabled_snapshot_survives_new_repository_instance(tmp_path, enable
     """
     新建仓储重新读取后仍能取得安装前的真实启用位，不依赖进程内finally状态。
     """
-    engine = sa.create_engine(f"sqlite:///{tmp_path / 'journal.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'journal.db'))
     for model in (SystemConfig, PluginInstallation):
         model.__table__.create(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
@@ -96,7 +97,7 @@ async def test_known_enabled_snapshot_without_restorer_retains_real_journal(tmp_
     """
     真实journal已知旧启用位但当前状态相反时，缺少恢复端口必须保留唯一恢复证据。
     """
-    engine = sa.create_engine(f"sqlite:///{tmp_path / 'missing-restorer.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'missing-restorer.db'))
     for model in (SystemConfig, PluginInstallation, PluginInstance):
         model.__table__.create(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
@@ -136,7 +137,7 @@ def test_journal_enabled_migration_preserves_unknown_and_round_trips(monkeypatch
     独立升级将旧事务启用位保留NULL，两次升级幂等，降级不改变原journal字段。
     """
     migration = importlib.import_module("database.versions.b8d2f5a01962_plugin_data_identity")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     data = sa.Table("plugindata", metadata, sa.Column("id", sa.Integer, primary_key=True),
                     sa.Column("plugin_id", sa.String), sa.Column("key", sa.String))

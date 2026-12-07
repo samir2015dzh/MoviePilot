@@ -210,7 +210,7 @@ def test_recognize_media_caches_confirmed_empty_name_search_and_skips_network_er
 
 def test_negative_cache_entries_do_not_dirty_or_trigger_disk_save():
     """
-    新增负识别缓存条目（id=0）只驻留内存/Redis，不应污染 _expires_at 或触发全量 pickle 落盘；
+    新增负识别缓存条目（id=0）只驻留内存，不应污染 _expires_at 或触发全量 pickle 落盘；
     覆盖已有正缓存条目时仍应标脏并在落盘时剔除旧正缓存。
     """
     from app.domain.meta.metavideo import MetaVideo

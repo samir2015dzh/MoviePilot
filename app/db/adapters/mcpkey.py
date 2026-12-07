@@ -68,7 +68,7 @@ class SqlAlchemyMcpKeyUnitOfWork:
 
     def get_user(self, user_id: int, *, lock: bool = False) -> UserSnapshot | None:
         """
-        重新读取用户快照；写操作前通过行更新统一取得 SQLite 写锁或 PostgreSQL 行锁。
+        重新读取用户快照；写操作前通过无值变化的行更新取得用户行锁。
 
         :param user_id: 本地用户主键
         :param lock: 是否为限额核验、签发和吊销持有排他锁

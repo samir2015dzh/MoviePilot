@@ -14,6 +14,7 @@ from sqlalchemy.engine import Connection
 
 from app.application.classification.legacy import migrate_legacy_category_config
 from app.domain.classification.validation import ClassificationPolicyValidator
+from tests.support.database import create_test_engine
 
 _MIGRATION = "database.versions.e7f3a9c1d5b2_3_0_29"
 
@@ -42,7 +43,7 @@ def _bind_migration(
     connection: Connection,
 ) -> _MigrationModule:
     """
-    把策略路径迁移绑定到隔离 SQLite 连接。
+    把策略路径迁移绑定到隔离测试库连接。
     """
     migration = cast(_MigrationModule, importlib.import_module(_MIGRATION))
     monkeypatch.setattr(
@@ -145,7 +146,7 @@ def test_persisted_policy_migration_repairs_active_and_history_without_touching_
     """
     数据库迁移应修复活动和历史版本，并保留非 legacy 分类原值。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_system_config_table(connection)
         table = sa.table(

@@ -9,7 +9,6 @@ from typing import Any, List, Optional, cast
 from sqlalchemy import delete as sqlalchemy_delete
 from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
@@ -45,14 +44,7 @@ class TransferHistoryOper(DbOper):
         """
         if not isinstance(self._db, Session):
             raise RuntimeError("登记整理历史需要调用方提供同步 Session")
-        dialect = self._db.get_bind().dialect.name
-        if dialect == "sqlite":
-            insert = sqlite_insert
-        elif dialect == "postgresql":
-            insert = postgresql_insert
-        else:
-            raise RuntimeError("当前数据库不支持原子整理历史登记")
-        statement = insert(TransferHistory).values(**values).on_conflict_do_nothing(
+        statement = postgresql_insert(TransferHistory).values(**values).on_conflict_do_nothing(
             index_elements=["src", "src_storage"],
         ).returning(TransferHistory.id)
         inserted_id = self._db.execute(statement).scalar_one_or_none()

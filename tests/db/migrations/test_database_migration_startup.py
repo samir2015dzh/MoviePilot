@@ -4,6 +4,7 @@
 
 import importlib
 import importlib.util
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -23,7 +24,6 @@ from sqlalchemy import (
     MetaData,
     String,
     Table,
-    create_engine,
     event,
     inspect,
     text,
@@ -34,6 +34,7 @@ from app.runtime.health import get_application_health
 from app.startup import lifecycle
 from app.startup.composition import database as startup_database
 from app.startup.initializers import database as db_init
+from tests.support.database import create_test_engine, temp_database_url
 
 
 def test_update_db_preserves_migration_error_and_traceback(monkeypatch) -> None:
@@ -222,20 +223,20 @@ def test_alembic_config_uses_active_engine_url_without_hiding_password() -> None
     )
 
 
-def test_migration_state_distinguishes_fresh_legacy_and_current_sqlite(
+def test_migration_state_distinguishes_fresh_legacy_and_current_database(
         tmp_path: Path,
 ) -> None:
     """
-    SQLite 空库不备份，已有业务表且无 revision 时识别为待迁移。
+    空库不备份，已有业务表且无 revision 时识别为待迁移。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'migration.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'migration.db'))
     config = db_init._build_alembic_config(engine)
     target_heads = tuple(ScriptDirectory.from_config(config).get_heads())
 
     assert db_init._migration_state(engine, config) == (False, (), target_heads)
 
     with engine.begin() as connection:
-        connection.execute(text("CREATE TABLE legacy_data (id INTEGER PRIMARY KEY)"))
+        connection.execute(text("CREATE TABLE legacy_data (id SERIAL PRIMARY KEY)"))
 
     assert db_init._migration_state(engine, config) == (True, (), target_heads)
 
@@ -261,10 +262,10 @@ def test_migration_state_rejects_unknown_revision_before_schema_writes(
     """
     未知或更高版本 revision 不得被误判为可执行升级。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'future.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'future.db'))
     config = db_init._build_alembic_config(engine)
     with engine.begin() as connection:
-        connection.execute(text("CREATE TABLE legacy_data (id INTEGER PRIMARY KEY)"))
+        connection.execute(text("CREATE TABLE legacy_data (id SERIAL PRIMARY KEY)"))
         connection.execute(
             text("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
         )
@@ -392,12 +393,12 @@ def test_lifecycle_database_component_marks_ready_after_head_check(
     assert get_application_health(app).database_ready is True
 
 
-def test_prepare_database_creates_real_sqlite_restore_point_before_upgrade(
+def test_prepare_database_creates_real_postgresql_restore_point_before_upgrade(
         tmp_path: Path,
         monkeypatch,
 ) -> None:
     """
-    迁移前备份保留旧版本，活动 SQLite 升级到目标版本。
+    迁移前 pg_dump 备份保留旧版本，活动库升级到目标版本。
     """
     script_root = tmp_path / "database"
     versions = script_root / "versions"
@@ -453,7 +454,7 @@ def downgrade():
         encoding="utf-8",
     )
 
-    engine = create_engine(f"sqlite:///{tmp_path / 'active.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'active.db'))
     metadata = MetaData()
     Table("records", metadata, Column("id", Integer, primary_key=True))
     metadata.create_all(engine)
@@ -480,12 +481,16 @@ def downgrade():
 
     db_init.prepare_database()
 
-    artifacts = sorted((tmp_path / "backups").glob("moviepilot_*_sqlite_*.db"))
+    artifacts = sorted((tmp_path / "backups").glob("moviepilot_*_postgresql_*.dump"))
     assert len(artifacts) == 1
-    with create_engine(f"sqlite:///{artifacts[0]}").connect() as connection:
-        backup_revision = connection.execute(
-            text("SELECT version_num FROM alembic_version")
-        ).scalar_one()
+    # 把归档转成 SQL 文本读取备份内的 revision，无需另建恢复库。
+    restored_sql = subprocess.run(
+        ["pg_restore", "--data-only", "--table=alembic_version", "-f", "-", str(artifacts[0])],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    backup_revision = restored_sql.split("COPY public.alembic_version (version_num) FROM stdin;\n", 1)[1].split("\n", 1)[0]
     with engine.connect() as connection:
         active_revision = connection.execute(
             text("SELECT version_num FROM alembic_version")
@@ -508,7 +513,7 @@ def test_migration_config_write_rolls_back_with_alembic_transaction(
     migration = importlib.import_module(
         "database.versions.e8b1c4d7a2f9_2_2_18"
     )
-    engine = create_engine("sqlite://")
+    engine = create_test_engine()
 
     metadata = MetaData()
     systemconfig = Table(
@@ -601,8 +606,8 @@ def test_migration_config_write_rolls_back_with_alembic_transaction(
             column["name"]
             for column in inspect(connection).get_columns("subscribe")
         }
-        # SQLite 默认驱动不回滚 DDL，但配置写入仍必须服从 Alembic 事务。
-        assert "audio_quality" in columns
+        # PostgreSQL 的 DDL 与配置写入同属 Alembic 事务，注入失败后一并回滚。
+        assert "audio_quality" not in columns
         stored_templates = connection.execute(
             systemconfig.select().with_only_columns(systemconfig.c.value).where(
                 systemconfig.c.key == "NotificationTemplates"
@@ -618,7 +623,7 @@ def test_initial_migration_does_not_seed_user_and_initializes_storages(monkeypat
     migration = importlib.import_module(
         "database.versions.294b007932ef_2_0_0"
     )
-    engine = create_engine("sqlite://")
+    engine = create_test_engine()
 
     metadata = MetaData()
     Table(
@@ -655,7 +660,7 @@ def test_initial_migration_does_not_seed_user_and_initializes_storages(monkeypat
         connection.commit()
 
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT COUNT(*) FROM user")).scalar_one() == 0
+        assert connection.execute(text('SELECT COUNT(*) FROM "user"')).scalar_one() == 0
         assert connection.execute(text("SELECT value FROM systemconfig WHERE key = 'Storages'")).scalar_one()
 
 
@@ -668,7 +673,7 @@ def test_userconfig_cleanup_migration_uses_alembic_transaction(
     migration = importlib.import_module(
         "database.versions.e2dbe1421fa4_2_0_3"
     )
-    engine = create_engine("sqlite://")
+    engine = create_test_engine()
 
     metadata = MetaData()
     table_columns = {
@@ -730,7 +735,7 @@ def test_user_permission_migration_uses_alembic_transaction(
     migration = importlib.import_module(
         "database.versions.3df653756eec_2_1_6"
     )
-    engine = create_engine("sqlite://")
+    engine = create_test_engine()
 
     metadata = MetaData()
     user = Table(
@@ -858,7 +863,7 @@ def test_prepare_database_component_runs_inside_migration_runtime_scope(monkeypa
 
 def test_startup_migration_unloads_alembic_and_keeps_cli_usable(tmp_path: Path) -> None:
     """
-    真实启动迁移在新进程中把空 SQLite 升级到 head 后卸载 Alembic/Mako；之后仍可重新导入 Alembic 命令。
+    真实启动迁移在新进程中把空库升级到 head 后卸载 Alembic/Mako；之后仍可重新导入 Alembic 命令。
     """
     import json
     import os
@@ -884,7 +889,10 @@ def test_startup_migration_unloads_alembic_and_keeps_cli_usable(tmp_path: Path) 
         "head = ScriptDirectory.from_config(config).get_heads()\n"
         "print(json.dumps({'before': before, 'after': after, 'current': list(current), 'head': head}))\n"
     )
-    env = {**os.environ, "CONFIG_DIR": str(tmp_path / "config")}
+    from sqlalchemy.engine import make_url
+
+    database = make_url(temp_database_url()).database
+    env = {**os.environ, "CONFIG_DIR": str(tmp_path / "config"), "DB_POSTGRESQL_DATABASE": database}
     result = subprocess.run(
         [sys.executable, "-c", script],
         capture_output=True,

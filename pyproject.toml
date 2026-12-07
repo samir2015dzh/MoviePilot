@@ -9,7 +9,6 @@ requires-python = ">=3.14"
 dependencies = [
     "aiofiles~=25.1.0",
     "aioshutil~=1.6",
-    "aiosqlite~=0.22.1",
     "alembic~=1.18.4",
     "anitopy~=2.1.1",
     "anyio~=4.14.2",
@@ -47,7 +46,6 @@ dependencies = [
     "pyvirtualdisplay~=3.0",
     "pyyaml~=6.0.3",
     "qbittorrent-api==2026.6.0",
-    "redis~=8.1.0",
     "regex~=2026.5.9",
     "requests[socks]~=2.34.2",
     "ruamel-yaml~=0.19.1",

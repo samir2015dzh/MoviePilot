@@ -8,6 +8,8 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 _MIGRATION = "database.versions.ea0697a12475_remove_mediaserver_account_binding"
 
 
@@ -23,9 +25,9 @@ def test_upgrade_removes_user_credentials_and_keeps_other_config(monkeypatch):
     升级删除用户级媒体服务器凭据，媒体服务器配置等无关键不变；重复执行与降级无副作用。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
-        connection.execute(sa.text("CREATE TABLE systemconfig (id INTEGER PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
+        connection.execute(sa.text("CREATE TABLE systemconfig (id SERIAL PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
         connection.execute(sa.text(
             "INSERT INTO systemconfig (key, value) VALUES "
             "('MediaServerUserCredentials', '{\"alice\": {\"Emby\": {\"token_enc\": \"cipher\"}}}'), "
@@ -46,7 +48,7 @@ def test_upgrade_skips_missing_systemconfig_table(monkeypatch):
     缺少系统配置表时跳过清理，不报错也不建表。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _bind(monkeypatch, migration, connection)
         migration.upgrade()

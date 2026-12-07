@@ -19,6 +19,7 @@ from app.db.session import AsyncSessionFactory
 from app.domain.context import MediaInfo
 from app.schemas.message import Message
 from app.schemas.token import TokenPayload
+from tests.support.database import create_test_engine
 
 
 @pytest.mark.parametrize("has_poster", [True, False])
@@ -98,7 +99,7 @@ def test_message_poster_migration_preserves_existing_images(monkeypatch, already
     迁移支持旧表和新 ORM 已建表，重复执行及回滚不会改写历史背景图。
     """
     migration = importlib.import_module("database.versions.e4a8c7b29016_3_1_9")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     columns = [sa.Column("id", sa.Integer(), primary_key=True), sa.Column("image", sa.String())]
     if already_created:

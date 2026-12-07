@@ -15,6 +15,7 @@ from app.application.history import (
 )
 from app.domain.meta.metabase import MetaBase
 from app.schemas.file import FileItem
+from tests.support.database import create_test_engine
 
 
 def _history_repository(src: str) -> Mock:
@@ -33,7 +34,7 @@ def test_transferhistory_migration_backfills_existing_source_ids(monkeypatch) ->
     migration = importlib.import_module(
         "database.versions.e6a1c4b8d2f0_2_2_13"
     )
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     transfer_history = sa.Table(
         "transferhistory",

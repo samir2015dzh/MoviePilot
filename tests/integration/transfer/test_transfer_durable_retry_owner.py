@@ -5,7 +5,7 @@
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.application.transfer.execution import (
@@ -21,6 +21,7 @@ from app.db.models.transferhistory import TransferHistory
 from app.db.models.transferpending import TransferPending
 from app.schemas.file import FileItem
 from app.schemas.types import MediaSource, MediaType, NotificationChannel
+from tests.support.database import create_test_engine
 
 
 class _RetryCommand:
@@ -357,7 +358,7 @@ def history_recovery_store():
     """
     构造可验证显式重整跨事务清理顺序的独立内存数据库。
     """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(engine, tables=[
         TransferPending.__table__, TransferHistory.__table__, TransferExecutionStep.__table__,
     ])

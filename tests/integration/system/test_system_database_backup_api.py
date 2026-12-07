@@ -29,10 +29,10 @@ class _Governance:
 
     def __init__(self) -> None:
         self.artifact = SimpleNamespace(
-            name="moviepilot_v3.0.0_sqlite_20260825_120000.db",
-            db_type="sqlite",
+            name="moviepilot_v3.0.0_postgresql_20260825_120000.dump",
+            db_type="postgresql",
             created_at=datetime(2026, 8, 25, 12, 0, 0),
-            path=Path("/private/database_backup/moviepilot_v3.0.0_sqlite_20260825_120000.db"),
+            path=Path("/private/database_backup/moviepilot_v3.0.0_postgresql_20260825_120000.dump"),
             size=4096,
         )
 
@@ -77,8 +77,8 @@ async def test_list_database_backups_maps_public_fields(monkeypatch) -> None:
 
     assert [item.model_dump() for item in result] == [
         {
-            "name": "moviepilot_v3.0.0_sqlite_20260825_120000.db",
-            "db_type": "sqlite",
+            "name": "moviepilot_v3.0.0_postgresql_20260825_120000.dump",
+            "db_type": "postgresql",
             "created_at": datetime(2026, 8, 25, 12, 0, 0),
             "size": 4096,
         }

@@ -49,7 +49,7 @@ def test_async_proxy_and_decorator_management() -> None:
     """
     calls = []
 
-    @cached(region="typed-wrapper", local_only=True)
+    @cached(region="typed-wrapper")
     async def fetch(key: str) -> str:
         """
         记录未命中缓存时发生的实际调用。

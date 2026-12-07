@@ -122,7 +122,7 @@ def test_fanart_cache_key_follows_api_key(monkeypatch) -> None:
 
 def test_fanart_init_module_keeps_request_cache() -> None:
     """
-    启动和重载不再清空请求缓存，Redis 缓存得以跨重启保留。
+    启动和重载不再清空请求缓存。
     """
     module = FanartModule()
     with patch.object(FanartModule, "clear_cache") as clear_cache:

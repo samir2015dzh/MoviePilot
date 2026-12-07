@@ -49,7 +49,7 @@ Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/do
 | `app/application/` | Typed use-case services, deeply frozen snapshots and port `Protocol` definitions (`subscription/`, `history/`, `transfer/`, `download/`, `search/`, `site/`, `plugin/`, `security/`, `server/`, `chain/`, `outbox.py`, `agent.py`, `scheduling.py`, `commands.py`, `system.py`, `network.py`, `notification.py`, `mediaserver.py`, `rss.py`, `rules.py`) |
 | `app/chain/` | Shared workflow orchestrators (`subscribe/`, `download/`, `transfer/`, `search/`, `media/` same-named packages plus focused chains and `_recognition.py`, `_messaging.py`, `_interaction.py` mixins) |
 | `app/modules/` | Pluggable downloaders, media servers, metadata sources, indexers, notifications and `filemanager` storages (shared boilerplate templates live in `app/modules/_base/`) |
-| `app/adapters/` | Technical I/O boundaries — `cache/backends.py` (Redis/file), `network/` (HTTP, browser), `web/` (dynamic plugin route registry, correlation, priority, security and monitoring middleware/endpoints), `observability/` (telemetry exporters), `system/` (plugin package/dependency/health managers, resource installer, `rust.py` `moviepilot_rust` bridge, `code/`, display, timeout-guarded `fsproxy.py`) and `external/` (market transport, WeChat crypto and vendor clients) |
+| `app/adapters/` | Technical I/O boundaries — `cache/backends.py` (file), `network/` (HTTP, browser), `web/` (dynamic plugin route registry, correlation, priority, security and monitoring middleware/endpoints), `observability/` (telemetry exporters), `system/` (plugin package/dependency/health managers, resource installer, `rust.py` `moviepilot_rust` bridge, `code/`, display, timeout-guarded `fsproxy.py`) and `external/` (market transport, WeChat crypto and vendor clients) |
 | `app/db/` | `models/` (SQLAlchemy entities, `load_all_models()` explicit registration and `_identity.py` mapper normalization), `oper/` (entity data access), and `adapters/` (short-UoW repository, staging, `chain.py` settlement and Outbox implementations) |
 | `app/runtime/` | `config.py` / `settings.py`, `log.py` (dependency leaf), `cache.py`, `stop.py` (`StopState`), `tasks.py` (`TaskRegistry`), `execution.py` (`OwnedThreadPoolExecutor`), `correlation.py`, `topology.py`, `event/` bus owners, `extensions/` (`module/`, `plugin/`, `resource.py`) and `compat/` |
 | `app/agent/` | MCP tool surface for external agents: pure-pydantic `tools/` (`base.py`, `factory.py`, `manager.py`, `catalog.py`, `projection.py`, `impl/`), `policy/` (operation registry `api.py`, read/write/dangerous tiers, `confirmation.py` gate, call receipts), `api/` (fixed-route API executor) and `resources.py` (read-only Skill/doc MCP resources). No LLM SDK is imported anywhere reachable from `app/api/endpoints/mcp.py` |
@@ -210,7 +210,7 @@ Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/do
 
 - Startup registers cache backends before business modules load, and one-shot
   security state (such as `PasskeyChallengeCache`) uses `AtomicCacheBackend`
-  `store/consume` without exposing concrete Redis classes to Application code.
+  `store/consume` without exposing concrete cache classes to Application code.
 - Host code accesses process-wide managers and settings through explicit runtime
   accessors (`get_module_manager()`, `get_plugin_manager()`, `get_scheduler()`,
   `get_configured_system_config()`) rather than class-shaped compatibility

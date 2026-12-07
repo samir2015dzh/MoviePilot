@@ -8,6 +8,8 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 
 def _create_legacy_tables(connection) -> dict[str, sa.Table]:
     """
@@ -68,7 +70,7 @@ def test_media_identity_migration_adds_fields_and_backfills_rows(monkeypatch) ->
     migration = importlib.import_module(
         "database.versions.f7b2d5c9a301_2_2_14"
     )
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
 
     with engine.begin() as connection:
         tables = _create_legacy_tables(connection)

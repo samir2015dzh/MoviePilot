@@ -8,7 +8,6 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.application.transfer.execution import (
@@ -43,6 +42,7 @@ from app.modules.filemanager.transhandler import TransHandler
 from app.schemas.exception import StorageOperationUncertainError
 from app.schemas.file import FileItem
 from app.schemas.types import MediaType
+from tests.support.database import create_test_engine
 
 
 def _runner_plan_checkpoint() -> TransferPlanCheckpoint:
@@ -79,7 +79,7 @@ def execution_repository():
     """
     构造带有效 pending 租约的独立执行仓储。
     """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(
         engine,
         tables=[

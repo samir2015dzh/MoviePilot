@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.application.transfer.workflow import (
@@ -20,6 +20,7 @@ from app.db.adapters.transfer.admission import TransactionalTransferAdmissionRep
 from app.db.models.transferhistory import TransferHistory
 from app.db.models.transferpending import TransferPending
 from app.schemas.file import FileItem
+from tests.support.database import create_test_engine, temp_database_url
 from tests.support.transfer.jobs import make_task, make_transfer_chain
 
 
@@ -159,7 +160,7 @@ def test_transfer_queue_service_commits_admission_before_failed_enqueue(tmp_path
     """
     真实仓储已提交后即使内存入队失败，任务也必须带原因留待恢复。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'durable-admission.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'durable-admission.db'))
     TransferHistory.__table__.create(engine)
     TransferPending.__table__.create(engine)
     factory = sessionmaker(bind=engine)

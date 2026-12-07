@@ -9,13 +9,15 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 
 def test_search_cursor_migration_preserves_cooldown_and_running_tasks(monkeypatch):
     """
     只提前未开始的自动排期，冷却、停止、新增保护期和在途任务保持原状。
     """
     migration = importlib.import_module("database.versions.a9c3e7f1b5d8_3_0_31")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     tasks = sa.Table(
         "subscriptionsearchtask", metadata,

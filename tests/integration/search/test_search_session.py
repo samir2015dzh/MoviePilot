@@ -5,7 +5,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import create_engine, update
+from sqlalchemy import update
 from sqlalchemy.orm import sessionmaker
 
 from app.application.search.session import encode_search_state, torrent_snapshot
@@ -13,14 +13,15 @@ from app.db.adapters.searchsession import TransactionalSearchSessionRepository
 from app.db.base import Base
 from app.db.models.subscriptionsearch import SubscriptionSearchTask
 from app.domain.context import TorrentInfo
+from tests.support.database import create_test_engine, temp_database_url
 
 
 @pytest.fixture
 def repository(tmp_path):
     """
-    创建隔离 SQLite 搜索库与有效任务租约，并在测试后释放引擎。
+    创建隔离搜索测试库与有效任务租约，并在测试后释放引擎。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'search.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'search.db'))
     Base.metadata.create_all(engine)
     now = datetime.now(timezone.utc).isoformat()
     expiry = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
@@ -187,7 +188,7 @@ def test_stale_worker_cannot_delete_progress_saved_after_lease_handover(reposito
 def _queue(tmp_path):
     from app.db.adapters.subscriptionsearch import TransactionalSubscriptionSearchRepository
 
-    engine = create_engine(f"sqlite:///{tmp_path / 'lifecycle.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'lifecycle.db'))
     Base.metadata.create_all(engine)
     return TransactionalSubscriptionSearchRepository(sessionmaker(bind=engine)), engine
 

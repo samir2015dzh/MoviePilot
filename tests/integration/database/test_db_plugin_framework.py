@@ -1,5 +1,5 @@
 """
-插件自管理数据库框架：建表隔离、SQLite 生命周期与 PostgreSQL 所有权边界。
+插件自管理数据库框架：建表隔离、schema 生命周期与宿主引擎所有权边界。
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import event, text
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Mapped, mapped_column, scoped_session, sessionmaker
 
@@ -19,15 +19,14 @@ import app.db.engine as engine_module
 import app.db.plugin.migration as migration_module
 import app.db.plugin.registry as registry_module
 import app.db.session as session_module
-import app.runtime.extensions.plugin.datadir as datadir_module
 from app.db.base import Base as HostBase
 from app.db.plugin.base import plugin_declarative_base
 from app.db.plugin.container import PluginDatabaseHandle
 from app.db.plugin.locator import (
     SCHEMA_NAME_MAX_LENGTH,
     plugin_schema_name,
-    sqlite_sidecar_paths,
 )
+from tests.support.database import create_test_engine
 
 
 @pytest.fixture(autouse=True)
@@ -44,18 +43,32 @@ def _isolate_plugin_databases():
     registry_module._handles.update(handles)
 
 
-def _raise_dispose() -> None:
+def _raise_cleanup() -> None:
     """
-    模拟连接池释放失败。
+    模拟线程局部会话清理失败。
     """
-    raise RuntimeError("dispose failed")
+    raise RuntimeError("session cleanup failed")
+
+
+def _tables(handle: PluginDatabaseHandle) -> set[str]:
+    """
+    列出插件 schema 内的表名。
+    """
+    return set(sa_inspect(handle.engine).get_table_names(schema=handle.schema))
+
+
+def _schemas(engine: Any) -> set[str]:
+    """
+    列出宿主库中的 schema 名。
+    """
+    return set(sa_inspect(engine).get_schema_names())
 
 
 def _borrowed_engine_handle(engine: Any) -> PluginDatabaseHandle:
     """
-    构造一个不拥有引擎的句柄，用于验证 PostgreSQL 分支上的连接路由。
+    构造一个借用引擎的句柄，用于验证迁移的连接路由。
     :param engine: 句柄借用的引擎
-    :return: owns_engine 为假的数据库句柄
+    :return: 数据库句柄
     """
     session_factory = sessionmaker(bind=engine)
     return PluginDatabaseHandle(
@@ -63,9 +76,7 @@ def _borrowed_engine_handle(engine: Any) -> PluginDatabaseHandle:
         engine=engine,
         session_factory=session_factory,
         scoped_session_factory=scoped_session(session_factory),
-        db_path=None,
         schema="plugin_demo",
-        owns_engine=False,
     )
 
 
@@ -157,50 +168,28 @@ def downgrade():
 
 
 @pytest.fixture
-def plugin_data_root(tmp_path, monkeypatch) -> Path:
+def host_engine(monkeypatch):
     """
-    把插件数据库文件隔离到进程私有的临时目录。
+    把宿主引擎替换成指向本用例临时 PostgreSQL 库的真实引擎。
     """
-    root = tmp_path / "plugins"
-    monkeypatch.setattr(
-        datadir_module,
-        "get_runtime_setting",
-        lambda key, default=None: root if key == "PLUGIN_DATA_PATH" else default,
-    )
-    return root
-
-
-@pytest.fixture
-def sqlite_backend(monkeypatch):
-    """
-    把宿主数据库类型固定为 SQLite。
-    """
-    monkeypatch.setattr(
-        registry_module,
-        "get_runtime_setting",
-        lambda key, default=None: "sqlite" if key == "DB_TYPE" else default,
-    )
+    engine = create_test_engine()
+    monkeypatch.setattr(registry_module, "get_engine", lambda: engine)
+    return engine
 
 
 @pytest.fixture
 def postgresql_backend(monkeypatch):
     """
-    把宿主数据库类型固定为 PostgreSQL，并用替身覆盖宿主引擎。
+    用替身覆盖宿主引擎，观察句柄对宿主引擎的调用。
     """
     host_engine = MagicMock(name="host_engine")
     # 派生引擎必须是真实引擎：注册 begin 监听器要求一个真实的 SQLAlchemy 事件目标，
     # 替身对象会被 event.listen 拒绝
-    borrowed_engine = create_engine("sqlite://")
+    borrowed_engine = create_test_engine()
     derived_engine = borrowed_engine.execution_options()
     host_engine.execution_options.return_value = derived_engine
-    monkeypatch.setattr(
-        registry_module,
-        "get_runtime_setting",
-        lambda key, default=None: "postgresql" if key == "DB_TYPE" else default,
-    )
     monkeypatch.setattr(registry_module, "get_engine", lambda: host_engine)
     yield host_engine, derived_engine
-    borrowed_engine.dispose()
 
 
 def test_plugin_declarative_base_returns_a_fresh_metadata_per_call():
@@ -229,7 +218,7 @@ def test_plugin_declarative_base_returns_a_fresh_metadata_per_call():
     assert "items" in base_b.metadata.tables
 
 
-def test_declared_models_create_tables_in_the_plugin_own_database(plugin_data_root, sqlite_backend):
+def test_declared_models_create_tables_in_the_plugin_own_database(host_engine):
     """
     按声明的模型建表，数据可插入读回，且不污染宿主 Base.metadata。
     """
@@ -256,9 +245,9 @@ def test_declared_models_create_tables_in_the_plugin_own_database(plugin_data_ro
     assert "widgets" not in HostBase.metadata.tables
 
 
-def test_two_plugins_may_declare_the_same_table_name(plugin_data_root, sqlite_backend):
+def test_two_plugins_may_declare_the_same_table_name(host_engine):
     """
-    两个插件各自的同名表互不冲突，各自库文件不同，数据互不可见。
+    两个插件各自的同名表互不冲突，各自 schema 不同，数据互不可见。
     """
     base_a = plugin_declarative_base()
     base_b = plugin_declarative_base()
@@ -283,7 +272,7 @@ def test_two_plugins_may_declare_the_same_table_name(plugin_data_root, sqlite_ba
     registry_module.ensure_database("plugin_b", (ItemB,))
     handle_a = registry_module.get_database("plugin_a")
     handle_b = registry_module.get_database("plugin_b")
-    assert handle_a.db_path != handle_b.db_path
+    assert handle_a.schema != handle_b.schema
 
     session_a = handle_a.session()
     session_b = handle_b.session()
@@ -299,7 +288,7 @@ def test_two_plugins_may_declare_the_same_table_name(plugin_data_root, sqlite_ba
         session_b.close()
 
 
-def test_only_declared_tables_are_created(plugin_data_root, sqlite_backend):
+def test_only_declared_tables_are_created(host_engine):
     """
     只建声明的表，未声明的同基类模型不会被创建。
     """
@@ -321,108 +310,98 @@ def test_only_declared_tables_are_created(plugin_data_root, sqlite_backend):
 
     registry_module.ensure_database("demo", (Declared,))
     handle = registry_module.get_database("demo")
-    tables = set(sa_inspect(handle.engine).get_table_names())
-    assert tables == {"declared"}
+    assert _tables(handle) == {"declared"}
 
 
-def test_sqlite_database_lands_in_the_plugin_data_directory(plugin_data_root, sqlite_backend):
+def test_handle_creates_the_plugin_schema_on_the_host_database(host_engine):
     """
-    SQLite 库文件落在插件数据目录下，句柄独占引擎，不带 schema。
+    句柄在宿主库上建出插件专属 schema，并以 schema_translate_map 派生外观。
     """
     handle = registry_module.get_database("demo")
     assert registry_module.database_handles() == (handle,)
-    assert handle.db_path == plugin_data_root / "demo" / "plugin.db"
-    assert handle.owns_engine is True
-    assert handle.schema is None
-    assert handle.db_path.exists()
+    assert handle.schema == plugin_schema_name("demo")
+    assert handle.engine.get_execution_options()["schema_translate_map"] == {None: handle.schema}
+    assert handle.schema in _schemas(host_engine)
 
 
-def test_undeclared_plugin_creates_no_database_file(plugin_data_root, sqlite_backend):
+def test_undeclared_plugin_creates_no_schema(host_engine):
     """
-    两项声明都为空时不建句柄、不落盘。
+    两项声明都为空时不建句柄、不建 schema。
     """
     registry_module.ensure_database("demo")
     assert "demo" not in registry_module._handles
-    assert not (plugin_data_root / "demo").exists()
+    assert plugin_schema_name("demo") not in _schemas(host_engine)
 
 
-def test_release_disposes_the_owned_sqlite_engine(plugin_data_root, sqlite_backend, monkeypatch):
+def test_release_keeps_the_schema_and_never_disposes_the_host_engine(host_engine, monkeypatch):
     """
-    release 只 dispose 句柄独占的引擎，并把句柄移出注册表。
+    release 只把句柄移出注册表并归还会话，schema 与宿主连接池保持不变。
     """
     handle = registry_module.get_database("demo")
-    calls: list[str] = []
-    monkeypatch.setattr(handle.engine, "dispose", lambda: calls.append("disposed"))
+    disposed: list[str] = []
+    monkeypatch.setattr(host_engine, "dispose", lambda *args, **kwargs: disposed.append("host"))
     registry_module.release_database("demo")
-    assert calls == ["disposed"]
+    assert disposed == []
     assert "demo" not in registry_module._handles
+    assert handle.schema in _schemas(host_engine)
 
 
-def test_release_all_disposes_every_plugin_database(plugin_data_root, sqlite_backend, monkeypatch):
+def test_release_all_releases_every_plugin_database(host_engine):
     """
-    release_all 释放全部插件的数据库连接，注册表清空。
+    release_all 释放全部插件的会话，注册表清空。
     """
     handle_a = registry_module.get_database("plugin_a")
     handle_b = registry_module.get_database("plugin_b")
-    calls: list[str] = []
-    monkeypatch.setattr(handle_a.engine, "dispose", lambda: calls.append("a"))
-    monkeypatch.setattr(handle_b.engine, "dispose", lambda: calls.append("b"))
+    handle_a.scoped_session().execute(text("SELECT 1"))
+    handle_b.scoped_session().execute(text("SELECT 1"))
     registry_module.release_all_databases()
-    assert set(calls) == {"a", "b"}
+    assert handle_a.scoped_session_factory.registry.has() is False
+    assert handle_b.scoped_session_factory.registry.has() is False
     assert registry_module._handles == {}
 
 
-def test_destroy_removes_the_database_file_and_sidecars(plugin_data_root, sqlite_backend):
+def test_destroy_drops_the_plugin_schema(host_engine):
     """
-    destroy 删除库文件及其 -wal/-shm 边车文件，并移出注册表。
+    destroy 丢弃插件 schema 及其中的表，并移出注册表。
     """
     handle = registry_module.get_database("demo")
-    for sidecar in sqlite_sidecar_paths(handle.db_path):
-        sidecar.write_text("")
+    with handle.engine.begin() as connection:
+        connection.execute(text("CREATE TABLE notes (id INTEGER PRIMARY KEY)"))
     registry_module.destroy_database("demo")
-    assert not handle.db_path.exists()
-    for sidecar in sqlite_sidecar_paths(handle.db_path):
-        assert not sidecar.exists()
+    assert handle.schema not in _schemas(host_engine)
     assert "demo" not in registry_module._handles
 
 
-def test_destroy_after_release_still_removes_the_database_file(plugin_data_root, sqlite_backend):
+def test_destroy_after_release_still_drops_the_schema(host_engine):
     """
-    先 release 再 destroy 时库文件仍会被删除，覆盖 reset 流程的真实调用顺序。
+    先 release 再 destroy 时 schema 仍会被丢弃，覆盖 reset 流程的真实调用顺序。
     """
     handle = registry_module.get_database("demo")
-    db_path = handle.db_path
     registry_module.release_database("demo")
-    assert db_path.exists()
+    assert handle.schema in _schemas(host_engine)
     registry_module.destroy_database("demo")
-    assert not db_path.exists()
+    assert handle.schema not in _schemas(host_engine)
 
 
-def test_destroy_never_raises_when_the_file_cannot_be_removed(plugin_data_root, sqlite_backend, monkeypatch):
+def test_destroy_never_raises_when_the_schema_cannot_be_dropped(host_engine, monkeypatch):
     """
-    删除失败只记日志，不得向上抛出异常。
+    丢弃 schema 失败只记日志，不得向上抛出异常。
     """
     registry_module.get_database("demo")
-
-    def _raise_unlink(self, missing_ok=False):
-        """
-        模拟文件系统拒绝删除。
-        """
-        raise OSError("permission denied")
-
-    monkeypatch.setattr(Path, "unlink", _raise_unlink)
+    broken = MagicMock(name="broken_engine")
+    broken.begin.side_effect = RuntimeError("database unavailable")
+    monkeypatch.setattr(registry_module, "get_engine", lambda: broken)
     registry_module.destroy_database("demo")
+    assert "demo" not in registry_module._handles
 
 
 def test_postgresql_handle_does_not_own_the_host_engine(postgresql_backend):
     """
-    PostgreSQL 下句柄只是宿主引擎按 schema 派生的外观，不拥有它。
+    句柄只是宿主引擎按 schema 派生的外观，不拥有它。
     """
     host_engine, derived_engine = postgresql_backend
     handle = registry_module.get_database("demo")
-    assert handle.owns_engine is False
     assert handle.engine is derived_engine
-    assert handle.db_path is None
     host_engine.execution_options.assert_called_once_with(
         schema_translate_map={None: handle.schema}
     )
@@ -430,7 +409,7 @@ def test_postgresql_handle_does_not_own_the_host_engine(postgresql_backend):
 
 def test_postgresql_release_never_disposes_the_host_engine(postgresql_backend, monkeypatch):
     """
-    release 在 PostgreSQL 下不得 dispose 派生引擎，也不得触碰宿主引擎。
+    release 不得 dispose 派生引擎，也不得触碰宿主引擎。
     """
     host_engine, derived_engine = postgresql_backend
     disposed: list[str] = []
@@ -446,7 +425,7 @@ def test_postgresql_destroy_drops_the_schema_and_keeps_the_host_engine(
     monkeypatch,
 ):
     """
-    destroy 在 PostgreSQL 下丢弃对应 schema，且不 dispose 任何引擎。
+    destroy 丢弃对应 schema，且不 dispose 任何引擎。
     """
     host_engine, derived_engine = postgresql_backend
     disposed: list[str] = []
@@ -462,8 +441,7 @@ def test_postgresql_destroy_drops_the_schema_and_keeps_the_host_engine(
 
 
 def test_declared_migrations_take_precedence_over_models(
-    plugin_data_root,
-    sqlite_backend,
+    host_engine,
     monkeypatch,
     tmp_path,
 ):
@@ -489,7 +467,7 @@ def test_declared_migrations_take_precedence_over_models(
     registry_module.ensure_database("demo", (Widget,), directory)
     assert calls == [("demo", directory)]
     handle = registry_module.get_database("demo")
-    assert "widgets" not in sa_inspect(handle.engine).get_table_names()
+    assert "widgets" not in _tables(handle)
 
 
 def test_plugin_schema_name_sanitizes_the_plugin_id():
@@ -528,26 +506,15 @@ def test_plugin_schema_name_fits_the_postgresql_identifier_limit():
     assert plugin_schema_name("p" * 200) != plugin_schema_name("p" * 201)
 
 
-def test_sqlite_sidecar_paths_cover_wal_and_shm():
+def test_release_all_isolates_a_failing_session_cleanup(host_engine, monkeypatch):
     """
-    边车路径覆盖 -wal 与 -shm 两个后缀。
-    """
-    db_path = Path("/tmp/plugin.db")
-    assert sqlite_sidecar_paths(db_path) == (
-        Path("/tmp/plugin.db-wal"),
-        Path("/tmp/plugin.db-shm"),
-    )
-
-
-def test_release_all_isolates_a_failing_plugin_dispose(plugin_data_root, sqlite_backend, monkeypatch):
-    """
-    一个插件的连接池释放抛错，其余插件仍被释放，异常不向上传播。
+    一个插件的会话清理抛错，其余插件仍被释放，异常不向上传播。
     """
     handle_a = registry_module.get_database("plugin_a")
     handle_b = registry_module.get_database("plugin_b")
     calls: list[str] = []
-    monkeypatch.setattr(handle_a.engine, "dispose", _raise_dispose)
-    monkeypatch.setattr(handle_b.engine, "dispose", lambda: calls.append("b"))
+    monkeypatch.setattr(handle_a.scoped_session_factory, "remove", _raise_cleanup)
+    monkeypatch.setattr(handle_b.scoped_session_factory, "remove", lambda: calls.append("b"))
 
     registry_module.release_all_databases()
 
@@ -555,20 +522,19 @@ def test_release_all_isolates_a_failing_plugin_dispose(plugin_data_root, sqlite_
     assert registry_module._handles == {}
 
 
-def test_close_database_disposes_the_host_engine_when_a_plugin_dispose_fails(
-    plugin_data_root,
-    sqlite_backend,
+def test_close_database_disposes_the_host_engine_when_a_plugin_cleanup_fails(
+    host_engine,
     monkeypatch,
 ):
     """
-    插件连接池释放抛错时，宿主同步引擎仍然被释放。
+    插件会话清理抛错时，宿主同步引擎仍然被释放。
     """
     handle = registry_module.get_database("demo")
-    monkeypatch.setattr(handle.engine, "dispose", _raise_dispose)
+    monkeypatch.setattr(handle.scoped_session_factory, "remove", _raise_cleanup)
     disposed: list[str] = []
-    host_engine = MagicMock(name="host_sync_engine")
-    host_engine.dispose.side_effect = lambda: disposed.append("host")
-    monkeypatch.setattr(engine_module, "peek_sync_engine", lambda: host_engine)
+    sync_engine = MagicMock(name="host_sync_engine")
+    sync_engine.dispose.side_effect = lambda: disposed.append("host")
+    monkeypatch.setattr(engine_module, "peek_sync_engine", lambda: sync_engine)
     monkeypatch.setattr(engine_module, "peek_async_engine", lambda: None)
     monkeypatch.setattr(session_module, "_pooled_async_engines", {})
 
@@ -577,24 +543,23 @@ def test_close_database_disposes_the_host_engine_when_a_plugin_dispose_fails(
     assert disposed == ["host"]
 
 
-def test_destroy_removes_the_database_file_even_when_dispose_fails(
-    plugin_data_root,
-    sqlite_backend,
+def test_destroy_drops_the_schema_even_when_session_cleanup_fails(
+    host_engine,
     monkeypatch,
 ):
     """
-    连接池释放抛错不得中断销毁，库文件照样被删除。
+    会话清理抛错不得中断销毁，schema 照样被丢弃。
     """
     handle = registry_module.get_database("demo")
-    monkeypatch.setattr(handle.engine, "dispose", _raise_dispose)
+    monkeypatch.setattr(handle.scoped_session_factory, "remove", _raise_cleanup)
 
     registry_module.destroy_database("demo")
 
-    assert not handle.db_path.exists()
+    assert handle.schema not in _schemas(host_engine)
     assert "demo" not in registry_module._handles
 
 
-def test_single_table_inheritance_creates_the_shared_table_once(plugin_data_root, sqlite_backend):
+def test_single_table_inheritance_creates_the_shared_table_once(host_engine):
     """
     单表继承的父子类共享同一张表，一并声明只建一次，重复建库幂等。
     """
@@ -621,12 +586,12 @@ def test_single_table_inheritance_creates_the_shared_table_once(plugin_data_root
     registry_module.ensure_database("demo", (Node, Leaf))
 
     handle = registry_module.get_database("demo")
-    assert set(sa_inspect(handle.engine).get_table_names()) == {"nodes"}
+    assert _tables(handle) == {"nodes"}
 
 
-def test_release_closes_the_thread_local_session(plugin_data_root, sqlite_backend):
+def test_release_closes_the_thread_local_session(host_engine):
     """
-    release 先清掉线程局部会话，句柄不再扣着已 dispose 引擎上的连接。
+    release 先清掉线程局部会话，句柄不再扣着宿主连接池里的连接。
     """
     handle = registry_module.get_database("demo")
     session = handle.scoped_session()
@@ -638,9 +603,8 @@ def test_release_closes_the_thread_local_session(plugin_data_root, sqlite_backen
     assert handle.scoped_session_factory.registry.has() is False
 
 
-def test_relative_migrations_directory_is_rejected_before_any_file_is_created(
-    plugin_data_root,
-    sqlite_backend,
+def test_relative_migrations_directory_is_rejected_before_any_schema_is_created(
+    host_engine,
 ):
     """
     迁移目录是相对路径时直接抛错：它按宿主工作目录解析，可能是另一条迁移链。
@@ -649,27 +613,26 @@ def test_relative_migrations_directory_is_rejected_before_any_file_is_created(
         registry_module.ensure_database("demo", (), Path("migrations"))
 
     assert "demo" not in registry_module._handles
-    assert not (plugin_data_root / "demo").exists()
+    assert plugin_schema_name("demo") not in _schemas(host_engine)
 
 
-def test_missing_migrations_directory_is_rejected_before_any_file_is_created(
-    plugin_data_root,
-    sqlite_backend,
+def test_missing_migrations_directory_is_rejected_before_any_schema_is_created(
+    host_engine,
     tmp_path,
 ):
     """
-    迁移目录不存在时直接抛错，不留下空库文件，也不建插件数据目录。
+    迁移目录不存在时直接抛错，不留下空 schema。
     """
     with pytest.raises(FileNotFoundError):
         registry_module.ensure_database("demo", (), tmp_path / "missing")
 
     assert "demo" not in registry_module._handles
-    assert not (plugin_data_root / "demo").exists()
+    assert plugin_schema_name("demo") not in _schemas(host_engine)
 
 
 def test_postgresql_handle_creates_the_plugin_schema(postgresql_backend):
     """
-    PostgreSQL 下建句柄先按插件 schema 执行 CREATE SCHEMA IF NOT EXISTS。
+    建句柄先按插件 schema 执行 CREATE SCHEMA IF NOT EXISTS。
     """
     host_engine, _ = postgresql_backend
     handle = registry_module.get_database("demo")
@@ -694,9 +657,9 @@ def test_postgresql_handle_rejects_schema_without_write_privilege(postgresql_bac
     assert "demo" not in registry_module._handles
 
 
-def test_concurrent_get_database_builds_a_single_handle(plugin_data_root, sqlite_backend):
+def test_concurrent_get_database_builds_a_single_handle(host_engine):
     """
-    八个线程同时取同一插件的句柄时只建出一个句柄，不会并存两份连接池。
+    八个线程同时取同一插件的句柄时只建出一个句柄。
     """
     thread_count = 8
     barrier = threading.Barrier(thread_count)
@@ -723,7 +686,7 @@ def test_concurrent_get_database_builds_a_single_handle(plugin_data_root, sqlite
     assert list(registry_module._handles) == ["demo"]
 
 
-def test_get_database_rebuilds_a_released_handle(plugin_data_root, sqlite_backend):
+def test_get_database_rebuilds_a_released_handle(host_engine):
     """
     release 之后再取句柄会重建出一个可用的新句柄。
     """
@@ -740,9 +703,9 @@ def test_get_database_rebuilds_a_released_handle(plugin_data_root, sqlite_backen
         session.close()
 
 
-def test_get_database_rebuilds_a_destroyed_handle(plugin_data_root, sqlite_backend):
+def test_get_database_rebuilds_a_destroyed_handle(host_engine):
     """
-    destroy 之后再取句柄会重建库文件与新句柄。
+    destroy 之后再取句柄会重建 schema 与新句柄。
     """
     first = registry_module.get_database("demo")
     registry_module.destroy_database("demo")
@@ -750,7 +713,7 @@ def test_get_database_rebuilds_a_destroyed_handle(plugin_data_root, sqlite_backe
     second = registry_module.get_database("demo")
 
     assert second is not first
-    assert second.db_path.exists()
+    assert second.schema in _schemas(host_engine)
     session = second.session()
     try:
         assert session.execute(text("SELECT 1")).scalar() == 1
@@ -758,7 +721,7 @@ def test_get_database_rebuilds_a_destroyed_handle(plugin_data_root, sqlite_backe
         session.close()
 
 
-def test_run_migrations_upgrades_a_sqlite_plugin_database(plugin_data_root, sqlite_backend, tmp_path):
+def test_run_migrations_upgrades_the_plugin_schema(host_engine, tmp_path):
     """
     声明迁移目录时按 alembic 建表并写入版本号，重复建库幂等。
     """
@@ -767,17 +730,17 @@ def test_run_migrations_upgrades_a_sqlite_plugin_database(plugin_data_root, sqli
     registry_module.ensure_database("demo", (), directory)
 
     handle = registry_module.get_database("demo")
-    tables = set(sa_inspect(handle.engine).get_table_names())
+    tables = _tables(handle)
     assert {"notes", "alembic_version"} <= tables
+    assert "notes" not in set(sa_inspect(host_engine).get_table_names())
 
     registry_module.ensure_database("demo", (), directory)
 
-    assert set(sa_inspect(handle.engine).get_table_names()) == tables
+    assert _tables(handle) == tables
 
 
 def test_run_migrations_rejects_a_revision_the_script_tree_cannot_locate(
-    plugin_data_root,
-    sqlite_backend,
+    host_engine,
     tmp_path,
 ):
     """
@@ -801,12 +764,11 @@ def test_run_migrations_rejects_a_revision_the_script_tree_cannot_locate(
             text("SELECT version_num FROM alembic_version")
         ).scalar()
     assert stamped == "0002"
-    assert "tags" in set(sa_inspect(handle.engine).get_table_names())
+    assert "tags" in _tables(handle)
 
 
 def test_run_migrations_accepts_a_database_stamped_by_the_same_script_tree(
-    plugin_data_root,
-    sqlite_backend,
+    host_engine,
     tmp_path,
 ):
     """
@@ -818,7 +780,7 @@ def test_run_migrations_accepts_a_database_stamped_by_the_same_script_tree(
     registry_module.ensure_database("demo", (), directory)
 
     handle = registry_module.get_database("demo")
-    assert {"notes", "tags"} <= set(sa_inspect(handle.engine).get_table_names())
+    assert {"notes", "tags"} <= _tables(handle)
 
 
 def test_run_migrations_routes_the_postgresql_connection_through_the_handle(
@@ -826,7 +788,7 @@ def test_run_migrations_routes_the_postgresql_connection_through_the_handle(
     tmp_path,
 ):
     """
-    PostgreSQL 下迁移复用句柄已限定 schema 的连接，并在结束后提交。
+    迁移复用句柄已限定 schema 的连接，并在结束后提交。
     """
     captured: dict[str, object] = {}
 
@@ -859,8 +821,7 @@ def test_run_migrations_routes_the_postgresql_connection_through_the_handle(
 
 
 def test_release_after_destroy_keeps_a_database_rebuilt_by_a_stop_hook(
-    plugin_data_root,
-    sqlite_backend,
+    host_engine,
 ):
     """
     销毁后重新建出的库属于仍在运行的插件，普通停止只释放连接、不得再删一次。
@@ -878,13 +839,12 @@ def test_release_after_destroy_keeps_a_database_rebuilt_by_a_stop_hook(
 
     registry_module.release_database("demo")
 
-    assert rebuilt.db_path.exists()
+    assert "kept" in set(sa_inspect(host_engine).get_table_names(schema=rebuilt.schema))
     assert "demo" not in registry_module._handles
 
 
 def test_destroy_blocks_a_concurrent_handle_rebuild_until_the_carrier_is_removed(
-    plugin_data_root,
-    sqlite_backend,
+    host_engine,
     monkeypatch,
 ):
     """
@@ -893,17 +853,17 @@ def test_destroy_blocks_a_concurrent_handle_rebuild_until_the_carrier_is_removed
     first = registry_module.get_database("demo")
     entered_removal = threading.Event()
     resume_removal = threading.Event()
-    original_remove_storage = registry_module._remove_storage
+    original_drop_schema = registry_module._drop_schema
 
-    def _blocking_remove_storage(plugin_id, handle):
+    def _blocking_drop_schema(plugin_id, schema):
         """
-        在删除载体前挂住销毁流程，制造并发窗口。
+        在丢弃 schema 前挂住销毁流程，制造并发窗口。
         """
         entered_removal.set()
         assert resume_removal.wait(10)
-        original_remove_storage(plugin_id, handle)
+        original_drop_schema(plugin_id, schema)
 
-    monkeypatch.setattr(registry_module, "_remove_storage", _blocking_remove_storage)
+    monkeypatch.setattr(registry_module, "_drop_schema", _blocking_drop_schema)
     rebuilt: list[PluginDatabaseHandle] = []
 
     def _rebuild() -> None:
@@ -928,7 +888,7 @@ def test_destroy_blocks_a_concurrent_handle_rebuild_until_the_carrier_is_removed
 
     assert not rebuilder.is_alive()
     assert rebuilt and rebuilt[0] is not first
-    assert rebuilt[0].db_path.exists()
+    assert rebuilt[0].schema in _schemas(host_engine)
 
 
 def test_search_path_setter_binds_the_quoted_plugin_schema():
@@ -944,11 +904,11 @@ def test_search_path_setter_binds_the_quoted_plugin_schema():
     assert "public" not in executed
 
 
-def test_begin_listener_on_a_derived_engine_never_reaches_the_host_engine(tmp_path):
+def test_begin_listener_on_a_derived_engine_never_reaches_the_host_engine():
     """
     派生引擎上的 begin 监听器只对派生连接生效，宿主引擎的连接不触发。
     """
-    host_engine = create_engine(f"sqlite:///{tmp_path / 'host.db'}")
+    host_engine = create_test_engine()
     derived_engine = host_engine.execution_options()
     fired: list[str] = []
 
@@ -979,15 +939,13 @@ def test_begin_listener_on_a_derived_engine_never_reaches_the_host_engine(tmp_pa
         session.close()
     assert fired == ["begin", "begin"]
 
-    host_engine.dispose()
-
 
 def test_postgresql_handle_binds_a_search_path_listener_to_the_derived_engine(
     postgresql_backend,
     monkeypatch,
 ):
     """
-    PostgreSQL 建句柄时把插件 schema 的监听器挂到派生引擎，而不是宿主引擎。
+    建句柄时把插件 schema 的监听器挂到派生引擎，而不是宿主引擎。
     """
     _host_engine, derived_engine = postgresql_backend
     bound: list[tuple] = []
@@ -1013,7 +971,7 @@ def test_alembic_migrations_trigger_the_begin_event_on_a_borrowed_engine(tmp_pat
     """
     借用引擎的迁移在连接上首次执行即触发 begin，search_path 监听器因此覆盖 alembic。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'host.db'}").execution_options()
+    engine = create_test_engine().execution_options()
     begins: list[str] = []
     event.listen(engine, "begin", lambda _connection: begins.append("begin"))
     handle = _borrowed_engine_handle(engine)
@@ -1022,5 +980,3 @@ def test_alembic_migrations_trigger_the_begin_event_on_a_borrowed_engine(tmp_pat
 
     assert begins
     assert "notes" in set(sa_inspect(engine).get_table_names())
-
-    engine.dispose()

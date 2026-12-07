@@ -83,14 +83,11 @@ class PluginInstance(Base):
     __table_args__ = (
         UniqueConstraint("instance_id", name="uq_plugininstance_instance_id"),
         Index("ix_plugininstance_source_plugin_id", "source_plugin_id"),
-        # 条件谓词按方言各给一份：布尔列与 True 比较时 SQLite 编译为 ``IS 1``、
-        # PostgreSQL 编译为 ``IS true``。谓词整个丢失会退化成「每个源插件只能有一行
-        # 实例」，把插件分身整个锁死，因此不能只给一份共用
+        # 部分唯一索引：谓词丢失会退化成「每个源插件只能有一行实例」，把插件分身整个锁死。
         Index(
             "ux_plugininstance_default_target",
             "source_plugin_id",
             unique=True,
-            sqlite_where=column("is_default_target", Boolean).is_(True),
             postgresql_where=column("is_default_target", Boolean).is_(True),
         ),
     )

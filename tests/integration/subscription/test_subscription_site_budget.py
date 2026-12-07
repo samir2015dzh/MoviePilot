@@ -5,7 +5,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.application.site.observation import (
@@ -26,13 +26,14 @@ from app.db.base import Base
 from app.db.models.subscriptionsearch import SubscriptionSiteBudget as SiteBudgetRecord
 from app.modules.indexer import IndexerModule, _classify_search_failure
 from app.runtime.stop import ProcessStopState
+from tests.support.database import create_test_engine, temp_database_url
 
 
 def _repository(tmp_path):
     """
-    构造使用独立 SQLite 文件的站点预算仓储。
+    构造使用独立测试库的站点预算仓储。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'site-budget.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'site-budget.db'))
     Base.metadata.create_all(engine)
     return TransactionalSubscriptionSearchRepository(sessionmaker(bind=engine)), engine
 

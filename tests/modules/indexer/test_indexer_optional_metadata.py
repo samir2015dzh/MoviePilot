@@ -45,7 +45,7 @@ def test_tmdb_cache_without_file_backend_does_not_persist():
     文件后端尚未装配时恢复和保存均停止，保留内存缓存而不访问空对象。
     """
     cache = object.__new__(TmdbCache)
-    cache._cache = SimpleNamespace(is_redis=Mock(return_value=False))
+    cache._cache = SimpleNamespace()
     cache._file_cache = None
     cache._legacy_file_cache = None
     assert cache._restore() is None
@@ -58,7 +58,7 @@ def test_tmdb_cache_invalid_entry_returns_miss(value, monkeypatch):
     空字典与非字典缓存条目均按未命中处理，不把无效类型交给识别调用方。
     """
     cache = object.__new__(TmdbCache)
-    cache._cache = SimpleNamespace(get=Mock(return_value=value), is_redis=Mock(return_value=False))
+    cache._cache = SimpleNamespace(get=Mock(return_value=value))
     cache._file_cache = None
     cache._legacy_file_cache = None
     cache._expires_at = {}

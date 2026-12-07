@@ -2,13 +2,12 @@
 验证活动任务原子合并及非预期约束错误的事务边界。
 """
 
-import os
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine, event, select
+from sqlalchemy import event, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -17,14 +16,15 @@ from app.db.models.searchsession import SearchSession
 from app.db.models.subscribe import Subscribe
 from app.db.models.subscribeactivity import SubscribeActivity
 from app.db.models.subscriptionsearch import SubscriptionSearchBatch, SubscriptionSearchTask
+from tests.support.database import create_test_engine
 
 
 @pytest.fixture
 def queue(tmp_path):
     """
-    默认使用隔离 SQLite；显式测试 URL 只允许指向可清空的专用数据库。
+    使用本用例独占的临时测试库。
     """
-    engine = create_engine(os.environ.get("MOVIEPILOT_TEST_UPSERT_URL", f"sqlite:///{tmp_path / 'queue.db'}"))
+    engine = create_test_engine()
     # 队列入队记录订阅活动，任务终态结算活动并删除检查点，依赖表一起建立。
     tables = [Subscribe.__table__, SubscribeActivity.__table__, SubscriptionSearchBatch.__table__,
               SubscriptionSearchTask.__table__, SearchSession.__table__]

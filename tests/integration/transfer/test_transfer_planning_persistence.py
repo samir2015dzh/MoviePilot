@@ -5,7 +5,7 @@
 from dataclasses import replace
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
@@ -27,14 +27,15 @@ from app.db.adapters.transfer.admission import TransactionalTransferAdmissionRep
 from app.db.models.transferhistory import TransferHistory
 from app.db.models.transferpending import TransferPending
 from app.db.oper.transferpending import TransferPendingOper
+from tests.support.database import create_test_engine, temp_database_url
 
 
 @pytest.fixture
 def repository(tmp_path):
     """
-    创建只服务单个测试的 SQLite 整理计划仓储。
+    创建只服务单个测试的整理计划仓储。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'transfer-planning.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'transfer-planning.db'))
     TransferHistory.__table__.create(engine)
     TransferPending.__table__.create(engine)
     return TransactionalTransferAdmissionRepository(sessionmaker(bind=engine))
@@ -617,7 +618,7 @@ def test_canonical_admission_requires_explicit_versioned_planning_input(
     """
     直接 ORM 写入不得伪造默认输入，canonical 仓储必须显式保存完整快照。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'orm-defaults.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'orm-defaults.db'))
     factory = sessionmaker(bind=engine)
     TransferPending.__table__.create(engine)
     with factory() as session:
@@ -658,7 +659,7 @@ def test_projection_rejects_input_version_and_fingerprint_corruption(tmp_path) -
     """
     列版本、JSON 和指纹任一不一致时都不得返回伪冻结 DTO。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'input-corruption.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'input-corruption.db'))
     factory = sessionmaker(bind=engine)
     TransferHistory.__table__.create(engine)
     TransferPending.__table__.create(engine)
@@ -706,7 +707,7 @@ def test_projection_rejects_checkpoint_version_corruption(tmp_path) -> None:
     """
     planned 行的列版本与自包含 checkpoint JSON 必须严格一致。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'checkpoint-corruption.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'checkpoint-corruption.db'))
     factory = sessionmaker(bind=engine)
     TransferHistory.__table__.create(engine)
     TransferPending.__table__.create(engine)
@@ -800,7 +801,7 @@ def test_projection_rejects_state_and_checkpoint_inconsistency(repository, case,
     """
     业务状态与检查点种类或内嵌输入不一致时，claim 报告投影损坏且不返回伪 DTO。
 
-    :param repository: 单测试 SQLite 整理计划仓储
+    :param repository: 单测试整理计划仓储
     :param case: 损坏场景名称
     :param message: 期望诊断中包含的损坏原因
     """
@@ -863,7 +864,7 @@ def test_concurrent_admission_loser_reuses_committed_identical_task(repository, 
     """
     并发准入由唯一约束决定赢家，输入一致的落败方回读并复用赢家任务身份。
 
-    :param repository: 单测试 SQLite 整理计划仓储
+    :param repository: 单测试整理计划仓储
     :param monkeypatch: 注入并发胜出方的测试夹具
     """
     planning_input = _planning_input()
@@ -895,7 +896,7 @@ def test_concurrent_admission_loser_rejects_conflict_or_replacement(
     """
     落败方输入与赢家不同，或显式重做被并发准入抢先时，均拒绝复用赢家身份。
 
-    :param repository: 单测试 SQLite 整理计划仓储
+    :param repository: 单测试整理计划仓储
     :param monkeypatch: 注入并发胜出方的测试夹具
     :param winner_target: 胜出方规划输入的目标路径
     :param replace_inactive: 落败方是否为显式重做
@@ -919,7 +920,7 @@ def test_repository_rejects_invalid_identity_and_lease_arguments(repository) -> 
     """
     缺少任务、租约或源文件身份及非正租期的调用在访问数据库前被拒绝或视为无操作。
 
-    :param repository: 单测试 SQLite 整理计划仓储
+    :param repository: 单测试整理计划仓储
     """
     planning_input = _planning_input()
     with pytest.raises(ValueError, match="不能为空"):

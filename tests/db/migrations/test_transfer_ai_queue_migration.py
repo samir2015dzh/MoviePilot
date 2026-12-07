@@ -9,6 +9,7 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
 from app.db.models.transferaiqueue import TransferAiQueue
+from tests.support.database import create_test_engine, explicit_indexes
 
 _MIGRATION = "database.versions.11aaca98caf3_transfer_ai_queue"
 
@@ -18,7 +19,7 @@ def test_transfer_ai_queue_table_matches_model_and_is_reversible(monkeypatch):
     升级建出与 ORM 模型同名同列的表、历史唯一约束与状态索引；降级删除表，重复执行无副作用。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
 
@@ -34,7 +35,7 @@ def test_transfer_ai_queue_table_matches_model_and_is_reversible(monkeypatch):
                 assert columns[name]["nullable"] == column.nullable, name
         uniques = {item["name"]: item["column_names"] for item in inspector.get_unique_constraints("transferaiqueue")}
         assert uniques == {"uq_transferaiqueue_history_id": ["history_id"]}
-        assert {index["name"] for index in inspector.get_indexes("transferaiqueue")} == {"ix_transferaiqueue_status"}
+        assert {index["name"] for index in explicit_indexes(inspector, "transferaiqueue")} == {"ix_transferaiqueue_status"}
 
         connection.execute(sa.text(
             "INSERT INTO transferaiqueue (history_id, status, origin, attempts, created_at, updated_at)"

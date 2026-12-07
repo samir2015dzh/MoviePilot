@@ -170,7 +170,7 @@ async def schedule_progress(
     """
     查询指定后台服务的执行进度。
     """
-    # 异步进度后端读取，避免同步 Redis 调用阻塞事件循环
+    # 异步进度后端读取，避免同步缓存调用阻塞事件循环
     progress = await get_scheduler().aget_progress(job_id)
     if not progress:
         return _SchemaResponse(success=False, message="后台服务不存在")
@@ -201,7 +201,7 @@ async def schedule_progress2(
     """
     查询指定后台服务的执行进度 API_TOKEN认证（?token=xxx）
     """
-    # 异步进度后端读取，避免同步 Redis 调用阻塞事件循环
+    # 异步进度后端读取，避免同步缓存调用阻塞事件循环
     progress = await get_scheduler().aget_progress(job_id)
     if not progress:
         return _SchemaResponse(success=False, message="后台服务不存在")

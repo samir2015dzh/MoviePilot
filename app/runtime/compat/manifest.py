@@ -543,10 +543,6 @@ MODULE_ALIASES: Dict[str, ModuleAlias] = {
         target="app.runtime.progress", replacement="app.runtime.progress",
         introduced="v3.0.0", owner="runtime",
     ),
-    "app.helper.redis": ModuleAlias(
-        target="app.adapters.cache.redis", replacement="app.adapters.cache.redis",
-        introduced="v3.0.0", owner="adapters",
-    ),
     "app.helper.resource": ModuleAlias(
         target="app.adapters.system.resource",
         replacement="app.adapters.system.resource",
@@ -715,18 +711,7 @@ _MESSAGE_NOTIFICATION_SYMBOL_ALIASES: Dict[str, SymbolAlias] = {
     },
 }
 
-# Redis 缓存后端只在启动时选用 Redis 后由缓存组合根导入；旧入口惰性解析，文件缓存实例不加载 redis。
-_REDIS_CACHE_BACKEND_SYMBOL_ALIASES: Dict[str, SymbolAlias] = {
-    name: SymbolAlias(
-        target_module="app.adapters.cache.redis",
-        target_name=name,
-        replacement=f"app.adapters.cache.redis.{name}",
-    )
-    for name in ("AsyncRedisBackend", "RedisBackend")
-}
-
 SYMBOL_ALIASES: Dict[str, Dict[str, SymbolAlias]] = {
-    "app.adapters.cache.backends": _REDIS_CACHE_BACKEND_SYMBOL_ALIASES,
     "app.chain": {
         "ChainBase": SymbolAlias(
             target_module="app.sdk.chain",
@@ -841,7 +826,6 @@ SYMBOL_ALIASES: Dict[str, Dict[str, SymbolAlias]] = {
             replacement="app.schemas.types.MediaType",
         ),
     },
-    "app.sdk.cache": _REDIS_CACHE_BACKEND_SYMBOL_ALIASES,
     "app.sdk.logging": {
         name: SymbolAlias(
             target_module="app.runtime.log",

@@ -8,12 +8,14 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 MIGRATION = "database.versions.f3c8a1d6b2e9_3_0_22"
 
 
 def _bind_migration(monkeypatch, connection):
     """
-    把 3.0.22 迁移绑定到隔离 SQLite 连接。
+    把 3.0.22 迁移绑定到隔离测试库连接。
     """
     migration = importlib.import_module(MIGRATION)
     monkeypatch.setattr(
@@ -44,7 +46,7 @@ def test_subscription_status_migration_upgrade_downgrade_reupgrade(monkeypatch) 
     """
     存量任务应获得默认阶段，迁移可重复执行并完整回滚。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_legacy_search_task(connection)
         migration = _bind_migration(monkeypatch, connection)

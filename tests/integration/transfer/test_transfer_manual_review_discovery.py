@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.api.endpoints import transfer as transfer_endpoint
@@ -30,6 +30,7 @@ from app.db.models.transferexecutionstep import TransferExecutionStep
 from app.db.models.transferhistory import TransferHistory
 from app.db.models.transferpending import TransferPending
 from app.schemas.transfer import TransferManualReviewRequest
+from tests.support.database import create_test_engine
 
 
 @pytest.fixture
@@ -37,7 +38,7 @@ def review_store():
     """
     构造隔离的 durable 整理人工复核数据库。
     """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(
         engine,
         tables=[

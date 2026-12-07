@@ -6,16 +6,18 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 
 def test_manual_grant_migration_preserves_existing_pending_rows(monkeypatch):
     """
     升级增加空授权槽，降级只移除该列并保留原任务数据。
     """
     migration = importlib.import_module("database.versions.b7c1e3d5f9a2_transfer_manual_grant")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         connection.execute(sa.text(
-            "CREATE TABLE transferpending (id INTEGER PRIMARY KEY, task_id TEXT NOT NULL)"
+            "CREATE TABLE transferpending (id SERIAL PRIMARY KEY, task_id TEXT NOT NULL)"
         ))
         connection.execute(sa.text("INSERT INTO transferpending (id, task_id) VALUES (1, 'task-1')"))
         monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))

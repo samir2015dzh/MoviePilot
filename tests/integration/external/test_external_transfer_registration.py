@@ -17,7 +17,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.application.storage import StorageHelper
@@ -25,6 +25,7 @@ from app.db.models.transferhistory import TransferHistory
 from app.schemas import history as history_schema
 from app.schemas.file import FileItem
 from app.schemas.system import StorageConf
+from tests.support.database import create_async_test_engine, create_test_engine, temp_database_url
 
 
 def _request(**changes):
@@ -94,10 +95,7 @@ def registration_store(tmp_path, registration_modules):
     为并发和回滚回归创建真实文件数据库和独立会话工厂。
     """
     _, database, _ = registration_modules
-    engine = create_engine(
-        f"sqlite:///{tmp_path / 'registration.db'}",
-        connect_args={"check_same_thread": False, "timeout": 10},
-    )
+    engine = create_test_engine(temp_database_url(tmp_path / 'registration.db'))
     TransferHistory.__table__.create(engine)
     sessions = sessionmaker(engine)
     yield sessions, database.TransferRegistrationScopeFactory(sessions)
@@ -549,7 +547,7 @@ def test_external_origin_filter_count_and_page_agree(title, status, registration
     """
     来源过滤贯穿普通标题、通配标题、状态和分页，旧查询仍包含未记录来源行。
     """
-    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.ext.asyncio import async_sessionmaker
 
     from app.application.history import HistoryQueryService
     from app.db.adapters.history.transfer import TransactionalTransferHistoryRepository
@@ -564,7 +562,7 @@ def test_external_origin_filter_count_and_page_agree(title, status, registration
                 title="Movie", origin=origin, status=successful, date=f"2026-10-0{number + 1}",
             ))
         session.commit()
-    engine = create_async_engine(str(sessions.kw["bind"].url).replace("sqlite:", "sqlite+aiosqlite:"))
+    engine = create_async_test_engine(sessions.kw["bind"].url.render_as_string(hide_password=False))
     async_sessions = async_sessionmaker(engine)
     repository = TransactionalTransferHistoryRepository(sync_session=sessions, async_session=async_sessions)
     service = HistoryQueryService(download_repository=None, transfer_repository=repository)
@@ -626,21 +624,6 @@ def test_registration_mcp_route_is_admin_idempotent_private_write():
     assert spec.effect == ActionEffect.REVERSIBLE_WRITE
     assert spec.recovery == RecoveryMode.IDEMPOTENT
     assert spec.required_role == PrincipalRole.SYSTEM_ADMIN
-
-
-def test_registration_atomic_insert_rejects_unknown_dialect(monkeypatch, registration_store):
-    """
-    未明确支持的数据库不能退化为先查后插或替换写入。
-    """
-    from app.db.oper.transferhistory import TransferHistoryOper
-
-    sessions, _ = registration_store
-    with sessions() as session:
-        monkeypatch.setattr(session.get_bind().dialect, "name", "unsupported")
-        with pytest.raises(RuntimeError, match="不支持原子"):
-            TransferHistoryOper(session).stage_insert_if_source_absent({
-                "src": "/a.mkv", "src_storage": "local",
-            })
 
 
 @pytest.mark.parametrize("provide_async_session", [False, True])
@@ -930,7 +913,7 @@ def test_registration_migration_preserves_old_rows_and_unique_source(tmp_path):
     spec = importlib.util.spec_from_file_location("registration_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
-    engine = create_engine(f"sqlite:///{tmp_path / 'migration.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'migration.db'))
     metadata = MetaData()
     table = Table(
         "transferhistory", metadata, Column("id", Integer, primary_key=True),
@@ -949,7 +932,7 @@ def test_registration_migration_preserves_old_rows_and_unique_source(tmp_path):
         connection.execute(reflected.insert().values(
             src="/b.mkv", src_storage="local", origin="external", registration={"actor_id": 1},
         ))
-        with pytest.raises(IntegrityError):
+        with pytest.raises(IntegrityError), connection.begin_nested():
             connection.execute(reflected.insert().values(src="/a.mkv", src_storage="local"))
         migration.downgrade()
         assert {column["name"] for column in inspect(connection).get_columns("transferhistory")} == {

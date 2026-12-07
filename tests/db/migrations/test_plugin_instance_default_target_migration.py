@@ -11,10 +11,11 @@ import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 
 from app.db.models.plugininstance import PluginInstance
+from tests.support.database import create_test_engine
 
 MIGRATION_MODULE = "database.versions.e0e68cbd5756_3_0_37"
 
@@ -64,7 +65,7 @@ def test_default_target_migration_adds_column_and_keeps_existing_rows(monkeypatc
     """
     新增列必须非空默认为假，且不得影响已有行；重复升级与完整回滚都要幂等。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_legacy_table(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -120,7 +121,7 @@ def test_default_target_migration_accepts_fresh_current_schema(monkeypatch) -> N
     """
     create_all 已建当前表时重复升级不得因列或索引已存在而报错。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         PluginInstance.__table__.create(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -141,7 +142,7 @@ def test_default_target_migration_index_rejects_a_second_default_target(monkeypa
     """
     迁移建出的条件唯一索引必须在真实数据库连接上拒绝第二条置位。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_legacy_table(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -167,12 +168,11 @@ def test_default_target_migration_index_rejects_a_second_default_target(monkeypa
             )
 
 
-def test_default_target_index_is_partial_in_both_dialects() -> None:
+def test_default_target_index_is_partial() -> None:
     """
-    模型（``create_all`` 路径）建出的索引在两种方言下都必须带谓词。
+    模型（``create_all`` 路径）建出的索引必须带谓词。
 
-    本仓测试库是 SQLite，PostgreSQL 分支只能靠编译期 DDL 证明：谓词整个丢失会
-    退化成「每个源插件只能有一行实例」，把插件分身整个锁死。
+    谓词整个丢失会退化成「每个源插件只能有一行实例」，把插件分身整个锁死。
     """
     index = next(
         item for item in PluginInstance.__table__.indexes
@@ -180,10 +180,6 @@ def test_default_target_index_is_partial_in_both_dialects() -> None:
     )
     ddl = sa.schema.CreateIndex(index)
 
-    assert str(ddl.compile(dialect=sqlite.dialect())).strip() == (
-        "CREATE UNIQUE INDEX ux_plugininstance_default_target "
-        "ON plugininstance (source_plugin_id) WHERE is_default_target IS 1"
-    )
     assert str(ddl.compile(dialect=postgresql.dialect())).strip() == (
         "CREATE UNIQUE INDEX ux_plugininstance_default_target "
         "ON plugininstance (source_plugin_id) WHERE is_default_target IS true"

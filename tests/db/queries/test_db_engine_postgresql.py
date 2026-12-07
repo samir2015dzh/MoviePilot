@@ -1,12 +1,9 @@
 """
 PostgreSQL 引擎构建与连接额度校验测试。
 
-生产故障发生在 PostgreSQL 环境（一次 60 站点搜索触发 74 次
-TooManyConnectionsError），但本地开发与 CI 都跑 SQLite——PG 分支此前零执行，
-额度校验这类「只在 PG 下生效」的逻辑完全没有测试兜底。
-
-这里用 mock 覆盖 PG 路径，不依赖真实 PostgreSQL 实例：额度核算是纯计算，
-校验逻辑只需要伪造 SHOW 查询的返回值。
+生产故障曾表现为一次 60 站点搜索触发 74 次 TooManyConnectionsError。
+这里用 mock 覆盖额度核算与引擎构建参数：额度核算是纯计算，校验逻辑只需要伪造
+SHOW 查询的返回值，不依赖测试库的真实连接上限。
 """
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -60,7 +57,6 @@ def test_budget_sums_all_connection_sources(monkeypatch):
     各连接池此前彼此独立配置、没有任何地方核算总和——异步侧从无界收敛到有界后，
     决定安全与否的就变成了这个总数。漏算任何一项都会让校验失去意义。
     """
-    monkeypatch.setattr(settings, "DB_TYPE", "postgresql", raising=False)
     monkeypatch.setattr(settings, "DB_POSTGRESQL_POOL_SIZE", 10, raising=False)
     monkeypatch.setattr(settings, "DB_POSTGRESQL_MAX_OVERFLOW", 50, raising=False)
     monkeypatch.setattr(settings, "DB_POOL_TYPE", "QueuePool", raising=False)
@@ -82,7 +78,6 @@ def test_budget_counts_nullpool_async_as_scheduler_sized(monkeypatch):
     异步侧配成 NullPool 时不存在池上限，此时用调度器线程数作为峰值估计
     ——这正是缺陷未修复前的真实状况，额度核算必须如实反映而不是记为 0。
     """
-    monkeypatch.setattr(settings, "DB_TYPE", "postgresql", raising=False)
     monkeypatch.setattr(settings, "DB_ASYNC_POOL_TYPE", "NullPool", raising=False)
 
     budget = engine_module.connection_budget()
@@ -91,23 +86,10 @@ def test_budget_counts_nullpool_async_as_scheduler_sized(monkeypatch):
     assert budget["async_fallback"] == settings.CONF.scheduler
 
 
-def test_budget_uses_sqlite_pool_for_sqlite(monkeypatch):
-    """
-    SQLite 后端应取 SQLite 的池配置，而不是 PostgreSQL 的。
-    """
-    monkeypatch.setattr(settings, "DB_TYPE", "sqlite", raising=False)
-    monkeypatch.setattr(settings, "DB_SQLITE_POOL_SIZE", 3, raising=False)
-    monkeypatch.setattr(settings, "DB_SQLITE_MAX_OVERFLOW", 4, raising=False)
-    monkeypatch.setattr(settings, "DB_POOL_TYPE", "QueuePool", raising=False)
-
-    assert engine_module.connection_budget()["sync"] == 7
-
-
 def test_budget_counts_database_worker_with_sync_nullpool(monkeypatch):
     """
     同步 NullPool 需要同时计入通用线程池和专属数据库 worker。
     """
-    monkeypatch.setattr(settings, "DB_TYPE", "postgresql", raising=False)
     monkeypatch.setattr(settings, "DB_POOL_TYPE", "NullPool", raising=False)
     threadpool_size = settings.CONF.threadpool
 
@@ -124,7 +106,6 @@ def test_check_passes_when_within_available(monkeypatch):
     """
     峰值在数据库可用额度之内时应通过。
     """
-    monkeypatch.setattr(settings, "DB_TYPE", "postgresql", raising=False)
     monkeypatch.setattr(engine_module, "connection_budget",
                         lambda: {"sync": 60, "async_pooled": 15, "async_fallback": 10,
                                  "per_worker": 85, "workers": 1, "total": 85})
@@ -140,7 +121,6 @@ def test_check_fails_when_exceeding_available(monkeypatch):
     这是本校验存在的全部意义：把「突发并发时才以 TooManyConnectionsError 暴露」
     的配置问题，前移到启动期就能看见。
     """
-    monkeypatch.setattr(settings, "DB_TYPE", "postgresql", raising=False)
     monkeypatch.setattr(engine_module, "connection_budget",
                         lambda: {"sync": 60, "async_pooled": 40, "async_fallback": 30,
                                  "per_worker": 130, "workers": 1, "total": 130})
@@ -160,7 +140,6 @@ def test_check_uses_real_max_connections_not_assumption(monkeypatch):
     必须读取数据库的真实 max_connections，而不是假定 100
     ——部署方很可能已经调过它，用猜测值会得出相反的结论。
     """
-    monkeypatch.setattr(settings, "DB_TYPE", "postgresql", raising=False)
     monkeypatch.setattr(engine_module, "connection_budget",
                         lambda: {"sync": 200, "async_pooled": 15, "async_fallback": 10,
                                  "per_worker": 225, "workers": 1, "total": 225})
@@ -174,7 +153,6 @@ def test_check_tolerates_unreadable_limits(monkeypatch):
     """
     读取上限失败（权限不足、连接异常）不能阻断启动，只记告警。
     """
-    monkeypatch.setattr(settings, "DB_TYPE", "postgresql", raising=False)
 
     def boom(*_args, **_kwargs):
         """
@@ -188,18 +166,6 @@ def test_check_tolerates_unreadable_limits(monkeypatch):
 
     assert engine_module.check_connection_budget() is True
     assert warnings
-
-
-def test_check_skips_query_for_sqlite(monkeypatch):
-    """
-    SQLite 没有服务端连接上限，不应执行任何 SHOW 查询。
-    """
-    monkeypatch.setattr(settings, "DB_TYPE", "sqlite", raising=False)
-    called = []
-    _patch_engine(monkeypatch, lambda *_a, **_kw: called.append(1))
-
-    assert engine_module.check_connection_budget() is True
-    assert not called, "SQLite 不应连接数据库查询上限"
 
 
 # --------------------------------------------------------------------------- #
@@ -218,7 +184,7 @@ def test_pg_sync_engine_applies_pool_settings(monkeypatch):
                         lambda **kw: captured.update(kw) or MagicMock())
     monkeypatch.setattr(engine_module, "_register_database_error_logging", lambda *_a: None)
 
-    engine_module._get_postgresql_engine(is_async=False)
+    engine_module._get_database_engine(is_async=False)
 
     assert captured["pool_size"] == 7
     assert captured["max_overflow"] == 9
@@ -235,7 +201,7 @@ def test_pg_sync_engine_uses_psycopg_on_free_threaded_python(monkeypatch):
                         lambda **kw: captured.update(kw) or MagicMock())
     monkeypatch.setattr(engine_module, "_register_database_error_logging", lambda *_a: None)
 
-    engine_module._get_postgresql_engine(is_async=False)
+    engine_module._get_database_engine(is_async=False)
 
     assert captured["url"].startswith("postgresql+psycopg://")
 
@@ -252,7 +218,7 @@ def test_pg_async_engine_pooled_omits_poolclass(monkeypatch):
                         lambda **kw: captured.update(kw) or MagicMock(sync_engine=MagicMock()))
     monkeypatch.setattr(engine_module, "_register_database_error_logging", lambda *_a: None)
 
-    engine_module._get_postgresql_engine(is_async=True, pooled=True)
+    engine_module._get_database_engine(is_async=True, pooled=True)
 
     assert "poolclass" not in captured
     assert captured["pool_size"] == 5
@@ -268,7 +234,7 @@ def test_pg_async_engine_unpooled_uses_nullpool(monkeypatch):
                         lambda **kw: captured.update(kw) or MagicMock(sync_engine=MagicMock()))
     monkeypatch.setattr(engine_module, "_register_database_error_logging", lambda *_a: None)
 
-    engine_module._get_postgresql_engine(is_async=True, pooled=False)
+    engine_module._get_database_engine(is_async=True, pooled=False)
 
     assert captured["poolclass"].__name__ == "NullPool"
 
@@ -284,7 +250,7 @@ def test_pg_engine_injects_connect_args(monkeypatch):
                         lambda **kw: captured.update(kw) or MagicMock(sync_engine=MagicMock()))
     monkeypatch.setattr(engine_module, "_register_database_error_logging", lambda *_a: None)
 
-    engine_module._get_postgresql_engine(is_async=True, pooled=False)
+    engine_module._get_database_engine(is_async=True, pooled=False)
 
     assert captured["connect_args"]["statement_cache_size"] == 0
 
@@ -300,7 +266,6 @@ def test_budget_reports_per_worker_and_total(monkeypatch):
     核算必须同时给出「单进程」与「全部 worker 合计」——只报单进程会让多 worker
     部署在启动校验里一路绿灯，实际第一个 worker 还没起完就顶穿 max_connections。
     """
-    monkeypatch.setattr(settings, "DB_TYPE", "postgresql", raising=False)
     monkeypatch.setattr(settings, "DB_POSTGRESQL_POOL_SIZE", 10, raising=False)
     monkeypatch.setattr(settings, "DB_POSTGRESQL_MAX_OVERFLOW", 50, raising=False)
     monkeypatch.setattr(settings, "DB_POOL_TYPE", "QueuePool", raising=False)
@@ -321,7 +286,6 @@ def test_budget_single_worker_keeps_total_equal_to_per_worker(monkeypatch):
     """
     单 worker 时合计等于单进程用量，与引入 worker 概念之前的口径一致。
     """
-    monkeypatch.setattr(settings, "DB_TYPE", "postgresql", raising=False)
     monkeypatch.setattr(settings, "API_WORKERS", 1, raising=False)
 
     budget = connection_budget()
@@ -334,7 +298,6 @@ def test_budget_treats_invalid_worker_count_as_one(monkeypatch, workers):
     """
     worker 数非法时按 1 计，不能让核算退化成 0 而误判「额度充足」。
     """
-    monkeypatch.setattr(settings, "DB_TYPE", "postgresql", raising=False)
     monkeypatch.setattr(settings, "API_WORKERS", workers, raising=False)
 
     budget = connection_budget()
@@ -350,7 +313,6 @@ def test_check_fails_when_workers_multiply_past_the_limit(monkeypatch):
     这正是盲区所在：85 条对 max_connections=100 是安全的，17 个 worker 的 1445 条
     则毫无胜算，而此前的校验对后者一路放行。
     """
-    monkeypatch.setattr(settings, "DB_TYPE", "postgresql", raising=False)
     monkeypatch.setattr(engine_module, "connection_budget",
                         lambda: {"sync": 60, "async_pooled": 15, "async_fallback": 10,
                                  "per_worker": 85, "workers": 4, "total": 340})
@@ -368,7 +330,6 @@ def test_check_passes_when_workers_stay_within_the_limit(monkeypatch):
     """
     乘上 worker 数后仍在额度内时通过。
     """
-    monkeypatch.setattr(settings, "DB_TYPE", "postgresql", raising=False)
     monkeypatch.setattr(engine_module, "connection_budget",
                         lambda: {"sync": 20, "async_pooled": 5, "async_fallback": 5,
                                  "per_worker": 30, "workers": 3, "total": 90})

@@ -3,7 +3,6 @@
 """
 
 import importlib
-import os
 import uuid
 
 import pytest
@@ -23,6 +22,7 @@ except ModuleNotFoundError:
     POSTGRESQL_DIALECT = "postgresql+psycopg"
 
 from app.db.models.pluginidentity import PluginIdentity
+from tests.support.database import create_test_engine, temp_database_parameters
 
 BASE_MIGRATION = "database.versions.d2e4f6a8b0c1_3_0_9"
 INSTALLATION_MIGRATION = "database.versions.e4f7a1b2c3d5_3_0_10"
@@ -47,9 +47,9 @@ def test_plugin_identity_migration_upgrades_twice_and_downgrades(
     monkeypatch,
 ) -> None:
     """
-    SQLite 应可从旧身份表升级到声明快照并按逆序完整回滚。
+    PostgreSQL 应可从旧身份表升级到声明快照并按逆序完整回滚。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         migration = _bind_migration(monkeypatch, connection)
 
@@ -114,7 +114,7 @@ def test_plugin_identity_migration_accepts_fresh_current_schema(monkeypatch) -> 
     """
     create_all 已建当前表时重复升级不得创建冲突对象。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         PluginIdentity.__table__.create(connection)
         migration = _bind_migration(
@@ -138,7 +138,7 @@ def test_plugin_identity_declaration_migration_backfills_and_restores_legacy_fie
     """
     声明迁移应保守回填旧字段，并能在降级时恢复旧投影。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         base = _bind_migration(monkeypatch, connection)
         base.upgrade()
@@ -228,7 +228,7 @@ def test_plugin_identity_declaration_migration_rejects_partial_legacy_schema(
     """
     非 canonical 旧字段集合必须停止迁移，不能静默丢弃残余声明。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         base = _bind_migration(monkeypatch, connection)
         base.upgrade()
@@ -279,15 +279,7 @@ def test_plugin_identity_migration_runs_on_postgresql(monkeypatch) -> None:
     """
     已配置的隔离 PostgreSQL 应执行真实建表、约束和回滚。
     """
-    prefix = "MOVIEPILOT_TEST_POSTGRESQL_"
-    host = os.getenv(f"{prefix}HOST")
-    database = os.getenv(f"{prefix}DATABASE")
-    username = os.getenv(f"{prefix}USERNAME")
-    if not host or not database or not username:
-        pytest.skip("未配置隔离 PostgreSQL migration 测试库")
-
-    port = os.getenv(f"{prefix}PORT", "5432")
-    password = os.getenv(f"{prefix}PASSWORD", "")
+    host, port, database, username, password = temp_database_parameters()
     schema = f"plugin_identity_{uuid.uuid4().hex}"
     with postgres_driver.connect(
         host=host,

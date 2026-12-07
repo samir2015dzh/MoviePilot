@@ -31,6 +31,7 @@ from app.domain.context import MediaInfo, TorrentInfo
 from app.runtime.stop import runtime_stop_state
 from app.schemas.mediaserver import NotExistMediaInfo
 from app.schemas.types import MediaSource, MediaType
+from tests.support.database import create_test_engine, temp_database_url
 
 
 @pytest.fixture
@@ -654,7 +655,6 @@ def test_rejected_ticket_candidates_finish_across_short_budget_waits(
     """
     同轮候选跨检查点不重复抢占预算，已结束来源能够收尾，兜底来源能够继续翻页。
     """
-    from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
     from app.db.adapters import subscriptionsearch
@@ -676,7 +676,7 @@ def test_rejected_ticket_candidates_finish_across_short_budget_waits(
     assert initial.collection.unreleased() == {"1:2"}
     calls.clear()
 
-    engine = create_engine(f"sqlite:///{tmp_path / 'scan-budget.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'scan-budget.db'))
     Base.metadata.create_all(engine)
     repository = subscriptionsearch.TransactionalSubscriptionSearchRepository(sessionmaker(bind=engine))
     monkeypatch.setattr(subscriptionsearch, "datetime", scan_module.datetime)
@@ -1276,7 +1276,6 @@ def test_finished_round_deletes_checkpoint(owner, monkeypatch, tmp_path):
     """
     from datetime import datetime, timedelta, timezone
 
-    from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
     from app.application.subscription.execution import SubscriptionExecutionAdmission, SubscriptionExecutionContext
@@ -1284,7 +1283,7 @@ def test_finished_round_deletes_checkpoint(owner, monkeypatch, tmp_path):
     from app.db.base import Base
     from app.db.models.subscriptionsearch import SubscriptionSearchTask
 
-    engine = create_engine(f"sqlite:///{tmp_path / 'finish.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'finish.db'))
     Base.metadata.create_all(engine)
     repo = TransactionalSearchSessionRepository(sessionmaker(bind=engine))
     now = datetime.now(timezone.utc).isoformat()

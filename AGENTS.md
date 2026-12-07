@@ -48,7 +48,7 @@ Choose owners by responsibility. Detailed placements and enforced splits live in
 | `app/domain/` | Pure business rules/models, recognition parsing, media projection, and NFO documents; inject configuration and acceleration |
 | `app/runtime/` | Process configuration, events, logging, cache contracts/memory policy, concurrency, scheduling, GC, restart state, and resource facades |
 | `app/runtime/extensions/` | Discovery, registration, and lifecycle of modules, plugins, services, and managed resources |
-| `app/adapters/` | Concrete I/O: `network/` transport/browser/DNS; `cache/` Redis/files; `system/` OS/files/process/resources/Rust; `external/` named external ecosystems |
+| `app/adapters/` | Concrete I/O: `network/` transport/browser/DNS; `cache/` files; `system/` OS/files/process/resources/Rust; `external/` named external ecosystems |
 | `app/application/` | Focused use cases and their technical/persistence Ports; no concrete Adapter, SQLAlchemy, Session, or Oper imports |
 | `app/application/messaging/` | Rendering, routing, interaction, and Agent/message orchestration; not a public plugin SDK |
 | `app/application/security/` | Authentication, authorization, cookies, OTP/passkeys, signing, and URL/path/SSRF policy |

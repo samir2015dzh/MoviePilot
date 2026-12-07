@@ -535,7 +535,7 @@ class TransferHistory(Base):
         """
         计算当月本地时间的半开日期区间 ``[month_start, next_month_start)``。
 
-        相比 ``date LIKE 'YYYY-MM-%'``，范围谓词可在 PostgreSQL 与 SQLite 上直接命中
+        相比 ``date LIKE 'YYYY-MM-%'``，范围谓词可直接命中
         ``date`` B-tree 索引，避免统计查询退化为整表顺序扫描。
         """
         current = now or time.localtime()

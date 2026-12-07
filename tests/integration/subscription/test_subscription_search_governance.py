@@ -9,7 +9,6 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.application.site.observation import report_site_search_outcome
@@ -32,6 +31,7 @@ from app.db.base import Base
 from app.db.models.subscriptionsearch import SubscriptionSearchTask
 from app.modules.indexer import IndexerModule
 from app.schemas.types import MediaType
+from tests.support.database import create_test_engine, temp_database_url
 
 
 class _ForbiddenLock:
@@ -96,7 +96,7 @@ def _chain(tmp_path, subscribes: list[SubscriptionSnapshot]):
     """
     构造注入持久队列且不初始化其他 Chain 依赖的搜索实例。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'search-governance.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'search-governance.db'))
     Base.metadata.create_all(engine)
     chain = object.__new__(SubscribeChain)
     chain.subscription_repository = _SubscriptionRepository(subscribes)

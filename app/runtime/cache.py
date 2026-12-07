@@ -41,17 +41,10 @@ DEFAULT_CACHE_SIZE = 1024
 DEFAULT_CACHE_TTL = 365 * 24 * 60 * 60
 logger = logging.getLogger(__name__)
 
-_backend_type_provider: Callable[[], str] = lambda: "memory"
-_redis_factory: Optional[Callable[[Optional[int]], "AtomicCacheBackend"]] = None
-_async_redis_factory: Optional[
-    Callable[[Optional[int]], "AsyncCacheBackend"]
-] = None
 _file_factory: Optional[Callable[[Optional[Path]], "CacheBackend"]] = None
 _async_file_factory: Optional[
     Callable[[Optional[Path]], "AsyncCacheBackend"]
 ] = None
-_file_ttl_provider: Callable[[], int] = lambda: DEFAULT_CACHE_TTL
-_redis_probe: Optional[Callable[[], bool]] = None
 
 
 # 多文件业务缓存的读改写必须共享同一进程锁，锁名由有限的宿主缓存合同提供。
@@ -101,38 +94,15 @@ async def async_cache_mutation(name: str) -> AsyncGenerator[None, None]:
 
 def configure_cache_factories(
     *,
-    backend_type_provider: Callable[[], str],
     file_factory: Callable[[Optional[Path]], "CacheBackend"],
     async_file_factory: Callable[[Optional[Path]], "AsyncCacheBackend"],
-    file_ttl_provider: Callable[[], int],
-    redis_factory: Optional[Callable[[Optional[int]], "AtomicCacheBackend"]] = None,
-    async_redis_factory: Optional[Callable[[Optional[int]], "AsyncCacheBackend"]] = None,
-    redis_probe: Optional[Callable[[], bool]] = None,
 ) -> None:
     """
-    注入配置读取器和具体缓存适配器工厂。
-
-    Redis 工厂与探测器只在启动层选用 Redis 缓存时传入；此时 ``backend_type_provider``
-    才可能返回 ``redis``，未接入 Redis 的进程不会走到 Redis 分支。
+    注入本地文件缓存适配器工厂。
     """
-    global _backend_type_provider, _redis_factory, _async_redis_factory
-    global _file_factory, _async_file_factory, _file_ttl_provider, _redis_probe
-    _backend_type_provider = backend_type_provider
-    _redis_factory = redis_factory
-    _async_redis_factory = async_redis_factory
+    global _file_factory, _async_file_factory
     _file_factory = file_factory
     _async_file_factory = async_file_factory
-    _file_ttl_provider = file_ttl_provider
-    _redis_probe = redis_probe
-
-
-def probe_redis_cache() -> Optional[bool]:
-    """
-    探测启动时接入的 Redis 缓存是否可连接；本进程未接入 Redis 时返回 None。
-    """
-    if _redis_probe is None:
-        return None
-    return _redis_probe()
 
 
 # 上下文变量来控制缓存行为
@@ -342,13 +312,6 @@ class CacheBackend(ABC):
         获取缓存的区。
         """
         return f"region:{region}" if region else "region:DEFAULT"
-
-    @staticmethod
-    def is_redis() -> bool:
-        """
-        判断当前缓存后端是否为 Redis。
-        """
-        return False
 
 
 class AtomicCacheBackend(CacheBackend):
@@ -889,58 +852,25 @@ def is_fresh() -> bool:
         return False
 
 
-def FileCache(
-    base: Optional[Path] = None,
-    ttl: Optional[int] = None,
-    *,
-    local_only: bool = False,
-) -> CacheBackend:
+def FileCache(base: Optional[Path] = None) -> CacheBackend:
     """
-    获取文件缓存后端实例（Redis或文件系统），ttl仅在Redis环境中有效。
+    获取本地文件系统缓存后端实例。
 
-    默认路由保持历史契约：``CACHE_BACKEND_TYPE=redis`` 时返回 Redis 后端，
-    供 Chain pickle 缓存、机器人登录态等小体积结构化状态在 Redis 中统一管理；
-    插件通过 SDK 调用 ``FileCache()`` 的行为也因此保持不变。
+    文件系统后端不按键过期，由启动清理任务按目录与文件修改时间回收。
 
     :param base: 文件系统缓存根目录，未传入时使用 ``TEMP_PATH``
-    :param ttl: Redis 后端的默认存活时间，单位秒；文件系统后端不按键过期，
-        由启动清理任务按目录与文件修改时间回收
-    :param local_only: 为真时始终使用本地文件系统，忽略 Redis 配置。图片、种子、
-        远程目录快照等大体积二进制载荷必须设置此项：写入 Redis 会占满其内存，
-        在 ``allkeys-lru`` 策略下挤出共享实例中的其他数据，并让 RDB 快照反复
-        重写整库造成持续磁盘写入
     """
-    if not local_only and _backend_type_provider() == "redis":
-        if _redis_factory is None:
-            raise RuntimeError("Redis 缓存适配器尚未由启动层配置")
-        return _redis_factory(ttl if ttl is not None else _file_ttl_provider())
     if _file_factory is None:
         raise RuntimeError("文件缓存适配器尚未由启动层配置")
     return _file_factory(base)
 
 
-def AsyncFileCache(
-    base: Optional[Path] = None,
-    ttl: Optional[int] = None,
-    *,
-    local_only: bool = False,
-) -> AsyncCacheBackend:
+def AsyncFileCache(base: Optional[Path] = None) -> AsyncCacheBackend:
     """
-    获取文件异步缓存后端实例（Redis或文件系统），ttl仅在Redis环境中有效。
-
-    路由规则与 ``FileCache`` 一致；大体积二进制载荷须设置 ``local_only=True``，
-    使同一缓存区的同步与异步实例始终落在同一存储上。
+    获取本地文件系统异步缓存后端实例。
 
     :param base: 文件系统缓存根目录，未传入时使用 ``TEMP_PATH``
-    :param ttl: Redis 后端的默认存活时间，单位秒
-    :param local_only: 为真时始终使用本地文件系统，忽略 Redis 配置
     """
-    if not local_only and _backend_type_provider() == "redis":
-        if _async_redis_factory is None:
-            raise RuntimeError("异步 Redis 缓存适配器尚未由启动层配置")
-        return _async_redis_factory(
-            ttl if ttl is not None else _file_ttl_provider()
-        )
     if _async_file_factory is None:
         raise RuntimeError("异步文件缓存适配器尚未由启动层配置")
     return _async_file_factory(base)
@@ -948,44 +878,29 @@ def AsyncFileCache(
 
 def Cache(cache_type: Literal['ttl', 'lru'] = 'ttl',
           maxsize: Optional[int] = None,
-          ttl: Optional[int] = None,
-          *,
-          local_only: bool = False) -> AtomicCacheBackend:
+          ttl: Optional[int] = None) -> AtomicCacheBackend:
     """
-    根据配置获取缓存后端实例（内存或Redis），maxsize仅在未启用Redis时生效。
+    获取进程内有界内存缓存后端实例。
 
-    :param cache_type: 缓存类型，仅使用内存缓存时生效，支持 'ttl'（默认）和 'lru'
-    :param maxsize: 缓存的最大条目数，仅使用cachetools时生效
+    :param cache_type: 缓存类型，支持 'ttl'（默认）和 'lru'
+    :param maxsize: 缓存的最大条目数
     :param ttl: 缓存的默认存活时间，单位秒
-    :param local_only: 为真时始终使用进程内有界内存缓存，忽略 Redis 配置；
-        用于图片等二进制载荷，Redis 后端不支持 maxsize，写入后只能等 TTL 回收
     :return: 返回缓存后端实例
     """
-    if not local_only and _backend_type_provider() == "redis":
-        if _redis_factory is None:
-            raise RuntimeError("Redis 缓存适配器尚未由启动层配置")
-        return _redis_factory(ttl)
     return MemoryBackend(cache_type=cache_type, maxsize=maxsize, ttl=ttl)
 
 
 def AsyncCache(cache_type: Literal['ttl', 'lru'] = 'ttl',
                maxsize: Optional[int] = None,
-               ttl: Optional[int] = None,
-               *,
-               local_only: bool = False) -> AsyncCacheBackend:
+               ttl: Optional[int] = None) -> AsyncCacheBackend:
     """
-    根据配置获取异步缓存后端实例（内存或Redis），maxsize仅在未启用Redis时生效。
+    获取进程内有界内存异步缓存后端实例。
 
-    :param cache_type: 缓存类型，仅使用内存缓存时生效，支持 'ttl'（默认）和 'lru'
-    :param maxsize: 缓存的最大条目数，仅使用cachetools时生效
+    :param cache_type: 缓存类型，支持 'ttl'（默认）和 'lru'
+    :param maxsize: 缓存的最大条目数
     :param ttl: 缓存的默认存活时间，单位秒
-    :param local_only: 为真时始终使用进程内有界内存缓存，忽略 Redis 配置
     :return: 返回异步缓存后端实例
     """
-    if not local_only and _backend_type_provider() == "redis":
-        if _async_redis_factory is None:
-            raise RuntimeError("异步 Redis 缓存适配器尚未由启动层配置")
-        return _async_redis_factory(ttl)
     return AsyncMemoryBackend(cache_type=cache_type, maxsize=maxsize, ttl=ttl)
 
 
@@ -1028,8 +943,8 @@ def cached(region: Optional[str] = None, maxsize: Optional[int] = 1024, ttl: Opt
            ttl_provider: Optional[Callable[[], Optional[int]]] = None,
            skip_none: Optional[bool] = True, skip_empty: Optional[bool] = False, shared_key: Optional[str] = None,
            skip_if: Optional[Callable[[Any], bool]] = None,
-           empty_ttl: Optional[int] = None, empty_if: Optional[Callable[[Any], bool]] = None,
-           local_only: bool = False) -> Callable[[_CachedFunction], _CachedFunction]:
+           empty_ttl: Optional[int] = None,
+           empty_if: Optional[Callable[[Any], bool]] = None) -> Callable[[_CachedFunction], _CachedFunction]:
     """
     自定义缓存装饰器，支持配置缓存区域的 maxsize 和每个 key 的 ttl。
 
@@ -1050,8 +965,6 @@ def cached(region: Optional[str] = None, maxsize: Optional[int] = 1024, ttl: Opt
     :param empty_if: 判断返回值是否为空结果的谓词，返回真值时按 empty_ttl 写入；
         未传入时按假值判断（None, [], {}, "", set() 等视为空）；用于「结构合法但
         内容为空」的返回值（如 TMDB 搜索结果快照中 results 为空列表）
-    :param local_only: 为真时始终使用进程内有界内存缓存，忽略 Redis 配置；
-        返回值包含图片等二进制内容时必须设置，否则 Redis 模式下 maxsize 失效
     :return: 装饰器函数
     """
 
@@ -1176,7 +1089,6 @@ def cached(region: Optional[str] = None, maxsize: Optional[int] = 1024, ttl: Opt
                 cache_type="ttl" if ttl is not None or ttl_provider is not None else "lru",
                 maxsize=maxsize,
                 ttl=ttl if ttl is not None else 1,
-                local_only=local_only,
             )
 
             @wraps(func)
@@ -1233,7 +1145,6 @@ def cached(region: Optional[str] = None, maxsize: Optional[int] = 1024, ttl: Opt
                 cache_type="ttl" if ttl is not None or ttl_provider is not None else "lru",
                 maxsize=maxsize,
                 ttl=ttl if ttl is not None else 1,
-                local_only=local_only,
             )
 
             @wraps(func)
@@ -1353,12 +1264,6 @@ class CacheProxy:
         返回缓存项的数量。
         """
         return sum(1 for _ in self._cache_backend.items(region=self._region))
-
-    def is_redis(self) -> bool:
-        """
-        检查当前缓存后端是否为 Redis。
-        """
-        return self._cache_backend.is_redis()
 
     def get(self, key: str, **kwargs: Unpack[_RegionOptions]) -> Any:
         """
@@ -1528,12 +1433,6 @@ class AsyncCacheProxy:
         self._cache_backend = cache_backend
         self._region = region
 
-    def is_redis(self) -> bool:
-        """
-        检查当前缓存后端是否为 Redis（纯状态判断，无需 await）。
-        """
-        return self._cache_backend.is_redis()
-
     async def get(self, key: str, **kwargs: Unpack[_RegionOptions]) -> Any:
         """
         从选定缓存区域读取指定键。
@@ -1674,7 +1573,7 @@ class AsyncCacheProxy:
 class AsyncTTLCache(AsyncCacheProxy):
     """
     基于 TTL 的异步缓存类，与同步 TTLCache 使用同一 region 语义，
-    内存后端共享进程内存储，Redis 后端共享同一键空间
+    共享进程内存储
     """
 
     def __init__(self,
@@ -1694,7 +1593,7 @@ class AsyncTTLCache(AsyncCacheProxy):
 class TTLCache(CacheProxy):
     """
     基于 TTL 的缓存类，兼容 cachetools.TTLCache 接口
-    使用项目的缓存后端实现，支持 Redis 和内存缓存
+    使用项目的进程内内存缓存后端
     """
 
     def __init__(self,
@@ -1714,7 +1613,7 @@ class TTLCache(CacheProxy):
 class LRUCache(CacheProxy):
     """
     基于 LRU 的缓存类，兼容 cachetools.LRUCache 接口
-    使用项目的缓存后端实现，支持 Redis 和内存缓存
+    使用项目的进程内内存缓存后端
     """
 
     def __init__(self,

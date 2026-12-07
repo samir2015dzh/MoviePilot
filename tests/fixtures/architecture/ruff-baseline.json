@@ -8,9 +8,6 @@
   "app/domain/meta/words.py": {
     "E731": 1
   },
-  "app/runtime/cache.py": {
-    "E731": 2
-  },
   "scripts/benchmark_filter_torrents_rust.py": {
     "E402": 3,
     "I001": 1

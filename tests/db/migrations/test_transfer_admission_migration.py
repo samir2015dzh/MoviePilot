@@ -3,13 +3,13 @@
 """
 
 import importlib
-import os
 import uuid
 
-import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+
+from tests.support.database import create_test_engine, explicit_indexes, temp_database_parameters
 
 try:
     import psycopg2 as postgres_driver
@@ -109,9 +109,9 @@ def test_transfer_admission_upgrade_downgrade_reupgrade(
     monkeypatch,
 ) -> None:
     """
-    旧行应保守回填，且 SQLite 支持重复升级、降级和再次升级。
+    旧行应保守回填，且 PostgreSQL 支持重复升级、降级和再次升级。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_legacy_table(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -131,7 +131,7 @@ def test_transfer_admission_upgrade_downgrade_reupgrade(
         assert "uq_transferpending_task_id" in constraints
         assert {
             index["name"]
-            for index in inspector.get_indexes("transferpending")
+            for index in explicit_indexes(inspector, "transferpending")
         } == {
             "ix_transferpending_state_created",
             "ux_transferpending_storage_path",
@@ -154,7 +154,7 @@ def test_transfer_admission_upgrade_downgrade_reupgrade(
         } == {"id", "storage", "src_path", "created_at"}
         assert {
             index["name"]
-            for index in downgraded_inspector.get_indexes("transferpending")
+            for index in explicit_indexes(downgraded_inspector, "transferpending")
         } == {"ux_transferpending_storage_path"}
         legacy_rows = connection.execute(
             sa.text(
@@ -173,7 +173,7 @@ def test_transfer_admission_upgrade_downgrade_reupgrade(
         assert {row["state"] for row in reupgraded} == {"accepted"}
         assert {
             index["name"]
-            for index in sa.inspect(connection).get_indexes("transferpending")
+            for index in explicit_indexes(sa.inspect(connection), "transferpending")
         } == {
             "ix_transferpending_state_created",
             "ux_transferpending_storage_path",
@@ -184,7 +184,7 @@ def test_replayed_upgrade_repairs_named_constraint_and_index(monkeypatch) -> Non
     """
     同名但列或唯一性错误的准入约束与索引必须精确重建。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_legacy_table(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -214,7 +214,7 @@ def test_replayed_upgrade_repairs_named_constraint_and_index(monkeypatch) -> Non
             if item["name"] == "uq_transferpending_task_id"
         )
         index = next(
-            item for item in inspector.get_indexes("transferpending")
+            item for item in explicit_indexes(inspector, "transferpending")
             if item["name"] == "ix_transferpending_state_created"
         )
         assert constraint["column_names"] == ["task_id"]
@@ -226,15 +226,7 @@ def test_transfer_admission_migration_runs_on_postgresql(monkeypatch) -> None:
     """
     隔离 PostgreSQL 应真实执行准入字段、约束、索引和可逆回滚。
     """
-    prefix = "MOVIEPILOT_TEST_POSTGRESQL_"
-    host = os.getenv(f"{prefix}HOST")
-    database = os.getenv(f"{prefix}DATABASE")
-    username = os.getenv(f"{prefix}USERNAME")
-    if not host or not database or not username:
-        pytest.skip("未配置隔离 PostgreSQL migration 测试库")
-
-    port = os.getenv(f"{prefix}PORT", "5432")
-    password = os.getenv(f"{prefix}PASSWORD", "")
+    host, port, database, username, password = temp_database_parameters()
     schema = f"transfer_admission_{uuid.uuid4().hex}"
     with postgres_driver.connect(
         host=host,
@@ -275,7 +267,7 @@ def test_transfer_admission_migration_runs_on_postgresql(monkeypatch) -> None:
             } >= {"uq_transferpending_task_id"}
             assert {
                 index["name"]
-                for index in inspector.get_indexes("transferpending")
+                for index in explicit_indexes(inspector, "transferpending")
             } >= {"ix_transferpending_state_created"}
             assert all(row["task_id"] for row in _rows(connection))
 

@@ -277,7 +277,7 @@ class TransactionalTransferAdmissionRepository:
         )
         if not deleted:
             raise TransferAdmissionConflictError(self._REPLACEMENT_CONFLICT)
-        # 生产库会级联删除；显式清理兼容未启用外键的 SQLite，且不读取旧步骤 JSON。
+        # 外键会级联删除；显式清理兼容未建外键的独立测试表，且不读取旧步骤 JSON。
         TransferExecutionStepOper(session).stage_delete_task(task_id=task_id)
 
     def claim_task(

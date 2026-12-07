@@ -148,7 +148,9 @@ Agent 暴露工具。探针只向主 MoviePilot Python 进程发送信号；Open
 Before-1 → After-1 → After-2 → Before-2 → Before-3 → After-3
 ```
 
-每个样本都从 SQLite 和浏览器 seed 克隆新的命名 volume。样本结束后立即移除容器和样本卷；
+每个样本都从 PostgreSQL 数据、配置和浏览器 seed 克隆新的命名 volume，并在 internal network 上
+启动一次性 PostgreSQL 边车（镜像由 `--postgres-image` 指定，默认 `postgres:16`），主程序与边车
+共享网络命名空间、经回环地址连库。样本结束后立即移除容器和样本卷；
 完整 `run` 结束后还会移除 campaign seed 与 internal network。派生镜像和本地结果保留，便于复核。
 
 ## 输出
@@ -198,7 +200,8 @@ preflight 会验证 Python 3.14、GIL 状态、`thread_inherit_context`、MovieP
 固定 seed 和 fixture hash，按 `v3-1 → v3t-1 → v3t-2 → v3-2 → v3-3 → v3t-3`
 交替执行真实 readiness 启动，并把应用识别热点明确分成 `V3 + Python`、`V3 + Rust`、
 `V3t + Rust` 三组。两种镜像的纯 Python 并发与直接 Rust 并发是解释器/ABI 探针，不代表产品 Rust
-开关的第三组结果；PostgreSQL 驱动选择使用不连接数据库的命令单独验证。
+开关的第三组结果；PostgreSQL 驱动选择使用不连接数据库的命令单独验证。启动样本的数据库是无网络的
+一次性 PostgreSQL 边车（`--postgres-image`，默认 `postgres:16`），主程序与它共享网络命名空间，只经回环地址连库。
 
 ```bash
 ../.venv/bin/python scripts/perf/free_threaded_ab.py \

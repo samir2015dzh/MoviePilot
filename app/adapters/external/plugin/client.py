@@ -284,10 +284,10 @@ class PluginMarketTransport(metaclass=WeakSingleton):
 
     _base_url = "https://raw.githubusercontent.com/{user}/{repo}/main/"
     _index_failures = Cache(
-        cache_type="ttl", maxsize=1024, ttl=PLUGIN_INDEX_FAILURE_TTL, local_only=True,
+        cache_type="ttl", maxsize=1024, ttl=PLUGIN_INDEX_FAILURE_TTL,
     )
     _async_index_failures = AsyncCache(
-        cache_type="ttl", maxsize=1024, ttl=PLUGIN_INDEX_FAILURE_TTL, local_only=True,
+        cache_type="ttl", maxsize=1024, ttl=PLUGIN_INDEX_FAILURE_TTL,
     )
     _index_future_lock = threading.Lock()
     _index_futures: dict[tuple[str, str], Future[Optional[PluginIndex]]] = {}
@@ -1967,7 +1967,7 @@ class PluginMarketTransport(metaclass=WeakSingleton):
             url, headers=headers, timeout=timeout, is_api=is_api, mirror_url=mirror_url
         )
 
-    @cached(maxsize=256, ttl=300, skip_none=False, local_only=True)
+    @cached(maxsize=256, ttl=300, skip_none=False)
     async def async_get_plugin_readme_url(
         self, pid: str, repo_url: str, package_version: Optional[str]
     ) -> Optional[str]:

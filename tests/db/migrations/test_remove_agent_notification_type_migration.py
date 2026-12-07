@@ -10,6 +10,8 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 _MIGRATION = "database.versions.b2a52885da85_remove_agent_notification_type"
 
 
@@ -48,10 +50,10 @@ def test_upgrade_removes_agent_from_switches_and_channel_whitelists(monkeypatch)
         {"id": "c", "name": "legacy", "type": "wechat"},
         "broken-entry",
     ]
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
-        connection.execute(sa.text("CREATE TABLE systemconfig (id INTEGER PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
-        connection.execute(sa.text("CREATE TABLE message (id INTEGER PRIMARY KEY, mtype VARCHAR, title VARCHAR)"))
+        connection.execute(sa.text("CREATE TABLE systemconfig (id SERIAL PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
+        connection.execute(sa.text("CREATE TABLE message (id SERIAL PRIMARY KEY, mtype VARCHAR, title VARCHAR)"))
         connection.execute(
             sa.text("INSERT INTO systemconfig (key, value) VALUES (:key, :value)"),
             [
@@ -81,17 +83,17 @@ def test_upgrade_removes_agent_from_switches_and_channel_whitelists(monkeypatch)
 
 def test_upgrade_keeps_non_list_values(monkeypatch):
     """
-    配置值不是列表（空值或无法解析的旧数据）时原样保留，不报错。
+    配置值不是列表（JSON null 或对象等旧数据）时原样保留，不报错。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
-        connection.execute(sa.text("CREATE TABLE systemconfig (id INTEGER PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
+        connection.execute(sa.text("CREATE TABLE systemconfig (id SERIAL PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
         connection.execute(
             sa.text("INSERT INTO systemconfig (key, value) VALUES (:key, :value)"),
             [
                 {"key": "NotificationSwitchs", "value": "null"},
-                {"key": "Notifications", "value": "not-json"},
+                {"key": "Notifications", "value": '{"telegram": true}'},
             ],
         )
         _bind(monkeypatch, migration, connection)
@@ -99,7 +101,7 @@ def test_upgrade_keeps_non_list_values(monkeypatch):
         migration.upgrade()
 
         rows = dict(connection.execute(sa.text("SELECT key, value FROM systemconfig")).all())
-        assert rows == {"NotificationSwitchs": "null", "Notifications": "not-json"}
+        assert rows == {"NotificationSwitchs": None, "Notifications": {"telegram": True}}
     engine.dispose()
 
 
@@ -108,7 +110,7 @@ def test_upgrade_skips_missing_systemconfig_table(monkeypatch):
     缺少系统配置表时跳过清理，不报错也不建表。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _bind(monkeypatch, migration, connection)
         migration.upgrade()

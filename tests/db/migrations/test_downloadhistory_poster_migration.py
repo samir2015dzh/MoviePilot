@@ -8,6 +8,8 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 
 def test_downloadhistory_poster_migration_adds_and_removes_column(monkeypatch) -> None:
     """
@@ -16,7 +18,7 @@ def test_downloadhistory_poster_migration_adds_and_removes_column(monkeypatch) -
     migration = importlib.import_module(
         "database.versions.a8c4e2f6b1d9_2_2_15"
     )
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     download_history = sa.Table(
         "downloadhistory",

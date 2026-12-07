@@ -8,6 +8,8 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 
 def test_downloadhistory_music_type_migration_backfills_music_notes(monkeypatch) -> None:
     """
@@ -16,7 +18,7 @@ def test_downloadhistory_music_type_migration_backfills_music_notes(monkeypatch)
     migration = importlib.import_module(
         "database.versions.6f9a1c2d3e4b_3_0_1"
     )
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     download_history = sa.Table(
         "downloadhistory",

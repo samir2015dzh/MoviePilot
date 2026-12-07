@@ -1,37 +1,15 @@
 """
-插件安装事务记录、SQLite CAS 和 membership 测试。
+插件安装事务记录、数据库 CAS 和 membership 测试。
 """
 
 import copy
-import importlib
-import os
 import threading
-import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 import pytest
 import sqlalchemy as sa
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from sqlalchemy.orm import sessionmaker
-
-from tests.support.plugin.transactions import (
-    NOW,
-    _AtomicSystemConfig,
-    _record,
-)
-
-try:
-    import psycopg2 as postgres_driver
-    from psycopg2 import sql
-
-    POSTGRESQL_DIALECT = "postgresql+psycopg2"
-except ModuleNotFoundError:
-    import psycopg as postgres_driver
-    from psycopg import sql
-
-    POSTGRESQL_DIALECT = "postgresql+psycopg"
 
 from app.application.plugin.declaration import PluginDeclaredMetadata
 from app.application.plugin.identity import (
@@ -50,6 +28,12 @@ from app.db.adapters.plugininstallation import TransactionalPluginInstallationSt
 from app.db.models.pluginidentity import PluginIdentity as PluginIdentityModel
 from app.db.models.plugininstallation import PluginInstallation
 from app.db.models.systemconfig import SystemConfig
+from tests.support.database import create_test_engine, temp_database_url
+from tests.support.plugin.transactions import (
+    NOW,
+    _AtomicSystemConfig,
+    _record,
+)
 
 
 def _identity(
@@ -158,12 +142,9 @@ def test_record_is_immutable() -> None:
 @pytest.fixture
 def installation_store(tmp_path):
     """
-    创建带配置、身份和事务表的隔离 SQLite Store。
+    创建带配置、身份和事务表的隔离测试库 Store。
     """
-    engine = sa.create_engine(
-        f"sqlite:///{tmp_path / 'plugin-installation.db'}",
-        connect_args={"check_same_thread": False, "timeout": 5},
-    )
+    engine = create_test_engine(temp_database_url(tmp_path / 'plugin-installation.db'))
     for model in (SystemConfig, PluginIdentityModel, PluginInstallation):
         model.__table__.create(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
@@ -260,19 +241,6 @@ def _get_config(factory) -> list[str] | None:
         return copy.deepcopy(config.value) if config else None
 
 
-def _upgrade_migration(connection, module_name: str) -> None:
-    """
-    在当前隔离 schema 中按生产 Alembic 路径执行迁移。
-    """
-    migration = importlib.import_module(module_name)
-    original_op = migration.op
-    try:
-        migration.op = Operations(MigrationContext.configure(connection))
-        migration.upgrade()
-    finally:
-        migration.op = original_op
-
-
 def _set_identity_revision(
     factory,
     revision: int,
@@ -293,7 +261,7 @@ def _set_identity_revision(
 
 def test_store_round_trips_plugin_level_journal(installation_store) -> None:
     """
-    SQLite 往返只保留插件级 membership、revision 和备份标记。
+    数据库往返只保留插件级 membership、revision 和备份标记。
     """
     _, _, store = installation_store
     record = _store_record(transaction_id="install-roundtrip")
@@ -525,7 +493,7 @@ def _commit_or_conflict(store, transaction_id: str) -> str:
 
 def test_store_serializes_membership_commits_and_phase_cas(installation_store) -> None:
     """
-    SQLite 下不同插件并发提交应合并，重复提交同一事务只能失败。
+    不同插件并发提交应合并，重复提交同一事务只能失败。
     """
     _, factory, store = installation_store
     first = _store_record(transaction_id="install-first")
@@ -593,54 +561,9 @@ def postgresql_installation_stores():
     """
     创建两个不共享进程锁的 PostgreSQL Store，验证数据库并发合同。
     """
-    prefix = "MOVIEPILOT_TEST_POSTGRESQL_"
-    host = os.getenv(f"{prefix}HOST")
-    database = os.getenv(f"{prefix}DATABASE")
-    username = os.getenv(f"{prefix}USERNAME")
-    if not host or not database or not username:
-        pytest.skip("未配置隔离 PostgreSQL transaction 测试库")
-
-    port = os.getenv(f"{prefix}PORT", "5432")
-    password = os.getenv(f"{prefix}PASSWORD", "")
-    schema = f"plugin_transaction_{uuid.uuid4().hex}"
-    with postgres_driver.connect(
-        host=host,
-        port=port,
-        dbname=database,
-        user=username,
-        password=password,
-    ) as connection:
-        connection.autocommit = True
-        with connection.cursor() as cursor:
-            cursor.execute(
-                sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema))
-            )
-
-    engine = sa.create_engine(
-        sa.URL.create(
-            POSTGRESQL_DIALECT,
-            username=username,
-            password=password,
-            host=host,
-            port=int(port),
-            database=database,
-        ),
-        connect_args={"options": f"-csearch_path={schema}"},
-    )
-    SystemConfig.__table__.create(engine)
-    with engine.begin() as connection:
-        _upgrade_migration(
-            connection,
-            "database.versions.d2e4f6a8b0c1_3_0_9",
-        )
-        _upgrade_migration(
-            connection,
-            "database.versions.e4f7a1b2c3d5_3_0_10",
-        )
-        _upgrade_migration(
-            connection,
-            "database.versions.5f2a9c1e7b4d_3_0_12",
-        )
+    engine = create_test_engine()
+    for model in (SystemConfig, PluginIdentityModel, PluginInstallation):
+        model.__table__.create(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     _set_config(factory, [])
     first = TransactionalPluginInstallationStore(
@@ -651,24 +574,7 @@ def postgresql_installation_stores():
         factory,
         _AtomicSystemConfig(factory).update_atomically,
     )
-    try:
-        yield factory, first, second
-    finally:
-        engine.dispose()
-        with postgres_driver.connect(
-            host=host,
-            port=port,
-            dbname=database,
-            user=username,
-            password=password,
-        ) as connection:
-            connection.autocommit = True
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(
-                        sql.Identifier(schema)
-                    )
-                )
+    yield factory, first, second
 
 
 def test_postgresql_store_serializes_membership_phase_and_revision_cas(

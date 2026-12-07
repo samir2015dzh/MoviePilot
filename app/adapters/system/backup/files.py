@@ -12,6 +12,8 @@ from pathlib import Path
 
 from app.runtime.version import get_app_version
 
+# 仍识别早期版本留下的 sqlite_*.db 备份：保留在列表里供用户查看与删除，校验和还原时
+# 会因类型与当前 PostgreSQL 不一致而被拒绝。
 _BACKUP_NAME = re.compile(
     r"^(?:(?P<target>[0-9A-Za-z][0-9A-Za-z_-]*)"
     r"(?:_(?P<version>v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?))?_)?"

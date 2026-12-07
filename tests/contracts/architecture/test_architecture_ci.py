@@ -213,6 +213,25 @@ def test_coverage_jobs_parallelize_data_and_keep_one_global_ratchet() -> None:
     assert "app/testing/*" not in coverage_config["run"]["omit"].splitlines()
 
 
+def test_database_test_jobs_provide_isolated_postgresql() -> None:
+    """
+    运行 pytest 的 job 必须自带 PostgreSQL 服务和测试连接串；不跑测试的 job 不挂数据库。
+    """
+    from app.testing.database import TEST_DATABASE_URL_ENV
+
+    workflow = _load_workflow("test.yml")
+    for job_name in ("architecture", "coverage-shard"):
+        job = workflow["jobs"][job_name]
+        service = job["services"]["postgres"]
+        assert service["image"] == "postgres:18"
+        assert service["env"] == {"POSTGRES_HOST_AUTH_METHOD": "trust"}
+        assert service["ports"] == ["5432:5432"]
+        assert "pg_isready" in service["options"]
+        assert job["env"][TEST_DATABASE_URL_ENV] == "postgresql://postgres@127.0.0.1:5432/postgres"
+    for job_name in ("architecture-ratchets", "coverage-report"):
+        assert "services" not in workflow["jobs"][job_name]
+
+
 def test_ci_reuse_requires_successful_proof_for_every_gate() -> None:
     """
     证明必须依赖全部硬门禁，推送只能通过保守判定跳过昂贵任务。
@@ -348,3 +367,22 @@ def test_dependency_compatibility_covers_windows_free_threaded_profile():
     )
     assert postgres_step["if"] == "matrix.expected-profile == 'free-threaded'"
     assert "Test-Path -LiteralPath $env:PGBIN -PathType Container" in postgres_step["run"]
+
+
+def test_dependency_compatibility_starts_postgresql_for_windows_lifecycle():
+    """
+    只支持 PostgreSQL 后，Windows 应用生命周期验证必须先启动镜像自带的 PostgreSQL 并建库，
+    凭据只取镜像环境变量，不写进仓库。
+    """
+    workflow = _load_workflow("dependency-compat.yml")
+    steps = workflow["jobs"]["install"]["steps"]
+    names = [step.get("name") for step in steps]
+    start_index = names.index("Start PostgreSQL for application lifecycle")
+    assert start_index < names.index("Verify runtime profile")
+    start = steps[start_index]
+    assert start["if"] == "matrix.expected-system == 'Windows'"
+    assert "Start-Service" in start["run"]
+    assert "pg_isready.exe" in start["run"]
+    assert "createdb.exe" in start["run"]
+    assert "DB_POSTGRESQL_PASSWORD=$env:PGPASSWORD" in start["run"]
+    assert "$env:GITHUB_ENV" in start["run"]

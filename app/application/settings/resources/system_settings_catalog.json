@@ -106,31 +106,6 @@
       "group": "application",
       "source_file": "app/runtime/config.py"
     },
-    "CACHE_BACKEND_TYPE": {
-      "description": "缓存类型，支持 cachetools 和 redis，默认使用 cachetools",
-      "group": "cache",
-      "source_file": "app/runtime/config.py"
-    },
-    "CACHE_BACKEND_URL": {
-      "description": "缓存连接字符串，仅外部缓存（如 Redis、Memcached）需要，支持 Redis Unix Socket URL",
-      "group": "cache",
-      "source_file": "app/runtime/config.py"
-    },
-    "CACHE_REDIS_MAXMEMORY": {
-      "description": "Redis 缓存最大内存限制，未配置时，如开启大内存模式时为 \"1024mb\"，未开启时为 \"256mb\"",
-      "group": "cache",
-      "source_file": "app/runtime/config.py"
-    },
-    "CACHE_REDIS_MAX_CONNECTIONS": {
-      "description": "Redis 单个连接池最大连接数；异步连接池按事件循环分别应用该上限",
-      "group": "cache",
-      "source_file": "app/runtime/config.py"
-    },
-    "CACHE_REDIS_POOL_TIMEOUT": {
-      "description": "Redis 连接池耗尽时等待可用连接的时间（秒）",
-      "group": "cache",
-      "source_file": "app/runtime/config.py"
-    },
     "CLOAKBROWSER_CLOSE_TIMEOUT": {
       "description": "CloakBrowser 关闭宽限秒数，超时强制回收本次进程树，默认 5 秒",
       "group": "sites",
@@ -262,7 +237,7 @@
       "source_file": "app/runtime/config.py"
     },
     "DB_ASYNC_POOL_TYPE": {
-      "description": "异步连接池类型：QueuePool / NullPool。NullPool 下每个异步会话独占一条物理连接、零复用且无上限，突发并发会直接顶穿PostgreSQL 的 max_connections（表现为 TooManyConnectionsError），在 SQLite 上则表现为 WAL 写争用导致的长时间卡顿。默认 QueuePool：仅对常驻主事件循环池化，其余事件循环自动回退 NullPool，避免跨循环复用连接。遇到兼容问题可设为 NullPool回到旧行为。",
+      "description": "异步连接池类型：QueuePool / NullPool。NullPool 下每个异步会话独占一条物理连接、零复用且无上限，突发并发会直接顶穿PostgreSQL 的 max_connections（表现为 TooManyConnectionsError）。默认 QueuePool：仅对常驻主事件循环池化，其余事件循环自动回退 NullPool，避免跨循环复用连接。遇到兼容问题可设为 NullPool回到旧行为。",
       "group": "database",
       "source_file": "app/runtime/config.py"
     },
@@ -358,31 +333,6 @@
     },
     "DB_POSTGRESQL_USERNAME": {
       "description": "PostgreSQL 用户名",
-      "group": "database",
-      "source_file": "app/runtime/config.py"
-    },
-    "DB_SQLITE_MAX_OVERFLOW": {
-      "description": "SQLite 连接池溢出数量",
-      "group": "database",
-      "source_file": "app/runtime/config.py"
-    },
-    "DB_SQLITE_POOL_SIZE": {
-      "description": "SQLite 连接池大小",
-      "group": "database",
-      "source_file": "app/runtime/config.py"
-    },
-    "DB_TIMEOUT": {
-      "description": "数据库连接超时时间（秒），默认为 60 秒",
-      "group": "database",
-      "source_file": "app/runtime/config.py"
-    },
-    "DB_TYPE": {
-      "description": "数据库类型，支持 sqlite 和 postgresql，默认使用 sqlite",
-      "group": "database",
-      "source_file": "app/runtime/config.py"
-    },
-    "DB_WAL_ENABLE": {
-      "description": "是否启用 WAL 模式，仅适用于SQLite，默认开启",
       "group": "database",
       "source_file": "app/runtime/config.py"
     },

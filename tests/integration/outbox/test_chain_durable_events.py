@@ -10,7 +10,7 @@ from unittest.mock import Mock
 from uuid import UUID
 
 import pytest
-from sqlalchemy import create_engine, delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
@@ -63,13 +63,14 @@ from app.domain.metainfo import MetaInfo
 from app.schemas.file import FileItem
 from app.schemas.transfer import TransferInfo
 from app.schemas.types import EventType, MediaSource, MediaType
+from tests.support.database import create_test_engine, temp_database_url
 
 
 def _session_factory():
     """
     创建只服务当前测试的内存数据库和同步 Session 工厂。
     """
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    engine = create_test_engine()
     Base.metadata.create_all(engine)
     return sessionmaker(bind=engine)
 
@@ -638,6 +639,11 @@ def test_transfer_succeeds_when_history_id_is_reused_with_retained_outbox():
     first_history = transfer("/downloads/first.mkv")
     with factory() as session:
         session.execute(delete(TransferHistory))
+        # PostgreSQL 标识列不回收已删主键；把序列拨回被删 ID，模拟循环序列复用同一主键。
+        session.execute(
+            text("SELECT setval(pg_get_serial_sequence('transferhistory', 'id'), :value, false)"),
+            {"value": first_history.id},
+        )
         session.commit()
 
     second_history = transfer("/downloads/second.mkv")
@@ -1608,10 +1614,7 @@ def test_concurrent_duplicate_settlement_returns_one_commit_and_one_replay(
     """
     并发重复结算只有一个事务写入，竞争输家回读同一不可变回执。
     """
-    engine = create_engine(
-        f"sqlite+pysqlite:///{tmp_path / 'settlement-race.db'}",
-        connect_args={"check_same_thread": False, "timeout": 10},
-    )
+    engine = create_test_engine(temp_database_url(tmp_path / 'settlement-race.db'))
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     _add_settling_pending(factory)

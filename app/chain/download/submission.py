@@ -831,7 +831,7 @@ class _DownloadResourceOwner(_DownloadOwnerBase):
         if not torrent.enclosure:
             return None
         cache_key = self._indirect_torrent_cache_key(torrent)
-        cache = FileCache(local_only=True) if cache_key else None
+        cache = FileCache() if cache_key else None
         if cache is not None and cache_key is not None:
             cached = cache.get(cache_key, region="torrents")
             if isinstance(cached, bytes) and cached:
@@ -1277,7 +1277,7 @@ class DownloadSubmissionOwner(_DownloadResourceOwner):
                 torrent_file.read_bytes()
                 if torrent_file.exists()
                 # 与 TorrentHelper.download_torrent 的写入路由一致，种子只缓存在本地文件系统
-                else FileCache(local_only=True).get(
+                else FileCache().get(
                     torrent_file.as_posix(), region="torrents"
                 )
             )

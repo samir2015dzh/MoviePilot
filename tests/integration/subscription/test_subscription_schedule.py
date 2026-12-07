@@ -22,6 +22,7 @@ from app.db.models.subscribe import Subscribe
 from app.db.session import SessionFactory, async_session_scope
 from app.scheduler.catalog import _subscription_search_job_specs
 from app.schemas.subscribe import Subscribe as SubscribeSchema
+from tests.support.database import create_test_engine
 
 NOW = datetime(2026, 9, 8, 12, tzinfo=timezone.utc)
 
@@ -138,10 +139,10 @@ def test_schedule_migration_preserves_existing_rows_and_is_reversible(monkeypatc
     旧数据默认跟随系统，重复升级与回滚不损坏已有订阅。
     """
     migration = importlib.import_module("database.versions.f8a2c6e9b1d4_3_0_30")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         for table in ("subscribe", "subscribehistory"):
-            connection.execute(sa.text(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY, name TEXT)"))
+            connection.execute(sa.text(f"CREATE TABLE {table} (id SERIAL PRIMARY KEY, name TEXT)"))
             connection.execute(sa.text(f"INSERT INTO {table} VALUES (1, '旧订阅')"))
         monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
         migration.upgrade()

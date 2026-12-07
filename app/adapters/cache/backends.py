@@ -5,7 +5,7 @@
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any, AsyncGenerator, Callable, Generator, Optional, Tuple
+from typing import Any, AsyncGenerator, Generator, Optional, Tuple
 
 import aiofiles
 import aioshutil
@@ -14,7 +14,6 @@ from anyio import Path as AsyncPath
 from app.runtime.cache import (
     DEFAULT_CACHE_REGION,
     AsyncCacheBackend,
-    AtomicCacheBackend,
     CacheBackend,
     configure_cache_factories,
 )
@@ -295,33 +294,17 @@ class AsyncFileBackend(AsyncCacheBackend):
         """
 
 
-def configure_platform_cache(
-    *,
-    backend_type_provider: Callable[[], str],
-    redis_factory: Optional[Callable[[Optional[int]], AtomicCacheBackend]] = None,
-    async_redis_factory: Optional[Callable[[Optional[int]], AsyncCacheBackend]] = None,
-    redis_probe: Optional[Callable[[], bool]] = None,
-) -> None:
+def configure_platform_cache() -> None:
     """
-    把文件后端与启动层选定的 Redis 后端注册到运行时缓存工厂。
+    把本地文件后端注册到运行时缓存工厂。
 
-    文件缓存的默认根目录与清理周期从运行时设置读取；本函数只注册工厂，不连接 Redis。
-
-    :param backend_type_provider: 返回当前缓存后端类型的配置回调
-    :param redis_factory: 同步 Redis 后端工厂，接收可选默认有效期（秒）
-    :param async_redis_factory: 异步 Redis 后端工厂，接收可选默认有效期（秒）
-    :param redis_probe: Redis 连通性探测回调；未装配 Redis 时可省略
+    文件缓存的默认根目录从运行时设置读取；本函数只注册工厂。
     """
     configure_cache_factories(
-        backend_type_provider=backend_type_provider,
-        redis_factory=redis_factory,
-        async_redis_factory=async_redis_factory,
-        redis_probe=redis_probe,
         file_factory=lambda base: FileBackend(
             base=base or get_runtime_setting('TEMP_PATH')
         ),
         async_file_factory=lambda base: AsyncFileBackend(
             base=base or get_runtime_setting('TEMP_PATH')
         ),
-        file_ttl_provider=lambda: get_runtime_setting('TEMP_FILE_DAYS') * 24 * 3600,
     )

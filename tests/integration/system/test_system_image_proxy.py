@@ -212,8 +212,8 @@ def isolated_image_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Ima
     让真实同步、异步文件缓存共用临时目录，用例结束后恢复单例属性。
     """
     helper = ImageHelper()
-    monkeypatch.setattr(helper, "file_cache", FileCache(base=tmp_path, local_only=True))
-    monkeypatch.setattr(helper, "async_file_cache", AsyncFileCache(base=tmp_path, local_only=True))
+    monkeypatch.setattr(helper, "file_cache", FileCache(base=tmp_path))
+    monkeypatch.setattr(helper, "async_file_cache", AsyncFileCache(base=tmp_path))
     return helper
 
 

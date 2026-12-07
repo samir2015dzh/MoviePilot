@@ -8,7 +8,7 @@ import copy
 from datetime import datetime, timezone
 from typing import Any, Optional, Union
 
-from sqlalchemy import JSON, delete, or_, select, update
+from sqlalchemy import Text, cast, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
@@ -202,7 +202,8 @@ class PluginInstanceOper(DbOper):
                     PluginInstance.is_default_target.is_(False),
                     or_(
                         PluginInstance.config_data.is_(None),
-                        PluginInstance.config_data == JSON.NULL,
+                        # PostgreSQL 的 json 类型没有相等运算符，按文本比较 JSON null。
+                        cast(PluginInstance.config_data, Text) == "null",
                     ),
                     *(
                         or_(field.is_(None), field == "")

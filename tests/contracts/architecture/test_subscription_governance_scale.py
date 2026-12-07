@@ -104,7 +104,7 @@ def test_subscription_governance_controlled_scale_matrix() -> None:
     )
 
 
-def test_scale_pressure_waits_for_transport_after_first_lease(monkeypatch, tmp_path):
+def test_scale_pressure_waits_for_transport_after_first_lease(monkeypatch):
     """
     首个租约取得后延迟进入请求，也必须在请求真正进行时验证并发拒绝。
     """
@@ -159,14 +159,14 @@ def test_scale_pressure_waits_for_transport_after_first_lease(monkeypatch, tmp_p
     monkeypatch.setattr(scale, "_ScaleSiteRequestBoundary", DelayedRequestBoundary)
     monkeypatch.setattr(scale.SubscriptionSiteBudgetController, "acquire", acquire_before_transport)
 
-    result = _run_durable_governance(ScaleCase("delayed-request", 2, 1, 2, 1), tmp_path)
+    result = _run_durable_governance(ScaleCase("delayed-request", 2, 1, 2, 1))
 
     assert result["site_pressure_valid"] is True, json.dumps(result, ensure_ascii=False, indent=2)
     assert result["site_observations"][0]["request_active_at_rejection"] == 1
 
 
 @pytest.mark.parametrize("mutation", ["bypass", "early_release", "allow_concurrent"])
-def test_scale_validator_rejects_fake_site_pressure(monkeypatch, tmp_path, mutation):
+def test_scale_validator_rejects_fake_site_pressure(monkeypatch, mutation):
     """
     绕过 wrapper、提前释放或并发放行时，请求边界峰值必须暴露门禁失效。
     """
@@ -244,7 +244,6 @@ def test_scale_validator_rejects_fake_site_pressure(monkeypatch, tmp_path, mutat
 
     result = _run_durable_governance(
         ScaleCase(f"mutant-{mutation}", 2, 1, 2, 1),
-        tmp_path,
     )
 
     assert result["site_pressure_valid"] is False
@@ -254,7 +253,7 @@ def test_scale_validator_rejects_fake_site_pressure(monkeypatch, tmp_path, mutat
 
 @pytest.mark.parametrize("request_start_delay", [0.0, 0.1])
 def test_scale_validator_rejects_unfinished_site_wrapper(
-    monkeypatch, tmp_path, request_start_delay,
+    monkeypatch, request_start_delay,
 ):
     """
     延后已登记但 wrapper 尚未返回时，压力门禁必须拒绝并暴露未收口 owner。
@@ -314,7 +313,6 @@ def test_scale_validator_rejects_unfinished_site_wrapper(
     try:
         result = _run_durable_governance(
             ScaleCase("mutant-unfinished", 2, 1, 2, 1),
-            tmp_path,
         )
 
         assert rejection_stalled.is_set(), "必须实际进入拒绝后的挂起路径"

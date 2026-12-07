@@ -43,7 +43,7 @@ class TransferExecutionStep(Base):
     checkpoint_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
     ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
     phase: Mapped[str] = mapped_column(String(32), nullable=False)
-    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    kind: Mapped[str] = mapped_column(String(64), nullable=False)
     state: Mapped[str] = mapped_column(String(32), nullable=False, default="prepared")
     attempt_token: Mapped[Optional[str]] = mapped_column(String(64))
     attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

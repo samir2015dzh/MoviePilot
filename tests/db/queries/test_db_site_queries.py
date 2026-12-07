@@ -368,7 +368,7 @@ def test_userdata_delete_before_is_batched_and_bounded(db):
     """
     清理旧快照必须分批并遵守上限，且不碰保留期内的数据。
 
-    一次性删除大表会长时间持锁，SQLite 下直接表现为整个应用卡住。
+    一次性删除大表会长时间持锁，阻塞同表的其它写入。
     """
     for index in range(5):
         db.add(_userdata("old.test", "2026-01-0%d" % (index + 1), "10:00:00"))

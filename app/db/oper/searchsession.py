@@ -7,7 +7,6 @@ from typing import Any, Optional, cast
 
 from sqlalchemy import delete, exists, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.db.models.searchsession import SearchSession
@@ -57,14 +56,10 @@ class SearchSessionOper:
         调用方读取时检查点为空，之后若已有同任务行，只可能是失去租约的旧执行者迟到写入。
         当前租约持有者以版本递增接管该行，旧执行者的版本快照随之失效；未持有租约时不写入。
         """
-        dialect = self._db.get_bind().dialect.name
-        if dialect not in {"postgresql", "sqlite"}:
-            raise RuntimeError(f"搜索检查点不支持数据库方言：{dialect}")
-        insert = pg_insert if dialect == "postgresql" else sqlite_insert
         now = self._now()
         source = select(literal(task_id), literal(0), literal(payload), literal(now)).where(
             self._lease_held(task_id, task_lease))
-        statement = insert(SearchSession).from_select(
+        statement = pg_insert(SearchSession).from_select(
             ["task_id", "version", "payload", "updated_at"], source,
         ).on_conflict_do_nothing(index_elements=[SearchSession.task_id])
         if not self._db.execute(statement).rowcount:

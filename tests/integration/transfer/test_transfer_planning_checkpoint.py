@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.application.history import TransferHistorySnapshot
@@ -39,6 +39,7 @@ from app.schemas.exception import StorageQueryError
 from app.schemas.file import FileItem
 from app.schemas.system import StorageConf, TransferDirectoryConf
 from app.schemas.transfer import TransferInfo
+from tests.support.database import create_test_engine, temp_database_url
 from tests.support.transfer.planning import (
     _bind_checkpoint,
     _bind_planning_input,
@@ -956,7 +957,7 @@ def test_repository_rejects_checkpoint_with_mismatched_planning_fingerprint(tmp_
     """
     checkpoint 内嵌输入与 accepted 指纹不一致时必须拒绝状态跃迁。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'fingerprint.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'fingerprint.db'))
     TransferHistory.__table__.create(engine)
     TransferPending.__table__.create(engine)
     repository = TransactionalTransferAdmissionRepository(sessionmaker(bind=engine))
@@ -1002,7 +1003,7 @@ def test_repository_round_trips_accepted_and_planned_recovery_states(tmp_path):
     """
     仓储必须同时恢复 accepted 输入和 planned 自包含 checkpoint。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'recoverable.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'recoverable.db'))
     TransferHistory.__table__.create(engine)
     TransferPending.__table__.create(engine)
     repository = TransactionalTransferAdmissionRepository(sessionmaker(bind=engine))

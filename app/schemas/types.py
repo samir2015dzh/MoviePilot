@@ -663,8 +663,6 @@ class OtherModulesType(Enum):
     Indexer = "站点索引"
     # PostgreSQL 数据库服务
     PostgreSQL = "PostgreSQL"
-    # Redis 缓存服务
-    Redis = "Redis"
 
 
 class NameValueEnum(Enum):

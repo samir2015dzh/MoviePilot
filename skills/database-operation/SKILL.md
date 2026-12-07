@@ -16,7 +16,7 @@ allowed-tools: execute_command
 
 > All script paths are relative to this skill file.
 
-Use `scripts/mp-db.py` for all database access. Do not extract database passwords, API tokens, or full PostgreSQL DSNs from the prompt. The script reads MoviePilot local settings and connects to SQLite or PostgreSQL internally.
+Use `scripts/mp-db.py` for all database access. Do not extract database passwords, API tokens, or full PostgreSQL DSNs from the prompt. The script reads MoviePilot local settings and connects to PostgreSQL internally.
 
 ## Scope And Boundaries
 
@@ -104,11 +104,6 @@ python scripts/mp-db.py write "UPDATE subscribe SET state = 'S' WHERE id = 123"
 ```
 
 `query --write` is also supported for compatibility, but prefer the `write` subcommand for `INSERT`, `UPDATE`, `DELETE`, and schema changes.
-
-SQLite also checks the actual table accesses while executing each statement,
-including single-quoted table names and reads through views. The temporary
-authorizer is removed when that statement finishes. PostgreSQL retains the
-identifier check described below.
 
 Statements that reference `systemconfig` are rejected until you add
 `--show-secrets`, in read and write mode alike:
@@ -435,13 +430,15 @@ SELECT plugin_id, key FROM plugindata ORDER BY plugin_id, key LIMIT 100
 
 ## SQL Dialect Notes
 
-| Feature | SQLite | PostgreSQL |
-|---|---|---|
-| Boolean values | `0` / `1` | `false` / `true` |
-| String concat | `||` | `||` or `CONCAT()` |
-| Current time | `datetime('now')` | `NOW()` |
-| JSON access | `json_extract(col, '$.key')` | `col->>'key'` |
-| Case-insensitive match | `LIKE` | `ILIKE` |
+MoviePilot only runs on PostgreSQL:
+
+| Feature | PostgreSQL |
+|---|---|
+| Boolean values | `false` / `true` |
+| String concat | `||` or `CONCAT()` |
+| Current time | `NOW()` |
+| JSON access | `col->>'key'` (cast `json` columns to `jsonb` or `text` before comparing) |
+| Case-insensitive match | `ILIKE` |
 
 ## Troubleshooting
 

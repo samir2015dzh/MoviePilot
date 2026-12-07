@@ -10,7 +10,9 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
+
+from tests.support.database import create_test_engine, temp_database_url
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -28,7 +30,7 @@ def _load_script(relative, monkeypatch):
 
 def _run_python(source, tmp_path):
     """
-    用全新进程和独立 SQLite 配置检验正式 CLI 装配。
+    用全新进程和独立配置目录检验正式 CLI 装配。
     """
     environment = {**os.environ, "CONFIG_DIR": str(tmp_path / "config"), "DEBUG": "false",
                    "DB_BACKUP_ENABLE": "false", "SUPERUSER": "review_admin",
@@ -41,6 +43,7 @@ def test_migration_generator_loads_all_canonical_models(tmp_path):
     """
     生成器在全新进程加载完整模型；真实 Alembic 比较不把现有表识别为删除。
     """
+    database_url = temp_database_url()
     result = _run_python('''
 import runpy
 from unittest.mock import patch
@@ -49,7 +52,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from app.db.base import Base
 from app.db.models.user import User
-engine = create_engine("sqlite://")
+engine = create_engine(__DATABASE_URL__)
 User.__table__.create(engine)
 def check_revision(config, version, autogenerate):
     assert autogenerate is True
@@ -60,7 +63,7 @@ def check_revision(config, version, autogenerate):
 with patch("builtins.input", return_value="review-only"), patch("alembic.command.revision", check_revision):
     runpy.run_path("database/gen.py", run_name="__main__")
 engine.dispose()
-''', tmp_path)
+'''.replace("__DATABASE_URL__", repr(database_url)), tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -69,12 +72,12 @@ def test_duplicate_config_migration_never_logs_secret_values(tmp_path, monkeypat
     真实迁移仍删除旧重复项，日志仅含键与行号。
     """
     module = _load_script("database/versions/41ef1dd7467c_2_2_2.py", monkeypatch)
-    engine = create_engine("sqlite:///" + str(tmp_path / "migration.db"))
+    engine = create_test_engine(temp_database_url(str(tmp_path / "migration.db")))
     logger = Mock()
     monkeypatch.setattr(module, "logger", logger)
     try:
         with engine.begin() as connection:
-            connection.execute(text("CREATE TABLE SystemConfig (id INTEGER PRIMARY KEY, key TEXT, value TEXT)"))
+            connection.execute(text("CREATE TABLE SystemConfig (id SERIAL PRIMARY KEY, key TEXT, value TEXT)"))
             connection.execute(text("INSERT INTO SystemConfig VALUES (1, 'Password', 'fixture-secret'), (2, 'Password', 'new-secret')"))
             monkeypatch.setattr(module.op, "get_bind", lambda: connection)
             module.upgrade()

@@ -9,13 +9,14 @@ from threading import Event
 from unittest.mock import MagicMock
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.application import outbox
 from app.application.outbox import OutboxDispatcher, OutboxIntent, OutboxRecovery
 from app.db.adapters.outbox import SqlAlchemyOutboxDispatchStore, SqlAlchemyOutboxStager
 from app.db.models.outbox import OutboxMessage
+from tests.support.database import create_test_engine, temp_database_url
 
 
 @pytest.fixture
@@ -23,7 +24,7 @@ def database(tmp_path):
     """
     创建支持独立线程短事务的临时文件数据库与可推进时钟。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'outbox.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'outbox.db'))
     OutboxMessage.__table__.create(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
     now = [datetime(2026, 10, 17, tzinfo=timezone.utc)]

@@ -1121,7 +1121,7 @@ def test_completed_promotion_rechecks_live_files_before_destructive_cleanup(
 
     def stop_before_cleanup(**kwargs):
         """
-        仅中断第一次源清理，保留真实 SQLite 步骤结果。
+        仅中断第一次源清理，保留真实数据库步骤结果。
         """
         if kwargs["kind"] == "delete_overwrite_source":
             raise ProcessStopped()

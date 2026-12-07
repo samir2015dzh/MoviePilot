@@ -8,6 +8,8 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 _MIGRATION = "database.versions.863a5765c082_remove_agent_pet"
 
 
@@ -23,10 +25,10 @@ def test_remove_agent_pet_migration_deletes_only_pet_keys(monkeypatch):
     升级删除各用户的 AgentPet 与 AgentPetState.* 配置，保留仪表盘等其他键与相似前缀；重复执行与降级无副作用。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         connection.execute(sa.text(
-            "CREATE TABLE userconfig (id INTEGER PRIMARY KEY, username VARCHAR NOT NULL, key VARCHAR NOT NULL, value JSON)"
+            "CREATE TABLE userconfig (id SERIAL PRIMARY KEY, username VARCHAR NOT NULL, key VARCHAR NOT NULL, value JSON)"
         ))
         rows = [
             (1, "alice", "AgentPet", {"plugin_id": "PetDemo", "key": "chibi"}),
@@ -64,7 +66,7 @@ def test_remove_agent_pet_migration_skips_missing_table(monkeypatch):
     缺少用户配置表的旧库升级和降级时直接跳过，不报错也不建表。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _bind(monkeypatch, migration, connection)
         migration.upgrade()

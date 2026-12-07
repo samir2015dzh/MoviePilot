@@ -13,7 +13,7 @@ from fastapi import UploadFile
 from pydantic import ValidationError
 from sqlalchemy import event, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.endpoints.user import create_user, upload_avatar
 from app.application.github_auth import GithubAuthService
@@ -29,6 +29,7 @@ from app.domain.github import GithubAuthTransportError, GithubTokenExchange, Git
 from app.schemas.initialization import InitializationRequest
 from app.schemas.types import SystemConfigKey
 from app.schemas.user import UserCreate
+from tests.support.database import create_async_test_engine, temp_database_url
 from tests.support.security.users import _user_write_context
 
 
@@ -107,11 +108,11 @@ async def test_settings_persists_type_adapter_result() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mutation", ["demote", "disable", "delete"])
-async def test_concurrent_sqlite_admin_changes_keep_one(tmp_path, mutation) -> None:
+async def test_concurrent_admin_changes_keep_one(tmp_path, mutation) -> None:
     """
-    两个独占 SQLite 请求同时移除不同管理员时，后一个事务必须看到最新人数。
+    两个并发请求同时移除不同管理员时，后一个事务必须看到最新人数。
     """
-    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'users.db'}")
+    engine = create_async_test_engine(temp_database_url(tmp_path / 'users.db'))
     try:
         async with engine.begin() as connection:
             await connection.run_sync(User.__table__.create)
@@ -158,9 +159,9 @@ async def test_concurrent_sqlite_admin_changes_keep_one(tmp_path, mutation) -> N
 
 
 @pytest.mark.asyncio
-async def test_sqlite_userconfig_waits_for_user_delete_before_reading(monkeypatch, tmp_path) -> None:
+async def test_userconfig_waits_for_user_delete_before_reading(monkeypatch, tmp_path) -> None:
     """
-    删除已暂存但未提交时，配置写入先等数据库写锁，不能先读旧行再过期更新。
+    删除已暂存但未提交时，配置写入先等配置行锁，不能先读旧行再过期更新。
     """
     async with _user_write_context(tmp_path / "delete-config.db") as (session, sync_factory):
         user = User(name="old", is_active=True, is_superuser=False)

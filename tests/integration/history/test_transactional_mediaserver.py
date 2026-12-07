@@ -7,7 +7,6 @@ from dataclasses import FrozenInstanceError
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.application.mediaserver import MediaServerItemRef, MediaServerQueryService, MediaServerSyncItem
@@ -16,6 +15,7 @@ from app.db.base import Base
 from app.db.models.mediaserver import MediaServerItem
 from app.schemas.mediaserver import MediaServerItem as MediaServerItemSchema
 from app.schemas.types import MediaSource
+from tests.support.database import create_test_engine, temp_database_url
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def session_factory(tmp_path):
     """
     创建隔离的媒体服务器缓存数据库与会话工厂。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'mediaserver-adapter.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'mediaserver-adapter.db'))
     factory = sessionmaker(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield factory

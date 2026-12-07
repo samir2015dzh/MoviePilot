@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.application.chain.events import restore_download_processing, snapshot_download_processing
 from app.application.download.admission import subscription_download_label
@@ -27,6 +27,7 @@ from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.metainfo import MetaInfo
 from app.schemas.message import Message
 from app.schemas.types import MediaType
+from tests.support.database import create_async_test_engine, temp_database_url
 
 
 def _subscription(**values):
@@ -167,7 +168,7 @@ def test_batch_reads_persisted_activity_counts_and_safe_items(tmp_path):
         """
         在独立临时库中构造完成任务及其活动，验证批次读取而不接触运行数据库。
         """
-        engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'batch.db'}")
+        engine = create_async_test_engine(temp_database_url(tmp_path / 'batch.db'))
         try:
             async with engine.begin() as connection:
                 await connection.run_sync(Base.metadata.create_all)

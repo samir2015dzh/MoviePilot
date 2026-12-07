@@ -8,6 +8,8 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 _MIGRATION_MODULE = "database.versions.5f35c3252b33_remove_user_custom_css"
 
 
@@ -16,9 +18,9 @@ def test_remove_user_custom_css_migration_deletes_only_css_row(monkeypatch):
     升级只删除用户自定义 CSS 行，其余系统配置不变，重复执行与降级均无副作用。
     """
     migration = importlib.import_module(_MIGRATION_MODULE)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
-        connection.execute(sa.text("CREATE TABLE systemconfig (id INTEGER PRIMARY KEY, key VARCHAR, value JSON)"))
+        connection.execute(sa.text("CREATE TABLE systemconfig (id SERIAL PRIMARY KEY, key VARCHAR, value JSON)"))
         insert = sa.text("INSERT INTO systemconfig (key, value) VALUES (:key, :value)").bindparams(
             sa.bindparam("value", type_=sa.JSON())
         )
@@ -46,7 +48,7 @@ def test_remove_user_custom_css_migration_skips_missing_table(monkeypatch):
     缺少系统配置表的旧库升级时直接跳过，不报错也不建表。
     """
     migration = importlib.import_module(_MIGRATION_MODULE)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
         migration.upgrade()
@@ -58,10 +60,10 @@ def test_remove_user_custom_css_migration_deletes_theme_customizer_user_config(m
     升级删除每个用户的主题定制器配置，其余用户配置不变，重复执行无副作用。
     """
     migration = importlib.import_module(_MIGRATION_MODULE)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         connection.execute(
-            sa.text("CREATE TABLE userconfig (id INTEGER PRIMARY KEY, username VARCHAR, key VARCHAR, value JSON)")
+            sa.text("CREATE TABLE userconfig (id SERIAL PRIMARY KEY, username VARCHAR, key VARCHAR, value JSON)")
         )
         insert = sa.text("INSERT INTO userconfig (username, key, value) VALUES (:username, :key, :value)").bindparams(
             sa.bindparam("value", type_=sa.JSON())

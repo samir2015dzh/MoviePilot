@@ -5,11 +5,9 @@
 import hashlib
 import importlib
 import json
-import os
 import uuid
 from datetime import datetime, timezone
 
-import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -35,6 +33,7 @@ from app.db.adapters.transfer.admission import (
 from app.db.adapters.transfer.execution import (
     TransactionalTransferExecutionRepository,
 )
+from tests.support.database import create_test_engine, temp_database_parameters
 
 try:
     import psycopg2 as postgres_driver
@@ -192,7 +191,7 @@ def test_upgrade_reconciles_invalid_execution_combinations(monkeypatch) -> None:
     """
     非法执行组合必须留证转人工态，合法结算与失败终态不得被破坏。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         pending = _create_3_0_15_tables(connection)
         _seed_execution_rows(connection, pending)
@@ -359,7 +358,7 @@ def test_upgrade_reconciles_invalid_execution_combinations(monkeypatch) -> None:
             )
         connection.execute(sa.text(
             "INSERT INTO transferhistory (id, src, src_storage, status) "
-            "VALUES (42, '/failed-valid', 'local', 0)"
+            "VALUES (42, '/failed-valid', 'local', false)"
         ))
         connection.execute(
             current.update()
@@ -379,8 +378,8 @@ def test_upgrade_reconciles_invalid_execution_combinations(monkeypatch) -> None:
             "execution_fingerprint, lease_token, history_status, src, src_storage, "
             "pending_deleted, error, created_at, updated_at"
             ") VALUES ("
-            "'failed-valid', 42, 1, 'failed', :fingerprint, 'failed-lease', 0, "
-            "'/failed-valid', 'local', 0, 'failed', "
+            "'failed-valid', 42, 1, 'failed', :fingerprint, 'failed-lease', false, "
+            "'/failed-valid', 'local', false, 'failed', "
             "'2026-08-27 11:00:00', '2026-08-27 11:00:00'"
             ")"
         ), {"fingerprint": fingerprint})
@@ -460,15 +459,7 @@ def test_reconciliation_migration_runs_on_postgresql(monkeypatch) -> None:
     """
     配置隔离 PostgreSQL 时真实验证人工态归一、租约清理与可逆 DDL。
     """
-    prefix = "MOVIEPILOT_TEST_POSTGRESQL_"
-    host = os.getenv(f"{prefix}HOST")
-    database = os.getenv(f"{prefix}DATABASE")
-    username = os.getenv(f"{prefix}USERNAME")
-    if not host or not database or not username:
-        pytest.skip("未配置隔离 PostgreSQL migration 测试库")
-
-    port = os.getenv(f"{prefix}PORT", "5432")
-    password = os.getenv(f"{prefix}PASSWORD", "")
+    host, port, database, username, password = temp_database_parameters()
     schema = f"transfer_reconciliation_{uuid.uuid4().hex}"
     with postgres_driver.connect(
         host=host,
@@ -622,7 +613,7 @@ def _create_history_table(connection) -> None:
     """
     connection.execute(sa.text(
         "CREATE TABLE transferhistory ("
-        "id INTEGER PRIMARY KEY, src VARCHAR, "
+        "id SERIAL PRIMARY KEY, src VARCHAR, "
         "src_storage VARCHAR NOT NULL, status BOOLEAN)"
     ))
 
@@ -653,7 +644,7 @@ def test_full_legacy_chain_projects_after_downgrade_and_reupgrade(
     """
     旧登记经完整升级、人工判定、降级再升级后仍可被真实仓储投影。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         initial = _bind_migration(monkeypatch, connection, INITIAL_MIGRATION)
         initial.upgrade()

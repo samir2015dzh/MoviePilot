@@ -8,7 +8,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, select, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import base as db_base
@@ -17,6 +17,7 @@ from app.db.models.transferhistory import TransferHistory
 from app.db.models.transferpending import TransferPending
 from app.db.oper.transferpending import TransferPendingOper as CanonicalTransferPendingOper
 from app.runtime.compat.manifest import MODULE_ALIASES
+from tests.support.database import create_test_engine, temp_database_url
 
 
 @pytest.fixture
@@ -24,7 +25,7 @@ def legacy_session_factory(tmp_path, monkeypatch):
     """
     为无 Session 兼容 Oper 提供独占事务，并在提交后保留返回快照。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'legacy-transferpending.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'legacy-transferpending.db'))
     TransferPending.__table__.create(engine)
     TransferExecutionStep.__table__.create(engine)
     TransferHistory.__table__.create(engine)

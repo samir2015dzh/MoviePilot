@@ -10,6 +10,8 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 _MIGRATION = "database.versions.69818da9d89b_remove_cloud_storage_and_extra_downloaders"
 
 
@@ -27,6 +29,13 @@ def _config(connection, key):
     value = connection.execute(
         sa.text("SELECT value FROM systemconfig WHERE key = :key"), {"key": key}
     ).scalar_one()
+    return _decoded(value)
+
+
+def _decoded(value):
+    """
+    把以文本形式返回的 JSON 值解码为 Python 对象。
+    """
     return json.loads(value) if isinstance(value, str) else value
 
 
@@ -51,9 +60,9 @@ def test_upgrade_removes_deleted_downloader_and_storage_entries(monkeypatch):
         {"type": "rclone", "name": "Rclone", "config": {}},
         {"type": "nas", "name": "插件存储", "config": {}},
     ]
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
-        connection.execute(sa.text("CREATE TABLE systemconfig (id INTEGER PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
+        connection.execute(sa.text("CREATE TABLE systemconfig (id SERIAL PRIMARY KEY, key VARCHAR UNIQUE, value JSON)"))
         connection.execute(
             sa.text("INSERT INTO systemconfig (key, value) VALUES (:key, :value)"),
             [
@@ -83,9 +92,9 @@ def test_upgrade_removes_calendar_feature_and_keeps_other_permissions(monkeypatc
         "subscribe": True,
         "features": {"subscribe.calendar": False, "subscribe.movie": True},
     }
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
-        connection.execute(sa.text('CREATE TABLE "user" (id INTEGER PRIMARY KEY, permissions JSON)'))
+        connection.execute(sa.text('CREATE TABLE "user" (id SERIAL PRIMARY KEY, permissions JSON)'))
         connection.execute(
             sa.text('INSERT INTO "user" (id, permissions) VALUES (:id, :permissions)'),
             [
@@ -100,8 +109,8 @@ def test_upgrade_removes_calendar_feature_and_keeps_other_permissions(monkeypatc
         migration.upgrade()
 
         rows = dict(connection.execute(sa.text('SELECT id, permissions FROM "user"')).all())
-        assert json.loads(rows[1]) == {"subscribe": True, "features": {"subscribe.movie": True}}
-        assert json.loads(rows[2]) == {"subscribe": False}
+        assert _decoded(rows[1]) == {"subscribe": True, "features": {"subscribe.movie": True}}
+        assert _decoded(rows[2]) == {"subscribe": False}
         assert rows[3] is None
     engine.dispose()
 
@@ -111,7 +120,7 @@ def test_upgrade_skips_missing_tables(monkeypatch):
     缺少系统配置表与用户表时跳过清理，不报错也不建表。
     """
     migration = importlib.import_module(_MIGRATION)
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _bind(monkeypatch, migration, connection)
         migration.upgrade()

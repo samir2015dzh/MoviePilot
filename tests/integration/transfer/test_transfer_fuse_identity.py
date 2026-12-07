@@ -33,7 +33,7 @@ from tests.support.transfer.overwrite import repository_factory as _repository_f
 @pytest.fixture
 def repository_factory():
     """
-    为完整整理流程提供临时 SQLite 步骤账本，并在用例后释放引擎。
+    为完整整理流程提供临时测试库步骤账本，并在用例后释放引擎。
     """
     yield from _repository_factory.__wrapped__()
 

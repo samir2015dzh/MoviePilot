@@ -2,11 +2,10 @@
 异步数据库连接池的按事件循环池化测试。
 
 NullPool 下每个异步会话独占一条物理连接、零复用且无上限：调度器以上百个线程向
-主事件循环投递协程，突发并发会直接顶穿 PostgreSQL 的 max_connections；SQLite 侧
-则表现为 WAL 写争用与反复 checkpoint 导致的长时间卡顿。
+主事件循环投递协程，突发并发会直接顶穿 PostgreSQL 的 max_connections。
 
 NullPool 被选用的唯一理由是「永不复用」从而「永不跨事件循环」——asyncpg 的
-Connection 与 aiosqlite 的线程都绑定在创建它的循环上。因此池化必须严格按循环
+Connection 绑定在创建它的循环上。因此池化必须严格按循环
 隔离：常驻主循环用池，其余循环回退 NullPool。
 
 这些测试固定三项不变量：只有常驻主循环被池化、池化引擎按循环隔离且可复用、
@@ -168,11 +167,11 @@ def test_fallback_slot_times_out_when_exhausted(monkeypatch):
         with patch("app.db.session.record_metric") as record_metric:
             with pytest.raises(TimeoutError):
                 await db_module._acquire_fallback_slot()
-        record_metric.assert_any_call("db.pool.timeout", backend="sqlite")
+        record_metric.assert_any_call("db.pool.timeout", backend="postgresql")
         record_metric.assert_any_call(
             "db.pool.wait",
             pytest.approx(0.05, abs=0.03),
-            backend="sqlite",
+            backend="postgresql",
             outcome="timeout",
         )
 

@@ -81,8 +81,13 @@ LAB_ENVIRONMENT = {
     "PORT": "3001",
     "NGINX_PORT": "3000",
     "API_WORKERS": "1",
-    "DB_TYPE": "sqlite",
-    "CACHE_BACKEND_TYPE": "cachetools",
+    # 启动样本的数据库是共享网络命名空间的一次性 PostgreSQL 边车，只经回环地址访问；
+    # 边车无外部网络、使用免密 trust 认证，仓库里不保存数据库密码。
+    "DB_POSTGRESQL_HOST": "127.0.0.1",
+    "DB_POSTGRESQL_PORT": "5432",
+    "DB_POSTGRESQL_DATABASE": "moviepilot",
+    "DB_POSTGRESQL_USERNAME": "moviepilot",
+    "DB_POSTGRESQL_PASSWORD": "",
     "DEV": "false",
     "DEBUG": "false",
     "MOVIEPILOT_SAFE_MODE": "false",
@@ -605,80 +610,6 @@ print(json.dumps({"driver": driver, "scheme": scheme}, sort_keys=True))
 """
 
 
-SQLITE_SCRIPT = r'''
-import asyncio
-import hashlib
-import json
-import os
-import sqlite3
-import tempfile
-import time
-
-import aiosqlite
-
-iterations = int(os.environ["MP_FT_ITERATIONS"])
-handle, path = tempfile.mkstemp(prefix="moviepilot-ft-sqlite-", suffix=".db")
-os.close(handle)
-
-connection = sqlite3.connect(path)
-connection.execute("PRAGMA journal_mode=WAL")
-connection.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY, title TEXT NOT NULL, score INTEGER NOT NULL)")
-rows = [(index, f"title-{index:04d}", index % 97) for index in range(512)]
-started = time.perf_counter()
-with connection:
-    connection.executemany("INSERT INTO sample VALUES (?, ?, ?)", rows)
-insert_seconds = time.perf_counter() - started
-
-started = time.perf_counter()
-sync_values = []
-for index in range(iterations):
-    sync_values.append(
-        connection.execute(
-            "SELECT title, score FROM sample WHERE id = ?", (index % len(rows),)
-        ).fetchone()
-    )
-sync_seconds = time.perf_counter() - started
-connection.close()
-
-async def run_async():
-    """
-    使用异步 SQLite 连接读取固定序列，返回有序结果与耗时秒数。
-    """
-    values = []
-    async with aiosqlite.connect(path) as database:
-        started_at = time.perf_counter()
-        for index in range(iterations):
-            async with database.execute(
-                "SELECT title, score FROM sample WHERE id = ?", (index % len(rows),)
-            ) as cursor:
-                values.append(await cursor.fetchone())
-        return values, time.perf_counter() - started_at
-
-async_values, async_seconds = asyncio.run(run_async())
-os.unlink(path)
-
-def checksum(values):
-    """
-    对有序查询结果计算摘要，以核对同步和异步读取结果一致。
-    """
-    return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
-
-print(json.dumps({
-    "rows": len(rows),
-    "iterations": iterations,
-    "insert_seconds": insert_seconds,
-    "sync": {
-        "seconds": sync_seconds,
-        "throughput_ops_s": iterations / sync_seconds,
-        "checksum": checksum(sync_values),
-    },
-    "async": {
-        "seconds": async_seconds,
-        "throughput_ops_s": iterations / async_seconds,
-        "checksum": checksum(async_values),
-    },
-}, sort_keys=True))
-'''
 
 
 API_SCRIPT = r'''
@@ -968,6 +899,40 @@ def validate_preflight(variant: str, payload: dict[str, Any]) -> list[str]:
     return errors
 
 
+def start_database_sidecar(client, args: argparse.Namespace, name: str, labels: dict[str, str]):
+    """
+    启动无网络的一次性 PostgreSQL 边车，等待其接受连接后返回容器。
+
+    :param client: Docker 客户端
+    :param args: 命令行参数，提供数据库镜像与就绪超时
+    :param name: 边车容器名
+    :param labels: 实验资源标签
+    :return: 已就绪的数据库容器
+    """
+    container = client.containers.run(
+        args.postgres_image,
+        name=name,
+        detach=True,
+        environment={
+            "POSTGRES_DB": LAB_ENVIRONMENT["DB_POSTGRESQL_DATABASE"],
+            "POSTGRES_USER": LAB_ENVIRONMENT["DB_POSTGRESQL_USERNAME"],
+            "POSTGRES_HOST_AUTH_METHOD": "trust",
+        },
+        network_mode="none",
+        labels=labels,
+    )
+    deadline = time.monotonic() + args.ready_timeout
+    while time.monotonic() < deadline:
+        probe = container.exec_run(
+            ["pg_isready", "-h", "127.0.0.1", "-U", LAB_ENVIRONMENT["DB_POSTGRESQL_USERNAME"]]
+        )
+        if probe.exit_code == 0:
+            return container
+        time.sleep(0.5)
+    container.remove(force=True, v=True)
+    raise HarnessInvalid(f"{name} PostgreSQL 边车就绪超时")
+
+
 def startup_sample(client, args: argparse.Namespace, image: str, variant: str, index: int) -> dict[str, Any]:
     """
     用空白配置卷完成就绪状态、API 与资源采样。
@@ -977,8 +942,10 @@ def startup_sample(client, args: argparse.Namespace, image: str, variant: str, i
     labels = {"org.moviepilot.perf.campaign": args.campaign, "org.moviepilot.perf.role": "ft-ab"}
     volume = None
     container = None
+    database = None
     try:
         volume = client.volumes.create(name=volume_name, labels=labels)
+        database = start_database_sidecar(client, args, f"{name}-postgres", labels)
         environment = dict(LAB_ENVIRONMENT)
         container = client.containers.create(
             image,
@@ -986,7 +953,8 @@ def startup_sample(client, args: argparse.Namespace, image: str, variant: str, i
             detach=True,
             environment=environment,
             volumes={volume.name: {"bind": "/config", "mode": "rw"}},
-            network_disabled=True,
+            # 与无网络的数据库边车共享网络命名空间：只有回环地址，仍不接触外部网络。
+            network_mode=f"container:{database.id}",
             nano_cpus=int(args.cpus * 1_000_000_000),
             mem_limit=args.memory,
             memswap_limit=args.memory,
@@ -1038,11 +1006,12 @@ def startup_sample(client, args: argparse.Namespace, image: str, variant: str, i
     except Exception as error:
         raise HarnessInvalid(f"启动样本 {name} 执行失败：{error}") from error
     finally:
-        try:
-            if container is not None:
-                container.remove(force=True, v=False)
-        except Exception:
-            pass
+        for resource in (container, database):
+            try:
+                if resource is not None:
+                    resource.remove(force=True, v=True)
+            except Exception:
+                pass
         try:
             if volume is not None:
                 volume.remove(force=True)
@@ -1071,12 +1040,6 @@ def execute_sample(client, args: argparse.Namespace, variant: str, index: int, i
         "startup": startup_sample(client, args, image, variant, index),
         "hotspots": run_json_command(
             client, image, HOTSPOT_SCRIPT, environment=hotspot_environment
-        ),
-        "sqlite": run_json_command(
-            client,
-            image,
-            SQLITE_SCRIPT,
-            environment={"MP_FT_ITERATIONS": str(args.iterations)},
         ),
         "postgresql": {
             "probe": "app.db.engine._sync_postgresql_driver",
@@ -1140,11 +1103,6 @@ def evaluate_samples(result: dict[str, Any]) -> tuple[dict[str, Any], list[str],
             "scheme": expected_scheme,
         }:
             invalid.append(f"{variant}-{sample['sample_index']} PostgreSQL 驱动合同错误")
-        sqlite = sample.get("sqlite") or {}
-        if (sqlite.get("sync") or {}).get("checksum") != (sqlite.get("async") or {}).get(
-            "checksum"
-        ):
-            invalid.append(f"{variant}-{sample['sample_index']} SQLite 同步/异步结果不一致")
         if not (startup.get("idle") or {}).get("processes", {}).get("main_python"):
             invalid.append(f"{variant}-{sample['sample_index']} 未采集到主 Python 进程")
         api_results = startup.get("api") or {}
@@ -1189,12 +1147,6 @@ def evaluate_samples(result: dict[str, Any]) -> tuple[dict[str, Any], list[str],
         }
         if len(cross_sample_checksums) != 1:
             invalid.append(f"两个镜像或重复样本的 {hotspot_name} 语义不一致")
-    sqlite_checksums = {
-        sample["sqlite"]["sync"]["checksum"]
-        for sample in samples
-    }
-    if len(sqlite_checksums) != 1:
-        invalid.append("两个镜像或重复样本的 SQLite 结果不一致")
 
     if invalid:
         return {}, invalid, regressions
@@ -1261,15 +1213,6 @@ def evaluate_samples(result: dict[str, Any]) -> tuple[dict[str, Any], list[str],
                 for metric in ("p50_ms", "p95_ms", "max_ms")
             }
             for endpoint in endpoints
-        },
-        "sqlite_throughput_ops_s": {
-            mode: {
-                variant: median_metric(
-                    samples, variant, ("sqlite", mode, "throughput_ops_s")
-                )
-                for variant in ("v3", "v3t")
-            }
-            for mode in ("sync", "async")
         },
         "application_seconds": {
             "v3_python": median_metric(
@@ -1399,11 +1342,6 @@ def build_markdown(result: dict[str, Any]) -> str:
                     f"| {summary['max_worker']}-thread pure Python probe (ops/s) | "
                     f"{summary['python_throughput_ops_s'][str(summary['max_worker'])]['v3']:.1f} | "
                     f"{summary['python_throughput_ops_s'][str(summary['max_worker'])]['v3t']:.1f} |"
-                ),
-                (
-                    "| SQLite sync throughput (ops/s) | "
-                    f"{summary['sqlite_throughput_ops_s']['sync']['v3']:.1f} | "
-                    f"{summary['sqlite_throughput_ops_s']['sync']['v3t']:.1f} |"
                 ),
                 "",
             ]
@@ -1594,6 +1532,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--workers", type=parse_workers, default=parse_workers("1,8,16,32"))
     parser.add_argument("--cpus", type=float, default=4.0)
     parser.add_argument("--memory", default="2g")
+    parser.add_argument(
+        "--postgres-image",
+        default="postgres:16",
+        help="启动样本使用的一次性 PostgreSQL 边车镜像",
+    )
     parser.add_argument("--ready-timeout", type=int, default=300)
     parser.add_argument("--max-startup-ratio", type=float, default=1.25)
     parser.add_argument("--max-v3-rust-over-python-ratio", type=float, default=1.10)

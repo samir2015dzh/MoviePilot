@@ -32,7 +32,7 @@ from tests.support.transfer.overwrite import repository_factory as _repository_f
 @pytest.fixture
 def repository_factory():
     """
-    复用真实 SQLite 整理账本载具，每个用例结束时关闭独立引擎。
+    复用真实数据库整理账本载具，每个用例结束时关闭独立引擎。
     """
     yield from _repository_factory.__wrapped__()
 

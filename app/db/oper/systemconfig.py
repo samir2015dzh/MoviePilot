@@ -54,14 +54,8 @@ class SystemConfigOper(DbOper, metaclass=Singleton):
             读取 JSON 文本，避免驱动先解码字符串标量后被再次解析。
             """
             snapshot: dict[str, Any] = {}
-            statement = (
-                "SELECT id, key, CAST(value AS TEXT) AS value "
-                "FROM systemconfig ORDER BY id"
-                if session.get_bind().dialect.name == "postgresql"
-                else "SELECT id, key, value FROM systemconfig ORDER BY id"
-            )
             rows = session.execute(
-                text(statement)
+                text("SELECT id, key, CAST(value AS TEXT) AS value FROM systemconfig ORDER BY id")
             ).mappings()
             for row in rows:
                 key = row["key"]

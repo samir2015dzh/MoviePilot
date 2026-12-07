@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.application.database import (
@@ -27,12 +26,13 @@ from app.db.models.siteuserdata import SiteUserData
 from app.db.models.transferhistory import TransferHistory
 from app.runtime.config import settings
 from app.scheduler.chain import SchedulerChain
+from tests.support.database import create_test_engine, temp_database_url
 
 
 @pytest.fixture
 def session_factory(tmp_path):
     """
-    在临时 SQLite 数据库创建表，并在用例后恢复数据库治理门面。
+    在临时测试库创建表，并在用例后恢复数据库治理门面。
 
     :param tmp_path: pytest 提供的用例独立目录
     :yields: 仅连接本用例数据库的会话工厂
@@ -42,7 +42,7 @@ def session_factory(tmp_path):
     except RuntimeError:
         original_governance = None
     db_path = tmp_path / "cleanup.db"
-    engine = create_engine(f"sqlite:///{db_path}")
+    engine = create_test_engine(temp_database_url(db_path))
     try:
         factory = sessionmaker(bind=engine)
         Base.metadata.create_all(bind=engine)

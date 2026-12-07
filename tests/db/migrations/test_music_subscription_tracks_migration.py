@@ -8,6 +8,8 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 MIGRATION_MODULE = "database.versions.c8e4a1f7b2d6_3_0_39"
 
 
@@ -15,7 +17,7 @@ def test_music_subscription_tracks_migration_is_idempotent_and_reversible(monkey
     """
     迁移应为既有订阅表幂等增加 JSON 列，并可安全回退。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     sa.Table(
         "subscribe",
@@ -47,7 +49,7 @@ def test_music_subscription_tracks_migration_ignores_missing_table(monkeypatch) 
     """
     基础表尚未创建时，迁移应等待初始化建表而不是失败。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
 
     with engine.begin() as connection:
         migration = importlib.import_module(MIGRATION_MODULE)

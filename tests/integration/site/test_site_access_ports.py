@@ -42,7 +42,7 @@ class _EmptyCache:
         """
         种子是二进制载荷，必须按本地文件系统路由构造缓存。
         """
-        assert kwargs == {"local_only": True}
+        assert kwargs == {}
 
     @staticmethod
     def get(*_args, **_kwargs):
@@ -192,7 +192,7 @@ def test_torrent_binary_is_parsed_before_first_download_html_detection(monkeypat
             """
             种子是二进制载荷，必须按本地文件系统路由构造缓存。
             """
-            assert kwargs == {"local_only": True}
+            assert kwargs == {}
 
         @staticmethod
         def get(*_args, **_kwargs):

@@ -30,7 +30,7 @@ from typing import (
 )
 from urllib.parse import quote, urlencode, urlparse
 
-from dotenv import set_key, unset_key
+from dotenv import dotenv_values, set_key, unset_key
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, TypeAdapter, model_validator
 from pydantic_settings import (
     BaseSettings,
@@ -88,6 +88,36 @@ def _get_setting_policy(field_info: Any) -> Optional[SettingPolicy]:
             if isinstance(metadata, SettingPolicy)
         ),
         None,
+    )
+
+
+class UnsupportedDatabaseTypeError(RuntimeError):
+    """
+    旧部署配置仍选择 PostgreSQL 以外的数据库。
+    """
+
+
+def _reject_unsupported_database_type() -> None:
+    """
+    拒绝旧配置中 PostgreSQL 以外的数据库类型。
+
+    DB_TYPE 配置项已删除，数据库固定为 PostgreSQL。未知配置项会被静默忽略，若不在这里
+    显式检查，仍写着 DB_TYPE=sqlite 的旧部署会悄悄连到默认 PostgreSQL 上的空库。取值为
+    postgresql（不区分大小写）或留空时照常启动。环境变量优先于 app.env，与配置加载顺序一致。
+
+    :raises UnsupportedDatabaseTypeError: DB_TYPE 为其它取值
+    """
+    value = os.environ.get("DB_TYPE")
+    if value is None:
+        env_path = get_env_path()
+        if env_path.exists():
+            value = dotenv_values(env_path).get("DB_TYPE")
+    if value is None or value.strip().lower() in {"", "postgresql"}:
+        return
+    raise UnsupportedDatabaseTypeError(
+        f"MoviePilot 已不再支持 DB_TYPE={value.strip()}，数据库只支持 PostgreSQL。"
+        "请按 docs/postgresql-setup.md 准备 PostgreSQL 并迁移数据，配置 DB_POSTGRESQL_* 连接参数后，"
+        "删除 app.env 或环境变量中的 DB_TYPE（或改为 postgresql）再启动。"
     )
 
 
@@ -224,16 +254,11 @@ class ConfigModel(BaseModel):
             'workers 仅在多进程 supervisor 路径下生效），调大此项前需先解决调度器会在每个 worker 内重复执行的问题'
         ),
     )
-    DB_TYPE: str = Field(default="sqlite", description='数据库类型，支持 sqlite 和 postgresql，默认使用 sqlite')
     DB_ECHO: bool = Field(default=False, description='是否在控制台输出 SQL 语句，默认关闭')
-    DB_TIMEOUT: int = Field(default=60, description='数据库连接超时时间（秒），默认为 60 秒')
-    DB_WAL_ENABLE: bool = Field(default=True, description='是否启用 WAL 模式，仅适用于SQLite，默认开启')
     DB_POOL_TYPE: str = Field(default="QueuePool", description='数据库连接池类型，QueuePool, NullPool')
     DB_POOL_PRE_PING: bool = Field(default=True, description='是否在获取连接时进行预先 ping 操作')
     DB_POOL_RECYCLE: int = Field(default=300, description='数据库连接的回收时间（秒）')
     DB_POOL_TIMEOUT: int = Field(default=30, description='数据库连接池获取连接的超时时间（秒）')
-    DB_SQLITE_POOL_SIZE: int = Field(default=10, description='SQLite 连接池大小')
-    DB_SQLITE_MAX_OVERFLOW: int = Field(default=50, description='SQLite 连接池溢出数量')
     DB_POSTGRESQL_HOST: str = Field(default="localhost", description='PostgreSQL 主机地址')
     DB_POSTGRESQL_PORT: str = Field(default="5432", description='PostgreSQL 端口；使用 Unix Socket 时可留空')
     DB_POSTGRESQL_DATABASE: str = Field(default="moviepilot", description='PostgreSQL 数据库名')
@@ -245,7 +270,7 @@ class ConfigModel(BaseModel):
         default="QueuePool",
         description=(
             '异步连接池类型：QueuePool / NullPool。NullPool 下每个异步会话独占一条物理连接、零复用且无上限，突发并发会直接顶穿PostgreSQL 的 '
-            'max_connections（表现为 TooManyConnectionsError），在 SQLite 上则表现为 WAL 写争用导致的长时间卡顿。默认 '
+            'max_connections（表现为 TooManyConnectionsError）。默认 '
             'QueuePool：仅对常驻主事件循环池化，其余事件循环自动回退 NullPool，避免跨循环复用连接。遇到兼容问题可设为 NullPool回到旧行为。'
         ),
     )
@@ -285,17 +310,6 @@ class ConfigModel(BaseModel):
     DATA_CLEANUP_OUTBOX_DEAD_DAYS: int = Field(default=90, description='Outbox 死信记录保留天数，0为不清理')
 
     # 缓存配置
-    CACHE_BACKEND_TYPE: str = Field(default="cachetools", description='缓存类型，支持 cachetools 和 redis，默认使用 cachetools')
-    CACHE_BACKEND_URL: Optional[str] = Field(
-        default="redis://localhost:6379",
-        description='缓存连接字符串，仅外部缓存（如 Redis、Memcached）需要，支持 Redis Unix Socket URL',
-    )
-    CACHE_REDIS_MAXMEMORY: Optional[str] = Field(
-        default=None,
-        description='Redis 缓存最大内存限制，未配置时，如开启大内存模式时为 "1024mb"，未开启时为 "256mb"',
-    )
-    CACHE_REDIS_MAX_CONNECTIONS: int = Field(default=512, description='Redis 单个连接池最大连接数；异步连接池按事件循环分别应用该上限')
-    CACHE_REDIS_POOL_TIMEOUT: int = Field(default=10, description='Redis 连接池耗尽时等待可用连接的时间（秒）')
     GLOBAL_IMAGE_CACHE: bool = Field(default=False, description='全局图片缓存，将媒体图片缓存到本地')
     GLOBAL_IMAGE_CACHE_DAYS: int = Field(default=7, description='全局图片缓存保留天数')
     TEMP_FILE_DAYS: int = Field(default=3, description='临时文件保留天数')
@@ -794,7 +808,10 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
     def __init__(self, **kwargs: Any) -> None:
         """
         加载环境配置并确保运行时目录和内置配置可用。
+
+        :raises UnsupportedDatabaseTypeError: 旧配置仍选择 PostgreSQL 以外的数据库
         """
+        _reject_unsupported_database_type()
         protected: set[str] = set()
         token = _secret_fields_context.set(protected)
         try:
@@ -1248,16 +1265,6 @@ class Settings(BaseSettings, ConfigModel, LogConfigModel):
         if self.DB_POSTGRESQL_PORT:
             return f"{self.DB_POSTGRESQL_HOST}:{self.DB_POSTGRESQL_PORT}"
         return self.DB_POSTGRESQL_HOST
-
-    def DB_SQLITE_URL(self, driver: Optional[str] = None) -> str:
-        """
-        SQLite 连接串。与 DB_POSTGRESQL_URL 对称，避免各调用点各自拼接后悄悄漂移
-        ——迁移与应用连到不同的库文件是不会报错的。
-
-        :param driver: 驱动名，如 aiosqlite；留空为同步驱动
-        """
-        scheme = "sqlite" if not driver else f"sqlite+{driver}"
-        return f"{scheme}:///{self.CONFIG_PATH}/user.db"
 
     def DB_POSTGRESQL_URL(self, driver: Optional[str] = None) -> str:
         """

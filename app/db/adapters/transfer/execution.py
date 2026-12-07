@@ -1900,7 +1900,7 @@ class TransactionalTransferExecutionRepository:
                         message="整理任务状态已变化，请刷新后重试",
                     )
 
-                # PostgreSQL/启用外键的 SQLite 会级联删除；显式清理兼容独立测试库。
+                # 外键会级联删除；显式清理兼容独立测试库。
                 TransferExecutionStepOper(session).stage_delete_task(task_id=task_id)
                 detached = history_oper.stage_detach_failed_transfer_task(
                     history_id=history_id,

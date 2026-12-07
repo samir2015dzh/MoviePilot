@@ -9,15 +9,17 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 
 def _create_schema(connection):
     """
     建出迁移涉及的最小旧结构：用户、个人 MCP 密钥与用户配置表。
     """
     statements = (
-        'CREATE TABLE "user" (id INTEGER PRIMARY KEY, name VARCHAR, permissions JSON)',
-        "CREATE TABLE mcpapikey (id INTEGER PRIMARY KEY, name VARCHAR, scopes VARCHAR)",
-        "CREATE TABLE userconfig (id INTEGER PRIMARY KEY, username VARCHAR, key VARCHAR, value JSON)",
+        'CREATE TABLE "user" (id SERIAL PRIMARY KEY, name VARCHAR, permissions JSON)',
+        "CREATE TABLE mcpapikey (id SERIAL PRIMARY KEY, name VARCHAR, scopes VARCHAR)",
+        "CREATE TABLE userconfig (id SERIAL PRIMARY KEY, username VARCHAR, key VARCHAR, value JSON)",
     )
     for statement in statements:
         connection.execute(sa.text(statement))
@@ -81,7 +83,7 @@ def _seed(connection):
 
 def _decoded(value):
     """
-    把 SQLite 返回的 JSON 文本解码为 Python 对象。
+    把以文本形式返回的 JSON 值解码为 Python 对象。
     """
     return json.loads(value) if isinstance(value, str) else value
 
@@ -91,7 +93,7 @@ def test_remove_recommend_discover_migration_scrubs_permissions_keys_and_configs
     升级只去掉发现权限与推荐组件、不补授搜索权限，仅含发现分类的密钥被吊销，重复执行无副作用。
     """
     migration = importlib.import_module("database.versions.5a9946f133e1_remove_recommend_discover")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         _create_schema(connection)
         _seed(connection)
@@ -139,7 +141,7 @@ def test_remove_recommend_discover_migration_skips_missing_tables(monkeypatch):
     缺少用户、密钥或用户配置表的旧库升级时直接跳过，不报错。
     """
     migration = importlib.import_module("database.versions.5a9946f133e1_remove_recommend_discover")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
         migration.upgrade()

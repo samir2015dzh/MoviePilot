@@ -14,13 +14,13 @@ from app.application.backup import BackupArtifact, BackupVerification
 from app.cli import cli
 from app.sdk import database as database_sdk
 
-NAME = "moviepilot_v3.0.0_sqlite_20260819_030000.db"
+NAME = "moviepilot_v3.0.0_postgresql_20260819_030000.dump"
 
 
 def _artifact(tmp_path: Path) -> BackupArtifact:
     path = tmp_path / NAME
     path.write_bytes(b"snapshot")
-    return BackupArtifact(NAME, "sqlite", datetime(2026, 8, 19, 3, 0), path, 8)
+    return BackupArtifact(NAME, "postgresql", datetime(2026, 8, 19, 3, 0), path, 8)
 
 
 def test_cli_backup_list_and_verify_use_local_governance(tmp_path: Path, monkeypatch) -> None:

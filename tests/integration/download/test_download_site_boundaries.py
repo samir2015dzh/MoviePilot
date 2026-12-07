@@ -23,6 +23,7 @@ from app.domain.metainfo import MetaInfo
 from app.foundation.crypto import HashUtils
 from app.modules.qbittorrent import QbittorrentModule
 from app.schemas.types import MediaSource, MediaType
+from tests.support.database import create_async_test_engine, create_test_engine, temp_database_url
 
 
 def _torrent(piece=b'x'):
@@ -219,13 +220,13 @@ async def test_f068_concurrent_site_creates_have_one_committed_owner(tmp_path):
     两个独立事务都先读到不存在时，数据库串行准入仍只提交一个站点。
     """
     from sqlalchemy import select
-    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.ext.asyncio import async_sessionmaker
 
     from app.application.site.mutation import SiteMutationCommand
     from app.db.adapters.site import SessionSiteRepository
     from app.db.models.site import Site
     from app.db.uow import SqlAlchemyAsyncUnitOfWork
-    engine = create_async_engine(f'sqlite+aiosqlite:///{tmp_path}/race.db')
+    engine = create_async_test_engine(temp_database_url(f"{tmp_path}/race.db"))
     async with engine.begin() as connection:
         await connection.run_sync(Site.__table__.create)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
@@ -271,12 +272,12 @@ def test_f068_legacy_sync_add_is_transactional_and_preserves_old_duplicates(tmp_
     """
     legacy同步入口也串行查重，既有重复记录和配置不被自动删除。
     """
-    from sqlalchemy import create_engine, select
+    from sqlalchemy import select
     from sqlalchemy.orm import Session
 
     from app.db.models.site import Site
     from app.db.oper.site import SiteOper
-    engine = create_engine(f'sqlite:///{tmp_path}/legacy.db')
+    engine = create_test_engine(temp_database_url(f"{tmp_path}/legacy.db"))
     Site.__table__.create(engine)
 
     def add_one():
@@ -304,13 +305,12 @@ def test_f068_sync_domain_update_cannot_collide(tmp_path):
     """
     修改域名入口和新增共享准入，不绕过站点身份边界。
     """
-    from sqlalchemy import create_engine
     from sqlalchemy.orm import Session
 
     from app.db.models.site import Site
     from app.db.oper.site import SiteOper, _site_domain_lock
     from app.schemas.exception import SiteDomainConflictError
-    engine = create_engine(f'sqlite:///{tmp_path}/update.db')
+    engine = create_test_engine(temp_database_url(f"{tmp_path}/update.db"))
     Site.__table__.create(engine)
     try:
         with Session(engine) as session, session.begin():
@@ -321,7 +321,7 @@ def test_f068_sync_domain_update_cannot_collide(tmp_path):
                 SiteOper(db=session).update(2, {'domain': 'a.invalid'})
             session.rollback()
             assert session.get(Site, 2).domain == 'b.invalid'
-        assert str(_site_domain_lock('postgresql')) == 'LOCK TABLE site IN SHARE ROW EXCLUSIVE MODE'
+        assert str(_site_domain_lock()) == 'LOCK TABLE site IN SHARE ROW EXCLUSIVE MODE'
     finally:
         engine.dispose()
 
@@ -331,13 +331,13 @@ async def test_f068_async_domain_update_reports_conflict(tmp_path):
     """
     请求事务域名变更冲突以受控失败返回，原记录保持不变。
     """
-    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.ext.asyncio import async_sessionmaker
 
     from app.application.site.mutation import SiteMutationCommand
     from app.db.adapters.site import SessionSiteRepository
     from app.db.models.site import Site
     from app.db.uow import SqlAlchemyAsyncUnitOfWork
-    engine = create_async_engine(f'sqlite+aiosqlite:///{tmp_path}/update.db')
+    engine = create_async_test_engine(temp_database_url(f"{tmp_path}/update.db"))
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     try:
         async with engine.begin() as connection:
@@ -458,18 +458,18 @@ def test_f045_real_qb_client_propagates_label_rpc_result(monkeypatch, fails):
 
 def test_f068_site_admission_serializes_separate_processes(tmp_path):
     """
-    独立Python进程共享临时SQLite时，数据库事务锁仍只允许一个域名创建成功。
+    独立Python进程共享同一测试库时，数据库事务锁仍只允许一个域名创建成功。
     """
     import os
     import subprocess
     import sys
 
-    from sqlalchemy import create_engine, select
+    from sqlalchemy import select
     from sqlalchemy.orm import Session
 
     from app.db.models.site import Site
-    database = tmp_path / 'process-race.db'
-    engine = create_engine(f'sqlite:///{database}')
+    database = temp_database_url()
+    engine = create_test_engine(database)
     Site.__table__.create(engine)
     script = '''
 import sys, time
@@ -484,14 +484,14 @@ while len(list(folder.glob("ready-*"))) < 2:
     if time.monotonic() >= deadline:
         raise RuntimeError("test barrier timed out")
     time.sleep(0.01)
-engine = create_engine("sqlite:///" + database)
+engine = create_engine(database)
 with Session(engine) as session, session.begin():
     success, message = SiteOper(db=session).add(name="Review", domain="site.invalid", url="https://site.invalid/")
     print("created=" + str(success), flush=True)
 engine.dispose()
 '''
     environment = dict(os.environ, CONFIG_DIR=str(tmp_path / 'config'))
-    processes = [subprocess.Popen([sys.executable, '-c', script, str(tmp_path), str(database), str(i)],
+    processes = [subprocess.Popen([sys.executable, '-c', script, str(tmp_path), database, str(i)],
                     env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for i in (1, 2)]
     try:
         outputs = [process.communicate(timeout=20) for process in processes]

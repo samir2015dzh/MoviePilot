@@ -8,6 +8,8 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 MIGRATION_MODULE = "database.versions.a6c8e2f4b1d3_3_0_11"
 INDEXES = {
     "subscribehistory": (
@@ -39,7 +41,7 @@ def test_cleanup_index_migration_is_idempotent_and_reversible(monkeypatch) -> No
     """
     升级可重复执行并创建准确索引，降级只移除新增索引。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     metadata = sa.MetaData()
     sa.Table(
         "subscribehistory",

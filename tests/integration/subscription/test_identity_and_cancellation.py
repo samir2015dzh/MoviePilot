@@ -8,7 +8,7 @@ from threading import Barrier
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import create_engine, func, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
@@ -28,14 +28,15 @@ from app.db.models.subscriptionsearch import SubscriptionSearchBatch, Subscripti
 from app.db.oper.subscribe import SubscribeOper
 from app.db.uow import SqlAlchemyUnitOfWork
 from app.schemas.types import MediaSource
+from tests.support.database import create_async_test_engine, create_test_engine, temp_database_url
 
 
 @pytest.fixture
 def database(tmp_path):
     """
-    每次创建隔离 SQLite 及独立事务工厂，不使用真实业务库。
+    每次创建隔离测试库及独立事务工厂，不使用真实业务库。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'review.db'}", connect_args={"timeout": 20})
+    engine = create_test_engine(temp_database_url(tmp_path / 'review.db'))
     Base.metadata.create_all(engine, tables=[model.__table__ for model in (
         Subscribe, SubscriptionSearchBatch, SubscriptionSearchTask, SearchSession,
     )])
@@ -121,9 +122,9 @@ async def test_async_expired_identity_fields_cannot_bypass_unique_target(tmp_pat
     """
     异步会话的过期模型更新也不能把缺少加载字段误判成无身份记录。
     """
-    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.ext.asyncio import async_sessionmaker
 
-    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'expired-identity.db'}")
+    engine = create_async_test_engine(temp_database_url(tmp_path / 'expired-identity.db'))
     try:
         async with engine.begin() as connection:
             await connection.run_sync(Subscribe.__table__.create)
@@ -162,9 +163,9 @@ async def test_async_source_lookup_keeps_episode_group(tmp_path):
     """
     请求级异步来源查找也须精确匹配剧集组，不能读到默认组或首条记录。
     """
-    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.ext.asyncio import async_sessionmaker
 
-    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'groups.db'}")
+    engine = create_async_test_engine(temp_database_url(tmp_path / 'groups.db'))
     factory = async_sessionmaker(engine, expire_on_commit=False)
     try:
         async with engine.begin() as connection:
@@ -223,9 +224,9 @@ async def test_async_concurrent_creation_uses_same_database_identity(tmp_path, m
     """
     import asyncio
 
-    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.ext.asyncio import async_sessionmaker
 
-    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'async.db'}")
+    engine = create_async_test_engine(temp_database_url(tmp_path / 'async.db'))
     factory = async_sessionmaker(engine, expire_on_commit=False)
     async with engine.begin() as connection:
         await connection.run_sync(Subscribe.__table__.create)

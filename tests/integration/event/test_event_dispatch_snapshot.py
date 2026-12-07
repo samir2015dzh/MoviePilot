@@ -316,7 +316,7 @@ async def test_async_strict_broadcast_skips_unbound_optional_owner(isolated_even
 
     await isolated_eventmanager.async_send_event_strict(
         EventType.ConfigChanged,
-        {"key": "CACHE_BACKEND_URL"},
+        {"key": "TEMP_FILE_DAYS"},
     )
 
 

@@ -421,13 +421,6 @@
         "replacement": "app.runtime.progress",
         "target": "app.runtime.progress"
       },
-      "app.helper.redis": {
-        "introduced": "v3.0.0",
-        "is_package": false,
-        "owner": "adapters",
-        "replacement": "app.adapters.cache.redis",
-        "target": "app.adapters.cache.redis"
-      },
       "app.helper.resource": {
         "introduced": "v3.0.0",
         "is_package": false,
@@ -773,18 +766,6 @@
       }
     },
     "symbol_aliases": {
-      "app.adapters.cache.backends": {
-        "AsyncRedisBackend": {
-          "replacement": "app.adapters.cache.redis.AsyncRedisBackend",
-          "target_module": "app.adapters.cache.redis",
-          "target_name": "AsyncRedisBackend"
-        },
-        "RedisBackend": {
-          "replacement": "app.adapters.cache.redis.RedisBackend",
-          "target_module": "app.adapters.cache.redis",
-          "target_name": "RedisBackend"
-        }
-      },
       "app.application.transfer": {
         "TransferQueue": {
           "replacement": "app.application.transfer.workflow.TransferQueue",
@@ -1075,18 +1056,6 @@
           "replacement": "app.schemas.types.MessageType",
           "target_module": "app.schemas.types",
           "target_name": "MessageType"
-        }
-      },
-      "app.sdk.cache": {
-        "AsyncRedisBackend": {
-          "replacement": "app.adapters.cache.redis.AsyncRedisBackend",
-          "target_module": "app.adapters.cache.redis",
-          "target_name": "AsyncRedisBackend"
-        },
-        "RedisBackend": {
-          "replacement": "app.adapters.cache.redis.RedisBackend",
-          "target_module": "app.adapters.cache.redis",
-          "target_name": "RedisBackend"
         }
       },
       "app.sdk.logging": {

@@ -11,6 +11,8 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 MIGRATION_MODULE = "database.versions.c4e1a7b9d2f6_3_0_35"
 
 
@@ -109,7 +111,7 @@ def test_migration_moves_plugin_config_onto_the_instance_rows(monkeypatch):
     """
     插件配置搬到实例行上，原行一并删除，真·系统设置留在原地。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.connect() as connection:
         _create_legacy_schema(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -131,7 +133,7 @@ def test_migration_keeps_the_display_fields_already_on_the_instance(monkeypatch)
     """
     展示信息本就长在实例行上，补列搬配置时不得把它丢掉。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.connect() as connection:
         _create_legacy_schema(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -145,7 +147,7 @@ def test_migration_does_not_backfill_rows_for_plugins_without_config(monkeypatch
     """
     装了却从没存过配置的插件不该凭空多出一行：没有配置就没有要搬的东西。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.connect() as connection:
         _create_legacy_schema(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -159,7 +161,7 @@ def test_migration_is_idempotent_on_repeated_upgrade(monkeypatch):
     """
     重复升级不得因唯一键撞车而失败，也不得把配置复制成两份。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.connect() as connection:
         _create_legacy_schema(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -176,7 +178,7 @@ def test_downgrade_puts_plugin_config_back_into_system_settings(monkeypatch):
     """
     回滚把配置搬回原键并移除新增列，回退路径上不丢配置。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.connect() as connection:
         _create_legacy_schema(connection)
         migration = _bind_migration(monkeypatch, connection)

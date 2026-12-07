@@ -10,10 +10,10 @@ from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, event, select, update
-from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy import event, select, update
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import OperationalError
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
 
 import app.db.base as db_base
@@ -46,18 +46,19 @@ from app.db.oper.subscribeactivity import SubscribeActivityOper
 from app.db.oper.subscribehistory import SubscribeHistoryOper
 from app.db.uow import SqlAlchemyAsyncUnitOfWork, SqlAlchemyUnitOfWork
 from app.schemas.types import MediaSource
+from tests.support.database import create_async_test_engine, create_test_engine, temp_database_url
 
 
 @pytest.fixture
 def store(tmp_path):
     """
-    为全表无归属活动扫描提供独立 SQLite，避免修改其他用例留下的活动。
+    为全表无归属活动扫描提供独立测试库，避免修改其他用例留下的活动。
 
     :param tmp_path: pytest 提供的临时目录
     :yields: 同步会话工厂和仅访问同一临时库的异步会话作用域
     """
     path = tmp_path / "activities.db"
-    engine = create_engine(f"sqlite:///{path}")
+    engine = create_test_engine(temp_database_url(path))
     Base.metadata.create_all(engine)
     factory = sessionmaker(engine, autoflush=False, expire_on_commit=False)
 
@@ -66,9 +67,9 @@ def store(tmp_path):
         """
         使异步引擎与会话只存活于当前测试事件循环。
 
-        :yields: 使用同一临时 SQLite 的 AsyncSession
+        :yields: 使用同一临时库的 AsyncSession
         """
-        async_engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+        async_engine = create_async_test_engine(temp_database_url(path))
         try:
             async with AsyncSession(async_engine, autoflush=False, expire_on_commit=False) as session:
                 yield session
@@ -315,9 +316,9 @@ def test_completion_flushes_history_before_subscription_reclamation(store) -> No
     asyncio.run(verify())
 
 
-def test_completion_lock_blocks_sqlite_subscription_reclamation(store) -> None:
+def test_completion_lock_blocks_subscription_reclamation(store) -> None:
     """
-    完成开始阶段取得 SQLite 写锁后，删除不能先行回收活动。
+    完成开始阶段取得订阅行锁后，删除不能先行回收活动。
 
     :param store: 用例独立的同步会话工厂
     """
@@ -331,8 +332,8 @@ def test_completion_lock_blocks_sqlite_subscription_reclamation(store) -> None:
     with factory() as completion_session:
         assert SubscribeOper(completion_session).lock_for_completion(subscribe_id, key)
         with factory() as deletion_session:
-            deletion_session.connection().exec_driver_sql("PRAGMA busy_timeout=50")
-            with pytest.raises(OperationalError, match="locked"):
+            deletion_session.connection().exec_driver_sql("SET lock_timeout = '50ms'")
+            with pytest.raises(OperationalError, match="lock timeout"):
                 SubscribeOper(deletion_session).delete(subscribe_id)
             deletion_session.rollback()
         completion_session.commit()
@@ -386,7 +387,7 @@ def test_metadata_batch_continues_after_stale_completion(store, monkeypatch, cha
     """
     完成事务拒绝旧快照时，元数据批次仍处理后续订阅且不产生迟到副作用。
 
-    :param store: 独立 SQLite 会话工厂及异步作用域
+    :param store: 独立测试库会话工厂及异步作用域
     :param monkeypatch: 替换批次的单条处理入口和日志收集边界
     :param change: 快照读取后由独立事务施加的删除、重建或活动身份变更
     """
@@ -720,7 +721,7 @@ def test_orphan_maintenance_uses_total_switch_without_history_retention(store, e
 
 def test_orphan_delete_rechecks_owners_and_contains_two_not_exists(store) -> None:
     """
-    在候选选择与 DELETE 之间出现新归属时不误删，SQLite 和 PostgreSQL 均编译双表谓词。
+    在候选选择与 DELETE 之间出现新归属时不误删，并编译出双表谓词。
 
     :param store: 用例独立的同步工厂和异步作用域
     """
@@ -745,10 +746,9 @@ def test_orphan_delete_rechecks_owners_and_contains_two_not_exists(store) -> Non
         assert session.scalar(select(ActivityRow.id)) is not None
         event.remove(session, "do_orm_execute", new_owner_before_delete)
     assert len(statements) == 1
-    for dialect in (sqlite.dialect(), postgresql.dialect()):
-        sql = str(statements[0].compile(dialect=dialect)).upper()
-        assert sql.count("NOT (EXISTS") == 2
-        assert "SUBSCRIBEHISTORY.ACTIVITY_KEY" in sql and "SUBSCRIBE.ACTIVITY_KEY" in sql
+    sql = str(statements[0].compile(dialect=postgresql.dialect())).upper()
+    assert sql.count("NOT (EXISTS") == 2
+    assert "SUBSCRIBEHISTORY.ACTIVITY_KEY" in sql and "SUBSCRIBE.ACTIVITY_KEY" in sql
 
 
 def test_reclamation_handles_empty_keys_and_missing_records(store) -> None:

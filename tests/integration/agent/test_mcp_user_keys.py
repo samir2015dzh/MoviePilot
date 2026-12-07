@@ -43,6 +43,7 @@ from app.db.models import load_all_models
 from app.db.models.mcpkey import McpApiKey
 from app.db.models.user import User
 from app.startup.composition.context import HostRuntime
+from tests.support.database import create_test_engine, sync_identity_sequences, temp_database_url
 
 
 class _FakeAdminOnlyTool(MoviePilotTool):
@@ -84,7 +85,7 @@ class _AsyncUserLookupAdapter:
 
     def __init__(self, factory: sessionmaker) -> None:
         """
-        保存隔离 SQLite 的 Session 工厂。
+        保存隔离测试库的 Session 工厂。
 
         :param factory: 指向临时测试数据库的 SQLAlchemy sessionmaker
         """
@@ -104,20 +105,10 @@ class _AsyncUserLookupAdapter:
 @pytest.fixture
 def mcpkey_case(tmp_path):
     """
-    构造独立 SQLite 数据库与受限用户、超级管理员账号及个人密钥服务。
+    构造独立测试库与受限用户、超级管理员账号及个人密钥服务。
     """
-    database = tmp_path / "mcpkey.sqlite"
-    engine = sa.create_engine(
-        f"sqlite:///{database}",
-        connect_args={"check_same_thread": False, "timeout": 15},
-    )
-
-    @sa.event.listens_for(engine, "connect")
-    def enable_foreign_keys(connection, _record):
-        """
-        在 SQLite 测试连接上启用外键级联删除。
-        """
-        connection.execute("PRAGMA foreign_keys=ON")
+    database = tmp_path / "mcpkey"
+    engine = create_test_engine(temp_database_url(database))
 
     load_all_models()
     Base.metadata.create_all(engine)
@@ -167,6 +158,7 @@ def mcpkey_case(tmp_path):
             ]
         )
         session.commit()
+    sync_identity_sequences(engine)
 
     clock = [1796200000.0]
     scope = partial(mcp_key_scope, factory)
@@ -199,11 +191,11 @@ def test_alembic_migration_is_idempotent_and_reversible(tmp_path) -> None:
     3.2.19 迁移在空白库与已建表库上均保持幂等，并可完整回滚后再升级。
     """
     migration = importlib.import_module("database.versions.c3e8b5a1d942_3_2_19")
-    database = tmp_path / "migration.sqlite"
-    engine = sa.create_engine(f"sqlite:///{database}")
+    database = tmp_path / "migration"
+    engine = create_test_engine(temp_database_url(database))
     try:
         with engine.begin() as connection:
-            connection.execute(sa.text("CREATE TABLE user (id INTEGER PRIMARY KEY)"))
+            connection.execute(sa.text('CREATE TABLE "user" (id SERIAL PRIMARY KEY)'))
             context = MigrationContext.configure(connection)
             with Operations.context(context):
                 migration.upgrade()

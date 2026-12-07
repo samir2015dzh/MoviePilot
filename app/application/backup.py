@@ -41,7 +41,7 @@ class BackupArtifact:
     一个已完成校验并发布的数据库备份文件。
 
     :param name: 正式备份的受管文件名，不包含目录
-    :param db_type: 数据库类型，sqlite 或 postgresql
+    :param db_type: 数据库类型，postgresql；早期版本留下的备份可能为 sqlite
     :param created_at: 从受管文件名解析的本地创建时间
     :param path: 正式备份文件在受管目录内的路径
     :param size: 正式备份文件大小，单位为字节
@@ -111,7 +111,7 @@ class DatabaseBackupBackend(Protocol):
     """
     活动数据库创建、校验和离线还原所需的最小技术端口。
 
-    :ivar db_type: 当前后端的数据库类型，sqlite 或 postgresql
+    :ivar db_type: 当前后端的数据库类型，固定为 postgresql
     :ivar suffix: 该数据库备份格式的文件扩展名，包括前导点
     """
 
@@ -204,7 +204,7 @@ class BackupArtifactStore(Protocol):
         """
         返回当前根目录中可用的正式制品文件名。
 
-        :param db_type: 备份数据库类型，sqlite 或 postgresql
+        :param db_type: 备份数据库类型，固定为 postgresql
         :param created_at: 用于文件命名的本地创建时间
         :param suffix: 数据库备份格式扩展名，包括前导点
         :param target: 备份所属目标标识，默认 moviepilot

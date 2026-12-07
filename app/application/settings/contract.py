@@ -502,10 +502,6 @@ def _runtime_dependencies(key: str) -> tuple[str, ...]:
     """
     if key == "TRANSFER_WEBHOOK_SECRET":
         return ("TRANSFER_WEBHOOK_URL",)
-    if key.startswith("DB_POSTGRESQL_") or key.startswith("DB_SQLITE_"):
-        return ("DB_TYPE",)
-    if key.startswith("CACHE_REDIS_"):
-        return ("CACHE_BACKEND_TYPE",)
     return ()
 
 

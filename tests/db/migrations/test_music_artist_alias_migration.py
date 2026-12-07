@@ -8,13 +8,15 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+from tests.support.database import create_test_engine
+
 
 def test_music_artist_alias_migration_creates_index_and_supports_downgrade(monkeypatch):
     """
     迁移创建带复合唯一约束和别名索引的映射表，且重复执行不会改变结构。
     """
     migration = importlib.import_module("database.versions.a6d9e4c2b731_music_artist_alias")
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         monkeypatch.setattr(
             migration,

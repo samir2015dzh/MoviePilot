@@ -11,6 +11,7 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
 from app.db.models.systemconfig import SystemConfig
+from tests.support.database import create_test_engine
 
 MIGRATION_MODULE = "database.versions.281965691a20_3_0_34"
 
@@ -53,7 +54,7 @@ def test_plugin_instance_migration_migrates_legacy_dict_payload_and_keeps_source
     """
     字典载荷应逐条搬入新表，原 systemconfig 键保留不删，且可重复升级与完整回滚。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         SystemConfig.__table__.create(connection)
         _seed_legacy_key(
@@ -122,7 +123,7 @@ def test_plugin_instance_migration_drops_the_redundant_mode_field(monkeypatch) -
     """
     旧载荷里的 mode 是身份等式的冗余副本，新表不再为它建列。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         SystemConfig.__table__.create(connection)
         _seed_legacy_key(
@@ -154,7 +155,7 @@ def test_plugin_instance_migration_migrates_legacy_list_payload(monkeypatch) -> 
     """
     历史列表载荷同样应逐条搬入新表。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         SystemConfig.__table__.create(connection)
         _seed_legacy_key(
@@ -179,7 +180,7 @@ def test_plugin_instance_migration_skips_malformed_legacy_entries(monkeypatch) -
     """
     缺失必填字段或非字典条目必须被跳过，不得中断迁移。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         SystemConfig.__table__.create(connection)
         _seed_legacy_key(
@@ -205,7 +206,7 @@ def test_plugin_instance_migration_without_legacy_key_creates_empty_table(
     """
     旧键缺失或为空时应正常建表，不产生任何数据行。
     """
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         SystemConfig.__table__.create(connection)
         migration = _bind_migration(monkeypatch, connection)
@@ -222,7 +223,7 @@ def test_plugin_instance_migration_accepts_fresh_current_schema(monkeypatch) -> 
     """
     from app.db.models.plugininstance import PluginInstance
 
-    engine = sa.create_engine("sqlite://")
+    engine = create_test_engine()
     with engine.begin() as connection:
         SystemConfig.__table__.create(connection)
         PluginInstance.__table__.create(connection)

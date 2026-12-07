@@ -6,20 +6,21 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import create_engine, select, update
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.adapters.subscriptionsearch import TransactionalSubscriptionSearchRepository
 from app.db.base import Base
 from app.db.models.subscriptionsearch import SubscriptionSearchTask
+from tests.support.database import create_async_test_engine, create_test_engine, temp_database_url
 
 
 def _repository(tmp_path):
     """
-    构造使用独立 SQLite 文件的事务型搜索队列。
+    构造使用独立测试库的事务型搜索队列。
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'search-queue.db'}")
+    engine = create_test_engine(temp_database_url(tmp_path / 'search-queue.db'))
     Base.metadata.create_all(engine)
     return TransactionalSubscriptionSearchRepository(sessionmaker(bind=engine)), engine
 
@@ -30,7 +31,7 @@ async def test_search_queue_async_enqueue_uses_async_session(tmp_path):
     异步新增订阅应通过 AsyncSession 入队，并可由同步消费者继续认领。
     """
     database_path = tmp_path / "async-search-queue.db"
-    async_engine = create_async_engine(f"sqlite+aiosqlite:///{database_path}")
+    async_engine = create_async_test_engine(temp_database_url(database_path))
     async_factory = async_sessionmaker(bind=async_engine, expire_on_commit=False)
 
     @asynccontextmanager
@@ -43,7 +44,7 @@ async def test_search_queue_async_enqueue_uses_async_session(tmp_path):
 
     async with async_engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
-    sync_engine = create_engine(f"sqlite:///{database_path}")
+    sync_engine = create_test_engine(temp_database_url(database_path))
     repository = TransactionalSubscriptionSearchRepository(
         sessionmaker(bind=sync_engine),
         async_session_scope,

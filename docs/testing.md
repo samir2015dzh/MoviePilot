@@ -1,10 +1,23 @@
 # 单元测试规范
 
-本文档定义 MoviePilot 后端（`app/`）单元测试的统一约定：运行入口、隔离模型、编写规范、`unittest → pytest` 演进路线，以及排查测试问题的常用手段。目标是让 `tests/` 在 **CI / 全新环境**下可**离线、可重复、零外部依赖**地跑完。
+本文档定义 MoviePilot 后端（`app/`）单元测试的统一约定：运行入口、隔离模型、编写规范、`unittest → pytest` 演进路线，以及排查测试问题的常用手段。目标是让 `tests/` 在 **CI / 全新环境**下可**离线、可重复**地跑完，唯一的外部依赖是一个可建库的 PostgreSQL 实例。
 
 ## 运行入口：统一 pytest
 
 pytest 是唯一运行入口。`tests/conftest.py` 在收集前完成隔离引导，因此任何方式启动 pytest 都会自动隔离。
+
+测试只在 PostgreSQL 上运行。运行前设置管理连接串，账号需要 `CREATEDB` 权限：
+
+```bash
+export MOVIEPILOT_TEST_PG_URL=postgresql://postgres@127.0.0.1:5432/postgres
+# 可选：测试库名前缀，默认 mptest，便于在共享实例上识别与清理
+export MOVIEPILOT_TEST_PG_PREFIX=mptest
+```
+
+未设置或指向其他数据库时，测试引导直接报错退出，不会跳过用例，也不会退回其他数据库。
+本地可用一次性容器提供实例，例如
+`docker run --rm -d -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16`。服务端大版本需与本机 `pg_dump`/`pg_restore` 客户端一致（或装有 `/usr/lib/postgresql/<版本>/bin` 下的同版本客户端），否则迁移前备份测试会被备份适配器拒绝。
+官方插件仓的测试套件通过同一引导入口运行，同样需要这个变量。
 
 ```bash
 # 串行全量
@@ -60,7 +73,7 @@ focused 测试验证，不要求启动产品全套测试。
 目标 base 复现或其他充分证据说明，并按 `docs/rules/12-collaboration-and-distribution.md`
 的已记录维护者决定处置。已预授权的同一范围无需逐次重问，缺少证据时保留未知，不伪报通过。
 
-持久通知恢复由 `tests/integration/outbox/test_outbox_recovery.py` 使用临时 SQLite、真实线程及屏障验证：
+持久通知恢复由 `tests/integration/outbox/test_outbox_recovery.py` 使用临时 PostgreSQL 库、真实线程及屏障验证：
 整理事件阻塞时下载通知仍能完成、同类事件不会并行重复认领、在途租约续期、崩溃租约接管、
 提交失败与取消后的重试，以及关闭超时保留资源。`tests/modules/telegram/test_telegram.py` 覆盖海报失败后的文本
 兜底、会话/话题/按钮保留、429 不追加请求，以及发送失败不能被 outbox 当作成功确认。
@@ -68,7 +81,7 @@ focused 测试验证，不要求启动产品全套测试。
 长通知覆盖重试成功、耗尽后文本兜底、重试中被拒绝或遇到 429，验证顺序与正文完整性。
 等待与 Bot API 均使用替身，不代表真实 Telegram 网络和 Docker 实例验收。
 
-`tests/integration/outbox/test_outbox_event_isolation.py` 使用临时 SQLite、真实恢复线程和可释放屏障验证逐处理器
+`tests/integration/outbox/test_outbox_event_isolation.py` 使用临时 PostgreSQL 库、真实恢复线程和可释放屏障验证逐处理器
 持久投递：慢处理器尚未返回时，其他处理器已经收到同批十二集；失败只重试对应投递，父消息
 重放不重复展开或增加新订阅者。用例同时覆盖事务回滚、陈旧 attempt、租约续期、异步处理器、
 重载窗口和关闭超时保留 owner。父事件完成表示投递记录已持久化，实际执行结果以
@@ -78,17 +91,17 @@ focused 测试验证，不要求启动产品全套测试。
 经同步、异步与持久事件入口到达真实渠道；该范围不查询个人设置，各渠道只按默认目标发送一次，
 明确用户和管理员范围保持隔离，组合范围不重复发送。
 
-`tests/db/queries/test_db_error_diagnostics.py` 在临时 SQLite 的同步及异步连接池中注入
-`SQLITE_IOERR_SHORT_READ`：失败事务保留原始异常、不自动重放写入，后续独立事务
-使用新连接恢复；锁争用和约束错误不触发额外的连接失效。
+`tests/db/queries/test_db_error_diagnostics.py` 在临时 PostgreSQL 库的同步及异步连接上触发真实驱动错误：
+诊断日志只记录方言、驱动与 SQLSTATE，不记录语句和参数，也不改写方言自己的断连判定。
 `tests/integration/event/test_event_runtime_components.py` 验证 `SystemError` 处理器失败时只记日志，
-不再调用通知回调或派生错误广播。此回归不模拟真实磁盘故障，也不保证持续 I/O 故障时数据库可用。
+不再调用通知回调或派生错误广播。
 
 ## 隔离模型（`tests/conftest.py`）
 
 收集任何测试模块、`import app.*` **之前**，conftest 完成两件事：
 
-1. **临时库**：把 `CONFIG_DIR` 指向临时目录并 `init_db()` 建表。引擎本身已惰性创建（`import app.db` 不再连库），但 `settings` 在 `import app.runtime.config` 那一刻就把 `CONFIG_DIR` 读进字段并建好配置子目录，之后再改环境变量对 `settings.CONFIG_PATH` 毫无影响——引擎晚点才建，连的仍是真实 `user.db`。所以隔离必须早于首个牵入 `app.runtime.config` 的 import（`app.db` / `app.chain.*` 都会牵入）；空库会让运行期查表报 `no such table`，故必须建表。
+1. **临时目录与临时库**：把 `CONFIG_DIR` 指向临时目录，并在 `MOVIEPILOT_TEST_PG_URL` 指向的实例上为当前进程新建主库（`<前缀>_<进程号>_main_<随机串>`），把 `DB_POSTGRESQL_*` 指向它后 `init_db()` 建表。引擎本身已惰性创建（`import app.db` 不再连库），但 `settings` 在 `import app.runtime.config` 那一刻就把环境变量读进字段，之后再改环境变量对 `settings` 毫无影响——引擎晚点才建，连的仍是导入时的配置。所以隔离必须早于首个牵入 `app.runtime.config` 的 import（`app.db` / `app.chain.*` 都会牵入）；空库会让运行期查表报 `relation does not exist`，故必须建表。进程退出时删除本进程创建的全部测试库。
+   需要独立空库的用例使用 `tests/support/database.py`：`create_test_engine()` / `create_async_test_engine()` 为当前用例新建空库并返回引擎，`temp_database_url(key)` 在同一用例内按键复用同一个库（同步、异步引擎或子进程指向同一库时使用）。`tests/conftest.py` 的自动夹具在每个用例结束时释放这些引擎并 `DROP DATABASE ... WITH (FORCE)`；删除失败直接让用例报错，不留残留库。库名带进程号与随机后缀，`tests/run.py` 的多个分片进程并行时互不干扰。
 2. **`app.application.site.sites` 垫片**：该模块由独立资源仓按平台下发，conftest 统一安装最小垫片，普通单测不会加载源码目录中的 `.so` / `.pyd`。兼容层会把旧插件的 `app.helper.sites` 导入路由到同一模块；真实制品由资源与 ABI 专项验收覆盖。
 
 由此推出两条**硬规范**：
@@ -164,7 +177,7 @@ with patch.object(SomeModule, "fetch", new=AsyncMock(return_value=FAKE)):
 不能仅凭路径存在就删除源文件或旧备份。
 远端状态不明保持人工复核，不能通过删除旧文件后盲目重试证明成功。
 
-`tests/integration/transfer/test_transfer_remote_move_recovery.py` 使用真实临时文件和独立 SQLite 步骤账本回放
+`tests/integration/transfer/test_transfer_remote_move_recovery.py` 使用真实临时文件和独立 PostgreSQL 步骤账本回放
 CloudDrive 的移动后改名失败，验证重新取得租约后仅补改名、移动及改名后的进程中断恢复、
 旧最终路径回执兼容、并发替换与查询故障隔离，以及补改名意图不能脱离冻结计划和移动回执。
 这些离线测试不代表真实 CloudDrive gRPC 通道或报告者的百文件并发场景已验收。
@@ -242,7 +255,7 @@ MP 曾确认选中（下载历史 note 中的 `confirmed_selection`）、现在�
 实际下载提交的先后顺序，同时保留普通补集按可用前缀提交的行为。
 
 同一轮分页搜索在站点冷却或时间片结束后恢复时，沿用已处理候选记录，避免无可用集数的
-候选反复重取原页并占用翻页预算。`tests/integration/search/test_search_scan.py` 使用临时 SQLite、真实站点预算
+候选反复重取原页并占用翻页预算。`tests/integration/search/test_search_scan.py` 使用临时 PostgreSQL 库、真实站点预算
 和虚拟时钟覆盖秒级冷却下的连续恢复，验证剩余来源继续翻页、末页候选处理后正常收尾，
 且未收录缺集仍保留。新一轮搜索或缺集范围扩大时重新评估候选；旧检查点缺少该记录时兼容恢复。
 
@@ -266,7 +279,7 @@ MP 曾确认选中（下载历史 note 中的 `confirmed_selection`）、现在�
 明确过期提示、合法空订阅与登录页区分、相对地址、重复筛选参数和完整认证值替换，
 以及 CookieCloud、手工更新事件和登录更新入口。虚拟时钟验证失败退避、每日通知去重与
 配置变更后的即时重试；真实线程屏障验证同站合并且不阻塞其他站点，验证资源直接供同轮使用。
-`tests/integration/site/test_site_repository.py` 在临时 SQLite 中验证新链接提交、NULL 条件比较、并发配置修改
+`tests/integration/site/test_site_repository.py` 在临时 PostgreSQL 库中验证新链接提交、NULL 条件比较、并发配置修改
 及删除重建的保护，并验证 Oper 仍由调用方决定提交或回滚。测试不使用真实凭据、不连接站点，
 专站页面变更及真实账号续期仍需对应站点验收。
 
@@ -278,7 +291,7 @@ MP 曾确认选中（下载历史 note 中的 `confirmed_selection`）、现在�
 和 `tests/integration/subscription/test_subscription_site_budget.py` 覆盖两类限制同时配置、剩余时间、时间异常与共享预算，
 验证短冷却不累计长冷却止损，也不会提前关闭优先站点。
 自动分页未实际发出请求时，共享预算取消完整请求间隔的预约，只保留实际剩余冷却；
-真实成功请求仍保留最小间隔。该收口使用临时 SQLite 验证跨订阅可见的预算时间和租约释放。
+真实成功请求仍保留最小间隔。该收口使用临时 PostgreSQL 库验证跨订阅可见的预算时间和租约释放。
 
 全集洗版（`best_version=1`、`best_version_full=1`）的主动搜索始终使用洗版规则组，
 包括尚无下载记录或仍有缺集的订阅；未通过洗版规则的整包不会回落到普通订阅规则组。
@@ -509,7 +522,7 @@ PR 的 architecture job 运行同一全量维护检查并上传报告，Git base
 - **合并检查复用**：单测/架构与 Pylint 工作流各自保留 PR、push 和手动入口。PR 完整通过全部门禁后，末尾 `CI proof (<github.sha>)` job 记录实际验证的模拟合并提交。合并 push 只在同一工作流的最新 PR 运行完整成功、证明成功、代码树完全相同、模拟合并父提交分别等于 push 前的目标分支和 PR head 时跳过重复门禁。直接 push、强制 push、基线变化、旧工作流缺少证明、失败/未完成运行或 API 异常都执行全量；不依赖提交消息，也不把 PR 的 head SHA 当作测试的合并 SHA。标准 merge/squash/rebase 仅在上述证据一致时复用。GitHub 构建与发布工作流保持独立。
 - **去重脚本验证**：`node --test .github/scripts/reuse.test.mjs` 离线覆盖成功复用及保守回退，两个检查工作流均在判定前执行。复用 job 仅持有 contents/actions/pull-requests 读取权限；没有修改分支保护设置。
 
-- **门禁**：`.github/workflows/test.yml` 在指向 `v3` 的 `pull_request` / `push` 及手动触发时，从 `uv.lock` 同步环境。宿主架构门禁分为两个并行 job，`architecture` 运行宿主依赖、运行契约、事件政策测试和基线快照，`architecture-ratchets` 运行类型、复杂度、并发、Ruff/mypy ratchet 与启动性能检查；其余测试通过 `coverage run --parallel-mode tests/run.py --exclude-architecture-gate --shard N/6` 分到 6 个 job，一次执行同时验证单测并采集覆盖率；门禁已运行的架构测试不在分片中重复执行。每个分片都有独立进程和临时 `CONFIG_DIR`，不共用 SQLite 或进程级状态，由单一报告 job 合并后检查除 `app/plugins` 外全部 `app` Python 文件的逐文件低水位。
+- **门禁**：`.github/workflows/test.yml` 在指向 `v3` 的 `pull_request` / `push` 及手动触发时，从 `uv.lock` 同步环境。宿主架构门禁分为两个并行 job，`architecture` 运行宿主依赖、运行契约、事件政策测试和基线快照，`architecture-ratchets` 运行类型、复杂度、并发、Ruff/mypy ratchet 与启动性能检查；其余测试通过 `coverage run --parallel-mode tests/run.py --exclude-architecture-gate --shard N/6` 分到 6 个 job，一次执行同时验证单测并采集覆盖率；门禁已运行的架构测试不在分片中重复执行。数据库相关 job 挂载 `postgres:18` 服务（与 runner 自带的 pg_dump/pg_restore 同一大版本，迁移前备份测试会真实调用）并设置 `MOVIEPILOT_TEST_PG_URL`；每个分片都有独立进程、临时 `CONFIG_DIR` 和各自的测试库，不共用数据库或进程级状态，由单一报告 job 合并后检查除 `app/plugins` 外全部 `app` Python 文件的逐文件低水位。
 - **启动性能**：`scripts/startup/performance.py --check --repeat 3` 对 `app.startup.lifecycle`、`app.factory`、`app.main` 分别执行三次冷导入采样。主启动各入口的耗时上限固定为 3000ms，本次采样中位数不超过 3 秒即通过，超过则失败；历史基线的中位数与最大值仅用于诊断，不改变该上限。宿主模块数量、生命周期组件集合与顺序、线程/任务释放和隔离采样无数据库连接的契约仍按原规则检查。
 - **跨仓观察**：`.github/workflows/architecture-observe.yml` 每周或手工检出官方插件仓最新 `main`，使用 `--check-plugins` 比较公开导入、Hook 和动态 API 契约。它只上传 `official-plugin-architecture-report.json`，不会自动刷新 fixture；语义变化必须人工审查后显式执行 `--write-plugins`。
 - **静态检查**：`.github/workflows/pylint.yml` 对指向 `v3` 的 PR、推送和手工触发运行 Pylint。PR/推送改动到的 Python 文件是硬门禁；`app/` 全量扫描保留为建议性 JSON 构建工件，存量告警不会掩盖或阻塞本次增量治理。

@@ -13,9 +13,8 @@ from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, List, Optional, Tuple, cast
 
 from sqlalchemy import delete as sqlalchemy_delete
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
@@ -126,8 +125,8 @@ def _persistable(payload: Mapping[str, JsonData]) -> dict[str, JsonData]:
     """
     把应用层给的写入字段落成订阅表能收的一行。
 
-    做两件事。一是列类型强转：PostgreSQL 的整型列拒收布尔值、字符串列拒收数字，而
-    SQLite 会靠类型亲和悄悄替我们转好——漏了只在生产库上炸，所以放在紧挨建模的地方。
+    做两件事。一是列类型强转：PostgreSQL 的整型列拒收布尔值、字符串列拒收数字，
+    所以放在紧挨建模的地方。
     二是盖建库时间戳：调用方传进来的 date 不作数，否则订阅列表的默认排序与过期清理
     都会读到一个假的建库时间。
 
@@ -148,11 +147,7 @@ def _insert_subscription(session: Session | AsyncSession, payload: Mapping[str, 
     """
     以数据库唯一身份键仲裁并发新增，不中止调用方拥有的事务。
     """
-    dialect = session.get_bind().dialect.name
-    insert = pg_insert if dialect == "postgresql" else sqlite_insert
-    if dialect not in {"postgresql", "sqlite"}:
-        raise RuntimeError(f"订阅新增不支持数据库方言：{dialect}")
-    return insert(Subscribe).values(**payload).on_conflict_do_nothing(
+    return pg_insert(Subscribe).values(**payload).on_conflict_do_nothing(
         index_elements=[Subscribe.identity_key],
     ).returning(Subscribe.id)
 
@@ -737,7 +732,7 @@ class SubscribeOper(DbOper):
 
     def lock_for_completion(self, sid: int, activity_key: Optional[str]) -> bool:
         """
-        使用数据库锁串行化完成与删除；PostgreSQL 通过行锁，SQLite 通过无值变化的 UPDATE 先取得写锁。
+        使用订阅行锁串行化完成与删除。
 
         :param sid: 被完成的订阅主键
         :param activity_key: 完成快照携带的活动归属键
@@ -745,16 +740,6 @@ class SubscribeOper(DbOper):
         """
         if not isinstance(self._db, Session):
             raise RuntimeError("订阅完成校验需要调用方提供 Session")
-        if self._db.get_bind().dialect.name == "sqlite":
-            self._db.flush()
-            result = self._db.execute(
-                update(Subscribe)
-                .where(Subscribe.id == sid, Subscribe.activity_key == activity_key)
-                .values(activity_key=Subscribe.activity_key)
-                .returning(Subscribe.id)
-                .execution_options(synchronize_session=False)
-            )
-            return result.scalar_one_or_none() is not None
         record = self._lock_subscription(self._db, sid)
         return record is not None and record.activity_key == activity_key
 
