@@ -187,13 +187,13 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
 
     def remove_cache(self, filename: str) -> None:
         """
-        删除缓存，同时删除Redis和本地缓存
+        删除本地文件缓存
         """
         self.filecache.delete(filename)
 
     async def async_remove_cache(self, filename: str) -> None:
         """
-        异步删除缓存，同时删除Redis和本地缓存
+        异步删除本地文件缓存
         """
         await self.async_filecache.delete(filename)
 

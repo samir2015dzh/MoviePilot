@@ -52,8 +52,7 @@ def _baseline():
             "extension": {"keep": None}}
 
 
-@pytest.mark.parametrize("redis_legacy", [False, True])
-def test_legacy_snapshot_belongs_to_original_account_even_after_reorder(accounts, redis_legacy):
+def test_legacy_snapshot_belongs_to_original_account_even_after_reorder(accounts):
     """
     原类型快照仅供原旧账号读取，新首项不会继承它；读恢复不改写任何原始字节。
     """
@@ -63,19 +62,17 @@ def test_legacy_snapshot_belongs_to_original_account_even_after_reorder(accounts
     assert snapshot.get_id("smb") == "nas-backup"
     assert snapshot.legacy_snapshot_aliases == {original_id: "smb"}
     cache, values = _cache()
-    legacy_cache, legacy_values = _cache()
     payload = json.dumps(_baseline()).encode()
-    (legacy_values if redis_legacy else values)["smb_snapshot"] = payload
+    values["smb_snapshot"] = payload
     store = SnapshotStore(cache=cache)
-    store._legacy_cache = legacy_cache if redis_legacy else None
     store.configure_storage_aliases(snapshot.legacy_snapshot_aliases)
-    before, redis_before = deepcopy(values), deepcopy(legacy_values)
+    before = deepcopy(values)
     assert store.load_checked(original_id) == (_baseline(), True)
     assert store.load_checked("nas-backup") == (None, True)
-    assert values == before and legacy_values == redis_before
+    assert values == before
     assert store.save(original_id, {"/downloads/new.mkv": {"size": 20, "modify_time": 200}}, file_count=1)
     assert store.load(original_id)["snapshot"] == {"/downloads/new.mkv": {"size": 20, "modify_time": 200}}
-    assert (legacy_values if redis_legacy else values)["smb_snapshot"] == payload
+    assert values["smb_snapshot"] == payload
 
 
 @pytest.mark.parametrize("failed_key", ["canonical", "legacy", "corrupt"])

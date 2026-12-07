@@ -13,7 +13,7 @@ from app.chain.search import SearchChain
 
 class _Progress:
     """
-    提供不访问 Redis 的异步搜索进度替身。
+    提供不访问缓存后端的异步搜索进度替身。
     """
 
     def __init__(self, *_args, **_kwargs) -> None:

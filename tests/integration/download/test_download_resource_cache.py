@@ -103,7 +103,7 @@ def test_repeated_partial_pack_rounds_fetch_content_once(boundary, filename):
     boundary.chain.download_single.assert_not_called()
     boundary.chain._record_download_failure.assert_not_called()
     boundary.chain.post_message.assert_not_called()
-    assert all(factory.call_args.kwargs == {"local_only": True} for factory in boundary.factories)
+    assert all(factory.call_args.kwargs == {} for factory in boundary.factories)
 
 
 def test_new_missing_episode_uses_cached_content(boundary):

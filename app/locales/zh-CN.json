@@ -33,10 +33,6 @@
         "name": "Qbittorrent",
         "description": "下载器适配器：连接 qBittorrent 并创建、暂停和管理下载任务。"
       },
-      "RedisModule": {
-        "name": "Redis缓存",
-        "description": "保存缓存、队列和跨进程运行状态，支撑任务调度与实时进度。"
-      },
       "TelegramModule": {
         "name": "Telegram",
         "description": "将系统事件和任务结果发送到 Telegram 机器人。"

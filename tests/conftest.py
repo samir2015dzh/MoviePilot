@@ -108,36 +108,6 @@ class _TestRuntimeSettingsProxy:
         raise AttributeError(key)
 
 
-@pytest.fixture
-def compose_cache_backend():
-    """
-    提供缓存后端重装配入口，并在用例结束时恢复原配置和装配。
-
-    仅修改配置不会切换已创建的缓存路由，必须重新调用启动组合根。恢复不依赖其他夹具撤销顺序。
-
-    :yields: 接受缓存类型字符串的同步装配函数
-    """
-    from app.runtime.config import settings
-    from app.startup.composition.cache import configure_cache_composition
-
-    original = settings.CACHE_BACKEND_TYPE
-
-    def compose(backend_type: str) -> None:
-        """
-        设置缓存类型并立即重装配平台缓存。
-
-        :param backend_type: 运行配置支持的缓存类型标识
-        """
-        settings.CACHE_BACKEND_TYPE = backend_type
-        configure_cache_composition()
-
-    try:
-        yield compose
-    finally:
-        settings.CACHE_BACKEND_TYPE = original
-        configure_cache_composition()
-
-
 @pytest.fixture(autouse=True)
 def isolate_channel_authorization_service():
     """

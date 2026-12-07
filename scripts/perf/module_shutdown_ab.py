@@ -59,8 +59,6 @@ def configure_module_probe(block_seconds: float) -> None:
     )
     modules_initializer.DohHelper = lambda: SimpleNamespace(shutdown=_noop_sync)
     modules_initializer.ThreadHelper = lambda: SimpleNamespace(shutdown=_noop_sync)
-    modules_initializer.RedisHelper = lambda: SimpleNamespace(close=_noop_sync)
-    modules_initializer.AsyncRedisHelper = lambda: SimpleNamespace(close=_noop_async)
     modules_initializer.close_image_proxy_block_log_coalescer = _noop_async
     modules_initializer.close_browser_sessions = _noop_sync
     modules_initializer.stop_managed_resources = _noop_async

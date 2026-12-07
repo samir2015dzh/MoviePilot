@@ -194,7 +194,7 @@ SDK/Compat。领域查询与写入继续使用 Application 所属的冻结 DTO/P
 | `app/runtime/extensions/` | 模块 / 插件 / 配置化服务 / 托管资源的发现、注册与生命周期适配；管理器归入对应主题包，旧插件路径只由 Compat 精确映射 | `module/manager.py`、`plugin/manager.py`、`service.py` |
 | `app/runtime/compat/` | 仅标准库的精确旧模块、包与符号导入路由；不是业务实现，也不是通用 re-export 层 | `manifest.py`、`imports.py` |
 | `app/adapters/network/` | 通用 HTTP、浏览器、DNS、Cloudflare、IP 传输机制 | `http.py`、`browser.py` |
-| `app/adapters/cache/` | Redis 与文件缓存的具体实现 | `backends.py`、`redis.py` |
+| `app/adapters/cache/` | 文件缓存的具体实现 | `backends.py` |
 | `app/adapters/system/` | OS/文件/进程/stdio/显示/包安装/Rust 加速适配 | `host.py`、`resource.py`、`fsproxy.py` |
 | `app/adapters/external/` | 命名外部生态：插件市场、CookieCloud、OCR、IP 归属、MP Server、微信加密 | `market.py`、`server.py`、`wechat.py` |
 | `app/adapters/web/` | Web 技术适配：动态插件路由注册、认证依赖和 OpenAPI 重建；不承载插件路由用例 | `plugin/routes.py` |
@@ -732,7 +732,7 @@ flowchart LR
     end
 
     subgraph adapters["app/adapters（具体 I/O）"]
-        AC["cache/backends.py<br/>Redis / 文件缓存"]
+        AC["cache/backends.py<br/>文件缓存"]
         AN["network/http.py<br/>同步 + 异步 HTTP 客户端"]
         AB["network/browser.py<br/>浏览器会话"]
         AS["system/*<br/>OS / 文件 / 进程 / Rust"]
@@ -756,8 +756,8 @@ flowchart LR
   这不授权 Application/Chain 直接导入具体 Adapter，插件使用 `app.sdk.network`。
 - `app/runtime/log.py` 是依赖叶子（无任何 `app.*` 导入）；`foundation` 不输出运行日志，
   由上层所有者决定是否记录。
-- 缓存契约与内存后端在 `runtime/cache.py`，Redis/文件实现在 `adapters/cache/backends.py`，
-  由 startup 在被装饰的业务模块导入前完成工厂注册；Redis 实现仅在选用该后端时加载。
+- 缓存契约与内存后端在 `runtime/cache.py`，文件实现在 `adapters/cache/backends.py`，
+  由 startup 在被装饰的业务模块导入前完成工厂注册。
 - **消息协议与结构化通知**：Schema 的 `NotificationContent` / 段落结构表达通用语义，
   `foundation/text.py` 提供无状态格式转换；渠道依据 `ChannelCapabilities` 选择格式与分段预算，
   插件同时保留纯文本回退。Telegram Bot API 与企业微信、微信 ClawBot 的宿主实现复用
@@ -773,7 +773,7 @@ flowchart LR
 | 运行期业务配置 | `SystemConfigKey` + `SystemConfigOper` | 用户可编辑、跨重启持久 |
 | 用户级配置 | `UserConfigOper` | 按 `user_id` 隔离 |
 | 部署配置 | `runtime/config.py` 的 `Settings` | 环境变量 / `app.env` |
-| 缓存 | `runtime/cache.py` 装饰器 | Redis 或文件后端可切换 |
+| 缓存 | `runtime/cache.py` 装饰器 | 进程内内存与本地文件后端 |
 | 站点资源 | `app/application/site/sites.*` + `user.sites.v3.bin` | Build 仓生成、Resources 仓发布，宿主安装/加载；不写入虚拟兼容目录 |
 | 进程内任务 | `runtime/tasks.py` + 领域生命周期 | TaskRegistry 管取消和等待；跨重启恢复使用持久执行记录/Outbox |
 
@@ -808,7 +808,7 @@ flowchart LR
 | 指标 | 当前值 |
 |---|---:|
 | Python 模块 | 894 |
-| 内部导入边 | 7,460 |
+| 内部导入边 | 7,442 |
 | 非平凡 SCC | 1（27 个模块的 TMDB vendor 精确 containment） |
 | Application / Chain 具体 Adapter 直连 | 0 / 0 |
 | Direct egress | 21（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |

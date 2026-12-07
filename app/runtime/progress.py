@@ -136,7 +136,7 @@ class AsyncProgressHelper:
     """
     按业务键异步维护进度快照，与同步进度服务共享同一缓存区域。
 
-    内存后端共享进程内存储，Redis 后端共享键空间；异步入口避免同步缓存 I/O 阻塞事件循环。
+    内存后端共享进程内存储；异步入口与同步进度服务使用同一缓存区域。
     """
 
     def __init__(self, key: Union[ProgressKey, str]) -> None:
@@ -187,7 +187,7 @@ class AsyncProgressHelper:
         """
         current = await self._progress.get(self._key)
         if not current:
-            # 读取快照失败时仍需落地终态，避免 Redis 短暂故障让任务永久显示运行中。
+            # 读取快照失败时仍需落地终态，避免任务永久显示运行中。
             current = {
                 "enable": False,
                 "value": 0,

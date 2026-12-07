@@ -61,7 +61,6 @@ from app.schemas.category import ClassificationFactValue, ClassificationFieldDef
 from app.schemas.message import Message
 from app.schemas.types import MessageType, SystemConfigKey
 from app.startup.composition.agent import compose_agent
-from app.startup.composition.cache import get_cache_composition
 from app.startup.composition.chain import (
     configure_chain_runtime_context,
     configure_directory_classification_service,
@@ -248,12 +247,10 @@ def _existing_singleton(instance_type: type) -> object | None:
     return getter() if callable(getter) else None
 
 
-def _call_existing_singleton(instance_type: type | None, method_name: str) -> object:
+def _call_existing_singleton(instance_type: type, method_name: str) -> object:
     """
-    调用已存在 Singleton 的关闭方法；owner 未接入或未创建时视为已经收敛。
+    调用已存在 Singleton 的关闭方法；owner 未创建时视为已经收敛。
     """
-    if instance_type is None:
-        return True
     instance = _existing_singleton(instance_type)
     if instance is None:
         return True
@@ -308,11 +305,6 @@ def get_config_reload_handler_providers(
     system_helper = SystemHelper()
     providers: dict[type, Callable[[], object | None]] = {
         SystemHelper: lambda: system_helper,
-        # Redis 连接 owner 只在启动时选用 Redis 缓存后存在。
-        **{
-            owner: owner.get_existing_instance
-            for owner in get_cache_composition().redis_owners
-        },
         TransferChain: TransferChain.get_existing_instance,
         Monitor: Monitor.get_existing_instance,
     }
@@ -603,17 +595,6 @@ async def stop_modules() -> bool:
         logger.error(
             "数据库任务未收敛，保留全部 Provider 和数据库连接以供诊断与重试"
         )
-    # Redis 连接池由全部缓存共享，前面的数据库任务和 Provider 撤销都可能读写缓存；
-    # 放在最后关闭，避免关闭后又被自动重连且再无步骤收口。
-    await run_step(
-        "Redis缓存连接",
-        lambda: _call_existing_singleton(get_cache_composition().sync_redis_owner, "close"),
-        offload=True,
-    )
-    await run_step(
-        "异步Redis缓存连接",
-        lambda: _call_existing_singleton(get_cache_composition().async_redis_owner, "close"),
-    )
     return all_converged
 
 

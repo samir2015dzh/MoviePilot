@@ -103,13 +103,6 @@ class _TTLCacheStub(_MemoryCacheStub):
         super().__init__({})
         self.ttls = {}
 
-    @staticmethod
-    def is_redis() -> bool:
-        """
-        测试替身固定使用非 Redis 后端。
-        """
-        return False
-
     def set(self, key: str, value, ttl=None):
         """
         写入缓存并记录本次设置的 TTL。
@@ -308,8 +301,8 @@ def test_tmdb_cache_migrates_legacy_file_to_global_file_cache(monkeypatch):
     cache.save()
 
     assert file_cache_calls == [
-        {"base": tmdb_cache_module.settings.CACHE_PATH, "ttl": cache.ttl},
-        {"base": tmdb_cache_module.settings.TEMP_PATH.parent, "ttl": cache.ttl},
+        {"base": tmdb_cache_module.settings.CACHE_PATH},
+        {"base": tmdb_cache_module.settings.TEMP_PATH.parent},
     ]
     assert runtime_cache.data == {"legacy": {"id": 1, "title": "旧缓存"}}
     assert primary_cache.set_calls == [(

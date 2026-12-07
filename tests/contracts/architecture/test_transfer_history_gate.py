@@ -351,7 +351,7 @@ def test_failed_history_same_size_new_fingerprint_passes(current_fields, monkeyp
 
 def test_legacy_integer_retry_count_is_upgraded_after_new_version_failure(monkeypatch):
     """
-    Redis 中遗留的整数计数不得阻断新版本，并应在下次失败时升级为指纹状态。
+    缓存中遗留的整数计数不得阻断新版本，并应在下次失败时升级为指纹状态。
     """
     monkeypatch.setattr(settings, "TRANSFER_MAX_FAILED_RETRIES", 2)
     src_path = "/downloads/gate-test-legacy-retry-state.mkv"

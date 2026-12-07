@@ -446,16 +446,16 @@ def get_movie_detail(tmdb_id: int) -> dict:
     return self._tmdb_client.get_movie(tmdb_id)
 ```
 
-### Redis (Optional)
+### One-shot State
 
-When `REDIS_HOST` is configured, `app/modules/redis/` provides a distributed cache backend. Prefer `FileCache` for single-node deployments.
+Caching is process-local only (in-memory and file backends); Redis support has
+been removed.
 
-Security-sensitive one-shot state uses `AtomicCacheBackend`, not a concrete
-Redis helper. Its strict `store()` surfaces backend write failures and
-`consume()` atomically returns-and-removes a value. Both Memory and Redis
-backends implement this contract; Passkey receives the capability from startup
-through `PasskeyChallengeCache`, so an authentication or registration challenge
-can be accepted only once without Application knowing the configured backend.
+Security-sensitive one-shot state uses `AtomicCacheBackend`. Its strict
+`store()` surfaces backend write failures and `consume()` atomically
+returns-and-removes a value. The in-memory backend implements this contract;
+Passkey receives the capability from startup through `PasskeyChallengeCache`,
+so an authentication or registration challenge can be accepted only once.
 
 ---
 

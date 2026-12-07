@@ -516,6 +516,10 @@ def test_cache_update_writes_nothing_for_connection_error_sentinel():
     """
     cache = object.__new__(TmdbCache)
     cache._cache = Mock()
+    cache._expires_at = {}
+    cache._dirty = False
+    cache._file_cache = None
+    cache._legacy_file_cache = None
     meta = MetaInfo(title="测试标题")
     meta.tmdbid = 98865
 
@@ -531,6 +535,10 @@ def test_cache_update_still_writes_negative_cache_for_confirmed_empty_result():
     """
     cache = object.__new__(TmdbCache)
     cache._cache = Mock()
+    cache._expires_at = {}
+    cache._dirty = False
+    cache._file_cache = None
+    cache._legacy_file_cache = None
     meta = MetaInfo(title="测试标题")
     meta.tmdbid = 98865
 

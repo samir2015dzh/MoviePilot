@@ -637,7 +637,6 @@ def fixed_environment(args: argparse.Namespace, instrument: bool) -> dict[str, s
         "NGINX_PORT": "3000",
         "API_WORKERS": "1",
         "DB_TYPE": "sqlite",
-        "CACHE_BACKEND_TYPE": "cachetools",
         "DEV": "false",
         "DEBUG": "false",
         "MOVIEPILOT_SAFE_MODE": "false",

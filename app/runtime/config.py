@@ -285,17 +285,6 @@ class ConfigModel(BaseModel):
     DATA_CLEANUP_OUTBOX_DEAD_DAYS: int = Field(default=90, description='Outbox 死信记录保留天数，0为不清理')
 
     # 缓存配置
-    CACHE_BACKEND_TYPE: str = Field(default="cachetools", description='缓存类型，支持 cachetools 和 redis，默认使用 cachetools')
-    CACHE_BACKEND_URL: Optional[str] = Field(
-        default="redis://localhost:6379",
-        description='缓存连接字符串，仅外部缓存（如 Redis、Memcached）需要，支持 Redis Unix Socket URL',
-    )
-    CACHE_REDIS_MAXMEMORY: Optional[str] = Field(
-        default=None,
-        description='Redis 缓存最大内存限制，未配置时，如开启大内存模式时为 "1024mb"，未开启时为 "256mb"',
-    )
-    CACHE_REDIS_MAX_CONNECTIONS: int = Field(default=512, description='Redis 单个连接池最大连接数；异步连接池按事件循环分别应用该上限')
-    CACHE_REDIS_POOL_TIMEOUT: int = Field(default=10, description='Redis 连接池耗尽时等待可用连接的时间（秒）')
     GLOBAL_IMAGE_CACHE: bool = Field(default=False, description='全局图片缓存，将媒体图片缓存到本地')
     GLOBAL_IMAGE_CACHE_DAYS: int = Field(default=7, description='全局图片缓存保留天数')
     TEMP_FILE_DAYS: int = Field(default=3, description='临时文件保留天数')

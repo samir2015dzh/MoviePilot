@@ -455,8 +455,8 @@ class TorrentHelper:
             return None, url, "", [], "磁力链接"
         cache_path = Path(HashUtils.md5(url)).with_suffix(".torrent")
         original_url = url
-        # 种子二进制固定落 TEMP_PATH/torrents 不进 Redis，下载器与提交链须按同一路由读取
-        cache_backend = FileCache(local_only=True)
+        # 种子二进制固定落 TEMP_PATH/torrents，下载器与提交链须按同一路由读取
+        cache_backend = FileCache()
         if cached := self._cached_torrent_content(cache_backend, cache_path):
             return cache_path, *cached, ""
         config = get_chain_runtime_config_snapshot()

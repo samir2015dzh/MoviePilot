@@ -39,7 +39,6 @@
 | Item | Detail |
 |---|---|
 | File-based cache | `FileCache` / `AsyncFileCache` in `app/runtime/cache.py` |
-| Redis | Optional; `app/modules/redis/` module; used for distributed caching when configured |
 | In-process cache | Decorator helpers `fresh` / `async_fresh` on `FileCache` |
 
 ---

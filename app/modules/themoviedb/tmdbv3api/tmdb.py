@@ -440,7 +440,7 @@ class TMDb(object):
         """
         json_data = cls._decode_response_json(response)
         cls._validate_json_response(json_data)
-        # Redis 不能稳定序列化 requests/httpx 响应对象，缓存里只保留当前流程会用到的数据。
+        # 缓存里只保留当前流程会用到的数据，不持有 requests/httpx 响应对象。
         return cast(_ResponseSnapshot, {
             cls._RESPONSE_SNAPSHOT_MARKER: True,
             "headers": dict(response.headers.items()),

@@ -82,7 +82,6 @@ LAB_ENVIRONMENT = {
     "NGINX_PORT": "3000",
     "API_WORKERS": "1",
     "DB_TYPE": "sqlite",
-    "CACHE_BACKEND_TYPE": "cachetools",
     "DEV": "false",
     "DEBUG": "false",
     "MOVIEPILOT_SAFE_MODE": "false",

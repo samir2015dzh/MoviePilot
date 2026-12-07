@@ -7,8 +7,6 @@ import threading
 import types
 from unittest.mock import Mock
 
-import pytest
-
 import app.startup.initializers.modules as modules_initializer
 from app.foundation.singleton import Singleton
 from app.runtime.event.binding import (
@@ -374,25 +372,12 @@ def test_plugin_classification_fields_skip_unmaterialized_manager(monkeypatch) -
     assert modules_initializer._plugin_classification_fields() == ()
 
 
-@pytest.mark.parametrize(
-    ("backend_type", "redis_owners"),
-    [
-        ("redis", {"AsyncRedisHelper", "RedisHelper"}),
-        ("cachetools", set()),
-    ],
-)
 def test_all_unmanaged_config_reload_classes_have_explicit_providers(
     monkeypatch,
-    compose_cache_backend,
-    backend_type,
-    redis_owners,
 ) -> None:
     """
     专属 resolver 未覆盖的配置 owner 必须全部声明生命周期 Provider。
-
-    Redis 连接 owner 只在启动时选用 Redis 缓存后才有 Provider。
     """
-    compose_cache_backend(backend_type)
     manager = object.__new__(PluginManager)
     plugin_singleton_key = (PluginManager, (), frozenset())
     monkeypatch.setitem(Singleton._instances, plugin_singleton_key, manager)
@@ -403,7 +388,7 @@ def test_all_unmanaged_config_reload_classes_have_explicit_providers(
         "PluginManager",
         "SystemHelper",
         "TransferChain",
-    } | redis_owners
+    }
 
 
 def test_error_alert_dedup_preserves_distinct_events_handlers_and_errors():

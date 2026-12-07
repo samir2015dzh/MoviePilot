@@ -75,7 +75,7 @@ class SchedulerProgressOwner(_SchedulerOwnerBase):
         """
         完成定时任务
         """
-        # 业务函数返回前提交的进度回调可能仍在等待 Redis I/O；先收敛它们，
+        # 业务函数返回前提交的进度回调可能仍未执行完；先收敛它们，
         # 避免迟到的 running 快照覆盖 success/failed 终态。
         await self._await_progress_handles(job_id, generation)
         finished_at = self._format_time()

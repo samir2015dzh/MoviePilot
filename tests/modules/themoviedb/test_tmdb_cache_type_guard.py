@@ -47,13 +47,6 @@ class _MemoryCacheStub:
         """
         return self.data.items()
 
-    @staticmethod
-    def is_redis() -> bool:
-        """
-        测试后端不是 Redis。
-        """
-        return False
-
 
 def _build_cache(data: dict = None) -> TmdbCache:
     """

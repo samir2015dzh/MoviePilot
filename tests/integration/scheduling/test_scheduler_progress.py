@@ -303,7 +303,7 @@ def test_async_progress_end_rebuilds_terminal_snapshot_after_read_failure():
 
         async def get(self, _key):
             """
-            模拟 Redis 读取失败后的空结果。
+            模拟缓存读取失败后的空结果。
             """
             return None
 

@@ -10,7 +10,6 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app.adapters.cache.redis import AsyncRedisHelper, RedisHelper
 from app.chain.scraping import ScrapingChain
 from app.chain.transfer.facade import TransferChain
 from app.foundation.singleton import Singleton, SingletonClass
@@ -316,70 +315,6 @@ async def test_host_resolver_binds_current_scheduler_owner(monkeypatch):
     await eventmanager._EventManager__invoke_handler_by_type_async(
         Scheduler.handle_config_changed,
         _build_event({"DEV"}),
-    )
-
-    reload_config.assert_awaited_once_with()
-
-
-def test_config_reload_resolver_reads_latest_singleton_owner(monkeypatch, compose_cache_backend):
-    """
-    resolver 每次读取当前单例，不能保留已经换代的 Redis 实例。
-    """
-    compose_cache_backend("redis")
-    first = object.__new__(RedisHelper)
-    first_reload = Mock()
-    first.on_config_changed = first_reload
-    second = object.__new__(RedisHelper)
-    second_reload = Mock()
-    second.on_config_changed = second_reload
-    singleton_key = (RedisHelper, (), frozenset())
-    monkeypatch.setitem(Singleton._instances, singleton_key, first)
-    monkeypatch.setattr(
-        eventmanager,
-        "_EventManager__handler_instance_resolvers",
-        {},
-    )
-    _configure_lifespan_resolvers()
-
-    eventmanager._EventManager__invoke_handler_by_type_sync(
-        RedisHelper.handle_config_changed,
-        _build_event({"CACHE_BACKEND_URL"}),
-    )
-    monkeypatch.setitem(Singleton._instances, singleton_key, second)
-    eventmanager._EventManager__invoke_handler_by_type_sync(
-        RedisHelper.handle_config_changed,
-        _build_event({"CACHE_BACKEND_URL"}),
-    )
-
-    first_reload.assert_called_once_with()
-    second_reload.assert_called_once_with()
-
-
-@pytest.mark.asyncio
-async def test_config_reload_resolver_invokes_current_async_redis_owner(monkeypatch, compose_cache_backend):
-    """
-    异步配置处理器必须绑定当前 Redis owner，并保留键筛选。
-    """
-    compose_cache_backend("redis")
-    helper = object.__new__(AsyncRedisHelper)
-    reload_config = AsyncMock()
-    helper.on_config_changed = reload_config
-    singleton_key = (AsyncRedisHelper, (), frozenset())
-    monkeypatch.setitem(Singleton._instances, singleton_key, helper)
-    monkeypatch.setattr(
-        eventmanager,
-        "_EventManager__handler_instance_resolvers",
-        {},
-    )
-    _configure_lifespan_resolvers()
-
-    await eventmanager._EventManager__invoke_handler_by_type_async(
-        AsyncRedisHelper.handle_config_changed,
-        _build_event({"CACHE_REDIS_MAX_CONNECTIONS"}),
-    )
-    await eventmanager._EventManager__invoke_handler_by_type_async(
-        AsyncRedisHelper.handle_config_changed,
-        _build_event({"OTHER_KEY"}),
     )
 
     reload_config.assert_awaited_once_with()

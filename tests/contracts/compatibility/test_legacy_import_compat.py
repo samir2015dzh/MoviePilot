@@ -550,8 +550,8 @@ def test_symbol_alias_manifest_covers_all_moved_public_symbols():
         "MediaType",
     }
     assert "app.schemas.agent" not in SYMBOL_ALIASES
-    assert set(SYMBOL_ALIASES["app.sdk.cache"]) == {"AsyncRedisBackend", "RedisBackend"}
-    assert set(SYMBOL_ALIASES["app.adapters.cache.backends"]) == {"AsyncRedisBackend", "RedisBackend"}
+    assert "app.sdk.cache" not in SYMBOL_ALIASES
+    assert "app.adapters.cache.backends" not in SYMBOL_ALIASES
     assert set(SYMBOL_ALIASES["app.sdk.logging"]) == {
         "CustomFormatter",
         "LogConfigModel",

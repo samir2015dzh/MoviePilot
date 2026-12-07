@@ -103,66 +103,6 @@
       "reason": "async-cache-compat"
     },
     {
-      "path": "app/adapters/cache/redis.py",
-      "owner": "AsyncRedisBackend.clear",
-      "codes": [
-        "override"
-      ],
-      "fingerprint": "bc19c333b779598deafefc06b5826a7f128de97d72d668b8ab4a870bd0398ab9",
-      "statement": "async def clear(self, region: Optional[str]=DEFAULT_CACHE_REGION) -> None:",
-      "reason": "async-cache-compat"
-    },
-    {
-      "path": "app/adapters/cache/redis.py",
-      "owner": "AsyncRedisBackend.close",
-      "codes": [
-        "override"
-      ],
-      "fingerprint": "78edb2946bb92329b0b3ed060c1db6f9053ba47361725801308f1ace2e4dc433",
-      "statement": "async def close(self) -> None:",
-      "reason": "async-cache-compat"
-    },
-    {
-      "path": "app/adapters/cache/redis.py",
-      "owner": "AsyncRedisBackend.delete",
-      "codes": [
-        "override"
-      ],
-      "fingerprint": "fddfa0d2ed7e7941772f3c6138cc6481f299c2f75484897a400c7da889958014",
-      "statement": "async def delete(self, key: str, region: Optional[str]=DEFAULT_CACHE_REGION) -> None:",
-      "reason": "async-cache-compat"
-    },
-    {
-      "path": "app/adapters/cache/redis.py",
-      "owner": "AsyncRedisBackend.exists",
-      "codes": [
-        "override"
-      ],
-      "fingerprint": "e282cac78a82d69f6af6790cd22e6fdea879906e68e8aa6638b9a465d80216f1",
-      "statement": "async def exists(self, key: str, region: Optional[str]=DEFAULT_CACHE_REGION) -> bool:",
-      "reason": "async-cache-compat"
-    },
-    {
-      "path": "app/adapters/cache/redis.py",
-      "owner": "AsyncRedisBackend.items",
-      "codes": [
-        "override"
-      ],
-      "fingerprint": "555bb945526fb79419457c217930b25ca98c9beffc87cfa31a8ca8ed6cdc6ed4",
-      "statement": "async def items(self, region: Optional[str]=DEFAULT_CACHE_REGION) -> AsyncGenerator[Tuple[str, Any], None]:",
-      "reason": "async-cache-compat"
-    },
-    {
-      "path": "app/adapters/cache/redis.py",
-      "owner": "AsyncRedisBackend.set",
-      "codes": [
-        "override"
-      ],
-      "fingerprint": "05a96e54e25bfb59ad8727e5b0e7b5df755a202a93ea90c1bbf9ce13b388822a",
-      "statement": "async def set(self, key: str, value: Any, ttl: Optional[int]=None, region: Optional[str]=DEFAULT_CACHE_REGION, **kwargs: Any) -> None:",
-      "reason": "async-cache-compat"
-    },
-    {
       "path": "app/adapters/network/http.py",
       "owner": "_TLS12HttpAdapter",
       "codes": [

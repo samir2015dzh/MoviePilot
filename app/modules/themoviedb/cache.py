@@ -11,7 +11,7 @@ from typing import Any, Optional
 
 from app.domain.meta.metabase import MetaBase
 from app.foundation.singleton import WeakSingleton
-from app.runtime.cache import FileCache, TTLCache
+from app.runtime.cache import CacheBackend, FileCache, TTLCache
 from app.runtime.log import logger
 from app.runtime.settings import get_runtime_setting
 from app.schemas.types import MediaSource, MediaType
@@ -27,8 +27,8 @@ class TmdbCache(metaclass=WeakSingleton):
     """
     管理 TMDB 识别结果、短期未命中缓存及本地持久化。
 
-    缓存值记录媒体标识、类型、标题、年份和主图片路径。Redis 后端自行持久化；
-    本地后端保存未过期的有效识别结果，不保存未命中条目。
+    缓存值记录媒体标识、类型、标题、年份和主图片路径。本地持久化只保存未过期的
+    有效识别结果，不保存未命中条目。
     """
 
     def __init__(self) -> None:
@@ -41,13 +41,10 @@ class TmdbCache(metaclass=WeakSingleton):
         self._cache = TTLCache(region=self.region, maxsize=self.maxsize, ttl=self.ttl)
         self._expires_at: dict[str, float] = {}
         self._dirty = False
-        self._file_cache = None
-        self._legacy_file_cache = None
         self._legacy_cache_found = False
-        if not self._cache.is_redis():
-            self._file_cache = FileCache(base=get_runtime_setting('CACHE_PATH'), ttl=self.ttl)
-            self._legacy_file_cache = FileCache(base=get_runtime_setting('TEMP_PATH').parent, ttl=self.ttl)
-            self._restore()
+        self._file_cache: Optional[CacheBackend] = FileCache(base=get_runtime_setting('CACHE_PATH'))
+        self._legacy_file_cache: Optional[CacheBackend] = FileCache(base=get_runtime_setting('TEMP_PATH').parent)
+        self._restore()
 
     def _restore(self) -> None:
         """
@@ -111,16 +108,14 @@ class TmdbCache(metaclass=WeakSingleton):
         避免高频未命中触发无意义的全量 pickle 落盘。
         """
         ttl = self.ttl if ttl is None else ttl
-        is_redis = self._cache.is_redis()
         had_positive = False
-        if not is_redis and not value.get("id"):
+        if not value.get("id"):
             previous = self._cache.get(key)
             had_positive = isinstance(previous, dict) and bool(previous.get("id"))
         self._cache.set(key, value, ttl=ttl)
-        if not is_redis:
-            self._expires_at[key] = time() + ttl
-            if value.get("id") or had_positive:
-                self._dirty = True
+        self._expires_at[key] = time() + ttl
+        if value.get("id") or had_positive:
+            self._dirty = True
 
     def clear(self) -> None:
         """
@@ -228,13 +223,13 @@ class TmdbCache(metaclass=WeakSingleton):
         :return: 被删除的条目；不存在时返回空字典
         """
         with lock:
-            redis_data = self._cache.get(key)
-            if isinstance(redis_data, dict) and redis_data:
+            cache_data = self._cache.get(key)
+            if isinstance(cache_data, dict) and cache_data:
                 self._cache.delete(key)
                 self._expires_at.pop(key, None)
                 self._dirty = True
                 self.save(force=True)
-                return redis_data
+                return cache_data
             return {}
 
     def modify(self, key: str, title: str) -> dict[str, Any]:
@@ -246,11 +241,11 @@ class TmdbCache(metaclass=WeakSingleton):
         :return: 更新后的条目；不存在时返回空字典
         """
         with lock:
-            redis_data = self._cache.get(key)
-            if isinstance(redis_data, dict) and redis_data:
-                redis_data['title'] = title
-                self._set(key, redis_data)
-                return redis_data
+            cache_data = self._cache.get(key)
+            if isinstance(cache_data, dict) and cache_data:
+                cache_data['title'] = title
+                self._set(key, cache_data)
+                return cache_data
             return {}
 
     def update(self, meta: MetaBase, info: Optional[dict[str, Any]]) -> None:
@@ -297,14 +292,12 @@ class TmdbCache(metaclass=WeakSingleton):
 
     def save(self, force: bool = False) -> None:
         """
-        把本地后端仍有效且有媒体标识的缓存写入统一文件区域。
+        把仍有效且有媒体标识的缓存写入统一文件区域。
 
-        Redis 后端直接返回；保存成功后移除已发现的旧版缓存。文件操作失败仅记录日志。
+        保存成功后移除已发现的旧版缓存。文件操作失败仅记录日志。
 
         :param force: True 时即使未标记变更也执行保存
         """
-        if self._cache.is_redis():
-            return
         if self._file_cache is None or self._legacy_file_cache is None:
             return
         with lock:
@@ -361,6 +354,6 @@ class TmdbCache(metaclass=WeakSingleton):
 
     def __del__(self) -> None:
         """
-        实例释放前保存非 Redis 缓存。
+        实例释放前保存缓存。
         """
         self.save()
