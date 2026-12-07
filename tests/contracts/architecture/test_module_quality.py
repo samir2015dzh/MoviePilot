@@ -44,4 +44,3 @@ def test_assessed_profiles_only_use_declared_rules() -> None:
     for profile in MODULE_QUALITY_PROFILES.values():
         assert profile.verified_rules
         assert profile.verified_rules <= QUALITY_RULES
-
