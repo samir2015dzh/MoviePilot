@@ -26,8 +26,7 @@
 
 | Item | Detail |
 |---|---|
-| Default database | SQLite |
-| Optional database | PostgreSQL (configured via `DB_TYPE` and related env vars) |
+| Database | PostgreSQL only (configured via `DB_POSTGRESQL_*` env vars); SQLite support has been removed |
 | ORM | SQLAlchemy |
 | Migration tool | Alembic (`database/versions/`) |
 | PostgreSQL extras | `app/modules/postgresql/` module; setup guide at `docs/postgresql-setup.md` |

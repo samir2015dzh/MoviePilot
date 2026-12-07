@@ -42,7 +42,7 @@ alembic revision --autogenerate -m "describe the change"
 alembic revision -m "describe the change"
 ```
 
-**Review the auto-generated migration before committing** — auto-generation can miss nullable changes, index modifications, or SQLite-incompatible operations.
+**Review the auto-generated migration before committing** — auto-generation can miss nullable changes, index modifications, or partial-index predicates.
 
 ---
 
@@ -212,7 +212,7 @@ shared `DATA_CLEANUP_ENABLE` policy when it has a safe time boundary:
   订阅与完成历史都不再持有同一 `activity_key` 时才可回收；显式删除及历史保留期清理在
   同一 Session/UoW 中回收，正常完成先 flush 历史以保留活动。独立无归属活动维护项遵循总开关，
   不依赖历史保留期大于零；实际 DELETE 必须重新检查两表 NOT EXISTS。完成与订阅删除通过数据库锁定方式
-  串行化：PostgreSQL 使用订阅行锁，SQLite 完成路径先用无值变化的 UPDATE 取得写锁，防止过期快照在回收后
+  串行化：完成与删除都先取得订阅行锁，防止过期快照在回收后
   重建归属；写前归属查询只减少迟到写入，遗留无归属活动仍由后续维护收敛。两张归属表的 `activity_key`
   保持无索引；
 
@@ -264,10 +264,9 @@ oper.delete(sid=1)
 ## Plugin-Owned Databases
 
 Plugins that need SQL storage beyond `save_data`/`get_data` own an isolated
-database rather than a table inside the host database. The framework lives in
-`app/db/plugin/`: SQLite deploys one file per plugin at
-`PLUGIN_DATA_PATH/<PluginId>/plugin.db`; PostgreSQL deploys one schema that
-reuses the host engine via `schema_translate_map`. The schema name is
+schema rather than a table inside the host schema. The framework lives in
+`app/db/plugin/`: each plugin gets one PostgreSQL schema in the host database
+that reuses the host engine via `schema_translate_map`. The schema name is
 `plugin_<pluginid>` when the plugin id already consists of lowercase ASCII
 alphanumerics and underscores and the result fits in 63 bytes; otherwise the
 sanitized name carries an 8-hex-character suffix derived from the plugin id,
@@ -303,10 +302,9 @@ a fresh `MetaData` per call so a plugin's tables never collide with
 `app.db.base.Base.metadata` or with another plugin's same-named tables. At
 runtime, `_PluginBase.get_database()` returns a `PluginDatabaseHandle` for
 opening sessions against the plugin's own engine. Declaring nothing is not the
-same as never having a database: `get_database()` creates the SQLite file (or
-the PostgreSQL schema) on first call, so a plugin that only runs raw SQL still
-gets an isolated database. Under PostgreSQL the handle's sessions and
-connections issue `SET LOCAL search_path` at the start of every transaction,
+same as never having a database: `get_database()` creates the plugin schema on
+first call, so a plugin that only runs raw SQL still gets an isolated database.
+The handle's sessions and connections issue `SET LOCAL search_path` at the start of every transaction,
 naming the plugin schema alone. Unqualified raw SQL therefore resolves inside
 the plugin's own schema, and a name missing there fails instead of falling
 through to a host table of the same name; `SET LOCAL` ends with the
@@ -315,12 +313,10 @@ transaction and never leaks back to the host through the shared pool.
 Lifecycle is strictly ensure/release/destroy: plugin start calls `ensure`
 after `init_plugin()`; stop, reload and remove call `release` only, which
 closes the handle's thread-local sessions and never touches data. `release`
-disposes the connection pool only under SQLite, where the handle owns its
-engine; under PostgreSQL the handle is a view over the host engine, and
-disposing it would take the host and every other plugin down with it. Only
+never disposes a connection pool: the handle is a view over the host engine,
+and disposing it would take the host and every other plugin down with it. Only
 resetting a plugin's data or uninstalling a clone/virtual instance calls
-`destroy` (delete the SQLite file and its `-wal`/`-shm` sidecars, or `DROP
-SCHEMA ... CASCADE`). Stopping or uninstalling an ordinary plugin never
+`destroy` (`DROP SCHEMA ... CASCADE`). Stopping or uninstalling an ordinary plugin never
 destroys its database, mirroring the existing `plugindata` retention
 semantics.
 
