@@ -223,17 +223,13 @@ def test_database_test_jobs_provide_isolated_postgresql() -> None:
     for job_name in ("architecture", "coverage-shard"):
         job = workflow["jobs"][job_name]
         service = job["services"]["postgres"]
-        assert service["image"] == "postgres:16"
+        assert service["image"] == "postgres:18"
         assert service["env"] == {"POSTGRES_HOST_AUTH_METHOD": "trust"}
         assert service["ports"] == ["5432:5432"]
         assert "pg_isready" in service["options"]
         assert job["env"][TEST_DATABASE_URL_ENV] == "postgresql://postgres@127.0.0.1:5432/postgres"
     for job_name in ("architecture-ratchets", "coverage-report"):
         assert "services" not in workflow["jobs"][job_name]
-    shard_steps = {step.get("name"): step for step in workflow["jobs"]["coverage-shard"]["steps"]}
-    client_step = shard_steps["Install PostgreSQL 16 client"]
-    assert "postgresql-client-16" in client_step["run"]
-    assert "/usr/lib/postgresql/16/bin/pg_dump" in client_step["run"]
 
 
 def test_ci_reuse_requires_successful_proof_for_every_gate() -> None:

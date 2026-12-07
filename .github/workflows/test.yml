@@ -49,10 +49,11 @@ jobs:
     name: Architecture Contract Gate
     timeout-minutes: 10
     # 测试只支持 PostgreSQL：conftest 按 MOVIEPILOT_TEST_PG_URL 为每个测试进程建独立临时库，
+    # 服务端用 18，与 ubuntu-latest 自带的 pg_dump/pg_restore 18 客户端同一大版本（迁移前备份测试真实调用）。
     # 未配置时直接报错而不会跳过。服务仅在本 job 内可达，使用免密 trust 认证，不涉及凭据。
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
@@ -206,10 +207,11 @@ jobs:
           - shard: '6/6'
             index: '6'
     # 测试只支持 PostgreSQL：conftest 按 MOVIEPILOT_TEST_PG_URL 为每个测试进程建独立临时库，
+    # 服务端用 18，与 ubuntu-latest 自带的 pg_dump/pg_restore 18 客户端同一大版本（迁移前备份测试真实调用）。
     # 未配置时直接报错而不会跳过。服务仅在本 job 内可达，使用免密 trust 认证，不涉及凭据。
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
@@ -237,14 +239,6 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked
-
-      # 备份还原要求 pg_dump/pg_restore 与服务端同一大版本；runner 默认客户端较新，
-      # 与 Docker 镜像一样补装 16 客户端，备份适配器会优先选 /usr/lib/postgresql/16/bin。
-      - name: Install PostgreSQL 16 client
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends postgresql-client-16
-          test -x /usr/lib/postgresql/16/bin/pg_dump
 
       - name: Generate coverage data
         timeout-minutes: 10
