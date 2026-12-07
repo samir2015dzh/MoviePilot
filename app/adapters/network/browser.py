@@ -1058,10 +1058,9 @@ class PlaywrightHelper:
     def __init__(self, browser_type: Optional[str] = None, *args: Any, **kwargs: Any) -> None:
         """
         兼容旧的 PlaywrightHelper(browser_type=...) 构造方式。
+
+        浏览器统一由 CloakBrowser 启动，旧参数只为保持插件构造签名兼容而接收，不再读取或保存。
         """
-        self.browser_type = browser_type or get_runtime_setting(
-            "PLAYWRIGHT_BROWSER_TYPE"
-        )
 
     @staticmethod
     def __browser_emulation() -> str:

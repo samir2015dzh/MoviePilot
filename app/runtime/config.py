@@ -644,11 +644,6 @@ class ConfigModel(BaseModel):
     )
 
     # 存储配置
-    PLAYWRIGHT_BROWSER_TYPE: str = Field(
-        default="chromium",
-        description='Playwright浏览器类型，供智能体浏览器工具和插件直接使用 Playwright 时读取',
-    )
-
     AGENT_INTERACTIVE_PRIORITY: bool = Field(default=True, description='为交互式调用隔离执行容量，并让新启动的非关键后台服务有限避让')
     AGENT_BACKGROUND_DEFER_SECONDS: int = Field(default=30, ge=0, description='交互活跃时非关键后台服务最多避让的秒数，0为不避让；不暂停已开始的任务')
     SCHEDULER_JOB_TIMEOUT: int = Field(default=3600, ge=0, description='协程调度任务默认执行超时秒数，0为不限制；不强行终止同步线程')

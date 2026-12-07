@@ -671,11 +671,6 @@
       "group": "dependencies",
       "source_file": "app/runtime/config.py"
     },
-    "PLAYWRIGHT_BROWSER_TYPE": {
-      "description": "Playwright浏览器类型，供智能体浏览器工具和插件直接使用 Playwright 时读取",
-      "group": "storage",
-      "source_file": "app/runtime/config.py"
-    },
     "PLUGIN_AUTO_RELOAD": {
       "description": "是否开启插件热加载",
       "group": "plugins",
