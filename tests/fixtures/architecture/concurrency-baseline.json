@@ -211,13 +211,6 @@
     },
     "target": "app.runtime.execution.run_in_threadpool"
   },
-  "app/chain/search/subtitle.py:app.runtime.execution.run_in_threadpool": {
-    "owners": {
-      "SearchSubtitleOwner._async_search_subtitles_for_media": 1,
-      "SearchSubtitleOwner._async_search_subtitles_for_media_stream": 1
-    },
-    "target": "app.runtime.execution.run_in_threadpool"
-  },
   "app/chain/search/title.py:app.runtime.execution.run_in_threadpool": {
     "owners": {
       "SearchTitleOwner._run_title_search_async": 1,

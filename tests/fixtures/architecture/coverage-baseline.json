@@ -1770,11 +1770,6 @@
       "percent": 31.58,
       "statements": 19
     },
-    "app/chain/search/subtitle.py": {
-      "covered_lines": 122,
-      "percent": 62.56,
-      "statements": 195
-    },
     "app/chain/search/title.py": {
       "covered_lines": 131,
       "percent": 92.91,
@@ -4498,9 +4493,9 @@
       "statements": 22141
     },
     "chain": {
-      "covered_lines": 13829,
-      "percent": 84.76,
-      "statements": 16316
+      "covered_lines": 13707,
+      "percent": 85.03,
+      "statements": 16121
     },
     "db": {
       "covered_lines": 8605,
@@ -4571,8 +4566,8 @@
     "root": "app"
   },
   "total": {
-    "covered_lines": 102384,
-    "percent": 83.82,
-    "statements": 122146
+    "covered_lines": 102262,
+    "percent": 83.85,
+    "statements": 121951
   }
 }
