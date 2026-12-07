@@ -54,7 +54,7 @@ class MediaAuxiliaryOwner(_MediaOwnerBase):
             mediainfo.origin_country = list(tmdb_media.origin_country or [])
         if not mediainfo.production_countries:
             mediainfo.production_countries = list(tmdb_media.production_countries or [])
-        for field in ("imdb_id", "tvdb_id", "tvdb_slug", "collection_id"):
+        for field in ("imdb_id", "tvdb_id", "collection_id"):
             if not getattr(mediainfo, field, None):
                 setattr(mediainfo, field, getattr(tmdb_media, field, None))
         return mediainfo

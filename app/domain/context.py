@@ -351,7 +351,6 @@ class MediaInfo:
     :param tmdb_id: 来源返回的 TMDB 辅助标识，不参与通用身份传递或持久化
     :param imdb_id: 来源返回的 IMDb 辅助标识
     :param tvdb_id: 来源返回的 TVDB 辅助标识
-    :param tvdb_slug: TVDB 详情页的可读路径标识
     :param douban_id: 来源返回的豆瓣辅助标识
     :param bangumi_id: 来源返回的 Bangumi 辅助标识
     :param anilist_id: 来源返回的 AniList 辅助标识
@@ -425,7 +424,6 @@ class MediaInfo:
     tmdb_id: Optional[int] = None
     imdb_id: Optional[str] = None
     tvdb_id: Optional[int] = None
-    tvdb_slug: Optional[str] = None
     douban_id: Optional[str] = None
     bangumi_id: Optional[int] = None
     anilist_id: Optional[int] = None

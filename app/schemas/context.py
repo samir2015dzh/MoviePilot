@@ -294,7 +294,6 @@ class MediaInfo(OptionalMediaIdentityMixin, BaseModel):
     tmdb_id: Optional[int] = Field(default=None, description="数据源返回的辅助 ID，仅作为元数据输出")
     imdb_id: Optional[str] = Field(default=None, description="IMDb 条目标识")
     tvdb_id: Optional[int] = Field(default=None, description="TVDB 条目标识")
-    tvdb_slug: Optional[str] = Field(default=None, description="TVDB 条目的地址标识")
     douban_id: Optional[str] = Field(default=None, description="豆瓣 ID")
     bangumi_id: Optional[int] = Field(default=None, description="Bangumi 条目标识")
     anilist_id: Optional[int] = Field(default=None, description="AniList 条目标识")

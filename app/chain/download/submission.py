@@ -77,7 +77,6 @@ _AUXILIARY_EXTERNAL_ID_FIELDS = (
     "anilist_id",
     "imdb_id",
     "tvdb_id",
-    "tvdb_slug",
 )
 
 
