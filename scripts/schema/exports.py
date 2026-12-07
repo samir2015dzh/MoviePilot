@@ -16,7 +16,6 @@ OUTPUT_PATH = PROJECT_ROOT / "app" / "schemas" / "exports.py"
 SCHEMA_MODULES = (
     "cache",
     "category",
-    "comment",
     "common",
     "context",
     "dashboard",
