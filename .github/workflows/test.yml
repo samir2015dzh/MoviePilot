@@ -238,6 +238,14 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
+      # 备份还原要求 pg_dump/pg_restore 与服务端同一大版本；runner 默认客户端较新，
+      # 与 Docker 镜像一样补装 16 客户端，备份适配器会优先选 /usr/lib/postgresql/16/bin。
+      - name: Install PostgreSQL 16 client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends postgresql-client-16
+          test -x /usr/lib/postgresql/16/bin/pg_dump
+
       - name: Generate coverage data
         timeout-minutes: 10
         run: uv run --locked --no-sync python -m coverage run --parallel-mode tests/run.py --exclude-architecture-gate --shard "${{ matrix.shard }}"
