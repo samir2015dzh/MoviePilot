@@ -237,4 +237,20 @@ python -m scripts.generate_plugin_market_default \
 - The marked list must be nonempty and include `jxxghp/MoviePilot-Plugins`.
 - This command rewrites only `ConfigModel.PLUGIN_MARKET`; inspect the resulting diff before committing or packaging.
 
-*Last Updated: 2026-12-05*
+---
+
+## Rust Rewrite Contract Exports
+
+```bash
+# 产物写到仓库外，提交到 Rust 仓；识别语料的测试录制需要 MOVIEPILOT_TEST_PG_URL
+uv run --locked --no-sync python scripts/rewrite/openapi_snapshot.py --output-dir <out>/openapi
+uv run --locked --no-sync python scripts/rewrite/recognition_corpus.py --output-dir <out>/corpus/recognition
+uv run --locked --no-sync python scripts/rewrite/filter_corpus.py --output-dir <out>/corpus/filter
+```
+
+**Rules:**
+- Never write the outputs into this repository; `--output-dir` must point outside the checkout.
+- Export from a committed tree so the recorded `git.dirty` is `false`; repeated exports of one commit are byte-identical.
+- The scripts run offline in a temporary `CONFIG_DIR` with empty user recognition/filter configuration. Field definitions and backend semantics are in `docs/development-setup.md` §6.4.
+
+*Last Updated: 2026-12-07*

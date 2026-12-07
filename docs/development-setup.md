@@ -358,6 +358,41 @@ Python 3.14 还会在平台支持时输出 C 栈；关闭 GIL 时只转储当前
 标准 GIL 镜像可单独设置 `RUST_ACCEL=false` 对比观察；这只关闭 Rust 业务快路径，
 不保证卸载已导入的扩展，也不能仅凭一次未复现就排除问题。
 
+### 6.4 Rust 重写契约快照与对拍语料
+
+`scripts/rewrite/` 为后端 Rust 重写导出接口契约和对拍语料，产物提交到 Rust 仓，不提交到本仓，
+`--output-dir` 必须指向仓库外的目录。脚本在新建的临时 `CONFIG_DIR`、站点资源占位和离线守卫下运行，
+不读取真实配置、数据库或网络；用户可配置的识别词、制作组、占位符和内容变体规则按全新安装取空值。
+输出按键排序、固定缩进，元数据记录 git 提交与是否有未提交改动、Python 版本和关键依赖版本，
+不含时间戳；同一提交重复导出结果逐字节相同。正式导出前先提交，使元数据中的 `dirty` 为 `false`。
+
+```bash
+# OpenAPI 快照与路由清单：openapi.json、routes.json
+uv run --locked --no-sync python scripts/rewrite/openapi_snapshot.py --output-dir <out>/openapi
+# 识别语料：titles.json、release_groups.json、test_calls.json、custom_words.json（录制测试需要测试库）
+MOVIEPILOT_TEST_PG_URL=postgresql://postgres@127.0.0.1:5432/postgres \
+  uv run --locked --no-sync python scripts/rewrite/recognition_corpus.py --output-dir <out>/corpus/recognition
+# 过滤语料：rule_parse.json、rule_matrix.json、rule_groups.json、extra_filters.json
+uv run --locked --no-sync python scripts/rewrite/filter_corpus.py --output-dir <out>/corpus/filter
+```
+
+- **OpenAPI**：`create_app()` 后调用启动生命周期的同一入口 `init_routers()` 挂载 `/api/v1` 与
+  `/cookiecloud` 路由，不运行生命周期。健康探针和文档路由在生产文档中是
+  `include_in_schema=False`，脚本用 FastAPI 的 `get_openapi` 单独生成后合入，并在操作上标
+  `x-moviepilot-hidden-from-schema: true`；导出元数据在根节点 `x-moviepilot-export`。插件动态路由不在快照内。
+  `routes.json` 逐方法列出统一响应包装、列表数量头与兼容分页、SSE/二进制/文本形态和依赖树中的鉴权方案与守卫。
+- **识别**：每条输入分别在 `python`（关闭 Rust 扩展，等价 `RUST_ACCEL=false`）和 `production`（默认配置，
+  安装 `moviepilot-rust` 时走 Rust 快路径）两个后端执行，结果含 `MetaInfoSnapshot` 全部字段和命名模板使用的派生属性，
+  `engine` 标明实际是 Rust 还是 Python 兜底。`titles.json`、`release_groups.json` 来自 `tests/fixtures/recognition`
+  并保留夹具期望；`test_calls.json`、`custom_words.json` 由子进程运行识别测试并加载
+  `scripts.rewrite.recognition_recorder` 插件录制测试直接发起的识别调用及其上下文，保留通过的断言作为期望。
+  `flags` 标出后端差异、与期望不一致、重放与测试观察不一致以及被替身改变语义的记录。
+  `--skip-test-recording` 只导出夹具语料，`--test-path` 可指定录制范围。
+- **过滤**：规则表达式解析（另给出与结合方式无关的规整树）、内置与自定义规则逐条命中矩阵、
+  规则组优先级筛选和订阅附加过滤，样本来自过滤测试并以识别夹具标题补充。发布时间只记录距执行时刻的分钟偏移。
+
+导出脚本的离线测试位于 `tests/tooling/rewrite/`。
+
 ### 7. 参考资源
 
 - [uv 官方文档](https://docs.astral.sh/uv/)
