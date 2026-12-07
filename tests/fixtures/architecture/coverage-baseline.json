@@ -725,11 +725,6 @@
       "percent": 100.0,
       "statements": 5
     },
-    "app/api/servarr.py": {
-      "covered_lines": 143,
-      "percent": 64.41,
-      "statements": 222
-    },
     "app/api/servcookie.py": {
       "covered_lines": 70,
       "percent": 86.42,
@@ -1070,11 +1065,6 @@
       "percent": 97.64,
       "statements": 297
     },
-    "app/application/playback.py": {
-      "covered_lines": 335,
-      "percent": 81.31,
-      "statements": 412
-    },
     "app/application/plugin/__init__.py": {
       "covered_lines": 0,
       "percent": 0.0,
@@ -1299,11 +1289,6 @@
       "covered_lines": 46,
       "percent": 86.79,
       "statements": 53
-    },
-    "app/application/servarr.py": {
-      "covered_lines": 48,
-      "percent": 82.76,
-      "statements": 58
     },
     "app/application/server/__init__.py": {
       "covered_lines": 0,
@@ -1860,11 +1845,6 @@
       "percent": 85.71,
       "statements": 14
     },
-    "app/chain/subscribe/calendar.py": {
-      "covered_lines": 52,
-      "percent": 89.66,
-      "statements": 58
-    },
     "app/chain/subscribe/completion.py": {
       "covered_lines": 263,
       "percent": 81.68,
@@ -2049,11 +2029,6 @@
       "covered_lines": 470,
       "percent": 93.81,
       "statements": 501
-    },
-    "app/chain/tvdb.py": {
-      "covered_lines": 4,
-      "percent": 66.67,
-      "statements": 6
     },
     "app/chain/user.py": {
       "covered_lines": 36,
@@ -2995,45 +2970,10 @@
       "percent": 94.57,
       "statements": 276
     },
-    "app/modules/filemanager/storages/alipan.py": {
-      "covered_lines": 215,
-      "percent": 37.52,
-      "statements": 573
-    },
-    "app/modules/filemanager/storages/alist.py": {
-      "covered_lines": 175,
-      "percent": 60.98,
-      "statements": 287
-    },
-    "app/modules/filemanager/storages/alistgo.py": {
-      "covered_lines": 4,
-      "percent": 100.0,
-      "statements": 4
-    },
     "app/modules/filemanager/storages/local.py": {
       "covered_lines": 298,
       "percent": 77.0,
       "statements": 387
-    },
-    "app/modules/filemanager/storages/rclone.py": {
-      "covered_lines": 235,
-      "percent": 50.0,
-      "statements": 470
-    },
-    "app/modules/filemanager/storages/session.py": {
-      "covered_lines": 21,
-      "percent": 100.0,
-      "statements": 21
-    },
-    "app/modules/filemanager/storages/smb.py": {
-      "covered_lines": 318,
-      "percent": 62.85,
-      "statements": 506
-    },
-    "app/modules/filemanager/storages/u115.py": {
-      "covered_lines": 411,
-      "percent": 56.07,
-      "statements": 733
     },
     "app/modules/filemanager/transhandler.py": {
       "covered_lines": 913,
@@ -3300,16 +3240,6 @@
       "percent": 73.33,
       "statements": 30
     },
-    "app/modules/rtorrent/__init__.py": {
-      "covered_lines": 235,
-      "percent": 73.9,
-      "statements": 318
-    },
-    "app/modules/rtorrent/rtorrent.py": {
-      "covered_lines": 265,
-      "percent": 71.05,
-      "statements": 373
-    },
     "app/modules/subtitle/__init__.py": {
       "covered_lines": 79,
       "percent": 81.44,
@@ -3504,16 +3434,6 @@
       "covered_lines": 281,
       "percent": 94.3,
       "statements": 298
-    },
-    "app/modules/transmission/__init__.py": {
-      "covered_lines": 289,
-      "percent": 77.69,
-      "statements": 372
-    },
-    "app/modules/transmission/transmission.py": {
-      "covered_lines": 253,
-      "percent": 64.87,
-      "statements": 390
     },
     "app/modules/wechat/__init__.py": {
       "covered_lines": 151,
@@ -4120,11 +4040,6 @@
       "percent": 100.0,
       "statements": 34
     },
-    "app/schemas/calendar.py": {
-      "covered_lines": 29,
-      "percent": 100.0,
-      "statements": 29
-    },
     "app/schemas/category.py": {
       "covered_lines": 291,
       "percent": 97.0,
@@ -4264,11 +4179,6 @@
       "covered_lines": 47,
       "percent": 100.0,
       "statements": 47
-    },
-    "app/schemas/servarr.py": {
-      "covered_lines": 165,
-      "percent": 100.0,
-      "statements": 165
     },
     "app/schemas/servcookie.py": {
       "covered_lines": 14,
@@ -4698,19 +4608,19 @@
       "statements": 3293
     },
     "api": {
-      "covered_lines": 5820,
-      "percent": 81.4,
-      "statements": 7150
+      "covered_lines": 5677,
+      "percent": 81.94,
+      "statements": 6928
     },
     "application": {
-      "covered_lines": 20351,
-      "percent": 88.92,
-      "statements": 22888
+      "covered_lines": 19968,
+      "percent": 89.07,
+      "statements": 22418
     },
     "chain": {
-      "covered_lines": 14199,
-      "percent": 84.38,
-      "statements": 16827
+      "covered_lines": 14143,
+      "percent": 84.37,
+      "statements": 16763
     },
     "db": {
       "covered_lines": 8605,
@@ -4733,9 +4643,9 @@
       "statements": 988
     },
     "modules": {
-      "covered_lines": 20288,
-      "percent": 72.23,
-      "statements": 28089
+      "covered_lines": 17867,
+      "percent": 74.32,
+      "statements": 24042
     },
     "monitor": {
       "covered_lines": 1374,
@@ -4753,9 +4663,9 @@
       "statements": 1113
     },
     "schemas": {
-      "covered_lines": 4944,
-      "percent": 97.42,
-      "statements": 5075
+      "covered_lines": 4750,
+      "percent": 97.32,
+      "statements": 4881
     },
     "sdk": {
       "covered_lines": 482,
@@ -4781,8 +4691,8 @@
     "root": "app"
   },
   "total": {
-    "covered_lines": 108657,
-    "percent": 83.08,
-    "statements": 130793
+    "covered_lines": 105460,
+    "percent": 83.83,
+    "statements": 125796
   }
 }
