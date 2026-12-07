@@ -177,7 +177,7 @@ def _delete_music_rows() -> None:
         for key in sorted(activity_keys - surviving):
             bind.execute(sa.text(f"DELETE FROM {_ACTIVITY_TABLE} WHERE activity_key = :key"), {"key": key})
     if _TRANSFER_PENDING_TABLE in tables:
-        rows = bind.execute(sa.text(f"SELECT task_id, planning_input FROM {_TRANSFER_PENDING_TABLE}"))
+        rows = bind.execute(sa.text(f"SELECT task_id, CAST(planning_input AS TEXT) AS planning_input FROM {_TRANSFER_PENDING_TABLE}"))
         task_ids = [row[0] for row in rows if _is_music_planning_input(row[1])]
         for task_id in task_ids:
             # SQLite 默认不启用外键级联，执行步骤需显式删除。
@@ -299,7 +299,7 @@ def _scrub_system_config() -> None:
     for key in _MUSIC_CONFIG_KEYS:
         bind.execute(sa.text(f"DELETE FROM {_SYSTEMCONFIG_TABLE} WHERE key = :key"), {"key": key})
     keys = ("MediaClassificationPolicy", "Directories", "MediaServers", "ScrapingSwitchs", "SubscribeDefaultParams")
-    statement = sa.text(f"SELECT id, key, value FROM {_SYSTEMCONFIG_TABLE} WHERE key IN :keys").bindparams(
+    statement = sa.text(f"SELECT id, key, CAST(value AS TEXT) AS value FROM {_SYSTEMCONFIG_TABLE} WHERE key IN :keys").bindparams(
         sa.bindparam("keys", expanding=True)
     )
     for row in bind.execute(statement, {"keys": list(keys)}).mappings().all():

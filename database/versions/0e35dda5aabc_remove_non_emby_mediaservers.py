@@ -53,7 +53,7 @@ def _read_config(key: str) -> Any:
     :return: 解码后的配置值；不存在时为 None
     """
     value = op.get_bind().execute(
-        sa.text(f"SELECT value FROM {_SYSTEMCONFIG_TABLE} WHERE key = :key"), {"key": key}
+        sa.text(f"SELECT CAST(value AS TEXT) AS value FROM {_SYSTEMCONFIG_TABLE} WHERE key = :key"), {"key": key}
     ).scalar()
     return _json_value(value)
 
