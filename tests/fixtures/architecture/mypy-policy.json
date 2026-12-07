@@ -19,7 +19,7 @@
     "mypy-click.*,fastapi.*": {
       "follow_imports": "silent"
     },
-    "mypy-lxml.*,Pinyin2Hanzi.*,anitopy.*,apscheduler.*,cloakbrowser.*,cn2an.*,moviepilot_rust.*,pillow_avif.*,pyquery.*,pystray.*,telegramify_markdown.*,torrentool.*": {
+    "mypy-lxml.*,Pinyin2Hanzi.*,anitopy.*,apscheduler.*,cloakbrowser.*,cn2an.*,moviepilot_rust.*,pillow_avif.*,pyquery.*,telegramify_markdown.*,torrentool.*": {
       "ignore_missing_imports": "True"
     },
     "mypy-pydantic.*,pydantic_settings.*,typing_extensions.*,uvicorn.*,pytest.*,_pytest.*": {
@@ -180,16 +180,6 @@
       ],
       "fingerprint": "654f847b3b762dc8acb465d48dc8eb3ae4b4c5cc2d58b6462dcbea5d125c6dca",
       "statement": "@router.get('/passkey/list', summary='获取当前用户的 PassKey 列表', response_model=_SchemaResponse[list[_SchemaPasskeyInfo]], openapi_extra={COLLECTION_TOTAL_OPENAPI_KEY: True})\ndef passkey_list(current_user: Annotated[ApiPrincipal, Depends(get_current_active_user)], response: Response=None, service: PasskeyService=Depends(get_passkey_service), page: CompatiblePageParam=None, count: CompatibleCountParam=None) -> Any:",
-      "reason": "fastapi-response-default"
-    },
-    {
-      "path": "app/api/endpoints/pluginclone.py",
-      "owner": "plugin_restorable_instances",
-      "codes": [
-        "assignment"
-      ],
-      "fingerprint": "d18fd318165eae7ef0aff5a8b88d0a1ea4c8b4d93a01d00155c6d779279a3d93",
-      "statement": "@router.get('/clone/{plugin_id}/restorable', summary='列出可恢复的已停用分身', response_model=List[_SchemaPluginRestorableInstance], openapi_extra={COLLECTION_TOTAL_OPENAPI_KEY: True})\ndef plugin_restorable_instances(plugin_id: str, _: ApiPrincipal=Depends(get_current_active_superuser), page: CompatiblePageParam=None, count: CompatibleCountParam=None, response: Response=None) -> Any:",
       "reason": "fastapi-response-default"
     },
     {

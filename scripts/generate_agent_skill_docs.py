@@ -18,7 +18,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 # 与对应 SKILL.md 同步维护，重新生成不能回退用户同步所需的版本。
-MOVIEPILOT_API_SKILL_VERSION = "92"
+MOVIEPILOT_API_SKILL_VERSION = "93"
 DATABASE_OPERATION_SKILL_VERSION = "26"
 
 
@@ -290,7 +290,6 @@ _MEDIA_TYPE_FIELD_VALUES: dict[tuple[str, str, str], str] = {
     ("search.torrents", "query", "mtype"): "movie,tv",
     ("site.resource", "query", "mtype"): "movie,tv",
     ("site.searchable", "path_params", "media_type"): "movie,tv",
-    ("subtitle.search.media", "query", "mtype"): "movie,tv",
 }
 
 

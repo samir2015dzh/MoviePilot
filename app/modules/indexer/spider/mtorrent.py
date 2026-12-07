@@ -20,7 +20,7 @@ from app.schemas.types import MediaType
 
 class MTorrentSpider:
     """
-    mTorrent API 搜索与字幕下载适配器。
+    mTorrent API 种子搜索与下载适配器。
     """
     _indexerid = None
     _domain = None
@@ -30,13 +30,9 @@ class MTorrentSpider:
     _cookie = None
     _ua = None
     _size = 100
-    _subtitle_size = 20
     _api_domain: Optional[str] = None
     _searchurl = "https://%s/api/torrent/search"
     _downloadurl = "https://%s/api/torrent/genDlToken"
-    _subtitle_list_url = "https://%s/api/subtitle/list"
-    _subtitle_genlink_url = "https://%s/api/subtitle/genlink"
-    _subtitle_download_url ="https://%s/api/subtitle/dlV2?credential=%s"
     _pageurl = "%sdetail/%s"
     _timeout = 15
 
@@ -49,7 +45,7 @@ class MTorrentSpider:
     _apikey = None
     # 站点 JWT 身份令牌。
     _token = None
-    # 最近一次字幕搜索失败原因
+    # 最近一次搜索失败原因
     error_detail: Optional[str] = None
 
     # 标签
@@ -233,19 +229,16 @@ class MTorrentSpider:
         return True, []
 
     def search(self, keyword: str, mtype: Optional[MediaType] = None, page: Optional[int] = 0,
-               search_type: Optional[str] = None, cat: Optional[str] = None) -> Tuple[bool, List[dict[str, Any]]]:
+               cat: Optional[str] = None) -> Tuple[bool, List[dict[str, Any]]]:
         """
-        搜索种子或字幕。
+        搜索种子。
 
         :param keyword: 搜索关键词；为空时按站点接口规则浏览资源
         :param mtype: 目标媒体类型，未指定时不额外限制媒体类型
         :param page: 从 0 开始的搜索页码
-        :param search_type: 资源类型；subtitles 表示字幕，其余值搜索种子
-        :param cat: 逗号分隔的站点分类 ID，优先于媒体类型，仅对种子搜索生效
+        :param cat: 逗号分隔的站点分类 ID，优先于媒体类型
         :return: 是否发生错误及标准化资源列表；空列表也可能表示没有匹配资源
         """
-        if search_type == "subtitles":
-            return self.search_subtitles(keyword=keyword, page=page)
         if not self._apikey:
             return True, []
 
@@ -264,19 +257,16 @@ class MTorrentSpider:
         return self.__process_response(res)
 
     async def async_search(self, keyword: str, mtype: Optional[MediaType] = None, page: Optional[int] = 0,
-                           search_type: Optional[str] = None, cat: Optional[str] = None) -> Tuple[bool, List[dict[str, Any]]]:
+                           cat: Optional[str] = None) -> Tuple[bool, List[dict[str, Any]]]:
         """
-        异步搜索种子或字幕。
+        异步搜索种子。
 
         :param keyword: 搜索关键词；为空时按站点接口规则浏览资源
         :param mtype: 目标媒体类型，未指定时不额外限制媒体类型
         :param page: 从 0 开始的搜索页码
-        :param search_type: 资源类型；subtitles 表示字幕，其余值搜索种子
-        :param cat: 逗号分隔的站点分类 ID，优先于媒体类型，仅对种子搜索生效
+        :param cat: 逗号分隔的站点分类 ID，优先于媒体类型
         :return: 是否发生错误及标准化资源列表；空列表也可能表示没有匹配资源
         """
-        if search_type == "subtitles":
-            return await self.async_search_subtitles(keyword=keyword, page=page)
         if not self._apikey:
             return True, []
 
@@ -293,255 +283,6 @@ class MTorrentSpider:
             timeout=self._timeout
         ).post_res(url=self._searchurl, json=params)
         return self.__process_response(res)
-
-    def __get_subtitle_params(self, keyword: str, page: Optional[int] = 0) -> dict[str, Any]:
-        """
-        构造 M-Team 字幕搜索请求体。
-        """
-        return {
-            "keyword": keyword,
-            "pageNumber": int(page or 0) + 1,
-            "pageSize": self._subtitle_size,
-        }
-
-    @staticmethod
-    def __get_subtitle_rows(payload: Any) -> List[dict[str, Any]]:
-        """
-        兼容 M-Team 字幕接口分页数据的不同包装层级。
-        """
-        if not isinstance(payload, dict):
-            return []
-        data = payload.get("data")
-        if isinstance(data, list):
-            return [item for item in data if isinstance(item, dict)]
-        if isinstance(data, dict):
-            for key in ("data", "items", "records", "list"):
-                rows = data.get(key)
-                if isinstance(rows, list):
-                    return [item for item in rows if isinstance(item, dict)]
-        return []
-
-    @staticmethod
-    def __get_int(value: Any, default: int = 0) -> int:
-        """
-        把接口中的数字字段安全转换为整数。
-        """
-        try:
-            return default if value is None else int(value)
-        except (TypeError, ValueError):
-            return default
-
-    @staticmethod
-    def __parse_size(value: Any) -> int:
-        """
-        把字幕接口返回的字节数或带单位容量转换为字节数。
-        """
-        if value is None or value == "":
-            return 0
-        normalized = str(value).replace(",", "").replace(" ", "").upper()
-        if normalized.isdigit():
-            return int(normalized)
-        match = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)([KMGTPI]?I?B?)", normalized)
-        if not match:
-            return 0
-        size = float(match.group(1))
-        unit = match.group(2)
-        units = {
-            "KB": 1024,
-            "KIB": 1024,
-            "MB": 1024 ** 2,
-            "MIB": 1024 ** 2,
-            "GB": 1024 ** 3,
-            "GIB": 1024 ** 3,
-            "TB": 1024 ** 4,
-            "TIB": 1024 ** 4,
-            "PB": 1024 ** 5,
-            "PIB": 1024 ** 5,
-        }
-        return round(size * units.get(unit, 1))
-
-    def __parse_subtitle_rows(self, results: List[dict[str, Any]]) -> List[dict[str, Any]]:
-        """
-        解析 M-Team 字幕结果并为每条记录生成可直接下载的签名地址。
-        """
-        subtitles = []
-        for result in results:
-            subtitle_id = result.get("id")
-            if subtitle_id is None:
-                continue
-            torrent = result.get("torrent")
-            torrent_id = torrent.get("id") if isinstance(torrent, dict) else torrent
-            link = self.__subtitle_genlink(str(subtitle_id))
-            if not link:
-                continue
-            title = result.get("name") or result.get("filename") or str(subtitle_id)
-            file_name = result.get("filename") or result.get("fileName")
-            created = result.get("createdDate") or result.get("lastModifiedDate")
-            pubdate: Optional[str] = None
-            if isinstance(created, (int, float)) or str(created or "").isdigit():
-                pubdate = time_tools.format_timestamp(str(created))
-            else:
-                pubdate = time_tools.normalize_datetime(str(created)) if created else None
-            subtitles.append({
-                "title": title,
-                "description": title,
-                "enclosure": link,
-                "page_url": self._pageurl % (self._url, torrent_id) if torrent_id else None,
-                "language": result.get("lang") or result.get("language") or "",
-                "size": self.__parse_size(result.get("size")),
-                "pubdate": pubdate,
-                "grabs": self.__get_int(result.get("hits")),
-                "uploader": result.get("author"),
-                "torrent_id": str(torrent_id) if torrent_id is not None else None,
-                "subtitle_id": str(subtitle_id),
-                "file_name": file_name,
-            })
-        return subtitles
-
-    def __process_subtitle_response(self, res: Any) -> Tuple[bool, List[dict[str, Any]]]:
-        """
-        判定字幕搜索响应并转换为 MoviePilot 字幕字段。
-        """
-        self.error_detail = None
-        if res is None:
-            self.error_detail = f"无法连接 {self._api_domain or self._domain}"
-            logger.warn(f"{self._name} 字幕搜索失败，{self.error_detail}")
-            return True, []
-        if res.status_code != 200:
-            self.error_detail = f"HTTP {res.status_code}"
-            logger.warn(f"{self._name} 字幕搜索失败，错误码：{res.status_code}")
-            return True, []
-        try:
-            payload = res.json()
-        except (TypeError, ValueError):
-            self.error_detail = "响应不是有效 JSON"
-            logger.warn(f"{self._name} 字幕搜索失败，{self.error_detail}")
-            return True, []
-        if not isinstance(payload, dict) or self.__get_int(payload.get("code"), -1) != 0:
-            self.error_detail = str(payload.get("message") or "接口返回失败") if isinstance(payload, dict) else "接口返回失败"
-            logger.warn(f"{self._name} 字幕搜索失败，返回：{self.error_detail}")
-            return True, []
-        return False, self.__parse_subtitle_rows(self.__get_subtitle_rows(payload))
-
-    def search_subtitles(self, keyword: str, page: Optional[int] = 0) -> Tuple[bool, List[dict[str, Any]]]:
-        """
-        通过 M-Team 字幕 API 搜索字幕。
-
-        :param keyword: 搜索关键词；为空时按站点接口规则浏览资源
-        :param page: 从 0 开始的搜索页码
-        :return: 是否发生错误及标准化资源列表；空列表也可能表示没有匹配资源
-        """
-        if not self._apikey:
-            self.error_detail = "未配置 API Key"
-            return True, []
-        params = self.__get_subtitle_params(keyword, page)
-        res = RequestUtils(
-            headers={
-                "Content-Type": "application/json",
-                "User-Agent": f"{self._ua}",
-                "x-api-key": self._apikey,
-            },
-            proxies=self._proxy,
-            timeout=self._timeout,
-        ).post_res(url=f"https://{self._api_domain}/api/subtitle/search", json=params)
-        return self.__process_subtitle_response(res)
-
-    async def __async_subtitle_genlink(self, subtitle_id: str) -> Optional[str]:
-        """
-        异步获取字幕下载链接。
-        """
-        url = self._subtitle_genlink_url % self._api_domain
-        res = await AsyncRequestUtils(
-            headers={
-                "Accept": "application/json, text/plain, */*",
-                "User-Agent": f"{self._ua}",
-                "x-api-key": self._apikey,
-            },
-            proxies=self._proxy,
-            timeout=self._timeout,
-        ).post_res(url, data={"id": subtitle_id})
-        if res and res.status_code == 200:
-            result = res.json()
-            if self.__get_int(result.get("code"), -1) == 0 and isinstance(result.get("data"), str):
-                return self._subtitle_download_url % (self._api_domain, result["data"])
-            return None
-        return None
-
-    async def __async_parse_subtitle_rows(self, results: List[dict[str, Any]]) -> List[dict[str, Any]]:
-        """
-        异步解析 M-Team 字幕结果并生成下载地址。
-        """
-        subtitles = []
-        for result in results:
-            subtitle_id = result.get("id")
-            if subtitle_id is None:
-                continue
-            torrent = result.get("torrent")
-            torrent_id = torrent.get("id") if isinstance(torrent, dict) else torrent
-            link = await self.__async_subtitle_genlink(str(subtitle_id))
-            if not link:
-                continue
-            title = result.get("name") or result.get("filename") or str(subtitle_id)
-            file_name = result.get("filename") or result.get("fileName")
-            created = result.get("createdDate") or result.get("lastModifiedDate")
-            pubdate: Optional[str] = None
-            if isinstance(created, (int, float)) or str(created or "").isdigit():
-                pubdate = time_tools.format_timestamp(str(created))
-            else:
-                pubdate = time_tools.normalize_datetime(str(created)) if created else None
-            subtitles.append({
-                "title": title,
-                "description": title,
-                "enclosure": link,
-                "page_url": self._pageurl % (self._url, torrent_id) if torrent_id else None,
-                "language": result.get("lang") or result.get("language") or "",
-                "size": self.__parse_size(result.get("size")),
-                "pubdate": pubdate,
-                "grabs": self.__get_int(result.get("hits")),
-                "uploader": result.get("author"),
-                "torrent_id": str(torrent_id) if torrent_id is not None else None,
-                "subtitle_id": str(subtitle_id),
-                "file_name": file_name,
-            })
-        return subtitles
-
-    async def async_search_subtitles(self, keyword: str, page: Optional[int] = 0) -> Tuple[bool, List[dict[str, Any]]]:
-        """
-        异步通过 M-Team 字幕 API 搜索字幕。
-
-        :param keyword: 搜索关键词；为空时按站点接口规则浏览资源
-        :param page: 从 0 开始的搜索页码
-        :return: 是否发生错误及标准化资源列表；空列表也可能表示没有匹配资源
-        """
-        if not self._apikey:
-            self.error_detail = "未配置 API Key"
-            return True, []
-        params = self.__get_subtitle_params(keyword, page)
-        res = await AsyncRequestUtils(
-            headers={
-                "Content-Type": "application/json",
-                "User-Agent": f"{self._ua}",
-                "x-api-key": self._apikey,
-            },
-            proxies=self._proxy,
-            timeout=self._timeout,
-        ).post_res(url=f"https://{self._api_domain}/api/subtitle/search", json=params)
-        self.error_detail = None
-        if res is None:
-            self.error_detail = f"无法连接 {self._api_domain or self._domain}"
-            return True, []
-        if res.status_code != 200:
-            self.error_detail = f"HTTP {res.status_code}"
-            return True, []
-        try:
-            payload = res.json()
-        except (TypeError, ValueError):
-            self.error_detail = "响应不是有效 JSON"
-            return True, []
-        if not isinstance(payload, dict) or self.__get_int(payload.get("code"), -1) != 0:
-            self.error_detail = str(payload.get("message") or "接口返回失败") if isinstance(payload, dict) else "接口返回失败"
-            return True, []
-        return False, await self.__async_parse_subtitle_rows(self.__get_subtitle_rows(payload))
 
     @staticmethod
     def __find_imdbid(imdb: Optional[str]) -> str:
@@ -649,100 +390,3 @@ class MTorrentSpider:
             if isinstance(payload, dict) and str(payload.get("code")) == "0" and payload.get("data"):
                 return True, "连接成功"
             return False, payload.get("message", "鉴权已过期或无效") if isinstance(payload, dict) else "鉴权已过期或无效"
-
-    def get_subtitle_links(self, page_url: str) -> List[str]:
-        """
-        获取指定页面的字幕下载链接。
-
-        :param page_url: 种子详情页网址
-        :return: 字幕下载链接
-        """
-        if not page_url:
-            return []
-        # 从馒头的详情页网址中提取种子id
-        torrent_id = urlparse(page_url).path.rsplit("/", 1)[-1].strip()
-        if not torrent_id:
-            return []
-        return self.get_subtitle_links_by_id(torrent_id)
-
-    def get_subtitle_links_by_id(self, torrent_id: str) -> List[str]:
-        """
-        获取指定种子的字幕下载链接。
-
-        :param torrent_id: 种子ID
-        :return: 字幕下载链接
-        """
-        results = []
-        try:
-            for subtitle_id in self.__subtitle_ids(torrent_id) or []:
-                if link := self.__subtitle_genlink(subtitle_id):
-                    results.append(link)
-        except Exception as e:
-            logger.error(f"{self._name} 获取字幕失败：{e}")
-        return results
-
-    def __subtitle_ids(self, torrent_id: str) -> Optional[List[str]]:
-        """
-        获取指定种子的字幕列表。
-
-        :param torrent_id: 种子ID
-        :return: 字幕ID
-        """
-        url = self._subtitle_list_url % self._api_domain
-        res = RequestUtils(
-            headers={
-                "Accept": "application/json, text/plain, */*",
-                "User-Agent": f"{self._ua}",
-                "x-api-key": self._apikey,
-            },
-            proxies=self._proxy,
-            timeout=self._timeout,
-        ).post_res(url, data={"id": torrent_id})
-        if res and res.status_code == 200:
-            result = res.json()
-            if int(result.get("code", -1)) == 0:
-                return [item["id"] for item in result.get("data", []) if "id" in item]
-            else:
-                logger.warn(
-                    f'{self._name} 获取字幕列表失败，返回：{result.get("message", "未知")}'
-                )
-                return None
-        elif res is not None:
-            logger.warn(f"{self._name} 获取字幕列表失败，错误码：{res.status_code}")
-            return None
-        else:
-            logger.warn(f"{self._name} 获取字幕列表失败，无法连接 {self._domain}")
-            return None
-
-    def __subtitle_genlink(self, subtitle_id: str) -> Optional[str]:
-        """
-        获取字幕下载链接。
-
-        :param subtitle_id: 字幕ID
-        :return: 下载链接
-        """
-        url = self._subtitle_genlink_url % self._api_domain
-        res = RequestUtils(
-            headers={
-                "Accept": "application/json, text/plain, */*",
-                "User-Agent": f"{self._ua}",
-                "x-api-key": self._apikey,
-            },
-            proxies=self._proxy,
-            timeout=self._timeout,
-        ).post_res(url, data={"id": subtitle_id})
-        if res and res.status_code == 200:
-            result = res.json()
-            if int(result.get("code", -1)) == 0 and isinstance(result.get("data"), str):
-                return self._subtitle_download_url % (self._api_domain, result["data"])
-            else:
-                logger.warn(
-                    f'{self._name} 获取字幕下载链接失败，返回：{result.get("message", "未知")}'
-                )
-                return None
-        elif res is not None:
-            logger.warn(f"{self._name} 获取字幕下载链接失败，错误码：{res.status_code}")
-            return None
-        else:
-            logger.warn(f"{self._name} 获取字幕下载链接失败，无法连接 {self._domain}")
-            return None

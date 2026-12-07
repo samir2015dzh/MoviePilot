@@ -309,13 +309,6 @@
         "replacement": "app.adapters.system.display",
         "target": "app.adapters.system.display"
       },
-      "app.helper.doh": {
-        "introduced": "v3.0.0",
-        "is_package": false,
-        "owner": "adapters",
-        "replacement": "app.adapters.network.doh",
-        "target": "app.adapters.network.doh"
-      },
       "app.helper.downloader": {
         "introduced": "v3.0.0",
         "is_package": false,
@@ -3196,107 +3189,6 @@
     }
   },
   "module_method_specs": {
-    "anilist_credits": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "anilist",
-      "input_contract": "AniListMediaPageRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "anilist_id",
-        "count",
-        "page"
-      ],
-      "result_contract": "list[MediaPerson]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "anilist_info": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "anilist",
-      "input_contract": "AniListMediaRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "anilist_id"
-      ],
-      "result_contract": "dict | None",
-      "result_shape": "mapping",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "anilist_person_credits": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "anilist",
-      "input_contract": "AniListPersonPageRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "page",
-        "person_id"
-      ],
-      "result_contract": "list[MediaInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "anilist_person_detail": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "anilist",
-      "input_contract": "AniListPersonRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "person_id"
-      ],
-      "result_contract": "MediaPerson | None",
-      "result_shape": "any",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "anilist_recommendations": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "anilist",
-      "input_contract": "AniListMediaPageRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "anilist_id",
-        "count",
-        "page"
-      ],
-      "result_contract": "list[MediaInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
     "any_files": {
       "aggregation": "first_non_empty",
       "error_policy": "isolate_provider",
@@ -3312,202 +3204,6 @@
       ],
       "result_contract": "bool | None",
       "result_shape": "boolean",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_anilist_credits": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "anilist",
-      "input_contract": "AniListMediaPageRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "anilist_id",
-        "count",
-        "page"
-      ],
-      "result_contract": "list[MediaPerson]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_anilist_info": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "anilist",
-      "input_contract": "AniListMediaRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "anilist_id"
-      ],
-      "result_contract": "dict | None",
-      "result_shape": "mapping",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_anilist_person_credits": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "anilist",
-      "input_contract": "AniListPersonPageRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "page",
-        "person_id"
-      ],
-      "result_contract": "list[MediaInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_anilist_person_detail": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "anilist",
-      "input_contract": "AniListPersonRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "person_id"
-      ],
-      "result_contract": "MediaPerson | None",
-      "result_shape": "any",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_anilist_recommendations": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "anilist",
-      "input_contract": "AniListMediaPageRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "anilist_id",
-        "count",
-        "page"
-      ],
-      "result_contract": "list[MediaInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_bangumi_credits": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "bangumi",
-      "input_contract": "BangumiMediaRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "bangumiid"
-      ],
-      "result_contract": "list[MediaPerson]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_bangumi_info": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "bangumi",
-      "input_contract": "BangumiMediaRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "bangumiid"
-      ],
-      "result_contract": "dict | None",
-      "result_shape": "mapping",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_bangumi_person_credits": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "bangumi",
-      "input_contract": "BangumiPersonRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "person_id"
-      ],
-      "result_contract": "list[MediaInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_bangumi_person_detail": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "bangumi",
-      "input_contract": "BangumiPersonRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "person_id"
-      ],
-      "result_contract": "MediaPerson | None",
-      "result_shape": "any",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_bangumi_recommend": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "bangumi",
-      "input_contract": "BangumiMediaRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "bangumiid"
-      ],
-      "result_contract": "list[MediaInfo]",
-      "result_shape": "list",
       "supports_async": true,
       "supports_sync": true,
       "timeout_policy": "caller_budget",
@@ -3553,27 +3249,6 @@
       "timeout_policy": "caller_budget",
       "version": 1
     },
-    "async_douban_movie_interests": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "douban",
-      "input_contract": "DoubanCommentRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "doubanid",
-        "start"
-      ],
-      "result_contract": "MediaCommentPage",
-      "result_shape": "model",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
     "async_douban_movie_recommend": {
       "aggregation": "ordered_list_merge",
       "error_policy": "isolate_provider",
@@ -3588,27 +3263,6 @@
       ],
       "result_contract": "list[MediaInfo]",
       "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_douban_movie_reviews": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "douban",
-      "input_contract": "DoubanCommentRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "doubanid",
-        "start"
-      ],
-      "result_contract": "MediaReviewPage",
-      "result_shape": "model",
       "supports_async": true,
       "supports_sync": true,
       "timeout_policy": "caller_budget",
@@ -3672,27 +3326,6 @@
       "timeout_policy": "caller_budget",
       "version": 1
     },
-    "async_douban_tv_interests": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "douban",
-      "input_contract": "DoubanCommentRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "doubanid",
-        "start"
-      ],
-      "result_contract": "MediaCommentPage",
-      "result_shape": "model",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
     "async_douban_tv_recommend": {
       "aggregation": "ordered_list_merge",
       "error_policy": "isolate_provider",
@@ -3707,27 +3340,6 @@
       ],
       "result_contract": "list[MediaInfo]",
       "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_douban_tv_reviews": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "douban",
-      "input_contract": "DoubanCommentRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "doubanid",
-        "start"
-      ],
-      "result_contract": "MediaReviewPage",
-      "result_shape": "model",
       "supports_async": true,
       "supports_sync": true,
       "timeout_policy": "caller_budget",
@@ -3922,27 +3534,6 @@
         "name"
       ],
       "result_contract": "list[MediaPerson]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "async_search_subtitles": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "media-discovery",
-      "input_contract": "SubtitleSearchRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "keyword",
-        "page",
-        "site"
-      ],
-      "result_contract": "list[SubtitleInfo]",
       "result_shape": "list",
       "supports_async": true,
       "supports_sync": true,
@@ -4245,101 +3836,6 @@
       "timeout_policy": "caller_budget",
       "version": 1
     },
-    "bangumi_credits": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "bangumi",
-      "input_contract": "BangumiMediaRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "bangumiid"
-      ],
-      "result_contract": "list[MediaPerson]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "bangumi_info": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "bangumi",
-      "input_contract": "BangumiMediaRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "bangumiid"
-      ],
-      "result_contract": "dict | None",
-      "result_shape": "mapping",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "bangumi_person_credits": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "bangumi",
-      "input_contract": "BangumiPersonRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "person_id"
-      ],
-      "result_contract": "list[MediaInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "bangumi_person_detail": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "bangumi",
-      "input_contract": "BangumiPersonRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "person_id"
-      ],
-      "result_contract": "MediaPerson | None",
-      "result_shape": "any",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "bangumi_recommend": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "bangumi",
-      "input_contract": "BangumiMediaRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "bangumiid"
-      ],
-      "result_contract": "list[MediaInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
     "channel_manage": {
       "aggregation": "first_non_empty",
       "error_policy": "isolate_provider",
@@ -4504,27 +4000,6 @@
       "timeout_policy": "caller_budget",
       "version": 1
     },
-    "douban_movie_interests": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "douban",
-      "input_contract": "DoubanCommentRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "doubanid",
-        "start"
-      ],
-      "result_contract": "MediaCommentPage",
-      "result_shape": "model",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
     "douban_movie_recommend": {
       "aggregation": "ordered_list_merge",
       "error_policy": "isolate_provider",
@@ -4539,27 +4014,6 @@
       ],
       "result_contract": "list[MediaInfo]",
       "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "douban_movie_reviews": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "douban",
-      "input_contract": "DoubanCommentRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "doubanid",
-        "start"
-      ],
-      "result_contract": "MediaReviewPage",
-      "result_shape": "model",
       "supports_async": true,
       "supports_sync": true,
       "timeout_policy": "caller_budget",
@@ -4623,27 +4077,6 @@
       "timeout_policy": "caller_budget",
       "version": 1
     },
-    "douban_tv_interests": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "douban",
-      "input_contract": "DoubanCommentRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "doubanid",
-        "start"
-      ],
-      "result_contract": "MediaCommentPage",
-      "result_shape": "model",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
     "douban_tv_recommend": {
       "aggregation": "ordered_list_merge",
       "error_policy": "isolate_provider",
@@ -4658,27 +4091,6 @@
       ],
       "result_contract": "list[MediaInfo]",
       "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "douban_tv_reviews": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "douban",
-      "input_contract": "DoubanCommentRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "count",
-        "doubanid",
-        "start"
-      ],
-      "result_contract": "MediaReviewPage",
-      "result_shape": "model",
       "supports_async": true,
       "supports_sync": true,
       "timeout_policy": "caller_budget",
@@ -5156,25 +4568,6 @@
       "result_contract": "dict[str, list[str]] | None",
       "result_shape": "mapping",
       "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "has_site_subtitle_api": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "site",
-      "input_contract": "SiteSubtitleCapabilityRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": false,
-      "required_parameters": [
-        "site"
-      ],
-      "result_contract": "bool",
-      "result_shape": "boolean",
-      "supports_async": false,
       "supports_sync": true,
       "timeout_policy": "caller_budget",
       "version": 1
@@ -6064,27 +5457,6 @@
       "timeout_policy": "caller_budget",
       "version": 1
     },
-    "search_subtitles": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "media-discovery",
-      "input_contract": "SubtitleSearchRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "keyword",
-        "page",
-        "site"
-      ],
-      "result_contract": "list[SubtitleInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
     "search_torrents": {
       "aggregation": "ordered_list_merge",
       "error_policy": "isolate_provider",
@@ -6101,25 +5473,6 @@
         "site"
       ],
       "result_contract": "list[TorrentInfo]",
-      "result_shape": "list",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "search_tvdb": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "tvdb",
-      "input_contract": "TvdbSearchRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "title"
-      ],
-      "result_contract": "list[dict]",
       "result_shape": "list",
       "supports_async": true,
       "supports_sync": true,
@@ -6178,25 +5531,6 @@
       ],
       "result_contract": "bool | None",
       "result_shape": "boolean",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "site_subtitle_links": {
-      "aggregation": "ordered_list_merge",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "site",
-      "input_contract": "SiteSubtitleLinksRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "context"
-      ],
-      "result_contract": "list[str]",
-      "result_shape": "list",
       "supports_async": true,
       "supports_sync": true,
       "timeout_policy": "caller_budget",
@@ -6704,44 +6038,6 @@
       "timeout_policy": "caller_budget",
       "version": 1
     },
-    "tvdb_info": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "tvdb",
-      "input_contract": "TvdbInfoRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "tvdbid"
-      ],
-      "result_contract": "dict | None",
-      "result_shape": "mapping",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
-    "tvdb_slug": {
-      "aggregation": "first_non_empty",
-      "error_policy": "isolate_provider",
-      "execution": "sync_or_async",
-      "family": "tvdb",
-      "input_contract": "TvdbInfoRequest",
-      "optional_parameters": [],
-      "plugin_short_circuit": true,
-      "public_to_plugins": true,
-      "required_parameters": [
-        "tvdbid"
-      ],
-      "result_contract": "str | None",
-      "result_shape": "string",
-      "supports_async": true,
-      "supports_sync": true,
-      "timeout_policy": "caller_budget",
-      "version": 1
-    },
     "update_recognize_cache": {
       "aggregation": "first_non_empty",
       "error_policy": "isolate_provider",
@@ -6854,136 +6150,16 @@
     }
   },
   "run_module": {
-    "call_count": 167,
+    "call_count": 131,
     "dynamic_call_count": 0,
     "dynamic_calls": [],
-    "method_count": 158,
+    "method_count": 126,
     "methods": {
-      "anilist_credits": [
-        {
-          "caller": "app.chain.anilist",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "anilist_info": [
-        {
-          "caller": "app.chain.anilist",
-          "count": 1,
-          "mode": "sync"
-        },
-        {
-          "caller": "app.chain.media.projection",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "anilist_person_credits": [
-        {
-          "caller": "app.chain.anilist",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "anilist_person_detail": [
-        {
-          "caller": "app.chain.anilist",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "anilist_recommendations": [
-        {
-          "caller": "app.chain.anilist",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
       "any_files": [
         {
           "caller": "app.chain.storage",
           "count": 1,
           "mode": "sync"
-        }
-      ],
-      "async_anilist_credits": [
-        {
-          "caller": "app.chain.anilist",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "async_anilist_info": [
-        {
-          "caller": "app.chain.anilist",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.media.projection",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "async_anilist_person_credits": [
-        {
-          "caller": "app.chain.anilist",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "async_anilist_person_detail": [
-        {
-          "caller": "app.chain.anilist",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "async_anilist_recommendations": [
-        {
-          "caller": "app.chain.anilist",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "async_bangumi_credits": [
-        {
-          "caller": "app.chain.bangumi",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "async_bangumi_info": [
-        {
-          "caller": "app.chain.bangumi",
-          "count": 1,
-          "mode": "async"
-        },
-        {
-          "caller": "app.chain.base",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "async_bangumi_person_credits": [
-        {
-          "caller": "app.chain.bangumi",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "async_bangumi_person_detail": [
-        {
-          "caller": "app.chain.bangumi",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "async_bangumi_recommend": [
-        {
-          "caller": "app.chain.bangumi",
-          "count": 1,
-          "mode": "async"
         }
       ],
       "async_douban_info": [
@@ -7000,21 +6176,7 @@
           "mode": "async"
         }
       ],
-      "async_douban_movie_interests": [
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
       "async_douban_movie_recommend": [
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "async_douban_movie_reviews": [
         {
           "caller": "app.chain.douban",
           "count": 1,
@@ -7042,21 +6204,7 @@
           "mode": "async"
         }
       ],
-      "async_douban_tv_interests": [
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
       "async_douban_tv_recommend": [
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "async_douban_tv_reviews": [
         {
           "caller": "app.chain.douban",
           "count": 1,
@@ -7120,13 +6268,6 @@
         }
       ],
       "async_search_persons": [
-        {
-          "caller": "app.chain.base",
-          "count": 1,
-          "mode": "async"
-        }
-      ],
-      "async_search_subtitles": [
         {
           "caller": "app.chain.base",
           "count": 1,
@@ -7238,46 +6379,6 @@
           "mode": "async"
         }
       ],
-      "bangumi_credits": [
-        {
-          "caller": "app.chain.bangumi",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "bangumi_info": [
-        {
-          "caller": "app.chain.bangumi",
-          "count": 1,
-          "mode": "sync"
-        },
-        {
-          "caller": "app.chain.base",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "bangumi_person_credits": [
-        {
-          "caller": "app.chain.bangumi",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "bangumi_person_detail": [
-        {
-          "caller": "app.chain.bangumi",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "bangumi_recommend": [
-        {
-          "caller": "app.chain.bangumi",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
       "channel_manage": [
         {
           "caller": "app.chain.notification",
@@ -7334,21 +6435,7 @@
           "mode": "sync"
         }
       ],
-      "douban_movie_interests": [
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
       "douban_movie_recommend": [
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "douban_movie_reviews": [
         {
           "caller": "app.chain.douban",
           "count": 1,
@@ -7376,21 +6463,7 @@
           "mode": "sync"
         }
       ],
-      "douban_tv_interests": [
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
       "douban_tv_recommend": [
-        {
-          "caller": "app.chain.douban",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "douban_tv_reviews": [
         {
           "caller": "app.chain.douban",
           "count": 1,
@@ -7762,13 +6835,6 @@
           "mode": "sync"
         }
       ],
-      "search_subtitles": [
-        {
-          "caller": "app.chain.base",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
       "search_torrents": [
         {
           "caller": "app.chain.base",
@@ -7786,13 +6852,6 @@
       "set_torrents_tag": [
         {
           "caller": "app.chain.base",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "site_subtitle_links": [
-        {
-          "caller": "app.chain.download.subtitle",
           "count": 1,
           "mode": "sync"
         }
@@ -7957,13 +7016,6 @@
         }
       ],
       "transfer_completed": [
-        {
-          "caller": "app.chain.base",
-          "count": 1,
-          "mode": "sync"
-        }
-      ],
-      "tvdb_slug": [
         {
           "caller": "app.chain.base",
           "count": 1,

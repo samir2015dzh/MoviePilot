@@ -93,39 +93,6 @@ def test_resource_search_rejects_invalid_identity_before_chain(
     search_chain.assert_not_called()
 
 
-def test_subtitle_search_forwards_anilist_identity(monkeypatch) -> None:
-    """
-    字幕精确搜索应把 AniList 统一身份传给搜索链。
-    """
-    captured = {}
-
-    class FakeSearchChain:
-        """
-        记录字幕搜索收到的参数。
-        """
-
-        async def async_search_subtitles_by_id(self, **kwargs):
-            """
-            保存搜索参数并返回空结果。
-            """
-            captured.update(kwargs)
-            return []
-
-    monkeypatch.setattr(search_endpoint, "SearchChain", FakeSearchChain)
-
-    source, message = asyncio.run(
-        search_endpoint._build_subtitle_search_source(
-            media_source=MediaSource.AniList,
-            media_id="154587",
-            mtype="tv",
-        )
-    )
-    assert message == ""
-    assert asyncio.run(source) == []
-    assert captured["media_source"] == MediaSource.AniList
-    assert captured["media_id"] == "154587"
-
-
 def test_media_detail_forwards_unified_identity(monkeypatch) -> None:
     """
     媒体详情应只向识别链传递来源和原生 ID。
@@ -261,18 +228,6 @@ def test_explicit_tmdb_endpoints_reject_zero_before_external_chain(
             "7301",
             {"douban_info": {"episodes_count": 12, "id": "7301", "subtype": "tv"}},
             12,
-        ),
-        (
-            MediaSource.Bangumi,
-            "7302",
-            {"bangumi_info": {"id": 7302, "platform": "TV", "total_episodes": 13}},
-            13,
-        ),
-        (
-            MediaSource.AniList,
-            "7303",
-            {"anilist_info": {"episodes": 14, "format": "TV", "id": 7303}},
-            14,
         ),
     ],
 )

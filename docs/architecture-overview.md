@@ -36,7 +36,7 @@ flowchart LR
         Site["PT 站点 / 索引器"]
         DL["下载器<br/>qBittorrent"]
         MS["媒体服务器<br/>Emby"]
-        Meta["元数据源<br/>TMDB / Douban / Bangumi ..."]
+        Meta["元数据源<br/>TMDB / Douban / Fanart"]
     end
 
     DB[("PostgreSQL / SQLite<br/>+ Alembic 迁移")]
@@ -345,8 +345,8 @@ flowchart LR
     MM -->|扫描 app/modules/* 一级子包| M1["qbittorrent"]
     MM --> M3["emby"]
     MM --> M4["telegram / wechat / wechatclawbot"]
-    MM --> M5["themoviedb / douban / bangumi ..."]
-    MM --> M6["indexer / subtitle / filter ..."]
+    MM --> M5["themoviedb / douban / fanart ..."]
+    MM --> M6["indexer / filter ..."]
 ```
 
 - 模块由 `runtime/extensions/module/manager.py` 发现并管理生命周期；
@@ -659,8 +659,8 @@ flowchart TB
 - 每次 MCP 工具调用在交互作用域内执行，见[交互执行优先策略](agent-execution.md)。
 - 官方插件使用的 `MoviePilotTool` 与 `moviepilot_tool_manager` 继续由
   `agent/tools/base.py`、`agent/tools/manager.py` 原位拥有，现有 `_load_tools()` 调用保持兼容。
-- 工具不直接 import API / 调度器 / 命令：插件动态路由与文件夹操作使用
-  `application/plugin/routes.py`、`application/plugin/folders.py`，调度和命令分别使用
+- 工具不直接 import API / 调度器 / 命令：插件动态路由操作使用
+  `application/plugin/routes.py`，调度和命令分别使用
   `application/scheduling.py`、`application/commands.py`。
 - MCP 端点 `/api/v1/mcp` 的错误响应在 `app/factory.py` 中按 JSON-RPC 原生格式处理（不走统一 `Response` 包装）。
 - 整理失败 AI 队列（`application/transfer/aiqueue.py`）与 Webhook 推送（`application/webhook.py`）
@@ -802,17 +802,17 @@ flowchart LR
 
 ### 10.2 当前架构快照
 
-以下是 2026-12-06 核对的 `tests/fixtures/architecture/` 数据；这是源码合同快照，
+以下是 2026-12-07 核对的 `tests/fixtures/architecture/` 数据；这是源码合同快照，
 不代表某个已发布镜像或正在运行的实例已经验证。
 
 | 指标 | 当前值 |
 |---|---:|
-| Python 模块 | 918 |
-| 内部导入边 | 7,749 |
+| Python 模块 | 894 |
+| 内部导入边 | 7,460 |
 | 非平凡 SCC | 1（27 个模块的 TMDB vendor 精确 containment） |
 | Application / Chain 具体 Adapter 直连 | 0 / 0 |
-| Direct egress | 23（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |
-| Module Contract V2 spec | 178（其中 158 个方法进入 `run_module` 观察面） |
+| Direct egress | 21（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |
+| Module Contract V2 spec | 143（其中 126 个方法进入 `run_module` 观察面） |
 | Event Contract | 46 |
 | Event producer / consumer | 66（64 静态、2 动态）/ 15（15 静态、0 动态） |
 | Model/Oper 自动事务与自建 Session | 0 |

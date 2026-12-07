@@ -178,19 +178,6 @@ class _SiteModuleAdapter:
             "parse_torrent_download_confirmation", text=text, url=url,
         ))
 
-    def has_site_subtitle_api(self, site: Mapping[str, object]) -> bool:
-        """
-        按模块声明判断独立字幕协议，不识别站点名称。
-
-        :param site: 站点资源声明
-        :return: 是否由独立接口提供字幕
-        :raises RuntimeError: 模块没有提供明确判断
-        """
-        result = self._dispatcher.dispatch_strict("has_site_subtitle_api", site=dict(site))
-        if not isinstance(result, bool):
-            raise RuntimeError("站点字幕协议 Module 不可用")
-        return result
-
     def get_site_rss_recipe(self, url: str) -> RssLinkRecipe:
         """
         分发 RSS 获取配方；模块缺失时明确失败，不使用旧站点表回退。

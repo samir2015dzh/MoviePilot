@@ -58,7 +58,7 @@ def _submit_site_page(
         _run_site_page(semaphore, search_page, site, page_number),
         owner="chain.search.site_page",
     )
-    # Registry owner 必须是静态责任域；任务名保留媒体/字幕调用方诊断粒度。
+    # Registry owner 必须是静态责任域；任务名保留调用方诊断粒度。
     task.set_name(task_owner)
     pending_tasks[task] = (site, page_index, page_number)
 
@@ -117,18 +117,6 @@ class SearchPaginationOwner(_SearchOwnerBase):
         """
         page_size = self.get_search_page_size(site=site, keyword=keyword)
         return page_size is not None and len(page_results or []) >= page_size
-
-    @staticmethod
-    def _should_continue_subtitle_search_pages(site: SiteIndexer, page_results: Optional[List[Any]]) -> bool:
-        """
-        判断字幕搜索是否继续抓取下一页。
-        """
-        subtitle_conf = (site or {}).get("subtitles") or {}
-        try:
-            page_size = int(subtitle_conf.get("result_num") or site.get("result_num") or 100)
-        except (TypeError, ValueError):
-            page_size = 100
-        return page_size > 0 and len(page_results or []) >= page_size
 
     async def _iter_site_page_results(
         self,

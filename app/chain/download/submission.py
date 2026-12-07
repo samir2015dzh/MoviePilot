@@ -77,7 +77,6 @@ _AUXILIARY_EXTERNAL_ID_FIELDS = (
     "anilist_id",
     "imdb_id",
     "tvdb_id",
-    "tvdb_slug",
 )
 
 
@@ -609,7 +608,7 @@ class _DownloadResourceOwner(_DownloadOwnerBase):
             if isinstance(params_value, dict)
             else None
         )
-        http, _ = _download_ports_snapshot()
+        http = _download_ports_snapshot()
         config = get_chain_runtime_config_snapshot()
         effective_ua = site_rules.resolve_site_user_agent(
             ua,

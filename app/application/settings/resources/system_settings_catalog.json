@@ -86,21 +86,6 @@
       "group": "authentication",
       "source_file": "app/runtime/config.py"
     },
-    "BANGUMI_API_DOMAIN": {
-      "description": "Bangumi API代理地址，留空使用官方地址",
-      "group": "bangumi",
-      "source_file": "app/runtime/config.py"
-    },
-    "BANGUMI_IMAGE_DOMAIN": {
-      "description": "Bangumi图片代理地址，非空时把响应里的官方图片域名替换为该地址，留空则由后端代理端点直接拉取原始图片",
-      "group": "bangumi",
-      "source_file": "app/runtime/config.py"
-    },
-    "BANGUMI_PROXY_ENABLE": {
-      "description": "是否启用 Bangumi 数据与图片代理",
-      "group": "bangumi",
-      "source_file": "app/runtime/config.py"
-    },
     "BATCH_WRITE_SIZE": {
       "description": "单批文件日志最大写入条数",
       "group": "logging",
@@ -421,26 +406,6 @@
       "group": "application",
       "source_file": "app/runtime/config.py"
     },
-    "DOH_DOMAINS": {
-      "description": "使用 DOH 解析的域名列表",
-      "group": "network",
-      "source_file": "app/runtime/config.py"
-    },
-    "DOH_ENABLE": {
-      "description": "是否启用DOH解析域名",
-      "group": "network",
-      "source_file": "app/runtime/config.py"
-    },
-    "DOH_RESOLVERS": {
-      "description": "DOH 解析服务器列表",
-      "group": "network",
-      "source_file": "app/runtime/config.py"
-    },
-    "DOWNLOAD_SUBTITLE": {
-      "description": "下载站点字幕",
-      "group": "downloads",
-      "source_file": "app/runtime/config.py"
-    },
     "DOWNLOAD_TMPEXT": {
       "description": "下载器临时文件后缀",
       "group": "downloads",
@@ -507,7 +472,7 @@
       "source_file": "app/runtime/config.py"
     },
     "GITHUB_TOKEN": {
-      "description": "GitHub Token 供 Agent 提交 Issue/PR 和访问 API；原文只保留在服务端运行配置中",
+      "description": "GitHub Token 用于访问 GitHub API；原文只保留在服务端运行配置中",
       "group": "dependencies",
       "source_file": "app/runtime/config.py"
     },
@@ -671,11 +636,6 @@
       "group": "dependencies",
       "source_file": "app/runtime/config.py"
     },
-    "PLAYWRIGHT_BROWSER_TYPE": {
-      "description": "Playwright浏览器类型，供智能体浏览器工具和插件直接使用 Playwright 时读取",
-      "group": "storage",
-      "source_file": "app/runtime/config.py"
-    },
     "PLUGIN_AUTO_RELOAD": {
       "description": "是否开启插件热加载",
       "group": "plugins",
@@ -701,11 +661,6 @@
       "group": "plugins",
       "source_file": "app/runtime/config.py"
     },
-    "PLUGIN_STATISTIC_SHARE": {
-      "description": "插件安装数据共享",
-      "group": "plugins",
-      "source_file": "app/runtime/config.py"
-    },
     "PORT": {
       "description": "API监听端口",
       "group": "application",
@@ -727,7 +682,7 @@
       "source_file": "app/runtime/config.py"
     },
     "RECOGNIZE_SOURCE": {
-      "description": "媒体识别来源 themoviedb/douban/bangumi/anilist/imdb",
+      "description": "媒体识别来源 themoviedb/douban",
       "group": "media_metadata",
       "source_file": "app/runtime/config.py"
     },
@@ -797,7 +752,7 @@
       "source_file": "app/runtime/config.py"
     },
     "SCRAP_SOURCE": {
-      "description": "刮削来源 themoviedb/douban/bangumi/anilist/imdb",
+      "description": "刮削来源 themoviedb/douban",
       "group": "media_metadata",
       "source_file": "app/runtime/config.py"
     },
@@ -812,7 +767,7 @@
       "source_file": "app/runtime/config.py"
     },
     "SEARCH_SOURCE": {
-      "description": "媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb，多个用,分隔",
+      "description": "媒体搜索来源 themoviedb/douban，多个用,分隔",
       "group": "media_metadata",
       "source_file": "app/runtime/config.py"
     },
@@ -951,16 +906,6 @@
       "group": "mcp",
       "source_file": "app/runtime/config.py"
     },
-    "TVDB_V4_API_KEY": {
-      "description": "TVDB 接口访问密钥",
-      "group": "tvdb",
-      "source_file": "app/runtime/config.py"
-    },
-    "TVDB_V4_API_PIN": {
-      "description": "TVDB V4 订阅 PIN",
-      "group": "tvdb",
-      "source_file": "app/runtime/config.py"
-    },
     "TV_RENAME_FORMAT": {
       "description": "电视剧重命名格式",
       "group": "transfer",
@@ -969,11 +914,6 @@
     "TZ": {
       "description": "时区",
       "group": "application",
-      "source_file": "app/runtime/config.py"
-    },
-    "USAGE_STATISTIC_SHARE": {
-      "description": "安装版本统计上报",
-      "group": "plugins",
       "source_file": "app/runtime/config.py"
     },
     "WRITE_TIMEOUT": {
@@ -1091,16 +1031,6 @@
     "Notifications": {
       "description": "消息通知配置",
       "enum_name": "Notifications",
-      "source_file": "app/schemas/types.py"
-    },
-    "PluginFolders": {
-      "description": "插件文件夹分组配置",
-      "enum_name": "PluginFolders",
-      "source_file": "app/schemas/types.py"
-    },
-    "PluginInstallReport": {
-      "description": "插件安装统计",
-      "enum_name": "PluginInstallReport",
       "source_file": "app/schemas/types.py"
     },
     "PluginInstances": {

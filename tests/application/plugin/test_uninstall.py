@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from app.application import scheduling
-from app.application.plugin import folders, management, routes
+from app.application.plugin import management, routes
 
 
 @pytest.mark.asyncio
@@ -28,8 +28,6 @@ async def test_async_uninstall_preserves_membership_and_data_when_stop_is_refuse
     monkeypatch.setattr(management, "get_configured_system_config", lambda: configuration)
     monkeypatch.setattr(routes, "remove_plugin_api", Mock())
     monkeypatch.setattr(scheduling, "remove_plugin_job", Mock())
-    remove_folder = Mock()
-    monkeypatch.setattr(folders, "remove_plugin_from_folders", remove_folder)
     with pytest.raises(RuntimeError, match="尚未停止"):
         await management.uninstall_plugin_runtime("ReviewClone")
     manager.stop.assert_called_once_with("ReviewClone")
@@ -38,7 +36,6 @@ async def test_async_uninstall_preserves_membership_and_data_when_stop_is_refuse
     manager.delete_plugin_data.assert_not_called()
     manager.delete_plugin_instance.assert_not_called()
     manager.remove_plugin.assert_not_called()
-    remove_folder.assert_not_called()
 
 
 
@@ -63,7 +60,6 @@ async def test_legacy_clone_uninstall_reports_actual_package_cleanup(monkeypatch
     monkeypatch.setattr(management, "get_configured_system_config", lambda: configuration)
     monkeypatch.setattr(routes, "remove_plugin_api", Mock())
     monkeypatch.setattr(scheduling, "remove_plugin_job", Mock())
-    monkeypatch.setattr(folders, "remove_plugin_from_folders", Mock())
     result = await management.uninstall_plugin_runtime("LegacyClone")
     expected = package_result is True
     assert result == {"was_clone": True, "clone_files_removed": expected}

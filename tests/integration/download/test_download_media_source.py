@@ -19,10 +19,10 @@ def test_download_add_passes_generic_media_source(monkeypatch) -> None:
     """
     captured = {}
     media = MediaInfo(
-        anilist_info={
-            "id": 154587,
-            "title": {"english": "Frieren"},
-            "format": "TV",
+        douban_info={
+            "id": "36041361",
+            "title": "葬送的芙莉莲",
+            "type": "tv",
         }
     )
 
@@ -55,14 +55,14 @@ def test_download_add_passes_generic_media_source(monkeypatch) -> None:
 
     response = download_endpoint.add(
         torrent_in=schemas.TorrentInfo(title="Frieren S01E01"),
-        media_source="anilist",
-        media_id="154587",
+        media_source="douban",
+        media_id="36041361",
         current_user=SimpleNamespace(name="tester"),
     )
 
     assert response.success is True
-    assert captured["recognize"]["media_source"] == MediaSource.AniList
-    assert captured["recognize"]["media_id"] == "154587"
+    assert captured["recognize"]["media_source"] == MediaSource.Douban
+    assert captured["recognize"]["media_id"] == "36041361"
     assert captured["download"]["context"].media_info is media
 
 
@@ -72,7 +72,7 @@ def test_download_add_rejects_source_without_media_id() -> None:
     """
     response = download_endpoint.add(
         torrent_in=schemas.TorrentInfo(title="测试动画 S01E01"),
-        media_source="bangumi",
+        media_source="douban",
         current_user=SimpleNamespace(name="tester"),
     )
 
@@ -129,46 +129,6 @@ def test_download_add_allows_confirmed_unrecognized_video(monkeypatch) -> None:
     assert context.media_info.type == MediaType.MOVIE
     assert context.media_info.title == "Harry Potter Complete Collection"
     assert context.media_info.media_id is None
-
-
-def test_subtitle_download_passes_generic_media_source(monkeypatch) -> None:
-    """
-    字幕下载接口应把统一来源ID传递到下载链。
-    """
-    captured = {}
-
-    class FakeDownloadChain:
-        """
-        记录字幕下载参数。
-        """
-
-        def download_subtitle(self, **kwargs):
-            """
-            保存参数并返回固定成功结果。
-            """
-            captured.update(kwargs)
-            return True, "字幕下载成功", ["/tmp/subtitle.ass"]
-
-    monkeypatch.setattr(
-        download_endpoint,
-        "_prepare_subtitle_download",
-        lambda _subtitle: (True, ""),
-    )
-    monkeypatch.setattr(download_endpoint, "DownloadChain", FakeDownloadChain)
-
-    response = download_endpoint.download_subtitle(
-        subtitle_in=schemas.SubtitleInfo(
-            title="Frieren S01E01",
-            enclosure="https://example.com/subtitle.ass",
-        ),
-        media_source="anilist",
-        media_id="154587",
-        current_user=SimpleNamespace(name="tester"),
-    )
-
-    assert response.success is True
-    assert captured["media_source"] == "anilist"
-    assert captured["media_id"] == "154587"
 
 
 def _patch_recognize_source(monkeypatch, source: str) -> None:

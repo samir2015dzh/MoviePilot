@@ -11,7 +11,7 @@ from app.application.directory import (
     specified_download_save_path,
     validate_download_save_path,
 )
-from app.chain.download.subtitle import DownloadSubtitleOwner
+from app.chain.download.directory import DownloadDirectoryOwner
 from app.domain.context import MediaInfo
 from app.schemas.system import TransferDirectoryConf
 from app.schemas.types import MediaType
@@ -199,7 +199,7 @@ def test_resolve_media_download_dir_appends_type_folder_for_alias(storage, root,
     ]
     media = MediaInfo(type=MediaType.TV, title="测试剧集")
     with patch.object(DirectoryHelper, "get_download_dirs", return_value=dirs):
-        result = DownloadSubtitleOwner._resolve_media_download_dir(media, save_path="剧集库")
+        result = DownloadDirectoryOwner._resolve_media_download_dir(media, save_path="剧集库")
     assert result == (expected_storage, Path(root.replace("\\", "/")) / MediaType.TV.value, "")
 
 
@@ -210,7 +210,7 @@ def test_resolve_media_download_dir_surfaces_unknown_alias_error():
     dirs = [TransferDirectoryConf(name="剧集库", priority=1, storage="local", download_path="/downloads/tv")]
     media = MediaInfo(type=MediaType.TV, title="测试剧集")
     with patch.object(DirectoryHelper, "get_download_dirs", return_value=dirs):
-        result = DownloadSubtitleOwner._resolve_media_download_dir(media, save_path="不存在的库")
+        result = DownloadDirectoryOwner._resolve_media_download_dir(media, save_path="不存在的库")
     assert result == (None, None, "未找到名为「不存在的库」的下载目录")
 
 
@@ -230,5 +230,5 @@ def test_resolve_media_download_dir_uses_default_dir_for_blank_save_path(root):
     default_dir = TransferDirectoryConf(name="剧集库", priority=1, storage="local", download_path=root)
     media = MediaInfo(type=MediaType.TV, title="测试剧集")
     with patch.object(DirectoryHelper, "get_download_dir", return_value=default_dir):
-        result = DownloadSubtitleOwner._resolve_media_download_dir(media, save_path="")
+        result = DownloadDirectoryOwner._resolve_media_download_dir(media, save_path="")
     assert result == ("local", Path(root.replace("\\", "/")), "")

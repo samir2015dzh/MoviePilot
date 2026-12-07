@@ -45,8 +45,6 @@ def test_high_frequency_capability_families_are_explicit() -> None:
     expected_families = {
         "async_tmdb_info": "tmdb",
         "async_douban_info": "douban",
-        "bangumi_info": "bangumi",
-        "anilist_info": "anilist",
         "recognize_media": "media-recognition",
         "mediaserver_items": "media-server",
         "list_files": "storage",
@@ -76,11 +74,11 @@ def test_contract_v2_freezes_every_observed_host_method() -> None:
     """
     contracts = list_explicit_module_contracts()
 
-    assert len(contracts) >= 178
+    assert len(contracts) >= 143
     host_internal_methods = {"plan_transfer", "execute_transfer_plan", "restore_search_torrent", "link_file",
                              "test_site", "parse_torrent_download_response", "get_site_domain", "torrent_resource_identity",
                              "is_expiring_download_url", "is_torrent_download_confirmation", "parse_torrent_download_confirmation",
-                             "get_site_rss_recipe", "is_site_rss_expired", "has_site_subtitle_api", "encrypt_site_payload"}
+                             "get_site_rss_recipe", "is_site_rss_expired", "encrypt_site_payload"}
     for method_name, contract in contracts.items():
         assert contract.version == 1
         assert contract.input_contract != "legacy_args"
@@ -154,8 +152,8 @@ def test_result_diagnostics_check_only_enabled_basic_shapes() -> None:
     assert diagnose_module_result("list_files", [object()]) == ()
     assert diagnose_module_result("list_files", None) == ()
     assert diagnose_module_result("list_files", "legacy-value") == ("unexpected-result:list:str",)
-    assert diagnose_module_result("tvdb_slug", "example-slug") == ()
-    assert diagnose_module_result("tvdb_slug", 7) == ("unexpected-result:string:int",)
+    assert diagnose_module_result("recommend_name", "example-name") == ()
+    assert diagnose_module_result("recommend_name", 7) == ("unexpected-result:string:int",)
 
 
 def test_message_attachment_contracts_use_messaging_family() -> None:
@@ -276,9 +274,9 @@ def test_storage_value_contracts_use_explicit_provider_semantics() -> None:
 
 def test_lookup_contracts_separate_value_routes_from_list_aggregation() -> None:
     """
-    站点、元数据、认证与 TVDB 查询应声明真实的值或列表语义。
+    站点、元数据与认证查询应声明真实的值或列表语义。
     """
-    list_methods = {"site_subtitle_links", "search_tvdb"}
+    list_methods: set[str] = set()
     value_methods = {
         "get_search_page_size",
         "refresh_userdata",
@@ -287,8 +285,6 @@ def test_lookup_contracts_separate_value_routes_from_list_aggregation() -> None:
         "obtain_specific_image",
         "recommend_name",
         "user_authenticate",
-        "tvdb_info",
-        "tvdb_slug",
     }
 
     for method in list_methods:
@@ -479,7 +475,6 @@ def test_sync_and_async_search_lists_share_contracts() -> None:
     sync_methods = (
         "search_collections",
         "search_persons",
-        "search_subtitles",
         "search_torrents",
     )
 
@@ -509,50 +504,6 @@ def test_sync_and_async_douban_capabilities_share_contracts() -> None:
         contract = get_module_method_contract(sync_method)
         assert contract is get_module_method_contract(f"async_{sync_method}")
         assert contract.required_parameters
-        expected = (
-            ModuleResultAggregation.ORDERED_LIST_MERGE
-            if sync_method in list_methods
-            else ModuleResultAggregation.FIRST_NON_EMPTY
-        )
-        assert contract.aggregation is expected
-
-
-def test_sync_and_async_bangumi_capabilities_share_contracts() -> None:
-    """
-    Bangumi 同步与异步 provider 应共享列表或首值契约。
-    """
-    list_methods = {
-        "bangumi_credits",
-        "bangumi_person_credits",
-        "bangumi_recommend",
-    }
-    value_methods = {"bangumi_info", "bangumi_person_detail"}
-
-    for sync_method in list_methods | value_methods:
-        contract = get_module_method_contract(sync_method)
-        assert contract is get_module_method_contract(f"async_{sync_method}")
-        expected = (
-            ModuleResultAggregation.ORDERED_LIST_MERGE
-            if sync_method in list_methods
-            else ModuleResultAggregation.FIRST_NON_EMPTY
-        )
-        assert contract.aggregation is expected
-
-
-def test_sync_and_async_anilist_capabilities_share_contracts() -> None:
-    """
-    AniList 同步与异步 provider 应共享列表或首值契约。
-    """
-    list_methods = {
-        "anilist_credits",
-        "anilist_person_credits",
-        "anilist_recommendations",
-    }
-    value_methods = {"anilist_info", "anilist_person_detail"}
-
-    for sync_method in list_methods | value_methods:
-        contract = get_module_method_contract(sync_method)
-        assert contract is get_module_method_contract(f"async_{sync_method}")
         expected = (
             ModuleResultAggregation.ORDERED_LIST_MERGE
             if sync_method in list_methods

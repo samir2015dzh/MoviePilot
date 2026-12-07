@@ -28,7 +28,6 @@ def api_categories() -> dict[str, str]:
         ("site", "site.searchable", "media_type*"),
         ("site", "site.resource", "mtype"),
         ("filter", "filter.group.add", "media_type"),
-        ("subtitle", "subtitle.search.media", "mtype"),
     ],
 )
 def test_agent_media_keys_are_scoped_to_supported_operations(

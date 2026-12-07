@@ -19,7 +19,7 @@ from app.application.configuration import (
 )
 from app.chain._messaging import MessageProcessingMixin, NotificationMixin
 from app.chain._recognition import RecognitionMixin
-from app.domain.context import Context, MediaInfo, SubtitleInfo, TorrentInfo
+from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.meta.metabase import MetaBase
 from app.runtime.locks import downloader_task_locks
 from app.runtime.log import logger
@@ -510,15 +510,6 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
             raise_exception=raise_exception,
         ))
 
-    def tvdb_slug(self, tvdbid: int) -> Optional[str]:
-        """
-        获取TVDB剧集 slug（别名），用于构建 TheTvDb 直达链接。
-
-        :param tvdbid: TVDB 电视剧标识
-        :return: slug 字符串
-        """
-        return cast(Optional[str], self.run_module("tvdb_slug", tvdbid=tvdbid))
-
     def tmdb_info(self, tmdbid: int, mtype: MediaType, season: Optional[int] = None) -> Optional[dict[str, Any]]:
         """
         获取TMDB信息
@@ -540,24 +531,6 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
         :return: TVDB信息
         """
         return cast(Optional[dict[str, Any]], await self.async_run_module("async_tmdb_info", tmdbid=tmdbid, mtype=mtype, season=season))
-
-    def bangumi_info(self, bangumiid: int) -> Optional[dict[str, Any]]:
-        """
-        获取Bangumi信息
-
-        :param bangumiid: Bangumi 条目标识
-        :return: Bangumi信息
-        """
-        return cast(Optional[dict[str, Any]], self.run_module("bangumi_info", bangumiid=bangumiid))
-
-    async def async_bangumi_info(self, bangumiid: int) -> Optional[dict[str, Any]]:
-        """
-        获取Bangumi信息（异步版本）
-
-        :param bangumiid: Bangumi 条目标识
-        :return: Bangumi信息
-        """
-        return cast(Optional[dict[str, Any]], await self.async_run_module("async_bangumi_info", bangumiid=bangumiid))
 
     def message_parser(self, source: str, body: Any, form: Any, args: Any) -> Optional[IncomingMessage]:
         """
@@ -718,22 +691,6 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
             or []
         )
 
-    def search_subtitles(
-        self,
-        site: dict[str, Any],
-        keyword: str,
-        page: Optional[int] = 0,
-    ) -> List[SubtitleInfo]:
-        """
-        搜索一个站点的字幕资源。
-
-        :param site: 站点
-        :param keyword: 搜索关键词
-        :param page: 页码
-        :return: 字幕列表
-        """
-        return cast(List[SubtitleInfo], self.run_module("search_subtitles", site=site, keyword=keyword, page=page))
-
     async def async_search_torrents(
         self,
         site: dict[str, Any],
@@ -784,22 +741,6 @@ class ChainBase(RecognitionMixin, MessageProcessingMixin, NotificationMixin, met
             )
             or []
         )
-
-    async def async_search_subtitles(
-        self,
-        site: dict[str, Any],
-        keyword: str,
-        page: Optional[int] = 0,
-    ) -> List[SubtitleInfo]:
-        """
-        异步搜索一个站点的字幕资源。
-
-        :param site: 站点
-        :param keyword: 搜索关键词
-        :param page: 页码
-        :return: 字幕列表
-        """
-        return cast(List[SubtitleInfo], await self.async_run_module("async_search_subtitles", site=site, keyword=keyword, page=page))
 
     def refresh_torrents(
         self,

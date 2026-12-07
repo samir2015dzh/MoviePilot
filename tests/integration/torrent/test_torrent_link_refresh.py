@@ -446,7 +446,7 @@ def test_uncached_mteam_content_obtains_new_token_for_each_download(download_cha
         response.content = json.dumps(response.json.return_value).encode()
     http = Mock()
     http.post.side_effect = responses
-    monkeypatch.setattr(submission, "_download_ports_snapshot", Mock(return_value=(http, Mock())))
+    monkeypatch.setattr(submission, "_download_ports_snapshot", Mock(return_value=http))
     helper.download_torrent.return_value = DOWNLOADED
 
     assert chain.download_torrent(torrent) == DOWNLOADED[1:4]

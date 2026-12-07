@@ -4,7 +4,7 @@
 
 import asyncio
 from concurrent.futures import Future
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -53,11 +53,6 @@ async def test_runtime_ready_waits_for_scheduler_and_command_refresh(monkeypatch
     )
     monkeypatch.setattr(lifecycle, "SystemHelper", MagicMock())
     monkeypatch.setattr(lifecycle, "SystemChain", MagicMock())
-    monkeypatch.setattr(
-        lifecycle.MoviePilotServerHelper,
-        "async_report_usage",
-        AsyncMock(),
-    )
     manager.set_plugin_settling.side_effect = lambda value: order.append(
         f"settling:{value}"
     )

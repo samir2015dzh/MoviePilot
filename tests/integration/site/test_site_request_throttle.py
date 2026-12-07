@@ -82,7 +82,7 @@ def boundary(monkeypatch, tmp_path):
     monkeypatch.setattr(download, "_require_torrent_port", lambda: port)
     ticket_port = Mock()
     ticket_port.post.return_value = _response(json.dumps({"data": URL}).encode())
-    monkeypatch.setattr(submission, "_download_ports_snapshot", lambda: (ticket_port, Mock()))
+    monkeypatch.setattr(submission, "_download_ports_snapshot", lambda: ticket_port)
     chain = DownloadChain()
     chain.post_message = Mock()
     module = object.__new__(IndexerModule)

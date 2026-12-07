@@ -7,10 +7,8 @@ from typing import NamedTuple
 from fastapi import APIRouter
 
 from app.api.endpoints import (
-    anilist,
     auth,
     authorization,
-    bangumi,
     classification,
     dashboard,
     douban,
@@ -26,7 +24,6 @@ from app.api.endpoints import (
     mfa,
     notification,
     plugin,
-    pluginclone,
     plugininstance,
     pluginloglevel,
     plugintarget,
@@ -82,7 +79,6 @@ API_V1_ROUTER_SPECS: tuple[RouterSpec, ...] = (
     RouterSpec(github.initialization_router, "/login/github-auth", ("login",)),
     RouterSpec(notification.router, "/notification", ("notification",)),
     RouterSpec(plugin.router, "/plugin", ("plugin",)),
-    RouterSpec(pluginclone.router, "/plugin", ("plugin",)),
     RouterSpec(plugininstance.router, "/plugin", ("plugin",)),
     RouterSpec(pluginloglevel.router, "/plugin", ("plugin",)),
     RouterSpec(plugintarget.router, "/plugin", ("plugin",)),
@@ -91,8 +87,6 @@ API_V1_ROUTER_SPECS: tuple[RouterSpec, ...] = (
     RouterSpec(storage.router, "/storage", ("storage",)),
     RouterSpec(transfer.router, "/transfer", ("transfer",)),
     RouterSpec(mediaserver.router, "/mediaserver", ("mediaserver",)),
-    RouterSpec(bangumi.router, "/bangumi", ("bangumi",)),
-    RouterSpec(anilist.router, "/anilist", ("anilist",)),
     RouterSpec(torrent.router, "/torrent", ("torrent",)),
     RouterSpec(mcpkey.router, "/mcp/keys", ("mcp",)),
     RouterSpec(mcp.router, "/mcp", ("mcp",)),

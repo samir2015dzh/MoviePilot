@@ -23,40 +23,6 @@ def _network_test_service(transport, **settings) -> NetworkTestService:
     )
 
 
-def test_anilist_probe_uses_post_graphql_request() -> None:
-    """
-    AniList 官方 GraphQL 探针应使用模块相同的 POST JSON 协议。
-    """
-    captured = {}
-    response = SimpleNamespace(
-        status_code=200,
-        headers={},
-        text='{"data":{"Media":{"id":1}}}',
-        aclose=AsyncMock(),
-    )
-
-    async def respond(method, url, **options):
-        """
-        记录 AniList 探测请求并返回成功响应。
-        """
-        captured.update(method=method, url=url, **options)
-        return response
-
-    transport = SimpleNamespace(request=AsyncMock(side_effect=respond))
-    result = asyncio.run(
-        _network_test_service(transport).execute(target_id="anilist_api")
-    )
-
-    assert result.success
-    assert captured["method"] == "POST"
-    assert captured["url"] == "https://graphql.anilist.co"
-    assert captured["json_body"] == {"query": "{ Media(id: 1) { id } }"}
-    assert captured["headers"] == {
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-    }
-
-
 @pytest.mark.parametrize("github_headers", [None, {"Authorization": "Bearer github-token"}])
 def test_network_proxy_probe_uses_configured_github_identity(github_headers) -> None:
     """

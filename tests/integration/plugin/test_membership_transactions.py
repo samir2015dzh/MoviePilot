@@ -16,7 +16,7 @@ from sqlalchemy.orm import sessionmaker
 from app.api.endpoints import plugin as endpoint
 from app.application import scheduling
 from app.application.configuration import SystemConfigService
-from app.application.plugin import folders, management, routes
+from app.application.plugin import management, routes
 from app.db.models.systemconfig import SystemConfig
 from app.schemas.types import SystemConfigKey
 from tests.support.plugin.transactions import _AtomicSystemConfig
@@ -97,9 +97,8 @@ def test_concurrent_uninstalls_preserve_other_members_and_install_update(paths, 
     monkeypatch.setattr(management, "get_plugin_manager", lambda: manager)
     monkeypatch.setattr(endpoint, "get_configured_system_config", lambda: config)
     monkeypatch.setattr(management, "get_configured_system_config", lambda: config)
-    for module, names in [(endpoint, ["remove_plugin_api", "remove_plugin_job", "remove_plugin_from_folders"]),
-                          (routes, ["remove_plugin_api"]), (scheduling, ["remove_plugin_job"]),
-                          (folders, ["remove_plugin_from_folders"])]:
+    for module, names in [(endpoint, ["remove_plugin_api", "remove_plugin_job"]),
+                          (routes, ["remove_plugin_api"]), (scheduling, ["remove_plugin_job"])]:
         for name in names:
             monkeypatch.setattr(module, name, lambda _: None)
 

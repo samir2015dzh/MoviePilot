@@ -38,9 +38,6 @@
   "tests/application/messaging/test_interaction_router.py": {
     "E402": 3
   },
-  "tests/chain/media/test_media_source_signature_compatibility.py": {
-    "I001": 1
-  },
   "tests/db/base/test_db_declarative_2_0.py": {
     "E402": 1
   },
@@ -64,8 +61,5 @@
   },
   "tests/modules/themoviedb/test_tmdb_retry_and_errors.py": {
     "F811": 1
-  },
-  "tests/tooling/skills/test_feedback_issue_repository_routing.py": {
-    "I001": 1
   }
 }

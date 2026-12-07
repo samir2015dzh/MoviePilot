@@ -14,7 +14,6 @@ PLUGIN_MUTATION_SYSTEM_CONFIG_KEYS = frozenset(
     {
         SystemConfigKey.UserInstalledPlugins,
         SystemConfigKey.PluginInstances,
-        SystemConfigKey.PluginFolders,
     }
 )
 

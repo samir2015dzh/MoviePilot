@@ -104,7 +104,3 @@ Telegram 长轮询失败后会按指数退避自动重试，默认等待上限�
 健康检查正常也不能证明 Telegram 收信正常。线程栈停在退避的 `Event.wait()` 时会表现为
 futex 等待，仅凭 `/proc` 的等待状态无法认定内部死锁。尚未恢复时，先保留失败日志和
 线程调用栈，再重载通知配置；不要采集或公开 Bot token 等局部变量。
-
-## Issue 反馈集成
-
-`feedback-issue` skill 的诊断收集脚本会自动调用 `moviepilot doctor --json`，并把 doctor 摘要写入预览和最终 Issue 正文。完整 doctor JSON 存在运行时 diagnostics 文件中，默认不会直接贴入 Issue，避免泄露本机路径和过长输出。连续重复的同类日志模板会保留首条、末条和重复次数，避免轮询或等待日志挤掉真正的错误上下文。

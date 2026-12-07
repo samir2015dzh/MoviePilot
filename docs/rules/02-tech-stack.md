@@ -79,9 +79,7 @@
 | Module | Directory |
 |---|---|
 | TMDB | `app/modules/themoviedb/` |
-| TheTVDB | `app/modules/thetvdb/` |
 | Douban | `app/modules/douban/` |
-| Bangumi | `app/modules/bangumi/` |
 | Fanart | `app/modules/fanart/` |
 
 ---

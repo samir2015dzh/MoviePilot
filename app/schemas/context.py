@@ -294,7 +294,6 @@ class MediaInfo(OptionalMediaIdentityMixin, BaseModel):
     tmdb_id: Optional[int] = Field(default=None, description="数据源返回的辅助 ID，仅作为元数据输出")
     imdb_id: Optional[str] = Field(default=None, description="IMDb 条目标识")
     tvdb_id: Optional[int] = Field(default=None, description="TVDB 条目标识")
-    tvdb_slug: Optional[str] = Field(default=None, description="TVDB 条目的地址标识")
     douban_id: Optional[str] = Field(default=None, description="豆瓣 ID")
     bangumi_id: Optional[int] = Field(default=None, description="Bangumi 条目标识")
     anilist_id: Optional[int] = Field(default=None, description="AniList 条目标识")
@@ -358,8 +357,6 @@ class MediaInfo(OptionalMediaIdentityMixin, BaseModel):
         description="各数据源原始信息；Core MediaInfo.to_dict() 保留这些键供兼容调用方使用",
     )
     douban_info: Optional[dict[str, JsonData]] = Field(default=None, description="豆瓣返回的媒体详情")
-    bangumi_info: Optional[dict[str, JsonData]] = Field(default=None, description="Bangumi 返回的媒体详情")
-    anilist_info: Optional[dict[str, JsonData]] = Field(default=None, description="AniList 返回的媒体详情")
 
     @model_validator(mode="before")
     @classmethod
@@ -412,36 +409,6 @@ class TorrentInfo(OptionalMediaIdentityMixin, BaseModel):
     freedate_diff: Optional[str] = Field(default=None, description="剩余免费时间")
 
 
-class SubtitleInfo(BaseModel):
-    """
-    搜索字幕信息。
-    """
-    site: Optional[int] = Field(default=None, description="站点ID")
-    site_name: Optional[str] = Field(default=None, description="站点名称")
-    site_cookie: Optional[str] = Field(default=None, description="站点Cookie")
-    site_ua: Optional[str] = Field(default=None, description="站点UA")
-    site_proxy: Optional[bool] = Field(default=False, description="站点是否使用代理")
-    site_order: Optional[int] = Field(default=0, description="站点优先级")
-    title: Optional[str] = Field(default=None, description="字幕标题")
-    description: Optional[str] = Field(default=None, description="字幕描述")
-    enclosure: Optional[str] = Field(default=None, description="字幕下载链接")
-    page_url: Optional[str] = Field(default=None, description="详情页面")
-    language: Optional[str] = Field(default=None, description="语言")
-    language_icon: Optional[str] = Field(default=None, description="语言图标")
-    size: Optional[float] = Field(default=0.0, description="字幕文件大小，单位为字节")
-    pubdate: Optional[str] = Field(default=None, description="发布时间")
-    date_elapsed: Optional[str] = Field(default=None, description="已过时间")
-    grabs: Optional[int] = Field(default=0, description="点击/下载次数")
-    uploader: Optional[str] = Field(default=None, description="上传者")
-    report_url: Optional[str] = Field(default=None, description="举报页面")
-    torrent_id: Optional[str] = Field(default=None, description="种子ID")
-    subtitle_id: Optional[str] = Field(default=None, description="字幕ID")
-    file_name: Optional[str] = Field(default=None, description="下载文件名")
-    meta_info: Optional[MetaInfo] = Field(default=None, description="识别元数据")
-    season_episode: Optional[str] = Field(default=None, description="季集信息的展示文本")
-    episode_list: Optional[List[int]] = Field(default_factory=list, description="集列表")
-
-
 class Context(BaseModel):
     """
     上下文。
@@ -464,7 +431,7 @@ class MediaPerson(BaseModel):
     """
     媒体人物信息。
     """
-    source: Optional[str] = Field(default=None, description="来源：themoviedb、douban、bangumi、anilist")
+    source: Optional[str] = Field(default=None, description="来源：themoviedb、douban")
     id: Optional[int | str] = Field(default=None, description="公共")
     type: Optional[Union[str, int]] = Field(default=1, description="类型标识")
     name: Optional[str] = Field(default=None, description="显示名称")

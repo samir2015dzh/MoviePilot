@@ -10,34 +10,15 @@ import pytest
 from fastapi import HTTPException
 from pydantic import TypeAdapter
 
-from app.api.endpoints import bangumi, download, history, mediaserver, message, search, site, tmdb, transfer
+from app.api.endpoints import history, mediaserver, message, site, tmdb, transfer
 from app.application.messaging.message import MessageViewer
 from app.domain.context import MediaInfo
 from app.schemas.context import MediaInfo as MediaInfoInput
-from app.schemas.context import SubtitleInfo
 from app.schemas.file import FileItem
 from app.schemas.site import SiteCategory
 from app.schemas.token import TokenPayload
 from app.schemas.transfer import ManualTransferItem
 from app.schemas.types import MediaType
-
-
-@pytest.mark.parametrize("endpoint_name", ["bangumi_credits", "bangumi_recommend", "bangumi_person_credits"])
-@pytest.mark.parametrize(("page", "count", "expected"), [(None, None, slice(0, 20)), (2, 3, slice(3, 6))])
-def test_bangumi_optional_pagination(endpoint_name, page, count, expected, monkeypatch):
-    """
-    演职员与推荐列表的空分页参数使用默认页，显式分页仍按原顺序截取。
-    """
-    values = [MediaInfo(title=f"作品 {index}") for index in range(25)]
-    chain = SimpleNamespace(
-        async_bangumi_credits=AsyncMock(return_value=values),
-        async_bangumi_recommend=AsyncMock(return_value=values),
-        async_person_credits=AsyncMock(return_value=values),
-    )
-    monkeypatch.setattr(bangumi, "BangumiChain", Mock(return_value=chain))
-    result = asyncio.run(getattr(bangumi, endpoint_name)(1, page=page, count=count, _=None))
-    selected = values[expected]
-    assert result == (selected if endpoint_name == "bangumi_credits" else [value.to_dict() for value in selected])
 
 
 def test_tmdb_collection_defaults_optional_pagination(monkeypatch):
@@ -79,23 +60,6 @@ def test_mediaserver_empty_seasons_are_a_valid_empty_result(season, monkeypatch)
     monkeypatch.setattr(mediaserver, "MediaServerChain", Mock(return_value=chain))
     result = mediaserver.exists(MediaInfoInput(type=MediaType.TV, title="剧集", season=season), _=None)
     assert result == ({} if season is None else {season: []})
-
-
-def test_subtitle_without_download_url_stops_before_signature_or_site_lookup():
-    """
-    缺少下载链接的字幕直接返回可读错误，避免把 None 交给签名校验。
-    """
-    subtitle = SubtitleInfo(site=1, title="empty.srt")
-    assert download._prepare_subtitle_download(subtitle) == (False, "字幕下载链接为空")
-
-
-@pytest.mark.parametrize("site_id", [None, "1", {}])
-def test_subtitle_with_invalid_site_id_cannot_leave_unsigned_url(site_id):
-    """
-    有链接但没有整数站点 ID 的字幕不能生成不受站点用途约束的下载链接。
-    """
-    with pytest.raises(ValueError, match="站点 ID"):
-        search._serialize_signed_subtitle_result({"site": site_id, "enclosure": "https://example.test/sub.srt"})
 
 
 @pytest.mark.parametrize("endpoint_name", ["refresh_userdata", "test_site", "site_icon", "site_category", "site_resource"])

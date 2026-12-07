@@ -118,8 +118,6 @@ OPERATION_DESCRIPTIONS = {
     "media.recognize_file": "根据精确文件名和可选路径上下文识别规范媒体身份。",
     "media.seasons": "按精确媒体身份读取季列表，或回退到标题与年份查询。",
     "media.sources": "列出当前已登记的媒体元数据来源。",
-    "plugin.clone": "为已安装插件创建可配置分身；suffix 留空时自动分配下一个空闲实例标识，复用已停用分身的后缀会连同保留配置重新启用该分身。",
-    "plugin.clone.restorable": "列出指定插件已停用且仍保留配置的分身，可通过同后缀创建操作恢复。",
     "plugin.history": "读取指定插件的市场更新说明与历史。",
     "plugin.market.sync_wiki": "从 MoviePilot Wiki 刷新已配置插件市场仓库。",
     "plugin.rating": "读取指定插件的当前评分汇总。",
@@ -166,8 +164,6 @@ OPERATION_DESCRIPTIONS = {
     "subscription.search_all": "立即搜索当前用户可访问的全部订阅。",
     "subscription.status.update": "把一个可访问订阅设为运行、暂停或停止。",
     "subscription.user.list": "列出指定可访问 MoviePilot 用户名下的公开订阅。",
-    "subtitle.search.media": "按规范媒体身份和可选季、集搜索字幕提供方。",
-    "subtitle.search.title": "按自由文本标题和可选媒体条件搜索字幕提供方。",
     "system.module.list": "列出已启用模块标识及本地化名称。",
     "system.module.catalog": "列出宿主模块与服务类型选项，供界面选择器使用。",
     "system.module.settings": "列出管理员可启用或停用的内置模块。",
@@ -195,15 +191,6 @@ OPERATION_DESCRIPTIONS = {
     "transfer.target_path": "根据给定源存储项目解析已配置的整理目标。",
     "config.user.get": "读取当前用户功能开关、运行时能力和实际权限。",
     "config.public.get": "按精确键读取一个明确公开的系统设置项。",
-    "system.usage.statistics": "读取当前用户可访问的安装版本和运行使用报告。",
-    "plugin.folders.get": "读取管理员完整插件文件夹分组配置。",
-    "plugin.folders.update": "替换管理员完整插件文件夹分组配置。",
-    "plugin.folder.create": "创建一个命名插件文件夹。",
-    "plugin.folder.update": "增量重命名插件文件夹或更新其展示设置。",
-    "plugin.folder.delete": "删除一个命名插件文件夹，保留其中已安装插件。",
-    "plugin.folder.plugins.update": "替换指定插件文件夹中的有序插件标识列表。",
-    "plugin.folder.plugin.assign": "把已安装插件移入指定文件夹，并移除其其他文件夹归属。",
-    "plugin.folder.plugin.remove": "从指定文件夹移除一个已安装插件，不卸载插件。",
     "plugin.loglevel.get": "列出指定插件的本体与分身，以及各实例配置和实际生效的日志等级。",
     "plugin.loglevel.set": "设置插件实例日志等级覆盖，立即生效且不再跟随全局等级。",
     "plugin.loglevel.clear": "清除插件实例日志等级覆盖，立即恢复跟随全局等级。",
@@ -470,7 +457,6 @@ FIELD_DESCRIPTIONS.update(
         "field_sources": "规范化分类事实的来源溯源信息。",
         "filetype": "预览整理目标名称使用的媒体文件类型。",
         "filtered_indices": "推荐模型选中的搜索结果下标，从 0 开始。",
-        "folder_name": "plugin.folders.get 返回的精确插件文件夹名称。",
         "extensions": "扩展提供的额外规范化分类事实。",
         "genre_keys": "分类规则使用的规范化 MoviePilot 题材键。",
         "genre_names": "来源提供的题材名称，作为分类事实使用。",
@@ -757,14 +743,12 @@ def _request_body_schema(
 
 def _person_credits_operation(openapi: Mapping[str, Any]) -> dict[str, Any]:
     """
-    合并四个来源端点为稳定 media.person.credits 网关合同。
+    合并两个来源端点为稳定 media.person.credits 网关合同。
     """
     paths = openapi.get("paths", {})
     source_paths = {
         "douban": "/api/v1/douban/person/credits/{person_id}",
         "tmdb": "/api/v1/tmdb/person/credits/{person_id}",
-        "bangumi": "/api/v1/bangumi/person/credits/{person_id}",
-        "anilist": "/api/v1/anilist/person/credits/{person_id}",
     }
     for source_path in source_paths.values():
         if source_path not in paths:
@@ -793,13 +777,6 @@ def _person_credits_operation(openapi: Mapping[str, Any]) -> dict[str, Any]:
                 "in": "query",
                 "required": False,
                 "schema": {"type": "integer", "minimum": 1, "default": 1},
-            },
-            {
-                "name": "count",
-                "in": "query",
-                "required": False,
-                "schema": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
-                "description": "Bangumi 和 AniList 使用的每页条数；其他来源忽略此值。",
             },
         ],
         "responses": responses,

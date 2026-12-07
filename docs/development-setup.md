@@ -9,7 +9,7 @@
 - **Python 3.14+**
 - **uv 0.12.5+**（Python 版本、虚拟环境和依赖锁定工具，推荐使用最新稳定版）
 - **Git** (用于版本控制)
-- **RAR 解压工具**：本地开发如需测试或使用 `.rar` 字幕包解压，请安装 `unar`、`unrar`、`7z` 或 `bsdtar` 之一；Docker 镜像会内置 `unar`。
+- **RAR 解压工具**：本地开发如需测试或使用 `SystemUtils.unpack_archive` 解压 `.rar` 压缩包，请安装 `unar`、`unrar`、`7z` 或 `bsdtar` 之一；Docker 镜像会内置 `unar`。
 
 Rust 加速扩展通过 `moviepilot-rust` PyPI 包安装，主项目本地开发不再需要 Rust toolchain。需要修改或发布 Rust 扩展时，请在 `MoviePilot-Rust` 仓库中构建。
 
@@ -328,7 +328,7 @@ CI 上传 `complexity-report` 工件，门禁失败时也保留已生成的指�
 供应方导入仍使用现有 `follow_imports=skip` 边界；已接入的 Pydantic、
 FastAPI/Starlette 等读取真实供应方声明，不允许用本地类型桩遮蔽它们。
 缺失导入豁免只覆盖配置中逐一列出的既有无类型 SDK，新依赖不会自动得到豁免。
-psutil、regex、tqdm 的正式类型声明由锁文件中的开发依赖提供。
+psutil、regex 的正式类型声明由锁文件中的开发依赖提供。
 默认检查同时保留既有的异步阻塞治理脚本，并覆盖新的类型例外门禁自身。
 
 ```bash

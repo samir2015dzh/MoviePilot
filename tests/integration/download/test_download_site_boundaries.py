@@ -7,8 +7,6 @@ import json
 import pickle
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from pathlib import Path
-from threading import Event
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -18,11 +16,9 @@ from torrentool.bencode import Bencode
 from app.application import rss
 from app.application.torrent import download as torrent_download
 from app.application.torrent.cache import TorrentCacheRecognitionService
-from app.chain.download.subtitle import DownloadSubtitleOwner
-from app.chain.search import SearchChain
 from app.chain.site import SiteChain
 from app.chain.torrents import TorrentsChain
-from app.domain.context import Context, MediaInfo, SubtitleInfo, TorrentInfo
+from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.metainfo import MetaInfo
 from app.foundation.crypto import HashUtils
 from app.modules.qbittorrent import QbittorrentModule
@@ -35,72 +31,6 @@ def _torrent(piece=b'x'):
     """
     return Bencode.encode({'info': {'name': 'Demo.S01', 'piece length': 16384,
         'pieces': piece * 20, 'files': [{'length': 100, 'path': ['Demo.S01E01.mkv']}]}})
-
-
-def test_f040_concurrent_subtitle_writes_are_isolated(monkeypatch, tmp_path):
-    """
-    两次同名字幕上传交错仍读到各自内容。
-    """
-    first_upload, second_written, first_read = Event(), Event(), Event()
-    uploaded = {}
-
-    def upload(directory, path):
-        """
-        仅在存储上传边界控制顺序并读取真实临时内容。
-        """
-        if directory.path == '/target-A':
-            first_upload.set()
-            assert second_written.wait(5)
-            uploaded['A'] = path.read_bytes()
-            first_read.set()
-        else:
-            uploaded['B'] = path.read_bytes()
-            second_written.set()
-            assert first_read.wait(5)
-        return SimpleNamespace(path=f'{directory.path}/{path.name}')
-
-    storage = SimpleNamespace(get_folder=lambda storage, path: SimpleNamespace(path=str(path)),
-        get_file_item=lambda *args: None, upload_file=upload)
-    owner = object.__new__(DownloadSubtitleOwner)
-    owner.runtime_config = SimpleNamespace(temporary_path=tmp_path, subtitle_extensions=('.srt',))
-    monkeypatch.setattr('app.chain.download.subtitle.StorageChain', lambda: storage)
-    subtitle = SubtitleInfo(title='Demo', subtitle_id='1', file_name='subtitle.srt', enclosure='https://fictional.invalid/sub')
-
-    def save(label):
-        """
-        保存一个独立响应。
-        """
-        return owner._save_subtitle_response(subtitle, SimpleNamespace(content=label.encode()), 'local', Path(f'/target-{label}'))
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        first = pool.submit(save, 'A')
-        assert first_upload.wait(5)
-        second = pool.submit(save, 'B')
-        assert first.result(10)[0] and second.result(10)[0]
-    assert uploaded == {'A': b'A', 'B': b'B'}
-    assert not list(tmp_path.iterdir())
-
-
-def test_f041_auto_subtitle_cannot_clean_external_directory(tmp_path):
-    """
-    恶意响应文件名及解压失败不触及临时根外已有目录。
-    """
-    from app.startup.composition.network import _DownloadArchiveAdapter
-    temporary = tmp_path / 'temporary'
-    temporary.mkdir()
-    outside = tmp_path / 'outside'
-    outside.mkdir()
-    victim = outside / 'keep.txt'
-    victim.write_text('keep')
-    owner = object.__new__(DownloadSubtitleOwner)
-    owner.runtime_config = SimpleNamespace(temporary_path=temporary, subtitle_extensions=('.srt',))
-    response = SimpleNamespace(status_code=200, content=b'invalid zip',
-        headers={'content-disposition': f'attachment; filename="{outside}.zip"'})
-    owner._save_site_subtitle_response(response=response, sublink='https://fictional.invalid/sub',
-        archive_port=_DownloadArchiveAdapter(), storage_chain=None, storage='local',
-        working_dir_item=SimpleNamespace(path='/target'))
-    assert victim.read_text() == 'keep'
-    assert not list(temporary.iterdir())
 
 
 @pytest.mark.parametrize('case', ['cross-origin', 'relative', 'loop'])
@@ -231,47 +161,6 @@ def test_f067_favicon_cross_origin_drops_cookie(monkeypatch):
     monkeypatch.setattr('app.chain.site._open_site_response', response)
     assert SiteChain._SiteChain__parse_favicon('https://site.invalid/', 'private=secret', '')[1]
     assert calls[1]['cookie'] is None
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize('stream', [False, True])
-async def test_f069_subtitle_alias_stops_only_after_matching(monkeypatch, stream):
-    """
-    首个名称只有无关候选时继续查询别名，列表和渐进入口一致。
-    """
-    chain = object.__new__(SearchChain)
-    chain.runtime_config = SimpleNamespace(search_multiple_name=False)
-    media = MediaInfo(title='Review Show', names=['Review Show', 'Review Alias'], year='2024',
-        tmdb_id=999999, type=MediaType.TV, season=1, season_years={1: '2024'})
-    wrong = SubtitleInfo(title='Unrelated Show 2024 S01E01', site=1, enclosure='https://site.invalid/wrong.zip')
-    correct = SubtitleInfo(title='Review Show 2024 S01E01', site=1, enclosure='https://site.invalid/correct.zip')
-
-    async def search(**kwargs):
-        """
-        第一名称候选不匹配，别名返回可匹配字幕。
-        """
-        return [wrong] if kwargs['keyword'] == 'Review Show' else [correct]
-
-    async def search_stream(**kwargs):
-        """
-        提供渐进查询相同远端结果。
-        """
-        yield {'type': 'append', 'items': await search(**kwargs)}
-
-    async def no_sleep(_delay):
-        """
-        隔离搜索退避等待。
-        """
-    monkeypatch.setattr(chain, '_async_search_subtitles_all_sites', search)
-    monkeypatch.setattr(chain, '_async_search_subtitles_all_sites_stream', search_stream)
-    monkeypatch.setattr('app.chain.search.subtitle.asyncio.sleep', no_sleep)
-    monkeypatch.setattr('app.chain.search.plan.get_chain_runtime_config_snapshot', lambda: SimpleNamespace(max_search_name_limit=None))
-    if stream:
-        events = [event async for event in chain._async_search_subtitles_for_media_stream(media, season=1, episode=1)]
-        result = events[-1]['subtitles']
-    else:
-        result = await chain._async_search_subtitles_for_media(media, season=1, episode=1)
-    assert result == [correct]
 
 
 def test_f070_tnode_instances_follow_current_configuration():
@@ -618,20 +507,6 @@ engine.dispose()
         engine.dispose()
 
 
-def test_subtitle_temp_allocation_failure_is_reported(monkeypatch, tmp_path):
-    """
-    独占目录申请失败仍返回字幕保存失败，不清理非本次拥有的目录。
-    """
-    storage = SimpleNamespace(get_folder=lambda storage, path: SimpleNamespace(path=str(path)))
-    owner = object.__new__(DownloadSubtitleOwner)
-    owner.runtime_config = SimpleNamespace(temporary_path=tmp_path, subtitle_extensions=('.srt',))
-    monkeypatch.setattr('app.chain.download.subtitle.StorageChain', lambda: storage)
-    monkeypatch.setattr('app.chain.download.subtitle.tempfile.mkdtemp', Mock(side_effect=OSError('offline disk full')))
-    subtitle = SubtitleInfo(title='Demo', file_name='subtitle.srt', enclosure='https://site.invalid/sub')
-    result = owner._save_subtitle_response(subtitle, SimpleNamespace(content=b'subtitle'), 'local', Path('/target'))
-    assert result[0] is False and 'offline disk full' in result[1]
-
-
 @pytest.mark.parametrize('loop', [False, True])
 def test_f042_subtitle_adapter_redirects_are_bounded_and_private(monkeypatch, loop):
     """
@@ -672,43 +547,6 @@ def test_f042_subtitle_adapter_redirects_are_bounded_and_private(monkeypatch, lo
         assert requests[1][1]['cookies'] is None and requests[1][1]['headers'] == {}
         assert closed == ['https://site.invalid/start']
     assert all(kwargs['allow_redirects'] is False for _, _, kwargs in requests)
-
-
-def test_f042_signed_subtitle_cross_origin_has_no_site_cookie():
-    """
-    有效签名授权下载跨域资源也不授权向该来源转发站点Cookie。
-    """
-    from app import schemas
-    from app.api.endpoints.download import _prepare_subtitle_download
-    from app.application.security.url import SecurityUtils
-    destination = 'https://cdn.invalid/sub.srt'
-    subtitle = schemas.SubtitleInfo(site=1, title='Review', enclosure=SecurityUtils.sign_url(destination, purpose='subtitle-download:1'))
-    query = SimpleNamespace(get_sync=lambda _: SimpleNamespace(url='https://site.invalid/', cookie='secret', ua='review', proxy=False))
-    assert _prepare_subtitle_download(subtitle, query=query)[0]
-    assert subtitle.site_cookie is None
-
-
-def test_f042_automatic_subtitle_external_link_drops_cookie(monkeypatch, tmp_path):
-    """
-    自动字幕详情页提供跨域下载链接时，不转发详情页站点登录凭据。
-    """
-    import app.chain.download.subtitle as subtitle_module
-    owner = object.__new__(DownloadSubtitleOwner)
-    owner.runtime_config = SimpleNamespace(download_subtitle=True, temporary_path=tmp_path, proxy=None)
-    destination = 'https://cdn.invalid/sub.srt'
-    owner._site_subtitle_links = lambda context: [destination]
-    owner._save_site_subtitle_response = Mock()
-    response = SimpleNamespace(status_code=200, content=b'subtitle', close=Mock())
-    get = Mock(return_value=response)
-    monkeypatch.setattr(subtitle_module, 'StorageChain', lambda: object())
-    monkeypatch.setattr(subtitle_module, '_resolve_site_subtitle_target_dir', lambda **kwargs: ('local', tmp_path))
-    monkeypatch.setattr(subtitle_module, '_prepare_site_subtitle_directory', lambda **kwargs: (SimpleNamespace(path=str(tmp_path)), True))
-    monkeypatch.setattr(subtitle_module, '_enqueue_completed_site_subtitles', lambda **kwargs: None)
-    monkeypatch.setattr(subtitle_module, '_download_ports_snapshot', lambda: (SimpleNamespace(get=get), object()))
-    context = Context(torrent_info=TorrentInfo(page_url='https://site.invalid/details?id=1', site_cookie='secret'))
-    owner.download_site_subtitles(context, tmp_path, torrent_content=_torrent())
-    assert get.call_args.kwargs['cookies'] is None
-    response.close.assert_called_once()
 
 
 @pytest.mark.parametrize('source,target,expected', [

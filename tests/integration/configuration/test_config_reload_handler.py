@@ -11,7 +11,6 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from app.adapters.cache.redis import AsyncRedisHelper, RedisHelper
-from app.adapters.network.doh import DohHelper
 from app.chain.scraping import ScrapingChain
 from app.chain.transfer.facade import TransferChain
 from app.foundation.singleton import Singleton, SingletonClass
@@ -22,7 +21,7 @@ from app.runtime.reload import ConfigReloadMixin
 from app.runtime.state import SystemHelper
 from app.scheduler.facade import Scheduler
 from app.schemas.event import ConfigChangeEventData
-from app.schemas.types import EventType
+from app.schemas.types import EventType, SystemConfigKey
 from app.startup.initializers.modules import (
     configure_config_reload_event_handler_resolver,
     configure_host_event_handler_resolver,
@@ -223,7 +222,7 @@ def test_config_reload_owner_is_skipped_without_lifecycle_resolver(monkeypatch):
     """
     非模块配置 owner 缺少 resolver 时不得被事件总线临时构造。
     """
-    helper = object.__new__(DohHelper)
+    helper = object.__new__(Monitor)
     reload_config = Mock()
     helper.on_config_changed = reload_config
     monkeypatch.setattr(
@@ -233,26 +232,25 @@ def test_config_reload_owner_is_skipped_without_lifecycle_resolver(monkeypatch):
     )
 
     eventmanager._EventManager__invoke_handler_by_type_sync(
-        DohHelper.handle_config_changed,
-        _build_event({"DOH_ENABLE"}),
+        Monitor.handle_config_changed,
+        _build_event({SystemConfigKey.Directories.value}),
     )
 
     reload_config.assert_not_called()
     assert (
-        "app.adapters.network.doh.DohHelper.handle_config_changed"
+        "app.monitor.monitor.Monitor.handle_config_changed"
         in eventmanager.unresolved_handler_bindings()
     )
 
 
-def test_host_config_reload_resolver_binds_current_doh_owner(monkeypatch):
+def test_host_config_reload_resolver_binds_current_monitor_owner(monkeypatch):
     """
-    DoH 配置事件必须绑定到已由组合根物化的当前 Adapter。
+    目录监控配置事件必须绑定到已由组合根物化的当前 owner，且只响应关注的配置键。
     """
-    helper = object.__new__(DohHelper)
+    helper = object.__new__(Monitor)
     reload_config = Mock()
     helper.on_config_changed = reload_config
-    singleton_key = (DohHelper, (), frozenset())
-    monkeypatch.setitem(Singleton._instances, singleton_key, helper)
+    monkeypatch.setitem(SingletonClass._instances, Monitor, helper)
     monkeypatch.setattr(
         eventmanager,
         "_EventManager__handler_instance_resolvers",
@@ -261,14 +259,14 @@ def test_host_config_reload_resolver_binds_current_doh_owner(monkeypatch):
     _configure_lifespan_resolvers()
 
     eventmanager._EventManager__invoke_handler_by_type_sync(
-        DohHelper.handle_config_changed,
-        _build_event({"DOH_ENABLE"}),
+        Monitor.handle_config_changed,
+        _build_event({SystemConfigKey.Directories.value}),
     )
 
     reload_config.assert_called_once_with()
 
     eventmanager._EventManager__invoke_handler_by_type_sync(
-        DohHelper.handle_config_changed,
+        Monitor.handle_config_changed,
         _build_event({"OTHER_KEY"}),
     )
 

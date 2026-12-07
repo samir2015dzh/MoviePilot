@@ -5,11 +5,9 @@
 import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Callable, Optional, Union, cast
 from urllib.parse import urljoin, urlsplit
 
-from app.adapters.network.doh import DohHelper
 from app.adapters.network.http import AsyncRequestUtils, RequestUtils
 from app.adapters.network.ip import IpUtils
 from app.adapters.system.host import SystemUtils
@@ -34,7 +32,6 @@ from app.application.network import (
     reset_network_test_service,
 )
 from app.chain.download.ports import (
-    DownloadArchivePort,
     DownloadHttpPort,
     DownloadResponsePort,
     configure_download_ports,
@@ -451,30 +448,6 @@ class _DownloadHttpAdapter:
         return cast(Optional[DownloadResponsePort], response)
 
 
-class _DownloadArchiveAdapter:
-    """
-    把 SystemUtils 收窄为下载链字幕归档端口。
-    """
-
-    def unpack(
-        self,
-        archive_file: Path,
-        extract_dir: Path,
-        *,
-        archive_format: Optional[str],
-    ) -> None:
-        """
-        使用宿主统一归档实现解压字幕文件。
-        """
-        SystemUtils.unpack_archive(archive_file, extract_dir, archive_format=archive_format)
-
-    def list_files(self, directory: Path, extensions: tuple[str, ...]) -> list[Path]:
-        """
-        使用宿主统一文件扫描实现列出字幕文件。
-        """
-        return SystemUtils.list_files(directory, list(extensions))
-
-
 class _ScrapingHttpAdapter:
     """
     把 RequestUtils 收窄为刮削链流式 GET 端口。
@@ -571,7 +544,6 @@ def configure_chain_network_composition() -> None:
     try:
         configure_download_ports(
             http=cast(DownloadHttpPort, _DownloadHttpAdapter()),
-            archive=cast(DownloadArchivePort, _DownloadArchiveAdapter()),
         )
         configure_scraping_http_port(cast(ScrapingHttpPort, _ScrapingHttpAdapter()))
         configure_system_ports(
@@ -590,27 +562,3 @@ def reset_chain_network_composition() -> None:
     reset_system_ports()
     reset_scraping_http_port()
     reset_download_ports()
-
-
-def configure_doh_composition() -> None:
-    """
-    由组合根物化进程唯一的 DoH 技术 Adapter。
-    """
-    DohHelper()
-
-
-def get_existing_doh_composition() -> object | None:
-    """
-    返回已由组合根物化的 DoH Adapter，不触发资源创建。
-    """
-    return cast(Optional[DohHelper], DohHelper.get_existing_instance())
-
-
-def stop_doh_composition() -> bool:
-    """
-    关闭已存在的 DoH Adapter，停机阶段不得反向物化实例。
-    """
-    helper = DohHelper.get_existing_instance()
-    if helper is None:
-        return True
-    return helper.shutdown() is not False

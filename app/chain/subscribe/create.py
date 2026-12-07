@@ -238,7 +238,7 @@ class SubscribeCreateOwner(_SubscribeOwnerBase):
 
     def _SubscribeChain__convert_subscribe_media_to_tmdb(self, context: _SubscribeCreateContext) -> None:
         """
-        同步把豆瓣、Bangumi 等影视身份换成 TMDB，和豆瓣想看、豆瓣榜单的订阅口径一致。
+        同步把豆瓣等影视身份换成 TMDB，和豆瓣想看、豆瓣榜单的订阅口径一致。
 
         非 TMDB 来源把每一季当成独立条目，标题和年份都是季级的；若直接作为订阅主身份，
         下载记录与整理会按季标题生成独立剧集目录，媒体库里就会出现多部同名剧。

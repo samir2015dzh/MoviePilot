@@ -162,60 +162,6 @@ async def test_site_page_iterator_raises_when_first_page_fails() -> None:
 
 
 @pytest.mark.asyncio
-async def test_subtitle_list_and_stream_share_page_continuation(monkeypatch) -> None:
-    """
-    字幕列表与流式入口应复用同一续页规则、页序和停止条件。
-    """
-    chain = _make_chain()
-    site = {"id": 7, "name": "SubtitleSite", "subtitles": {"page_size": 2}}
-    calls: list[int] = []
-
-    class _Sites:
-        """
-        返回固定字幕站点的异步索引替身。
-        """
-
-        async def async_get_indexers(self) -> list[dict]:
-            """
-            返回唯一启用的字幕站点。
-            """
-            return [site]
-
-    async def search_subtitles(*, page: int, **_kwargs) -> list[str]:
-        """
-        第一页满页触发续页，第二页不足一页后停止。
-        """
-        calls.append(page)
-        return ["one", "two"] if page == 0 else ["three"]
-
-    monkeypatch.setattr(search_module, "SitesHelper", _Sites)
-    monkeypatch.setattr(search_module, "AsyncProgressHelper", _Progress)
-    monkeypatch.setattr(
-        search_module,
-        "get_configured_system_config",
-        lambda: SimpleNamespace(get=lambda _key: [7]),
-    )
-    chain._build_search_pages = lambda _page: [0, 1, 2]
-    chain._should_continue_subtitle_search_pages = lambda *, site, page_results: len(page_results) == 2
-    chain.async_search_subtitles = search_subtitles
-
-    listed = await chain._async_search_subtitles_all_sites(keyword="demo")
-    assert listed == ["one", "two", "three"]
-    assert calls == [0, 1]
-
-    calls.clear()
-    events = [event async for event in chain._async_search_subtitles_all_sites_stream(keyword="demo")]
-    appended = [event for event in events if event["type"] == "append"]
-
-    assert [event["page"] for event in appended] == [0, 1]
-    assert [event["items"] for event in appended] == [
-        ["one", "two"],
-        ["three"],
-    ]
-    assert calls == [0, 1]
-
-
-@pytest.mark.asyncio
 async def test_torrent_list_and_stream_share_provider_facts(monkeypatch) -> None:
     """
     列表与流式入口必须消费同一批 provider 事实并保持插件事件顺序。
@@ -323,7 +269,6 @@ async def test_provider_stream_close_always_ends_progress(monkeypatch) -> None:
         search_page=search_page,
         should_continue=lambda _site, _items: False,
         task_owner="test.search.provider.close",
-        subtitle=False,
     )
 
     assert (await anext(iterator))["type"] == "progress"
@@ -368,7 +313,6 @@ async def test_provider_failure_always_ends_progress(monkeypatch) -> None:
         search_page=search_page,
         should_continue=lambda _site, _items: False,
         task_owner="test.search.provider.failure",
-        subtitle=False,
     )
 
     with pytest.raises(RuntimeError, match="provider failed"):

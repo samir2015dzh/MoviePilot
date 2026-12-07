@@ -225,7 +225,7 @@ class ApiRuntimeConfig:
     :param temp_path: 本次请求使用的临时文件目录
     :param media_recognize_share: 共享使用媒体识别数据
     :param subscribe_mode: 订阅刷新模式：spider 使用站点搜索，rss 使用 RSS 订阅
-    :param search_source: 媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb，多个用,分隔
+    :param search_source: 媒体搜索来源 themoviedb/douban，多个用,分隔
     :param media_extensions: 受支持的媒体文件扩展名集合
     :param subtitle_extensions: 受支持的字幕文件扩展名集合
     :param audio_extensions: 受支持的音频文件扩展名集合
@@ -290,7 +290,6 @@ class SchedulerRuntimeConfig:
     :param data_cleanup_enable: 是否启用数据表定时清理
     :param sitedata_refresh_interval: 站点数据刷新间隔（小时）
     :param memory_gc_interval: 主动内存回收时间间隔（分钟），0为不启用
-    :param usage_statistic_share: 安装版本统计上报
     :param site_link: 通知中跳转站点管理页面的地址，未配置域名时可为 None
     :param auto_update_resource: 后台检查站点资源包，确认后由启动器在进程拉起前应用
     :param cookiecloud_configured: CookieCloud 服务地址与凭据是否已具备同步条件
@@ -310,7 +309,6 @@ class SchedulerRuntimeConfig:
     data_cleanup_enable: bool
     sitedata_refresh_interval: Any
     memory_gc_interval: Any
-    usage_statistic_share: bool
     site_link: str | None
     auto_update_resource: bool = True
     cookiecloud_configured: bool = False
@@ -346,7 +344,6 @@ class ChainRuntimeConfig:
     :param data_cleanup_subscribe_history_days: 订阅完成历史保留天数，0为不清理
     :param data_cleanup_outbox_completed_days: Outbox 已完成记录保留天数，0为不清理
     :param data_cleanup_outbox_dead_days: Outbox 死信记录保留天数，0为不清理
-    :param download_subtitle: 下载站点字幕
     :param scrap_season_image_to_root: 季图片是否额外写入剧集根目录；默认开启以兼容已有媒体库
     :param scrap_image_alias: 是否为背景图和缩略图写入兼容别名文件
     :param scrap_4k_background: 是否获取 Fanart 提供的 4K 背景图
@@ -355,7 +352,7 @@ class ChainRuntimeConfig:
     :param search_resource_pages: 搜索资源获取页数
     :param max_search_name_limit: 最大搜索名称数量
     :param search_multiple_name: 搜索多个名称
-    :param search_source: 媒体搜索来源 themoviedb/douban/bangumi/anilist/imdb，多个用,分隔
+    :param search_source: 媒体搜索来源 themoviedb/douban，多个用,分隔
     :param search_threadpool_size: 搜索用例可使用的线程池容量
     :param transfer_threads: 文件整理线程数
     :param transfer_failure_notification_aggregation: 是否按媒体聚合整理失败通知，关闭时保持逐条发送
@@ -417,7 +414,6 @@ class ChainRuntimeConfig:
     data_cleanup_subscribe_history_days: Any = 0
     data_cleanup_outbox_completed_days: Any = 0
     data_cleanup_outbox_dead_days: Any = 0
-    download_subtitle: bool = True
     scrap_season_image_to_root: bool = True
     scrap_image_alias: bool = True
     scrap_4k_background: bool = True

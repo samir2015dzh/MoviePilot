@@ -64,7 +64,7 @@ class MoviePilotApiExecutor:
     把 operation ID 转换为受控的 MoviePilot REST API 请求。
     """
 
-    _ALLOWED_SOURCES = frozenset({"tmdb", "douban", "bangumi", "anilist"})
+    _ALLOWED_SOURCES = frozenset({"tmdb", "douban"})
     _ALLOWED_DOWNLOAD_ACTIONS = frozenset({"start", "stop"})
     _COLLECTION_HEADERS = {
         "x-result-count": "result_count",

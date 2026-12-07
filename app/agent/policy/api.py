@@ -343,8 +343,6 @@ API_EXTENDED_OPERATION_SPECS: tuple[ApiOperationSpec, ...] = (
     _public_read("media.episode_group.seasons"),
     _public_read("media.seasons"),
     _spec("search.title", effect=ActionEffect.EXTERNAL_SIDE_EFFECT, recovery=_IDEMPOTENT),
-    _spec("subtitle.search.title", effect=ActionEffect.EXTERNAL_SIDE_EFFECT, recovery=_IDEMPOTENT),
-    _spec("subtitle.search.media", effect=ActionEffect.EXTERNAL_SIDE_EFFECT, recovery=_IDEMPOTENT),
     _write("site.add", recovery=RecoveryMode.TRANSACTION, sensitivity=ResultSensitivity.PRIVATE),
     _write(
         "site.delete",
@@ -542,19 +540,8 @@ API_EXTENDED_OPERATION_SPECS: tuple[ApiOperationSpec, ...] = (
         effect=ActionEffect.DESTRUCTIVE_WRITE,
         recovery=RecoveryMode.MANUAL_ONLY,
     ),
-    _admin_read("plugin.clone.restorable", sensitivity=ResultSensitivity.PRIVATE),
-    _write("plugin.clone", effect=ActionEffect.EXTERNAL_SIDE_EFFECT, recovery=RecoveryMode.RECONCILE),
     _spec("config.user.get", result_sensitivity=ResultSensitivity.PRIVATE),
     _spec("config.public.get"),
-    _spec("system.usage.statistics", result_sensitivity=ResultSensitivity.PRIVATE),
-    _admin_read("plugin.folders.get", sensitivity=ResultSensitivity.PRIVATE),
-    _write("plugin.folders.update", recovery=RecoveryMode.TRANSACTION),
-    _write("plugin.folder.create", recovery=RecoveryMode.TRANSACTION),
-    _write("plugin.folder.update", recovery=RecoveryMode.TRANSACTION),
-    _write("plugin.folder.delete", effect=ActionEffect.DESTRUCTIVE_WRITE, recovery=_DELETE_RECOVERABLE),
-    _write("plugin.folder.plugins.update", recovery=RecoveryMode.TRANSACTION),
-    _write("plugin.folder.plugin.assign", recovery=RecoveryMode.TRANSACTION),
-    _write("plugin.folder.plugin.remove", recovery=RecoveryMode.TRANSACTION),
     _admin_read("plugin.loglevel.get", sensitivity=ResultSensitivity.PRIVATE),
     _write("plugin.loglevel.set"),
     _write("plugin.loglevel.clear"),
@@ -689,8 +676,6 @@ API_OPERATION_ROUTES: dict[str, ApiOperationRoute] = {
     "media.episode_group.seasons": ApiOperationRoute("GET", "/api/v1/media/group/seasons/{episode_group}"),
     "media.seasons": ApiOperationRoute("GET", "/api/v1/media/seasons"),
     "search.title": ApiOperationRoute("GET", "/api/v1/search/title"),
-    "subtitle.search.title": ApiOperationRoute("GET", "/api/v1/search/subtitle/title"),
-    "subtitle.search.media": ApiOperationRoute("GET", "/api/v1/search/subtitle/media/{media_id}"),
     "site.add": ApiOperationRoute("POST", "/api/v1/site/"),
     "site.delete": ApiOperationRoute("DELETE", "/api/v1/site/{site_id}"),
     "site.auth.options": ApiOperationRoute("GET", "/api/v1/site/auth"),
@@ -770,27 +755,8 @@ API_OPERATION_ROUTES: dict[str, ApiOperationRoute] = {
     "plugin.rating.submit": ApiOperationRoute("POST", "/api/v1/plugin/rating/{plugin_id}"),
     "plugin.statistics": ApiOperationRoute("GET", "/api/v1/plugin/statistic"),
     "plugin.reset": ApiOperationRoute("GET", "/api/v1/plugin/reset/{plugin_id}"),
-    "plugin.clone": ApiOperationRoute("POST", "/api/v1/plugin/clone/{plugin_id}"),
-    "plugin.clone.restorable": ApiOperationRoute(
-        "GET", "/api/v1/plugin/clone/{plugin_id}/restorable"
-    ),
     "config.user.get": ApiOperationRoute("GET", "/api/v1/system/global/user"),
     "config.public.get": ApiOperationRoute("GET", "/api/v1/system/setting/public/{key}"),
-    "system.usage.statistics": ApiOperationRoute("GET", "/api/v1/system/usage/statistic"),
-    "plugin.folders.get": ApiOperationRoute("GET", "/api/v1/plugin/folders"),
-    "plugin.folders.update": ApiOperationRoute("POST", "/api/v1/plugin/folders"),
-    "plugin.folder.create": ApiOperationRoute("POST", "/api/v1/plugin/folders/{folder_name}"),
-    "plugin.folder.update": ApiOperationRoute("PATCH", "/api/v1/plugin/folders/{folder_name}"),
-    "plugin.folder.delete": ApiOperationRoute("DELETE", "/api/v1/plugin/folders/{folder_name}"),
-    "plugin.folder.plugins.update": ApiOperationRoute("PUT", "/api/v1/plugin/folders/{folder_name}/plugins"),
-    "plugin.folder.plugin.assign": ApiOperationRoute(
-        "PUT",
-        "/api/v1/plugin/folders/{folder_name}/plugins/{plugin_id}",
-    ),
-    "plugin.folder.plugin.remove": ApiOperationRoute(
-        "DELETE",
-        "/api/v1/plugin/folders/{folder_name}/plugins/{plugin_id}",
-    ),
     "plugin.loglevel.get": ApiOperationRoute("GET", "/api/v1/plugin/loglevel/{plugin_id}"),
     "plugin.loglevel.set": ApiOperationRoute(
         "PUT", "/api/v1/plugin/loglevel/{plugin_id}/{instance_id}"
@@ -832,7 +798,6 @@ API_DANGEROUS_OPERATION_IDS: frozenset[str] = frozenset({
     "plugin.install",
     "plugin.source.install",
     "plugin.source.change",
-    "plugin.clone",
 })
 
 

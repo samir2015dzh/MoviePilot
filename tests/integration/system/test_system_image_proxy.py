@@ -652,43 +652,19 @@ def test_default_image_redirect_honours_configured_private_ranges(
     assert requested == ([url] if not expected else [url, "https://cdn.example/poster.png"])
 
 
-def test_bangumi_image_proxy_domain_is_added_to_allowlist() -> None:
+def test_custom_image_proxy_settings_are_live(configured_image_sites: AsyncMock) -> None:
     """
-    启用 Bangumi 图片代理时，应允许其配置主机通过通用图片端点。
+    TMDB 图片代理配置即时更新。
     """
-    with patch.object(
-        system_endpoint,
-        "get_runtime_settings",
-        return_value={
-            "BANGUMI_PROXY_ENABLE": True,
-            "BANGUMI_IMAGE_DOMAIN": "https://image-proxy.example/?url=",
-            "SECURITY_IMAGE_DOMAINS": ["lain.bgm.tv"],
-        },
-    ):
-        assert asyncio.run(system_endpoint._get_image_proxy_allowed_domains()) == {
-            "lain.bgm.tv",
-            "https://image-proxy.example",
-        }
-
-
-@pytest.mark.parametrize("key", ["TMDB_IMAGE_DOMAIN", "BANGUMI_IMAGE_DOMAIN"])
-@pytest.mark.parametrize("enabled", [False, True])
-def test_custom_image_proxy_settings_are_live(
-    configured_image_sites: AsyncMock, key: str, enabled: bool,
-) -> None:
-    """
-    图片代理配置即时更新；Bangumi 关闭时不放行其自定义代理。
-    """
-    settings = {key: "https://proxy.example:8443/base/?url=", "BANGUMI_PROXY_ENABLE": enabled}
+    settings = {"TMDB_IMAGE_DOMAIN": "https://proxy.example:8443/base/?url="}
     with patch.object(system_endpoint, "get_runtime_settings", return_value=settings):
-        expected = key != "BANGUMI_IMAGE_DOMAIN" or enabled
-        assert ("https://proxy.example:8443" in asyncio.run(
+        assert "https://proxy.example:8443" in asyncio.run(
             system_endpoint._get_image_proxy_allowed_domains(),
-        )) is expected
-        settings[key] = "https://new.example/path/"
+        )
+        settings["TMDB_IMAGE_DOMAIN"] = "https://new.example/path/"
         domains = asyncio.run(system_endpoint._get_image_proxy_allowed_domains())
         assert "https://proxy.example:8443" not in domains
-        assert ("https://new.example" in domains) is expected
+        assert "https://new.example" in domains
     assert configured_image_sites.list.await_count == 1
 
 

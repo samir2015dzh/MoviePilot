@@ -140,13 +140,9 @@ async def _get_image_proxy_allowed_domains() -> set[str]:
     runtime_settings = get_runtime_settings()
     allowed_domains = set(runtime_settings.get("SECURITY_IMAGE_DOMAINS", []))
     allowed_domains.update(await site_image_domains.get(get_configured_site_query_service()))
-    image_keys = ["TMDB_IMAGE_DOMAIN"]
-    if runtime_settings.get("BANGUMI_PROXY_ENABLE"):
-        image_keys.append("BANGUMI_IMAGE_DOMAIN")
-    for key in image_keys:
-        domain = normalize_image_domain(runtime_settings.get(key))
-        if domain:
-            allowed_domains.add(domain)
+    domain = normalize_image_domain(runtime_settings.get("TMDB_IMAGE_DOMAIN"))
+    if domain:
+        allowed_domains.add(domain)
     return allowed_domains
 
 
@@ -451,8 +447,6 @@ def get_global_setting(token: str) -> _SchemaResponse[dict[str, Any]]:
     runtime_settings = get_runtime_settings()
     info = runtime_settings.snapshot(
         include={
-            "BANGUMI_PROXY_ENABLE",
-            "BANGUMI_IMAGE_DOMAIN",
             "TMDB_IMAGE_DOMAIN",
             "GLOBAL_IMAGE_CACHE",
         }
@@ -487,8 +481,6 @@ async def get_user_global_setting(
     runtime_settings = get_runtime_settings()
     info = runtime_settings.snapshot(
         include={
-            "BANGUMI_PROXY_ENABLE",
-            "BANGUMI_IMAGE_DOMAIN",
             "RECOGNIZE_SOURCE",
             "SEARCH_SOURCE",
             "APP_RESOURCE_SEARCH_ENABLE",
@@ -632,21 +624,6 @@ async def get_env_setting(
     )
     info.update(runtime.system.runtime_features())
     return _SchemaResponse(success=True, data=info)
-
-
-@router.get(
-    "/usage/statistic",
-    summary="查询安装版本统计报表",
-    response_model=_SchemaResponse[_SchemaJsonObject],
-)
-async def usage_statistic(
-    _: ApiPrincipal = Depends(get_current_active_user_async),
-    runtime: HostRuntime = Depends(get_host_runtime),
-) -> _SchemaResponse[dict[str, Any]]:
-    """
-    查询安装版本统计报表
-    """
-    return _SchemaResponse(success=True, data=await runtime.system.usage())
 
 
 @router.get("/ping", summary="服务存活检测", response_model=_SchemaResponse[None])

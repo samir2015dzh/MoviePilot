@@ -301,40 +301,6 @@ class TestNettestSecurity:
         assert any(item["id"] == "github_proxy_web" for item in resp.data)
         assert all(set(item) == {"id", "name", "address", "icon"} for item in resp.data)
 
-    def test_nettest_imdb_graphql_uses_post_probe(self):
-        """
-        IMDb GraphQL 探测应使用模块客户端采用的 POST 请求格式。
-        """
-        captured = {}
-        response = SimpleNamespace(
-            status_code=200,
-            headers={},
-            text='{"data":{"__typename":"Query"}}',
-            aclose=AsyncMock(),
-        )
-
-        async def respond(method, url, **options):
-            """
-            记录 IMDb 探测请求并返回成功响应。
-            """
-            captured.update(method=method, url=url, **options)
-            return response
-
-        transport = SimpleNamespace(request=AsyncMock(side_effect=respond))
-        result = asyncio.run(
-            _network_test_service(transport).execute(target_id="imdb_graphql")
-        )
-
-        assert result.success
-        assert captured["method"] == "POST"
-        assert captured["url"] == "https://caching.graphql.imdb.com/"
-        assert captured["json_body"] == {"query": "{ __typename }"}
-        assert captured["headers"] == {
-            "Accept": "application/graphql+json, application/json",
-            "Content-Type": "application/json",
-            "x-imdb-client-name": "imdb-web-next-localized",
-        }
-
     def test_nettest_blocks_unknown_target_before_transport(self):
         """
         未知目标在应用服务目录匹配阶段即返回，不得触发传输端口。

@@ -10,7 +10,6 @@ import pytz
 from apscheduler.executors.pool import BasePoolExecutor
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from app.adapters.external.server import MoviePilotServerHelper
 from app.adapters.system.update import site_resource_update_manager
 from app.application.configuration import (
     SchedulerRuntimeConfig,
@@ -250,7 +249,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                     kwargs={"force": True},
                 ),
                 JobSpec("full_gc", "主动内存回收", self.full_gc, "runtime"),
-                JobSpec("usage_report", "安装版本统计上报", MoviePilotServerHelper.report_usage, "server"),
                 *(
                     [
                         JobSpec(
@@ -476,17 +474,6 @@ class SchedulerCatalogOwner(_SchedulerOwnerBase):
                 name="主动内存回收",
                 minutes=config.memory_gc_interval,
                 kwargs={"job_id": "full_gc"},
-            )
-
-        # 安装版本统计上报
-        if config.usage_statistic_share:
-            self._scheduler.add_job(
-                self.start,
-                "interval",
-                id="usage_report",
-                name="安装版本统计上报",
-                hours=12,
-                kwargs={"job_id": "usage_report"},
             )
 
         # 初始化插件服务

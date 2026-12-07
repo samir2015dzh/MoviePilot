@@ -105,8 +105,6 @@ class DoubanApi(metaclass=WeakSingleton):
         "movie_rating": "/movie/%s/rating",
         "movie_photos": "/movie/%s/photos",
         "movie_trailers": "/movie/%s/trailers",
-        "movie_interests": "/movie/%s/interests",
-        "movie_reviews": "/movie/%s/reviews",
         "movie_recommendations": "/movie/%s/recommendations",
         "movie_celebrities": "/movie/%s/celebrities",
 
@@ -115,8 +113,6 @@ class DoubanApi(metaclass=WeakSingleton):
         "tv_rating": "/tv/%s/rating",
         "tv_photos": "/tv/%s/photos",
         "tv_trailers": "/tv/%s/trailers",
-        "tv_interests": "/tv/%s/interests",
-        "tv_reviews": "/tv/%s/reviews",
         "tv_recommendations": "/tv/%s/recommendations",
         "tv_celebrities": "/tv/%s/celebrities",
 
@@ -737,118 +733,6 @@ class DoubanApi(metaclass=WeakSingleton):
         :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
         """
         return await self.__async_invoke_search(self._urls["tv_photos"] % subject_id,
-                                                start=start, count=count, _ts=ts)
-
-    def movie_interests(self, subject_id: str, start: Optional[int] = 0, count: Optional[int] = 20,
-                        ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电影短评。
-
-        :param subject_id: 豆瓣条目原生标识
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_search(self._urls["movie_interests"] % subject_id,
-                                    start=start, count=count, _ts=ts)
-
-    async def async_movie_interests(self, subject_id: str, start: Optional[int] = 0, count: Optional[int] = 20,
-                                    ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电影短评（异步版本）。
-
-        :param subject_id: 豆瓣条目原生标识
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_search(self._urls["movie_interests"] % subject_id,
-                                                start=start, count=count, _ts=ts)
-
-    def tv_interests(self, subject_id: str, start: Optional[int] = 0, count: Optional[int] = 20,
-                     ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电视剧短评。
-
-        :param subject_id: 豆瓣条目原生标识
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_search(self._urls["tv_interests"] % subject_id,
-                                    start=start, count=count, _ts=ts)
-
-    async def async_tv_interests(self, subject_id: str, start: Optional[int] = 0, count: Optional[int] = 20,
-                                 ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电视剧短评（异步版本）。
-
-        :param subject_id: 豆瓣条目原生标识
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_search(self._urls["tv_interests"] % subject_id,
-                                                start=start, count=count, _ts=ts)
-
-    def movie_reviews(self, subject_id: str, start: Optional[int] = 0, count: Optional[int] = 20,
-                      ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电影影评。
-
-        :param subject_id: 豆瓣条目原生标识
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_search(self._urls["movie_reviews"] % subject_id,
-                                    start=start, count=count, _ts=ts)
-
-    async def async_movie_reviews(self, subject_id: str, start: Optional[int] = 0, count: Optional[int] = 20,
-                                  ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电影影评（异步版本）。
-
-        :param subject_id: 豆瓣条目原生标识
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_search(self._urls["movie_reviews"] % subject_id,
-                                                start=start, count=count, _ts=ts)
-
-    def tv_reviews(self, subject_id: str, start: Optional[int] = 0, count: Optional[int] = 20,
-                   ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电视剧影评。
-
-        :param subject_id: 豆瓣条目原生标识
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return self.__invoke_search(self._urls["tv_reviews"] % subject_id,
-                                    start=start, count=count, _ts=ts)
-
-    async def async_tv_reviews(self, subject_id: str, start: Optional[int] = 0, count: Optional[int] = 20,
-                               ts: str = datetime.strftime(datetime.now(), '%Y%m%d')) -> Optional[dict[str, Any]]:
-        """
-        电视剧影评（异步版本）。
-
-        :param subject_id: 豆瓣条目原生标识
-        :param start: 从 0 开始的条目偏移量，不是页码
-        :param count: 本次最多请求的条目数
-        :param ts: YYYYMMDD 格式的签名与缓存区分值；默认值在模块加载时确定
-        :return: 接口原始 JSON 响应；未取得 HTTP 响应时返回 None
-        """
-        return await self.__async_invoke_search(self._urls["tv_reviews"] % subject_id,
                                                 start=start, count=count, _ts=ts)
 
     def person_detail(self, subject_id: int) -> Optional[dict[str, Any]]:

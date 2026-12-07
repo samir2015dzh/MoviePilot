@@ -10,7 +10,6 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from fastapi import HTTPException
 
-from app.adapters.external import server as server_provider
 from app.adapters.web.security import access as access_provider
 from app.application import image as image_provider
 from app.application import network as network_provider
@@ -27,7 +26,6 @@ from app.startup.composition import chain as chain_composition
 from app.startup.composition import network as network_composition
 from app.startup.composition import outbox as outbox_composition
 from app.startup.composition import security as security_composition
-from app.startup.composition import server as server_composition
 
 
 def test_security_owner_reset_is_symmetric_and_idempotent(monkeypatch) -> None:
@@ -122,22 +120,6 @@ def test_outbox_owner_reset_is_symmetric_and_idempotent(monkeypatch) -> None:
 
     with pytest.raises(RuntimeError, match="Outbox dispatcher 尚未配置"):
         outbox_provider.dispatch_pending_outbox()
-
-
-def test_server_owner_reset_is_symmetric_and_idempotent(monkeypatch) -> None:
-    """
-    Server owner 撤销插件上报服务，重复撤销不报错。
-    """
-    monkeypatch.setattr(server_provider, "_server_report_service", None)
-    server_provider.configure_server_application_services(
-        report_service=object(),
-    )
-
-    server_composition.reset_server_services()
-    server_composition.reset_server_services()
-
-    with pytest.raises(RuntimeError):
-        server_provider.MoviePilotServerHelper._report_service()
 
 
 def test_chain_owner_reset_is_symmetric_and_idempotent(monkeypatch) -> None:

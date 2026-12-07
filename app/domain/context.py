@@ -9,7 +9,6 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Set, Union
 
 from app.domain.meta.metabase import MetaBase
-from app.domain.metainfo import MetaInfo
 from app.foundation import temporal as time_tools
 from app.schemas.category import ClassificationFactValue, ClassificationResult
 from app.schemas.common import JsonData
@@ -40,30 +39,6 @@ def _project_douban(
     按需加载豆瓣投影 owner，避免领域上下文冷导入全部来源实现。
     """
     from app.domain.projection.douban import project
-
-    return project(state, info)
-
-
-def _project_bangumi(
-    state: Mapping[str, Any],
-    info: Mapping[str, Any],
-) -> dict[str, Any]:
-    """
-    按需加载 Bangumi 投影 owner，避免领域上下文冷导入全部来源实现。
-    """
-    from app.domain.projection.bangumi import project
-
-    return project(state, info)
-
-
-def _project_anilist(
-    state: Mapping[str, Any],
-    info: Mapping[str, Any],
-) -> dict[str, Any]:
-    """
-    按需加载 AniList 投影 owner，避免领域上下文冷导入全部来源实现。
-    """
-    from app.domain.projection.anilist import project
 
     return project(state, info)
 
@@ -264,99 +239,6 @@ class TorrentInfo:
 
 
 @dataclass
-class SubtitleInfo:
-    """
-    字幕搜索结果信息。
-
-    :param site: 站点配置标识
-    :param site_name: 站点名称
-    :param site_cookie: 访问站点所需的 Cookie
-    :param site_ua: 访问站点使用的 User-Agent
-    :param site_proxy: 站点是否使用代理
-    :param site_order: 站点优先级
-    :param title: 字幕标题
-    :param description: 字幕描述
-    :param enclosure: 字幕下载链接
-    :param page_url: 详情页面
-    :param language: 语言
-    :param language_icon: 语言图标
-    :param size: 字幕文件大小，单位为字节
-    :param pubdate: 发布时间
-    :param date_elapsed: 来源提供的距发布时间的可读文本
-    :param grabs: 点击/下载次数
-    :param uploader: 上传者
-    :param report_url: 举报页面
-    :param torrent_id: 关联种子的站点内标识
-    :param subtitle_id: 字幕的站点内标识
-    :param file_name: 下载文件名
-    """
-
-    site: Optional[int] = None
-    site_name: Optional[str] = None
-    site_cookie: Optional[str] = None
-    site_ua: Optional[str] = None
-    site_proxy: bool = False
-    site_order: int = 0
-    title: Optional[str] = None
-    description: Optional[str] = None
-    enclosure: Optional[str] = None
-    page_url: Optional[str] = None
-    language: Optional[str] = None
-    language_icon: Optional[str] = None
-    size: float = 0.0
-    pubdate: Optional[str] = None
-    date_elapsed: Optional[str] = None
-    grabs: int = 0
-    uploader: Optional[str] = None
-    report_url: Optional[str] = None
-    torrent_id: Optional[str] = None
-    subtitle_id: Optional[str] = None
-    file_name: Optional[str] = None
-
-    def __build_meta_info(self) -> Optional[dict[str, Any]]:
-        """
-        从字幕标题、文件名和描述中识别可展示的季集信息。
-        """
-        for title in (self.title, self.file_name, self.description):
-            if not title:
-                continue
-            try:
-                meta_dict: dict[str, Any] = MetaInfo(title=title, subtitle=self.description).to_dict()
-            except Exception:
-                continue
-            if meta_dict.get("season_episode") or meta_dict.get("episode_list"):
-                return meta_dict
-        return None
-
-    def __setattr__(self, name: str, value: Any) -> None:
-        """
-        直接写入字幕运行时字段，保留历史动态属性行为。
-        """
-        self.__dict__[name] = value
-
-    def from_dict(self, data: dict[str, Any]) -> None:
-        """
-        将字典字段写入当前种子对象，跳过只读属性后规范化媒体身份。
-
-        :param data: 待恢复的字段字典，未知字段保留为动态属性
-        """
-        for key, value in data.items():
-            setattr(self, key, value)
-
-    def to_dict(self) -> dict[str, Any]:
-        """
-        返回字典。
-        """
-        dicts = vars(self).copy()
-        meta_info = self.__build_meta_info()
-        if meta_info:
-            dicts["meta_info"] = meta_info
-            dicts["season_episode"] = meta_info.get("season_episode")
-            dicts["episode_list"] = meta_info.get("episode_list")
-        return dicts
-
-
-@dataclass
 class MediaInfo:
     """
     统一媒体信息，负责聚合各元数据源的标准字段。
@@ -375,7 +257,6 @@ class MediaInfo:
     :param tmdb_id: 来源返回的 TMDB 辅助标识，不参与通用身份传递或持久化
     :param imdb_id: 来源返回的 IMDb 辅助标识
     :param tvdb_id: 来源返回的 TVDB 辅助标识
-    :param tvdb_slug: TVDB 详情页的可读路径标识
     :param douban_id: 来源返回的豆瓣辅助标识
     :param bangumi_id: 来源返回的 Bangumi 辅助标识
     :param anilist_id: 来源返回的 AniList 辅助标识
@@ -402,8 +283,6 @@ class MediaInfo:
     :param classification_facts: 插件来源提交的受控扩展分类事实，统一收口时由宿主注册表校验
     :param tmdb_info: TMDB 原始详情，用于来源字段投影
     :param douban_info: 豆瓣原始详情，用于来源字段投影
-    :param bangumi_info: Bangumi 原始详情，用于来源字段投影
-    :param anilist_info: AniList 原始详情，用于来源字段投影
     :param directors: 导演
     :param actors: 演员
     :param adult: 是否成人内容
@@ -451,7 +330,6 @@ class MediaInfo:
     tmdb_id: Optional[int] = None
     imdb_id: Optional[str] = None
     tvdb_id: Optional[int] = None
-    tvdb_slug: Optional[str] = None
     douban_id: Optional[str] = None
     bangumi_id: Optional[int] = None
     anilist_id: Optional[int] = None
@@ -478,8 +356,6 @@ class MediaInfo:
     classification_facts: dict[str, ClassificationFactValue] = field(default_factory=dict)
     tmdb_info: dict[str, Any] = field(default_factory=dict)
     douban_info: dict[str, Any] = field(default_factory=dict)
-    bangumi_info: dict[str, Any] = field(default_factory=dict)
-    anilist_info: dict[str, Any] = field(default_factory=dict)
     directors: List[dict[str, Any]] = field(default_factory=list)
     actors: List[dict[str, Any]] = field(default_factory=list)
     adult: Optional[bool] = None
@@ -518,10 +394,6 @@ class MediaInfo:
             self.set_tmdb_info(self.tmdb_info)
         if self.douban_info:
             self.set_douban_info(self.douban_info)
-        if self.bangumi_info:
-            self.set_bangumi_info(self.bangumi_info)
-        if self.anilist_info:
-            self.set_anilist_info(self.anilist_info)
         self.media_source, self.media_id = resolve_media_identity(media=self)
         library_category = str(self.library_category or self.category or "").strip()
         self.__dict__["library_category"] = library_category
@@ -618,54 +490,6 @@ class MediaInfo:
         通过豆瓣来源 owner 初始化统一媒体字段。
         """
         self._apply_source_projection(_project_douban(vars(self), info))
-
-    @staticmethod
-    def get_bangumi_media_type(info: dict[str, Any]) -> MediaType:
-        """
-        兼容旧方法，委托 Bangumi 来源 owner 解析媒体类型。
-        """
-        from app.domain.projection.bangumi import resolve_media_type
-
-        return resolve_media_type(info)
-
-    def set_bangumi_info(self, info: dict[str, Any]) -> None:
-        """
-        通过 Bangumi 来源 owner 初始化统一媒体字段。
-        """
-        self._apply_source_projection(_project_bangumi(vars(self), info))
-
-    @staticmethod
-    def get_anilist_media_type(info: dict[str, Any]) -> MediaType:
-        """
-        兼容旧方法，委托 AniList 来源 owner 解析媒体类型。
-        """
-        from app.domain.projection.anilist import resolve_media_type
-
-        return resolve_media_type(info)
-
-    @staticmethod
-    def _anilist_date(date_info: dict[str, Any]) -> Optional[str]:
-        """
-        兼容旧私有补丁点，委托 AniList owner 格式化模糊日期。
-        """
-        from app.domain.projection.anilist import format_date
-
-        return format_date(date_info)
-
-    @staticmethod
-    def _anilist_chinese_title(info: dict[str, Any]) -> Optional[str]:
-        """
-        兼容旧私有补丁点，委托 AniList owner 选择中文标题。
-        """
-        from app.domain.projection.anilist import select_chinese_title
-
-        return select_chinese_title(info)
-
-    def set_anilist_info(self, info: dict[str, Any]) -> None:
-        """
-        通过 AniList 来源 owner 初始化统一媒体字段。
-        """
-        self._apply_source_projection(_project_anilist(vars(self), info))
 
     @property
     def title_year(self) -> str:
@@ -821,8 +645,6 @@ class MediaInfo:
         dicts["title_year"] = self.title_year
         dicts["tmdb_info"] = None
         dicts["douban_info"] = None
-        dicts["bangumi_info"] = None
-        dicts["anilist_info"] = None
         dicts["media_source"] = (
             self.media_source.value
             if isinstance(self.media_source, MediaSource)
@@ -837,8 +659,6 @@ class MediaInfo:
         """
         self.tmdb_info = {}
         self.douban_info = {}
-        self.bangumi_info = {}
-        self.anilist_info = {}
         self.seasons = {}
         self.genres = []
         self.season_info = []

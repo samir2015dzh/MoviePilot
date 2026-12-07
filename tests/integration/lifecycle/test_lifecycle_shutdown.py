@@ -1048,7 +1048,6 @@ def test_application_preserves_stop_requested_before_startup(monkeypatch):
         "signal",
         lambda *_args: calls.append("signal"),
     )
-    monkeypatch.setattr(main, "start_tray", lambda: calls.append("tray"))
     monkeypatch.setattr(main, "run_api_server", lambda: calls.append("server"))
 
     main.run_application()
@@ -1057,7 +1056,6 @@ def test_application_preserves_stop_requested_before_startup(monkeypatch):
     assert calls == [
         "signal",
         "signal",
-        "tray",
         "server",
     ]
 
@@ -1317,20 +1315,6 @@ def test_stop_modules_propagates_shared_thread_pool_nonconvergence(monkeypatch):
     """
     dependencies = _patch_module_shutdown_dependencies(monkeypatch)
     dependencies["thread"].return_value = False
-
-    converged = asyncio.run(modules_initializer.stop_modules())
-
-    assert converged is False
-    for dependency in dependencies.values():
-        _assert_completed_once(dependency)
-
-
-def test_stop_modules_propagates_doh_nonconvergence(monkeypatch):
-    """
-    DoH 查询线程未终止时必须由模块服务关闭结果向上暴露。
-    """
-    dependencies = _patch_module_shutdown_dependencies(monkeypatch)
-    dependencies["doh"].return_value = False
 
     converged = asyncio.run(modules_initializer.stop_modules())
 
@@ -1656,14 +1640,6 @@ def _patch_module_shutdown_dependencies(monkeypatch) -> dict:
     redis_type = MagicMock(return_value=redis)
     redis_type.get_existing_instance.return_value = redis
     dependencies["redis"] = redis.close
-
-    stop_doh_composition = MagicMock()
-    monkeypatch.setattr(
-        modules_initializer,
-        "stop_doh_composition",
-        stop_doh_composition,
-    )
-    dependencies["doh"] = stop_doh_composition
 
     for name in (
         "close_browser_sessions",

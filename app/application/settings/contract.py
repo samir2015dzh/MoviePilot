@@ -19,7 +19,6 @@ from app.application.security.secrets import is_secret_setting_key
 from app.runtime.config import Settings
 from app.schemas.category import ClassificationPolicyState
 from app.schemas.common import JsonData
-from app.schemas.plugin import PluginFoldersData
 from app.schemas.rule import CustomRule, FilterRuleGroup
 from app.schemas.site import SiteAuth
 from app.schemas.subscribe import Subscribe
@@ -408,24 +407,12 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
     SystemConfigKey.PluginInstances: _managed_contract(
         "plugins",
         Optional[dict[str, JsonData]],
-        "plugin.clone",
         "plugin.instance.set_enabled",
         "plugin.instance.purge",
         sensitive=True,
     ),
     SystemConfigKey.PluginInstancesImported: _internal_contract(
         "plugins", Optional[dict[str, str]]
-    ),
-    SystemConfigKey.PluginFolders: _managed_contract(
-        "plugins",
-        Optional[PluginFoldersData],
-        "plugin.folders.update",
-        "plugin.folder.create",
-        "plugin.folder.update",
-        "plugin.folder.delete",
-        "plugin.folder.plugins.update",
-        "plugin.folder.plugin.assign",
-        "plugin.folder.plugin.remove",
     ),
     SystemConfigKey.DefaultMovieSubscribeConfig: _contract(
         "subscribe_defaults", Optional[Subscribe], operations=_OBJECT_OPERATIONS
@@ -459,9 +446,6 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
         "scraping",
         Optional[dict[str, ScrapingPolicyValue]],
         operations=_OBJECT_OPERATIONS,
-    ),
-    SystemConfigKey.PluginInstallReport: _internal_contract(
-        "telemetry", Optional[dict[str, JsonData]]
     ),
     SystemConfigKey.MediaRecognizeShareCount: _internal_contract(
         "telemetry", Optional[int]
@@ -522,10 +506,6 @@ def _runtime_dependencies(key: str) -> tuple[str, ...]:
         return ("DB_TYPE",)
     if key.startswith("CACHE_REDIS_"):
         return ("CACHE_BACKEND_TYPE",)
-    if key in {"DOH_DOMAINS", "DOH_RESOLVERS"}:
-        return ("DOH_ENABLE",)
-    if key in {"BANGUMI_API_DOMAIN", "BANGUMI_IMAGE_DOMAIN"}:
-        return ("BANGUMI_PROXY_ENABLE",)
     return ()
 
 

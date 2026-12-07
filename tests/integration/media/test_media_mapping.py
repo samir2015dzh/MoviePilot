@@ -24,9 +24,9 @@ from app.schemas.types import MediaSource, MediaType
 
 def query(**overrides):
     """
-    提供来源季号与 TMDB 季号不同的动画查询上下文。
+    提供来源季号与 TMDB 季号不同的豆瓣剧集查询上下文。
     """
-    return MediaMappingQuery(media_source=MediaSource.AniList, media_id="123", type="tv", **overrides)
+    return MediaMappingQuery(media_source=MediaSource.Douban, media_id="123", type="tv", **overrides)
 
 
 def relation(**overrides):
@@ -166,7 +166,7 @@ def test_conversion_uses_shared_identity_before_source_or_name_matching(asynchro
     configure_media_mapping_port(port)
     owner = SimpleNamespace(tmdb_info=Mock(return_value={"id": 456, "media_type": "tv"}),
                             async_tmdb_info=AsyncMock(return_value={"id": 456, "media_type": "tv"}))
-    args = dict(target_source=MediaSource.TMDB, media_source=MediaSource.AniList, media_id="123", mtype=MediaType.TV)
+    args = dict(target_source=MediaSource.TMDB, media_source=MediaSource.Douban, media_id="123", mtype=MediaType.TV)
     result = asyncio.run(MediaChain.async_convert_media_identity(owner, **args)) if asynchronous else MediaChain.convert_media_identity(owner, **args)
     assert result == {"id": 456, "media_type": "tv", "season": 0}
     port.share.assert_not_called()
@@ -181,7 +181,7 @@ def test_miss_keeps_existing_conversion_and_shares_success(monkeypatch):
     configure_media_mapping_port(port)
     monkeypatch.setattr(projection, "_convert_builtin_projection", Mock(return_value={"id": 456, "media_type": "tv", "season": 2}))
     result = MediaChain.convert_media_identity(SimpleNamespace(), target_source=MediaSource.TMDB,
-                                              media_source=MediaSource.AniList, media_id="123", mtype=MediaType.TV, season=1)
+                                              media_source=MediaSource.Douban, media_id="123", mtype=MediaType.TV, season=1)
     assert result["season"] == 2
     assert port.share.call_args.args[0] == relation(season=1, tmdb_season=2)
 
@@ -197,7 +197,7 @@ def test_unlisted_tmdb_season_keeps_conversion_without_sharing(monkeypatch, asyn
     fallback = {"id": 456, "media_type": "tv", "season": 2, "seasons": [{"season_number": 0}, {"season_number": 1}]}
     match = AsyncMock(return_value=fallback) if asynchronous else Mock(return_value=fallback)
     monkeypatch.setattr(projection, "_async_convert_builtin_projection" if asynchronous else "_convert_builtin_projection", match)
-    args = dict(target_source=MediaSource.TMDB, media_source=MediaSource.AniList, media_id="123", mtype=MediaType.TV, season=2)
+    args = dict(target_source=MediaSource.TMDB, media_source=MediaSource.Douban, media_id="123", mtype=MediaType.TV, season=2)
     result = asyncio.run(MediaChain.async_convert_media_identity(SimpleNamespace(), **args)) if asynchronous else MediaChain.convert_media_identity(SimpleNamespace(), **args)
     assert result == fallback
     port.share.assert_not_called()
@@ -295,7 +295,7 @@ def test_unavailable_shared_tmdb_detail_falls_back_to_original_conversion(monkey
     match = AsyncMock(return_value=fresh) if asynchronous else Mock(return_value=fresh)
     monkeypatch.setattr(projection, "_async_convert_builtin_projection" if asynchronous else "_convert_builtin_projection", match)
     owner = SimpleNamespace(tmdb_info=Mock(return_value=None), async_tmdb_info=AsyncMock(return_value=None))
-    args = dict(target_source=MediaSource.TMDB, media_source=MediaSource.AniList, media_id="123", mtype=MediaType.TV)
+    args = dict(target_source=MediaSource.TMDB, media_source=MediaSource.Douban, media_id="123", mtype=MediaType.TV)
     result = asyncio.run(MediaChain.async_convert_media_identity(owner, **args)) if asynchronous else MediaChain.convert_media_identity(owner, **args)
     assert result == fresh
     assert port.share.call_args.args[0] == relation(tmdb_id=789, tmdb_season=2)
@@ -312,6 +312,6 @@ def test_incomplete_plugin_result_is_returned_without_polluting_shared_relations
     configure_media_mapping_port(port)
     monkeypatch.setattr(projection, "_convert_builtin_projection", Mock(return_value=result))
     actual = MediaChain.convert_media_identity(SimpleNamespace(), target_source=MediaSource.TMDB,
-                                               media_source=MediaSource.AniList, media_id="123")
+                                               media_source=MediaSource.Douban, media_id="123")
     assert actual == result
     port.share.assert_not_called()

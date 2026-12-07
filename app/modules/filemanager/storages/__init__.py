@@ -6,8 +6,6 @@ from abc import ABCMeta, abstractmethod
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, ClassVar, Dict, List, Optional, Tuple, Union
 
-from tqdm import tqdm
-
 from app.application.storage import StorageHelper
 from app.foundation.crypto import HashUtils
 from app.runtime.log import logger
@@ -23,14 +21,14 @@ _SnapshotInfo = Dict[str, Dict[str, Any]]
 
 def transfer_process(path: str) -> Callable[[int | float], None]:
     """
-    启动终端与界面进度展示，并返回更新回调。
+    启动界面进度展示并记录开始日志，返回更新回调。
 
-    :param path: 传输源标识，用于进度展示和进度任务键
-    :return: 接收百分比的回调；达到 100 时结束进度并关闭终端进度条
+    :param path: 传输源标识，用于进度展示、进度任务键和日志
+    :return: 接收百分比的回调；达到 100 时结束进度并记录完成日志
     """
-    pbar = tqdm(total=100, desc="进度", unit="%")
     progress = ProgressHelper(HashUtils.md5(path))
     progress.start()
+    logger.debug(f"{path} 开始传输")
 
     def update_progress(percent: Union[int, float]) -> None:
         """
@@ -39,12 +37,10 @@ def transfer_process(path: str) -> Callable[[int | float], None]:
         :param percent: 完成百分比，浮点数保留两位小数；不在此方法校验范围
         """
         percent_value = round(percent, 2) if isinstance(percent, float) else percent
-        pbar.n = percent_value
-        pbar.refresh()
         progress.update(value=percent_value, text=f"{path} 进度：{percent_value}%")
         if percent_value >= 100:
             progress.end()
-            pbar.close()
+            logger.debug(f"{path} 传输完成")
 
     return update_progress
 

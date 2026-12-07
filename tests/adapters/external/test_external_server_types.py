@@ -31,23 +31,12 @@ def test_mapping_rejects_non_object(payload: object) -> None:
         server._response_mapping(_response(payload))
 
 
-@pytest.mark.parametrize("payload", [None, {}, "invalid", [1], [{"id": 1}, None]])
-def test_list_rejects_non_object_records(payload: object) -> None:
-    """
-    列表必须同时满足外层数组和每条记录为对象的契约。
-    """
-    with pytest.raises(ValueError, match="JSON 对象列表"):
-        MoviePilotServerHelper._handle_list_response(_response(payload))
-
-
 def test_json_objects_preserve_nested_values() -> None:
     """
-    合法对象和列表保留嵌套字段与空值，不投影或丢弃未知字段。
+    合法对象保留嵌套字段与空值，不投影或丢弃未知字段。
     """
     payload = {"unknown": [None, {"enabled": True}], "code": 0}
     assert server._response_mapping(_response(payload)) == payload
-    assert MoviePilotServerHelper._handle_list_response(_response([payload])) == [payload]
-    assert MoviePilotServerHelper._handle_list_response(_response([])) == []
 
 
 @pytest.mark.asyncio

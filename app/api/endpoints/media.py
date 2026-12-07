@@ -246,19 +246,11 @@ async def _query_media_status(
 _BUILTIN_MEDIA_SOURCES = (
     _SchemaMediaSourceInfo(name="TheMovieDb", media_source=MediaSource.TMDB),
     _SchemaMediaSourceInfo(name="豆瓣", media_source=MediaSource.Douban),
-    _SchemaMediaSourceInfo(name="Bangumi", media_source=MediaSource.Bangumi),
-    _SchemaMediaSourceInfo(name="AniList", media_source=MediaSource.AniList),
-    _SchemaMediaSourceInfo(name="IMDb", media_source=MediaSource.IMDb),
-    _SchemaMediaSourceInfo(name="TVDB", media_source=MediaSource.TVDB),
 )
 
 _BUILTIN_MEDIA_SOURCE_MODULES = {
     MediaSource.TMDB: "TheMovieDbModule",
     MediaSource.Douban: "DoubanModule",
-    MediaSource.Bangumi: "BangumiModule",
-    MediaSource.AniList: "AniListModule",
-    MediaSource.IMDb: "ImdbModule",
-    MediaSource.TVDB: "TheTvDbModule",
 }
 
 
@@ -872,11 +864,6 @@ async def detail(
     # 识别
     if mediainfo:
         await mediachain.async_obtain_images(mediainfo)
-        # 电视剧且有 TVDB ID 时，补充获取 slug 用于构建 TheTvDb 直达链接
-        if mediainfo.type == MediaType.TV and mediainfo.tvdb_id and not mediainfo.tvdb_slug:
-            slug = mediachain.tvdb_slug(mediainfo.tvdb_id)
-            if slug:
-                mediainfo.tvdb_slug = slug
         return mediainfo.to_dict()
 
     return _SchemaMediaInfo()

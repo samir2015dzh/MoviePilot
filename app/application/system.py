@@ -165,14 +165,6 @@ class ServerInfoPort(Protocol):
         """
         ...
 
-    async def usage(self) -> dict[str, Any]:
-        """
-        返回匿名安装版本统计。
-
-        :return: MoviePilot Server 提供的匿名安装版本统计数据
-        """
-        ...
-
 
 class ReleaseCatalogPort(Protocol):
     """
@@ -473,12 +465,6 @@ class SystemService:
         返回 MoviePilot Server 实例身份投影。
         """
         return await self._server.user_global()
-
-    async def usage(self) -> dict[str, Any]:
-        """
-        返回安装版本统计。
-        """
-        return await self._server.usage()
 
     async def releases(self) -> list[dict[str, Any]] | None:
         """

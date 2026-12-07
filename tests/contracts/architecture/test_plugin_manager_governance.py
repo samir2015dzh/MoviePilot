@@ -53,7 +53,6 @@ def test_plugin_manager_only_consumes_injected_runtime_factory() -> None:
     forbidden = {
         "PluginAccessPolicy",
         "PluginCatalogFacade",
-        "PluginCloneService",
         "PluginDependencyService",
         "PluginLifecycle",
         "PluginLoader",

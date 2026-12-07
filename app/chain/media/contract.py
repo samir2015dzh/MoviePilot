@@ -335,21 +335,6 @@ if TYPE_CHECKING:
             """
             ...
 
-        def bangumi_info(self, bangumiid: int) -> Optional[_MediaPayload]:
-            """
-            同步读取 Bangumi 详情。
-            """
-            ...
-
-        async def async_bangumi_info(
-            self,
-            bangumiid: int,
-        ) -> Optional[_MediaPayload]:
-            """
-            异步读取 Bangumi 详情。
-            """
-            ...
-
         def match_doubaninfo(
             self,
             name: str,

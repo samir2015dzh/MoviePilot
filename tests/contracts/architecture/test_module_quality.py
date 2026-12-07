@@ -44,19 +44,3 @@ def test_assessed_profiles_only_use_declared_rules() -> None:
     for profile in MODULE_QUALITY_PROFILES.values():
         assert profile.verified_rules
         assert profile.verified_rules <= QUALITY_RULES
-
-
-def test_bangumi_changed_slice_meets_required_quality_rules() -> None:
-    """
-    本轮修改的 Bangumi 模块必须满足配置快照切片相关门禁。
-    """
-    profile = get_module_quality_profile("bangumi")
-
-    assert profile.level is ModuleQualityLevel.ASSESSED
-    assert {
-        "fake-client-or-fixture",
-        "zero-real-network-tests",
-        "reload-stop-idempotent",
-        "module-contract-v2",
-        "owner-declared",
-    } <= profile.verified_rules

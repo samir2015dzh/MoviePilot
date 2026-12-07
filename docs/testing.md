@@ -113,13 +113,6 @@ Cloudflare、空浏览器页面和通用检测的连通提示；这些检测不�
 `tests/integration/modules/test_module_invocation_dispatcher.py` 同时验证旧插件下载器不接收新增可选的
 `episode_selection` 时继续兼容。这些测试使用离线下载器替身，不代表真实 Docker 实例验收。
 
-AniList 直接访问官方 GraphQL 接口，不再探测 `trace.moe/anilist/`。中文数据集保存在
-`<CONFIG_DIR>/cache/anilist/anilist-chinese.json`，有效期 24 小时，同步、异步查询和重建客户端
-共用快照；配置 `GITHUB_PROXY` 时先直连镜像，失败再按 `PROXY` 访问原始 GitHub 地址。
-下载失败保留过期数据并在五分钟后重试，目录或文件读写失败时仍可使用已下载的内存数据。
-`tests/modules/anilist/test_anilist_translations.py` 使用临时目录和下载替身验证重建客户端后的缓存复用、到期刷新、
-坏缓存、磁盘故障、镜像回退、同步异步并发去重及取消后释放锁；不据此推断真实代理耗时。
-
 高清杜比换域回归由 `tests/modules/indexer/test_hddolby_spider.py`、`tests/modules/indexer/test_hddolby_parser.py` 和
 `tests/integration/site/test_site_connectivity.py` 验证：网页使用 `www.uhddolby.com` 时，搜索、用户资料和
 做种统计仍可按资源的 `api_url` 访问 `api.hddolby.com`，并保留站点代理和认证配置。
@@ -156,8 +149,8 @@ with patch.object(SomeModule, "fetch", new=AsyncMock(return_value=FAKE)):
 `tests/integration/media/test_media_mapping_lookup.py` 注入假匹配、可控时钟和独立 `TaskRegistry`，验证共享关系
 优先于本地记录（没找到后被订阅补齐、本地结果被 Server 修正）、10 分钟记录与 LRU 淘汰、
 同条目合并、第 5 个不同条目被拒绝、请求断开后查找继续并占用名额、任务首次调度前被关停取消时
-仍清理在途项、超时和异常不写记录，以及结论日志。Chain 方法用例覆盖豆瓣电影、豆瓣剧集、
-Bangumi、AniList 与插件来源，确认返回值与上报关系一致；季匹配回退到整剧名称且 TMDB 详情未列出
+仍清理在途项、超时和异常不写记录，以及结论日志。Chain 方法用例覆盖豆瓣电影、豆瓣剧集
+与插件来源，确认返回值与上报关系一致；季匹配回退到整剧名称且 TMDB 详情未列出
 所附季号时既不返回也不上报，订阅转换结果保持不变（`tests/integration/media/test_media_mapping.py` 同步覆盖上报路径）；
 接口用例覆盖参数校验和 429/502/503 翻译。
 新增 `app/application/server/lookup.py` 进入启动导入闭包，三个启动入口的模块数快照各增加 1；
@@ -474,16 +467,12 @@ PR 的 architecture job 运行同一全量维护检查并上传报告，Git base
 结合报告及成功 CI 的逐文件/逐用例耗时审查热点、偶发失败和过期 fixture，把清理放入对应业务变更
 或独立维护 PR。不规定增删比例、数量上限或删除配额，也不要求为每条文字规范再写一个测试。
 
-## 插件发布快照与并发回归
+## 插件启动同步回归
 
 `tests/integration/plugin/test_plugin_startup_sync.py` 保留启动同步线程、同步安装桥接、Gateway、安装命令和
 插件生命周期，验证批量恢复沿用同一启动事务，并按顺序完成安装与加载。市场、下载和
 数据库端口均隔离；安装期间的外部变更仍须在副作用前拒绝，单个恢复失败后其余插件
 继续处理，全部完成后才释放事务执行权。用例同时验证镜像内置实例保持运行。
-
-`tests/integration/plugin/test_plugin_publish_snapshot.py` 固定读取快照，并在 package 返回后确定性推进远端引用，
-断言非强推冲突保留并发作者更新；自动初始化新仓后必须重新固定、读取和合并，不能把新主分支
-当空仓库。测试只替换 GitHub I/O，保留真实文件读取、清单合并与 Git Data 请求构造。
 
 ## 排查测试问题
 

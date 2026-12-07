@@ -99,7 +99,6 @@ RETIRED_CANONICAL_FILES = (
     "app/modules/_base/media_auxiliary.py",
     "app/modules/indexer/parser/ipt_project.py",
     "app/modules/themoviedb/tmdb_cache.py",
-    "app/modules/thetvdb/tvdb_v4_official.py",
     "app/runtime/compat/resource_imports.py",
     "app/runtime/extensions/host_module_adapter.py",
     "app/runtime/extensions/module_manager.py",
@@ -504,7 +503,7 @@ def test_site_specific_protocols_have_one_module_owner() -> None:
     common_paths = (
         "chain/site.py", "chain/torrents.py", "chain/download/submission.py",
         "application/rss.py", "application/torrent/download.py", "application/security/token.py",
-        "domain/site.py", "domain/torrent.py", "modules/subtitle/__init__.py", "api/endpoints/site.py",
+        "domain/site.py", "domain/torrent.py", "api/endpoints/site.py",
     )
     retired_names = {
         "special_site_test", "protocol_site_test", "is_special_site", "__indexer_test",
@@ -634,8 +633,6 @@ def test_domain_media_projection_uses_single_word_owner_package() -> None:
     package = APP_ROOT / "domain" / "projection"
     assert {path.name for path in package.glob("*.py")} == {
         "__init__.py",
-        "anilist.py",
-        "bangumi.py",
         "douban.py",
         "mapping.py",
         "tmdb.py",
@@ -661,8 +658,6 @@ def test_domain_media_projection_uses_single_word_owner_package() -> None:
     for name in (
         "set_tmdb_info",
         "set_douban_info",
-        "set_bangumi_info",
-        "set_anilist_info",
     ):
         method = methods[name]
         executable = [
@@ -989,32 +984,6 @@ def test_modules_initializer_delegates_outbox_composition():
         assert detail in composition_source
     assert "build_outbox_handlers" not in package_source
     assert "build_outbox_dispatcher" not in package_source
-
-
-def test_modules_initializer_delegates_server_service_composition():
-    """
-    中心服务对象图只由单词型 composition owner 构造，initializer 仅保留调用顺序。
-    """
-    initializer_source = (APP_ROOT / "startup" / "initializers" / "modules.py").read_text(encoding="utf-8")
-    composition_path = APP_ROOT / "startup" / "composition" / "server.py"
-    composition_source = composition_path.read_text(encoding="utf-8")
-    architecture_source = (PROJECT_ROOT / "docs" / "rules" / "05-architecture.md").read_text(encoding="utf-8")
-    package_tree = ast.parse((APP_ROOT / "startup" / "composition" / "__init__.py").read_text(encoding="utf-8"))
-
-    assert composition_path.is_file()
-    assert not list(composition_path.parent.glob("server_*.py"))
-    assert "from app.startup.composition.server import configure_server_services" in (initializer_source)
-    assert "configure_server_services()" in initializer_source
-    assert "`startup/composition/server.py` owns MoviePilot Server" in (architecture_source)
-    for detail in (
-        "ServerReportService(",
-        "configure_server_application_services(",
-    ):
-        assert detail not in initializer_source
-        assert detail in composition_source
-    assert not any(
-        isinstance(node, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.ClassDef)) for node in package_tree.body
-    )
 
 
 def test_modules_initializer_delegates_agent_composition():
@@ -2716,24 +2685,6 @@ def test_resource_initializer_delegates_construction_to_composition():
         "stop_managed_resource_composition",
         "reset_managed_resource_composition",
     }
-
-
-def test_modules_initializer_consumes_doh_composition():
-    """
-    模块 initializer 不得直接构造 DoH Adapter。
-    """
-    initializer_path = APP_ROOT / "startup" / "initializers" / "modules.py"
-    initializer_tree = ast.parse(
-        initializer_path.read_text(encoding="utf-8-sig"),
-        filename=str(initializer_path),
-    )
-    imported_modules = {
-        node.module for node in ast.walk(initializer_tree) if isinstance(node, ast.ImportFrom) and node.module
-    }
-    assert "app.adapters.network.doh" not in imported_modules
-    calls = {ast.unparse(node.func) for node in ast.walk(initializer_tree) if isinstance(node, ast.Call)}
-    assert "DohHelper" not in calls
-    assert "configure_doh_composition" in calls
 
 
 def test_system_api_business_orchestration_is_owned_by_application_service():

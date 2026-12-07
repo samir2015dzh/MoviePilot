@@ -10,7 +10,7 @@ from app.application.search.state import (
     stringify_sites,
 )
 from app.chain.search.contract import _SearchOwnerBase
-from app.domain.context import Context, SubtitleInfo
+from app.domain.context import Context
 from app.schemas.types import (
     MediaSource,
     MediaType,
@@ -51,7 +51,6 @@ class SearchCacheOwner(_SearchOwnerBase):
             async_load_cache=self.async_load_cache,
             params_key=self._SEARCH_PARAMS_CACHE_KEY,
             result_key=self._RESULT_CACHE_KEY,
-            subtitle_result_key=self._SUBTITLE_RESULT_CACHE_KEY,
         )
 
     def save_last_search_params(
@@ -163,15 +162,6 @@ class SearchCacheOwner(_SearchOwnerBase):
             await self._search_state().async_load_results(),
         )
 
-    async def async_last_subtitle_search_results(self) -> Optional[List[SubtitleInfo]]:
-        """
-        异步获取上次字幕搜索结果。
-        """
-        return cast(
-            Optional[List[SubtitleInfo]],
-            await self._search_state().async_load_subtitle_results(),
-        )
-
     def _save_results(self, results: List[Context]) -> None:
         """
         通过搜索状态 owner 保存同步资源结果，避免业务入口直写缓存键。
@@ -183,9 +173,3 @@ class SearchCacheOwner(_SearchOwnerBase):
         通过搜索状态 owner 保存异步资源结果，统一结果发布边界。
         """
         await self._search_state().async_save_results(results)
-
-    async def _async_save_subtitles(self, subtitles: List[SubtitleInfo]) -> None:
-        """
-        通过搜索状态 owner 保存字幕结果，统一字幕发布边界。
-        """
-        await self._search_state().async_save_subtitle_results(subtitles)

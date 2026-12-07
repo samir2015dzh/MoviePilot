@@ -47,7 +47,6 @@ INTERNAL_EXPORTS = (
     "SearchProviderOwner",
     "SearchRecommendOwner",
     "SearchResultOwner",
-    "SearchSubtitleOwner",
     "SearchTitleOwner",
     "_SearchOwnerBase",
     "recommend_coordinator",

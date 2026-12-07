@@ -114,9 +114,9 @@ async def _execute(
 
 
 @pytest.mark.asyncio
-async def test_success_commits_journal_before_report_and_cleans_package_snapshot():
+async def test_success_commits_journal_and_cleans_package_snapshot():
     """
-    成功路径按快照、journal、运行态、数据库提交、清理和上报顺序执行。
+    成功路径按快照、journal、运行态、数据库提交和清理顺序执行。
     """
     calls: list[str] = []
 
@@ -138,10 +138,6 @@ async def test_success_commits_journal_before_report_and_cleans_package_snapshot
         calls.append("receipt")
         return RECEIPT
 
-    async def report(_plugin_id, _repo_url):
-        calls.append("report")
-        return True
-
     persistence = _PersistenceSpy(calls)
     command, _, _ = _command(
         persistence=persistence,
@@ -153,7 +149,6 @@ async def test_success_commits_journal_before_report_and_cleans_package_snapshot
         registration_refresher=mark("registrations"),
         package_finalize_backup=mark("finalize_backup"),
         package_commit=mark("package_commit"),
-        reporter=report,
     )
 
     result = await _execute(command)
@@ -163,7 +158,6 @@ async def test_success_commits_journal_before_report_and_cleans_package_snapshot
     assert result.installed_list_persisted is True
     assert result.runtime_reloaded is True
     assert result.registrations_refreshed is True
-    assert result.reported is True
     assert calls == [
         "checkpoint",
         "journal_create",
@@ -180,7 +174,6 @@ async def test_success_commits_journal_before_report_and_cleans_package_snapshot
         "finalize_backup",
         "package_commit",
         "journal_delete",
-        "report",
     ]
     assert persistence.records == {}
 
@@ -195,7 +188,6 @@ async def test_non_active_runtime_status_compensates_before_database_commit():
     rollback_reloader = AsyncMock(return_value=PluginRuntimeStatus.ACTIVE)
     registration_refresher = AsyncMock()
     target_reloader = AsyncMock(return_value=PluginRuntimeStatus.LOAD_FAILED)
-    reporter = AsyncMock()
 
     command, persistence, calls = _command(
         package_restore=package_restore,
@@ -203,7 +195,6 @@ async def test_non_active_runtime_status_compensates_before_database_commit():
         target_reloader=target_reloader,
         rollback_reloader=rollback_reloader,
         registration_refresher=registration_refresher,
-        reporter=reporter,
     )
 
     result = await _execute(command)
@@ -214,11 +205,9 @@ async def test_non_active_runtime_status_compensates_before_database_commit():
     assert result.installed_list_persisted is False
     assert result.runtime_reloaded is False
     assert result.registrations_refreshed is False
-    assert result.reported is False
     package_restore.assert_awaited_once()
     rollback_reloader.assert_awaited_once_with("DemoPlugin")
     registration_refresher.assert_awaited_once_with("DemoPlugin")
-    reporter.assert_not_awaited()
     assert "journal_commit" not in calls
     assert persistence.records == {}
 
@@ -356,15 +345,13 @@ async def test_failed_package_install_keeps_detected_native_restart_requirement(
 @pytest.mark.asyncio
 async def test_existing_plugin_with_non_active_runtime_status_is_not_reported_successfully():
     """
-    已有载荷刷新失败时不得伪装成运行态成功或发送安装上报。
+    已有载荷刷新失败时不得伪装成运行态成功。
     """
     target_reloader = AsyncMock(return_value=PluginRuntimeStatus.LOAD_FAILED)
-    reporter = AsyncMock()
     command, persistence, _ = _command(
         installed=["DemoPlugin"],
         plugin_ids=["DemoPlugin"],
         target_reloader=target_reloader,
-        reporter=reporter,
     )
 
     result = await _execute(command, admission=_admission(identity=_identity()))
@@ -374,9 +361,7 @@ async def test_existing_plugin_with_non_active_runtime_status_is_not_reported_su
     assert result.failure_stage == "runtime_reload"
     assert result.runtime_reloaded is False
     assert result.registrations_refreshed is False
-    assert result.reported is False
     target_reloader.assert_awaited_once_with("DemoPlugin")
-    reporter.assert_not_awaited()
     assert persistence.records == {}
 
 
@@ -452,7 +437,6 @@ async def test_package_rejection_restores_files_and_removes_prepared_journal():
     package_restore = AsyncMock()
     package_cleanup = AsyncMock()
     target_reloader = AsyncMock()
-    reporter = AsyncMock()
 
     async def installer(**_kwargs):
         return False, "download failed"
@@ -462,7 +446,6 @@ async def test_package_rejection_restores_files_and_removes_prepared_journal():
         package_restore=package_restore,
         package_cleanup=package_cleanup,
         target_reloader=target_reloader,
-        reporter=reporter,
     )
 
     result = await _execute(command)
@@ -474,7 +457,6 @@ async def test_package_rejection_restores_files_and_removes_prepared_journal():
     package_restore.assert_awaited_once()
     package_cleanup.assert_awaited_once()
     target_reloader.assert_not_awaited()
-    reporter.assert_not_awaited()
     assert persistence.records == {}
 
 
@@ -684,28 +666,6 @@ async def test_cleanup_failure_keeps_committed_journal_for_replay():
 
 
 @pytest.mark.asyncio
-async def test_report_failure_does_not_rollback_committed_install():
-    """
-    远程安装上报失败属于非关键副作用，不得撤销已提交本地安装。
-    """
-    package_restore = AsyncMock()
-    reporter = AsyncMock(side_effect=RuntimeError("server unavailable"))
-    command, persistence, _ = _command(
-        package_restore=package_restore,
-        reporter=reporter,
-    )
-
-    result = await _execute(command)
-
-    assert result.success is True
-    assert result.reported is False
-    assert result.report_error == "server unavailable"
-    assert "不影响本地安装" in result.message
-    package_restore.assert_not_awaited()
-    assert persistence.records == {}
-
-
-@pytest.mark.asyncio
 async def test_existing_matching_payload_only_refreshes_runtime():
     """
     同一来源、代际和版本已提交时只刷新运行态，不重复写包或 journal。
@@ -714,7 +674,6 @@ async def test_existing_matching_payload_only_refreshes_runtime():
     installer = AsyncMock()
     reloader = AsyncMock(return_value=PluginRuntimeStatus.ACTIVE)
     refresher = AsyncMock()
-    reporter = AsyncMock(return_value=True)
     command, persistence, _ = _command(
         installed=["DemoPlugin"],
         plugin_ids=["DemoPlugin"],
@@ -722,7 +681,6 @@ async def test_existing_matching_payload_only_refreshes_runtime():
         installer=installer,
         target_reloader=reloader,
         registration_refresher=refresher,
-        reporter=reporter,
     )
 
     result = await _execute(command, admission=_admission(identity=_identity()))
@@ -735,22 +693,19 @@ async def test_existing_matching_payload_only_refreshes_runtime():
     installer.assert_not_awaited()
     reloader.assert_awaited_once_with("DemoPlugin")
     refresher.assert_awaited_once_with("DemoPlugin")
-    reporter.assert_awaited_once_with("DemoPlugin", REPO_URL)
     assert persistence.records == {}
 
 
 @pytest.mark.asyncio
-async def test_force_install_replaces_matching_payload_and_local_sync_skips_report():
+async def test_force_install_and_local_sync_replace_matching_payload():
     """
-    强制安装和本地同步都绕过刷新短路，本地同步还禁止远程上报。
+    强制安装和本地同步都绕过刷新短路，重新安装载荷。
     """
     installer = AsyncMock(return_value=(True, "synced"))
-    reporter = AsyncMock(return_value=True)
     command, _, _ = _command(
         installed=["DemoPlugin"],
         plugin_ids=["DemoPlugin"],
         installer=installer,
-        reporter=reporter,
     )
 
     result = await _execute(
@@ -770,7 +725,6 @@ async def test_force_install_replaces_matching_payload_and_local_sync_skips_repo
         force_install=True,
         checkpoint=ANY,
     )
-    reporter.assert_not_awaited()
 
 
 @pytest.mark.asyncio

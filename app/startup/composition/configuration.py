@@ -223,7 +223,6 @@ def build_scheduler_runtime_config(settings: Settings) -> SchedulerRuntimeConfig
         data_cleanup_enable=settings.DATA_CLEANUP_ENABLE,
         sitedata_refresh_interval=settings.SITEDATA_REFRESH_INTERVAL,
         memory_gc_interval=settings.MEMORY_GC_INTERVAL,
-        usage_statistic_share=settings.USAGE_STATISTIC_SHARE,
         site_link=settings.MP_DOMAIN("#/site"),
         auto_update_resource=settings.AUTO_UPDATE_RESOURCE,
     )
@@ -264,7 +263,6 @@ def build_chain_runtime_config(settings: Settings) -> ChainRuntimeConfig:
         data_cleanup_subscribe_history_days=settings.DATA_CLEANUP_SUBSCRIBE_HISTORY_DAYS,
         data_cleanup_outbox_completed_days=settings.DATA_CLEANUP_OUTBOX_COMPLETED_DAYS,
         data_cleanup_outbox_dead_days=settings.DATA_CLEANUP_OUTBOX_DEAD_DAYS,
-        download_subtitle=settings.DOWNLOAD_SUBTITLE,
         scrap_season_image_to_root=settings.SCRAP_SEASON_IMAGE_TO_ROOT,
         scrap_image_alias=settings.SCRAP_IMAGE_ALIAS,
         scrap_4k_background=settings.SCRAP_4K_BACKGROUND,

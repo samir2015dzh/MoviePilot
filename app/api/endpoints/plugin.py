@@ -28,7 +28,6 @@ from app.api.dependencies.auth import (
     get_current_active_superuser_async,
 )
 from app.api.dependencies.plugin import get_plugin_config_command
-from app.api.endpoints.pluginfolder import router as plugin_folders_router
 from app.api.principal import ApiPrincipal
 from app.api.response import (
     COLLECTION_TOTAL_HEADER,
@@ -46,7 +45,6 @@ from app.application.plugin.catalog import (
 )
 from app.application.plugin.config import PluginConfigCommand
 from app.application.plugin.data import PluginDataQueryService, PluginDataSummaryService
-from app.application.plugin.folders import remove_plugin_from_folders
 from app.application.plugin.gateway import get_plugin_install_service
 from app.application.plugin.management import (
     get_plugin_snapshot,
@@ -92,7 +90,6 @@ from app.schemas.types import SystemConfigKey
 from app.startup.composition.context import HostRuntime
 
 router = ResponseAPIRouter()
-router.routes.extend(plugin_folders_router.routes)
 _plugin_release_refresh_tasks: set[asyncio.Task[Any]] = set()
 
 
@@ -1017,8 +1014,6 @@ def uninstall_plugin(plugin_id: str, _: ApiPrincipal = Depends(get_current_activ
                 # 分身物理目录只能由包文件 owner 删除。
                 if plugin_manager.remove_plugin_package(plugin_id):
                     plugin_manager.plugins.pop(plugin_id, None)
-            # 从插件文件夹中移除该插件
-            remove_plugin_from_folders(plugin_id)
             # 移除插件
             plugin_manager.remove_plugin(plugin_id)
             return _SchemaResponse(success=True)

@@ -656,11 +656,6 @@ def test_v1_model_free_routes_match_audited_native_allowlist():
         ("/message/", "incoming_verify"),
         ("/search/media/{media_id}/stream", "search_by_id_stream"),
         ("/search/title/stream", "search_by_title_stream"),
-        ("/search/subtitle/title/stream", "search_subtitle_by_title_stream"),
-        (
-            "/search/subtitle/media/{media_id}/stream",
-            "search_subtitle_by_id_stream",
-        ),
         ("/system/img/{proxy}", "proxy_img"),
         ("/system/cache/image", "cache_img"),
         ("/system/notification-image", "notification_image"),

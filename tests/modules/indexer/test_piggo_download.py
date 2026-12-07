@@ -65,7 +65,7 @@ def boundary(monkeypatch, tmp_path):
     monkeypatch.setattr(submission, "FileCache", lambda **_kwargs: cache)
     ticket_response = _response({"code": 0, "data": {"url": DOWNLOAD_URL}, "msg": "ok"})
     ticket = Mock(post=Mock(return_value=ticket_response))
-    monkeypatch.setattr(submission, "_download_ports_snapshot", lambda: (ticket, Mock()))
+    monkeypatch.setattr(submission, "_download_ports_snapshot", lambda: ticket)
     content_response = _response(CONTENT)
     port = Mock(request=Mock(return_value=content_response))
     monkeypatch.setattr(torrent_download, "_require_torrent_port", lambda: port)

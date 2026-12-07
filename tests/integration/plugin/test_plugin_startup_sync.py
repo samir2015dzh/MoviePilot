@@ -159,7 +159,7 @@ async def test_startup_sync_retains_owner_and_recovers_plugins_serially(
         installed_plugins_reader=lambda: ["BuiltinPlugin", *plugin_ids],
         loadable_marker=Mock(), host_enabled_reader=lambda _plugin_id: True,
         host_enabled_restorer=AsyncMock(), plugin_ids_provider=lambda: [],
-        packages=packages, install_reporter=AsyncMock(return_value=True),
+        packages=packages,
         target_reloader=reload_target, rollback_reloader=reload_target,
         registration_refresher=AsyncMock(), mutation=manager.mutation,
         package_write_guard=lambda _plugin_id: nullcontext(),

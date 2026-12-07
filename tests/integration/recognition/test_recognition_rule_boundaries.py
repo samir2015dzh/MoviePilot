@@ -5,7 +5,6 @@
 import copy
 from types import SimpleNamespace
 from unittest.mock import Mock, PropertyMock
-from xml.dom import minidom
 
 import pytest
 from pyparsing import ParseBaseException
@@ -23,8 +22,6 @@ from app.domain.metainfo import MetaInfo
 from app.domain.scraper import MediaScraperHelper
 from app.modules.douban.apiv2 import DoubanApi
 from app.modules.filter import FilterModule
-from app.modules.imdb import ImdbModule
-from app.modules.imdb.api import ImdbEpisode, ImdbTitle
 from app.modules.themoviedb.tmdbapi import TmdbApi
 from app.schemas.category import ClassificationCategory, ClassificationRule
 from app.schemas.file import FileItem
@@ -197,24 +194,6 @@ async def test_douban_failed_detail_does_not_poison_recovery(monkeypatch, asynch
         assert request.call_count == 2
     finally:
         api.clear_cache()
-
-
-def test_imdb_episode_nfo_has_episode_identity() -> None:
-    """
-    两个单集各自使用 IMDb 原生身份，不能写入同一剧集主 ID。
-    """
-    module = object.__new__(ImdbModule)
-    module.scraper = MediaScraperHelper()
-    episodes = [ImdbEpisode(id=f"tt100000{i}", title=f"Episode {i}", season="1", episode_number=i) for i in (1, 2)]
-    show = module._to_media_info(ImdbTitle(id="tt1000000", type="tvSeries", primary_title="Review"), episodes=episodes)
-    show.scrape_source = "imdb"
-    for item in episodes:
-        document = minidom.parseString(module.metadata_nfo(show, season=1, episode=item.episode_number))
-        identity = document.getElementsByTagName("uniqueid")[0]
-        assert identity.firstChild.data == item.id
-    assert show.media_id == "tt1000000"
-    missing = minidom.parseString(module.metadata_nfo(show, season=1, episode=99))
-    assert not missing.getElementsByTagName("uniqueid")
 
 
 @pytest.mark.parametrize("extension,failed_upload", [(".txt", False), (".mkv", True)])

@@ -47,7 +47,6 @@ if TYPE_CHECKING:
         clear_pending_downloads_for_media: Callable[..., int]
         download_single: Callable[..., Any]
         download_torrent: Callable[..., Any]
-        download_site_subtitles: Callable[..., None]
         get_no_exists_info: Callable[..., Any]
         list_pending_downloads: Callable[..., Any]
         reconcile_pending_downloads: Callable[..., Any]

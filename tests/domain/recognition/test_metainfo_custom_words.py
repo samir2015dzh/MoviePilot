@@ -10,10 +10,9 @@ import pytest
 
 from app.adapters.system import rust as rust_accel
 from app.chain.search.result import _torrent_meta
-from app.chain.search.subtitle import SearchSubtitleOwner
 from app.chain.subscribe.match import _should_reparse_torrent_meta
 from app.domain import metainfo as metainfo_module
-from app.domain.context import SubtitleInfo, TorrentInfo
+from app.domain.context import TorrentInfo
 from app.domain.meta import words as words_module
 from app.domain.meta.metabase import MetaBase
 from app.domain.meta.words import WordsMatcher, resolve_custom_words
@@ -39,7 +38,7 @@ def recognition_words(monkeypatch):
 
 
 @pytest.mark.parametrize("backend", ["python", "rust"])
-@pytest.mark.parametrize("entry", ["title", "torrent", "subtitle", "path"])
+@pytest.mark.parametrize("entry", ["title", "torrent", "path"])
 @pytest.mark.parametrize(
     ("custom_words", "expected_season", "applied_words"),
     [
@@ -90,11 +89,6 @@ def test_custom_words_fallback_matches_across_parsers(
     if entry == "torrent":
         meta = _torrent_meta(
             TorrentInfo(title=TITLE, description=SUBTITLE),
-            custom_words=custom_words,
-        )
-    elif entry == "subtitle":
-        meta = SearchSubtitleOwner._build_subtitle_meta(
-            TITLE, SubtitleInfo(title=TITLE, description=SUBTITLE),
             custom_words=custom_words,
         )
     elif entry == "path":

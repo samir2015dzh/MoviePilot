@@ -11,10 +11,6 @@ from app.schemas.types import MediaSource
 FIXTURE_CLASSIFICATION_SOURCES: Final[tuple[str, ...]] = (
     MediaSource.TMDB.value,
     MediaSource.Douban.value,
-    MediaSource.Bangumi.value,
-    MediaSource.AniList.value,
-    MediaSource.IMDb.value,
-    MediaSource.TVDB.value,
 )
 
 # 仅保留宿主模块实现的来源；插件来源由启用插件声明，不预占标识。
@@ -64,42 +60,6 @@ _SOURCE_FIELD_SUPPORT: Final[dict[str, dict[str, ClassificationSourceSupport]]] 
         "media.genre_keys": _PARTIAL,
         "media.genre_names": _PARTIAL,
         "media.runtime": _PARTIAL,
-    },
-    MediaSource.Bangumi.value: {
-        "identity.media_source": _NATIVE,
-        "media.type": _DERIVED,
-        "media.year": _DERIVED,
-        "media.genre_keys": _PARTIAL,
-        "media.genre_names": _PARTIAL,
-        "media.companies": _PARTIAL,
-    },
-    MediaSource.AniList.value: {
-        "identity.media_source": _NATIVE,
-        "media.type": _DERIVED,
-        "media.year": _DERIVED,
-        "media.language": _PARTIAL,
-        "media.countries": _NATIVE,
-        "media.genre_keys": _DERIVED,
-        "media.genre_names": _NATIVE,
-        "media.adult": _NATIVE,
-        "media.runtime": _NATIVE,
-        "media.companies": _NATIVE,
-    },
-    MediaSource.IMDb.value: {
-        "identity.media_source": _NATIVE,
-        "media.type": _DERIVED,
-        "media.year": _NATIVE,
-        "media.language": _PARTIAL,
-        "media.countries": _PARTIAL,
-        "media.genre_keys": _PARTIAL,
-        "media.genre_names": _PARTIAL,
-        "media.adult": _PARTIAL,
-        "media.runtime": _PARTIAL,
-    },
-    MediaSource.TVDB.value: {
-        "identity.media_source": _NATIVE,
-        "media.type": _DERIVED,
-        "media.year": _PARTIAL,
     },
 }
 

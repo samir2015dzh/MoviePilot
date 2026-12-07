@@ -40,7 +40,6 @@ NON_SWITCHABLE_HOST_MODULE_IDS = frozenset(
         "IndexerModule",
         "PostgreSQLModule",
         "RedisModule",
-        "SubtitleModule",
         "TheMovieDbModule",
     }
 )

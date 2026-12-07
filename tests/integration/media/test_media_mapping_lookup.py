@@ -326,9 +326,9 @@ def test_lookup_reads_shared_client_cache_written_by_detail_query(monkeypatch) -
     [
         (match_query(type="movie", season=None), {"id": 456, "media_type": MediaType.MOVIE}),
         (match_query(), {"id": 456, "media_type": MediaType.TV, "season": 1}),
-        (match_query(media_source=MediaSource.Bangumi, media_id="88", season=None),
+        (match_query(media_source=MediaSource.IMDb, media_id="tt0000088", season=None),
          {"id": 456, "media_type": MediaType.TV, "season": 1}),
-        (match_query(media_source=MediaSource.AniList, media_id="99", season=None),
+        (match_query(media_source=MediaSource.Douban, media_id="99", season=None),
          {"id": 456, "media_type": MediaType.TV, "season": 0}),
     ],
 )
@@ -416,7 +416,7 @@ def test_chain_match_rejects_unsupported_identity_without_conversion(monkeypatch
     configure_media_mapping_port(port)
     convert = AsyncMock()
     monkeypatch.setattr(projection, "_async_convert_builtin_projection", convert)
-    query = match_query(media_source=MediaSource.Bangumi, media_id="not-a-number", season=None)
+    query = match_query(media_source=MediaSource.IMDb, media_id="not-an-imdb-id", season=None)
     assert asyncio.run(MediaChain.async_match_media_mapping(SimpleNamespace(), query)) is None
     convert.assert_not_awaited()
     port.async_query.assert_not_awaited()

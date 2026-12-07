@@ -30,7 +30,6 @@ from app.schemas.plugin import PluginRuntimeStatus
 
 InstalledPluginsReader = Callable[[], list[str]]
 PluginIdsProvider = Callable[[], list[str]]
-InstallReporter = Callable[[str, str | None], Awaitable[object]]
 PluginReloader = Callable[[str], Awaitable[PluginRuntimeStatus]]
 PluginRegistrationRefresher = Callable[[str], Awaitable[object]]
 PluginMutationAdmission = Callable[[str], ContextManager[None]]
@@ -202,8 +201,6 @@ class PluginInstallResult:
     :param runtime_reloaded: 插件运行态是否已重新加载
     :param registrations_refreshed: 插件路由等注册项是否已刷新
     :param restart_required: 已加载原生依赖发生变化后是否需要重启宿主
-    :param reported: 安装结果是否已经上报中心服务
-    :param report_error: 上报失败的原因；空字符串表示无上报错误
     :param failure_stage: 安装失败所在阶段；成功时为 None
     :param checkpoint_cleanup_error: 恢复材料清理失败的原因；空字符串表示无清理错误
     :param rollback: 数据库提交前失败的各项补偿结果
@@ -217,8 +214,6 @@ class PluginInstallResult:
     runtime_reloaded: bool = False
     registrations_refreshed: bool = False
     restart_required: bool = False
-    reported: bool = False
-    report_error: str = ""
     failure_stage: str | None = None
     checkpoint_cleanup_error: str = ""
     rollback: PluginInstallRollback = field(default_factory=PluginInstallRollback)
@@ -278,7 +273,6 @@ class PluginInstallCommand:
         host_enabled_restorer: HostEnabledRestorer,
         plugin_ids_provider: PluginIdsProvider,
         packages: PluginPackageTransactionPort,
-        install_reporter: InstallReporter,
         target_reloader: PluginReloader,
         rollback_reloader: PluginReloader,
         registration_refresher: PluginRegistrationRefresher,
@@ -298,7 +292,6 @@ class PluginInstallCommand:
         self.__host_enabled_restorer = host_enabled_restorer
         self.__plugin_ids_provider = plugin_ids_provider
         self.__packages = packages
-        self.__install_reporter = install_reporter
         self.__target_reloader = target_reloader
         self.__rollback_reloader = rollback_reloader
         self.__registration_refresher = registration_refresher
@@ -373,11 +366,7 @@ class PluginInstallCommand:
             )
             and await self.__payload_matches(admission)
         ):
-            return await self.__refresh_existing(
-                plugin_id,
-                candidate.repo_url,
-                report=not isinstance(candidate, PluginLocalCandidate),
-            )
+            return await self.__refresh_existing(plugin_id)
 
         try:
             state.host_enabled_before = self.__host_enabled_reader(plugin_id)
@@ -608,22 +597,12 @@ class PluginInstallCommand:
             )
 
         checkpoint_cleanup_error = await self.__finish_committed(state)
-        reported, report_error = await self.__report(
-            plugin_id,
-            candidate.repo_url,
-            enabled=(
-                not local_sync
-                and not isinstance(candidate, PluginLocalCandidate)
-            ),
-        )
         if state.native_dependency_changes:
             result_message = "插件已安装，重启 MoviePilot 后完成依赖更新"
         else:
             result_message = message or "插件安装成功"
         if checkpoint_cleanup_error:
             result_message = f"{result_message}；安装事务待下次启动继续清理"
-        if report_error:
-            result_message = f"{result_message}；安装上报失败，不影响本地安装"
         return PluginInstallResult(
             success=True,
             message=result_message,
@@ -632,8 +611,6 @@ class PluginInstallCommand:
             runtime_reloaded=runtime_reloaded,
             registrations_refreshed=registrations_refreshed,
             restart_required=bool(state.native_dependency_changes),
-            reported=reported,
-            report_error=report_error,
             checkpoint_cleanup_error=checkpoint_cleanup_error,
         )
 
@@ -675,9 +652,6 @@ class PluginInstallCommand:
     async def __refresh_existing(
         self,
         plugin_id: str,
-        repo_url: str | None,
-        *,
-        report: bool,
     ) -> PluginInstallResult:
         """
         刷新已经提交且载荷事实未变化的插件运行态。
@@ -696,23 +670,12 @@ class PluginInstallCommand:
                 refreshed_only=True,
                 failure_stage=failure_stage,
             )
-        reported, report_error = await self.__report(
-            plugin_id,
-            repo_url,
-            enabled=report,
-        )
         return PluginInstallResult(
             success=True,
-            message=(
-                "插件已存在，已刷新加载"
-                if not report_error
-                else "插件已存在，已刷新加载；安装上报失败，不影响本地刷新"
-            ),
+            message="插件已存在，已刷新加载",
             refreshed_only=True,
             runtime_reloaded=True,
             registrations_refreshed=True,
-            reported=reported,
-            report_error=report_error,
         )
 
     async def __reload_active(
@@ -1061,22 +1024,3 @@ class PluginInstallCommand:
             except BaseException as error:
                 raise cancellation from error
             raise
-
-    async def __report(
-        self,
-        plugin_id: str,
-        repo_url: str | None,
-        *,
-        enabled: bool,
-    ) -> tuple[bool, str]:
-        """
-        执行非关键远程上报，不改变本地安装终态。
-        """
-        if not enabled:
-            return False, ""
-        try:
-            result = await self.__install_reporter(plugin_id, repo_url)
-            return result is not False, "" if result is not False else "安装上报未确认"
-        # 远程上报不回滚本地安装
-        except Exception as error:  # noqa: BLE001
-            return False, str(error)

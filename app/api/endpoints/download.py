@@ -13,7 +13,6 @@ from app.api.dependencies.auth import (
     get_current_active_user,
     get_current_download_viewer,
 )
-from app.api.dependencies.site import get_site_sync_query_service
 from app.api.principal import ApiPrincipal
 from app.api.response import (
     CompatibleCountParam,
@@ -27,23 +26,16 @@ from app.application.configuration import (
 from app.application.directory import DirectoryHelper
 from app.application.download.organization import organize_existing_source
 from app.application.download.tasks import DownloadTaskMutationService
-from app.application.security.url import SecurityUtils
-from app.application.site.query import (
-    SiteQueryService,
-    get_configured_site_query_service,
-)
 from app.chain.download import DownloadChain
 from app.chain.download.submission import convert_download_identity_to_tmdb
 from app.chain.media import MediaChain
 from app.domain.authorization import has_web_permission
-from app.domain.context import Context, MediaInfo, SubtitleInfo, TorrentInfo
+from app.domain.context import Context, MediaInfo, TorrentInfo
 from app.domain.meta.metabase import MetaBase
 from app.domain.metainfo import MetaInfo
-from app.foundation.url import UrlUtils
 from app.schemas.common import JsonData
 from app.schemas.common import ServiceClientInfo as _SchemaServiceClientInfo
 from app.schemas.context import MediaInfo as _SchemaMediaInfo
-from app.schemas.context import SubtitleInfo as _SchemaSubtitleInfo
 from app.schemas.context import TorrentInfo as _SchemaTorrentInfo
 from app.schemas.download import DownloadAddedData as _SchemaDownloadAddedData
 from app.schemas.download import DownloadDirectory as _SchemaDownloadDirectory
@@ -51,7 +43,6 @@ from app.schemas.download import DownloadSourceClassificationData as _SchemaDown
 from app.schemas.download import DownloadSourceClassificationRequest as _SchemaDownloadSourceClassificationRequest
 from app.schemas.download import DownloadTaskUpdateData as _SchemaDownloadTaskUpdateData
 from app.schemas.download import DownloadTaskUpdateRequest as _SchemaDownloadTaskUpdateRequest
-from app.schemas.download import SubtitleDownloadData as _SchemaSubtitleDownloadData
 from app.schemas.file import FileURI as _SchemaFileURI
 from app.schemas.media import normalize_media_source, resolve_media_identity
 from app.schemas.response import Response as _SchemaResponse
@@ -64,37 +55,6 @@ from app.schemas.types import (
 )
 
 router = ResponseAPIRouter()
-
-
-def _prepare_subtitle_download(
-    subtitle: SubtitleInfo,
-    query: SiteQueryService | None = None,
-) -> tuple[bool, str]:
-    """
-    校验字幕下载签名，并用服务端站点配置覆盖请求凭据。
-    """
-    if subtitle.site is None:
-        return False, "字幕站点信息为空"
-    if not subtitle.enclosure:
-        return False, "字幕下载链接为空"
-
-    clean_url = SecurityUtils.verify_signed_url(
-        subtitle.enclosure,
-        purpose=SecurityUtils.subtitle_download_purpose(subtitle.site),
-    )
-    if not clean_url:
-        return False, "字幕下载链接签名无效"
-
-    site_query = query or get_configured_site_query_service()
-    site = site_query.get_sync(subtitle.site)
-    if not site:
-        return False, "字幕站点信息不存在"
-
-    subtitle.enclosure = clean_url
-    subtitle.site_cookie = site.cookie if UrlUtils.same_origin(site.url, clean_url) else None
-    subtitle.site_ua = site.ua
-    subtitle.site_proxy = bool(site.proxy)
-    return True, ""
 
 
 def _build_unrecognized_media_info(
@@ -446,47 +406,6 @@ def add(
     if not did:
         return _SchemaResponse(success=False, message="任务添加失败")
     return _SchemaResponse(success=True, data={"download_id": did})
-
-
-@router.post(
-    "/subtitle",
-    summary="下载字幕",
-    response_model=_SchemaResponse[_SchemaSubtitleDownloadData],
-)
-def download_subtitle(
-    subtitle_in: _SchemaSubtitleInfo,
-    media_source: Annotated[MediaSource, Body()],
-    media_id: Annotated[str, Body()],
-    save_path: Annotated[str | None, Body()] = None,
-    current_user: ApiPrincipal = Depends(get_current_active_user),
-    query: SiteQueryService = Depends(get_site_sync_query_service),
-) -> Any:
-    """
-    下载字幕资源。
-    """
-    subtitle_info = SubtitleInfo()
-    subtitle_info.from_dict(subtitle_in.model_dump())
-    # 直接调用 endpoint 的旧测试/插件入口不会经过 FastAPI 依赖解析；此时让
-    # 应用查询端口自行提供服务，仍保留真实请求中的注入对象。
-    if not hasattr(query, "get_sync"):
-        valid, message = _prepare_subtitle_download(subtitle_info)
-    else:
-        valid, message = _prepare_subtitle_download(subtitle_info, query)
-    if not valid:
-        return _SchemaResponse(success=False, message=message)
-
-    success, message, saved_files = DownloadChain().download_subtitle(
-        subtitle=subtitle_info,
-        media_source=media_source,
-        media_id=media_id,
-        save_path=save_path,
-        username=current_user.name,
-    )
-    return _SchemaResponse(
-        success=success,
-        message=message,
-        data={"files": saved_files} if saved_files else None,
-    )
 
 
 @router.get("/start/{hashString}", summary="开始任务", response_model=_SchemaResponse[None])

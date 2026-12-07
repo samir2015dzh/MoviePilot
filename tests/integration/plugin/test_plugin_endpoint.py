@@ -17,8 +17,6 @@ from starlette.testclient import TestClient
 
 from app import schemas
 from app.api.endpoints import plugin as plugin_endpoint
-from app.api.endpoints import pluginclone as plugin_clone_endpoint
-from app.api.endpoints import pluginfolder as plugin_folders_endpoint
 from app.api.endpoints.plugin import (
     plugin_capabilities,
     plugin_data_summary,
@@ -1494,7 +1492,6 @@ def test_uninstall_virtual_instance_never_removes_source_package(monkeypatch):
     monkeypatch.setattr(plugin_endpoint, "get_configured_system_config", lambda: config)
     monkeypatch.setattr(plugin_endpoint, "remove_plugin_api", MagicMock())
     monkeypatch.setattr(plugin_endpoint, "remove_plugin_job", MagicMock())
-    monkeypatch.setattr(plugin_endpoint, "remove_plugin_from_folders", MagicMock())
 
     result = uninstall_plugin("DemoPluginwork", None)
 
@@ -1531,7 +1528,6 @@ def test_uninstall_clone_delegates_physical_removal_to_package_owner(monkeypatch
     monkeypatch.setattr(plugin_endpoint, "get_configured_system_config", lambda: config)
     monkeypatch.setattr(plugin_endpoint, "remove_plugin_api", MagicMock())
     monkeypatch.setattr(plugin_endpoint, "remove_plugin_job", MagicMock())
-    monkeypatch.setattr(plugin_endpoint, "remove_plugin_from_folders", MagicMock())
 
     result = uninstall_plugin("DemoPluginwork", None)
 
@@ -1568,143 +1564,6 @@ def test_sealed_http_uninstall_rejects_before_first_side_effect(monkeypatch):
     config_provider.assert_not_called()
     remove_api.assert_not_called()
     remove_job.assert_not_called()
-
-
-def test_sealed_http_clone_rejects_before_runtime_and_registration(monkeypatch):
-    """
-    HTTP 分身事务未获 admission 时不创建实例、不刷新注册或文件夹。
-    """
-    admission = PluginMutationAdmission()
-    admission.seal()
-    plugin_manager = MagicMock()
-    plugin_manager.mutation.side_effect = admission.hold
-    register = MagicMock()
-    add_to_folder = MagicMock()
-    monkeypatch.setattr(plugin_clone_endpoint, "get_plugin_manager", lambda: plugin_manager)
-    monkeypatch.setattr(plugin_clone_endpoint, "register_plugin", register)
-    monkeypatch.setattr(plugin_clone_endpoint, "add_clone_to_plugin_folder", add_to_folder)
-
-    result = plugin_clone_endpoint.clone_plugin(
-        "DemoPlugin",
-        schemas.PluginCloneRequest(suffix="Work"),
-        None,
-    )
-
-    assert result.success is False
-    assert "停机阶段" in result.message
-    plugin_manager.clone_plugin.assert_not_called()
-    register.assert_not_called()
-    add_to_folder.assert_not_called()
-
-
-def test_sealed_http_folder_update_rejects_before_config_access(monkeypatch):
-    """
-    插件文件夹写入口在封口后不读取或改写持久化配置。
-    """
-    admission = PluginMutationAdmission()
-    admission.seal()
-    plugin_manager = MagicMock()
-    plugin_manager.mutation.side_effect = admission.hold
-    config_provider = MagicMock()
-    monkeypatch.setattr(
-        "app.application.plugin.folders.get_plugin_manager",
-        lambda: plugin_manager,
-    )
-    monkeypatch.setattr(
-        "app.application.plugin.folders.get_configured_system_config",
-        config_provider,
-    )
-
-    result = asyncio.run(plugin_folders_endpoint.update_folder_plugins("常用", ["DemoPlugin"], None))
-
-    assert result.success is False
-    assert "停机阶段" in result.message
-    config_provider.assert_not_called()
-
-
-def test_plugin_folder_incremental_endpoints_delegate_structured_payloads(monkeypatch):
-    """
-    插件文件夹增量 HTTP 入口应保留字段存在性并委托单目标用例。
-    """
-    service = MagicMock()
-    service.update_folder = AsyncMock(return_value=SimpleNamespace(success=True, message=""))
-    service.update_plugins = AsyncMock(return_value=SimpleNamespace(success=True, message=""))
-    service.assign_plugin = AsyncMock(return_value=SimpleNamespace(success=True, message=""))
-    service.remove_plugin_from_folder = AsyncMock(return_value=SimpleNamespace(success=True, message=""))
-    monkeypatch.setattr(
-        plugin_folders_endpoint,
-        "get_plugin_folder_service",
-        lambda: service,
-    )
-
-    patch_result = asyncio.run(
-        plugin_folders_endpoint.update_plugin_folder(
-            "常用",
-            schemas.PluginFolderUpdateRequest(
-                new_name="工具",
-                color="#ff0000",
-                showIcon=False,
-            ),
-            None,
-        )
-    )
-    members_result = asyncio.run(
-        plugin_folders_endpoint.update_folder_plugins(
-            "工具",
-            schemas.PluginFolderPluginsUpdateRequest(
-                plugins=["DemoPlugin"],
-                expected_plugins=[],
-            ),
-            None,
-        )
-    )
-    assign_result = asyncio.run(plugin_folders_endpoint.assign_plugin_to_folder("工具", "DemoPlugin", None))
-    remove_result = asyncio.run(plugin_folders_endpoint.remove_plugin_from_folder("工具", "DemoPlugin", None))
-
-    assert all(result.success for result in (patch_result, members_result, assign_result, remove_result))
-    service.update_folder.assert_awaited_once_with(
-        "常用",
-        new_name="工具",
-        changes={"color": "#ff0000", "showIcon": False},
-    )
-    service.update_plugins.assert_awaited_once_with(
-        "工具",
-        ["DemoPlugin"],
-        [],
-    )
-    service.assign_plugin.assert_awaited_once_with("工具", "DemoPlugin")
-    service.remove_plugin_from_folder.assert_awaited_once_with(
-        "工具",
-        "DemoPlugin",
-    )
-
-
-def test_plugin_folder_member_endpoint_keeps_legacy_array_request(monkeypatch):
-    """
-    旧客户端发送裸插件数组时仍应按无条件替换语义工作。
-    """
-    service = MagicMock()
-    service.update_plugins = AsyncMock(return_value=SimpleNamespace(success=True, message=""))
-    monkeypatch.setattr(
-        plugin_folders_endpoint,
-        "get_plugin_folder_service",
-        lambda: service,
-    )
-
-    result = asyncio.run(
-        plugin_folders_endpoint.update_folder_plugins(
-            "常用",
-            ["DemoPlugin"],
-            None,
-        )
-    )
-
-    assert result.success is True
-    service.update_plugins.assert_awaited_once_with(
-        "常用",
-        ["DemoPlugin"],
-        None,
-    )
 
 
 def test_delete_plugin_data_can_force_delete_after_plugin_is_stopped():

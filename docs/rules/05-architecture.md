@@ -45,7 +45,7 @@ Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/do
 | Package | Responsibility and Ownership Boundary |
 | --- | --- |
 | `app/foundation/` | Generic reflection, collection/text/time utilities and pure helpers independent of MoviePilot state |
-| `app/domain/` | Pure business rules — `meta/` and `metainfo.py` (title/release recognition), `projection/` (immutable TMDB/Douban/Bangumi/AniList to `MediaInfo` mappers imported directly by host callers instead of legacy `MediaInfo` setters), media identity source policy (`media.py`), torrent identity and episode file selection (`torrent.py`), search collection rules (`search.py`), `classification/`, `plugin.py` and `chat.py` |
+| `app/domain/` | Pure business rules — `meta/` and `metainfo.py` (title/release recognition), `projection/` (immutable TMDB/Douban to `MediaInfo` mappers imported directly by host callers instead of legacy `MediaInfo` setters), media identity source policy (`media.py`), torrent identity and episode file selection (`torrent.py`), search collection rules (`search.py`), `classification/`, `plugin.py` and `chat.py` |
 | `app/application/` | Typed use-case services, deeply frozen snapshots and port `Protocol` definitions (`subscription/`, `history/`, `transfer/`, `download/`, `search/`, `site/`, `plugin/`, `security/`, `server/`, `chain/`, `outbox.py`, `agent.py`, `scheduling.py`, `commands.py`, `system.py`, `network.py`, `notification.py`, `mediaserver.py`, `rss.py`, `rules.py`) |
 | `app/chain/` | Shared workflow orchestrators (`subscribe/`, `download/`, `transfer/`, `search/`, `media/` same-named packages plus focused chains and `_recognition.py`, `_messaging.py`, `_interaction.py` mixins) |
 | `app/modules/` | Pluggable downloaders, media servers, metadata sources, indexers, notifications and `filemanager` storages (shared boilerplate templates live in `app/modules/_base/`) |
@@ -53,7 +53,7 @@ Entrypoints (app/api, app/command, app/monitor, app/scheduler, app/agent, app/do
 | `app/db/` | `models/` (SQLAlchemy entities, `load_all_models()` explicit registration and `_identity.py` mapper normalization), `oper/` (entity data access), and `adapters/` (short-UoW repository, staging, `chain.py` settlement and Outbox implementations) |
 | `app/runtime/` | `config.py` / `settings.py`, `log.py` (dependency leaf), `cache.py`, `stop.py` (`StopState`), `tasks.py` (`TaskRegistry`), `execution.py` (`OwnedThreadPoolExecutor`), `correlation.py`, `topology.py`, `event/` bus owners, `extensions/` (`module/`, `plugin/`, `resource.py`) and `compat/` |
 | `app/agent/` | MCP tool surface for external agents: pure-pydantic `tools/` (`base.py`, `factory.py`, `manager.py`, `catalog.py`, `projection.py`, `impl/`), `policy/` (operation registry `api.py`, read/write/dangerous tiers, `confirmation.py` gate, call receipts), `api/` (fixed-route API executor) and `resources.py` (read-only Skill/doc MCP resources). No LLM SDK is imported anywhere reachable from `app/api/endpoints/mcp.py` |
-| `app/startup/` | `composition/` (`HostRuntime` wiring where `startup/composition/server.py` owns MoviePilot Server plugin report composition, `startup/composition/chain.py` owns `ChainRuntimeContext` and legacy transfer-command composition, and `app/startup/composition/outbox.py` owns replay handlers) and `initializers/` (ordered normal/safe-mode startup and bounded shutdown hooks) |
+| `app/startup/` | `composition/` (`HostRuntime` wiring where `startup/composition/chain.py` owns `ChainRuntimeContext` and legacy transfer-command composition, and `app/startup/composition/outbox.py` owns replay handlers) and `initializers/` (ordered normal/safe-mode startup and bounded shutdown hooks) |
 | `app/sdk/` | Curated plugin-facing contracts (`plugin/`, `media`, `services`, `scheduler.py`, and private `_legacy/` compatibility shims) |
 
 ## Placement Decision Order
@@ -265,7 +265,7 @@ policy).
 | `entrypoint -> chain / application / injected persistence Port` | Allowed according to workflow complexity |
 | `chain -> module (via run_module only) / application / injected Port / canonical capability` | Allowed, while direct `chain -> module`, `chain -> Oper` and `chain -> concrete adapter` imports are forbidden |
 | `chain -> agent implementation` | Forbidden — chains use `app/application/agent.py` (providers registered in `app/startup/initializers/agent.py`) |
-| `agent.tools -> api / scheduler / command` | Forbidden — tools use `app/application/plugin/routes.py`, `plugin/folders.py`, `scheduling.py` and `commands.py` |
+| `agent.tools -> api / scheduler / command` | Forbidden — tools use `app/application/plugin/routes.py`, `scheduling.py` and `commands.py` |
 | `api -> factory` | Forbidden — route registration is injected into `app/application/plugin/routes.py` by startup |
 | `application -> domain / runtime contract` | Allowed |
 | `application -> DB / Oper / concrete adapter` | Forbidden — define a `Protocol` in Application and inject via startup |

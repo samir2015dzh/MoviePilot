@@ -46,7 +46,7 @@ def test_moviepilot_api_skill_routes_contracts_to_category_files() -> None:
     }
 
     assert "### `" not in entrypoint
-    assert len(category_files) == 18
+    assert len(category_files) == 17
     assert "models" not in category_files
     assert all(
         f"### `{operation_id}`" in category_files[operation_id.split(".", 1)[0]]

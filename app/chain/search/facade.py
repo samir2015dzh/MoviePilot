@@ -20,9 +20,8 @@ from app.chain.search.plan import SearchPlanOwner
 from app.chain.search.provider import SearchProviderOwner
 from app.chain.search.result import SearchResultOwner
 from app.chain.search.site import SearchSiteOwner
-from app.chain.search.subtitle import SearchSubtitleOwner
 from app.chain.search.title import SearchTitleOwner
-from app.domain.context import Context, MediaInfo, SubtitleInfo
+from app.domain.context import Context, MediaInfo
 from app.runtime.events import Event, eventmanager
 from app.schemas.mediaserver import NotExistMediaInfo
 from app.schemas.types import EventType, MediaSource, MediaType
@@ -44,13 +43,12 @@ def _public_handler(handler: _Handler) -> _Handler:
 
 class SearchChain(ChainBase):
     """
-    组合搜索计划、provider、结果、字幕与推荐的稳定门面。
+    组合搜索计划、provider、结果与推荐的稳定门面。
     """
 
     __module__ = _PUBLIC_MODULE
 
     _RESULT_CACHE_KEY = "__search_result__"
-    _SUBTITLE_RESULT_CACHE_KEY = "__subtitle_search_result__"
     _SEARCH_PARAMS_CACHE_KEY = "__search_params__"
 
     async def search_page_events(self, *, params: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
@@ -130,7 +128,6 @@ class SearchChain(ChainBase):
         SearchPaginationOwner._build_search_pages.__func__  # type: ignore[attr-defined]
     )
     _should_continue_search_pages = SearchPaginationOwner._should_continue_search_pages
-    _should_continue_subtitle_search_pages = staticmethod(SearchPaginationOwner._should_continue_subtitle_search_pages)
 
     _build_search_keyword = staticmethod(SearchPlanOwner._build_search_keyword)
     _media_recognize_kwargs = staticmethod(SearchPlanOwner._media_recognize_kwargs)
@@ -139,7 +136,6 @@ class SearchChain(ChainBase):
     _search_state = SearchCacheOwner._search_state
     _save_results = SearchCacheOwner._save_results
     _async_save_results = SearchCacheOwner._async_save_results
-    _async_save_subtitles = SearchCacheOwner._async_save_subtitles
     save_last_search_params = SearchCacheOwner.save_last_search_params
     async_save_last_search_params = SearchCacheOwner.async_save_last_search_params
 
@@ -213,102 +209,6 @@ class SearchChain(ChainBase):
         return await SearchCacheOwner.async_last_search_results(
             cast(SearchCacheOwner, self)
         )
-
-    async def async_last_subtitle_search_results(
-        self,
-    ) -> Optional[list[SubtitleInfo]]:
-        """
-        异步返回最近一次字幕搜索结果。
-        """
-        return await SearchCacheOwner.async_last_subtitle_search_results(
-            cast(SearchCacheOwner, self)
-        )
-
-    async def async_search_subtitles_by_title(
-        self,
-        title: str,
-        page: Optional[int] = 0,
-        sites: Optional[list[int]] = None,
-        cache_local: Optional[bool] = False,
-    ) -> list[SubtitleInfo]:
-        """
-        通过稳定 Facade 执行异步标题字幕搜索。
-        """
-        return await SearchSubtitleOwner.async_search_subtitles_by_title(
-            cast(SearchSubtitleOwner, self),
-            title=title,
-            page=page,
-            sites=sites,
-            cache_local=cache_local,
-        )
-
-    async def async_search_subtitles_by_title_stream(
-        self,
-        title: str,
-        page: Optional[int] = 0,
-        sites: Optional[list[int]] = None,
-        cache_local: Optional[bool] = False,
-    ) -> AsyncIterator[dict[str, Any]]:
-        """
-        通过稳定 Facade 流式执行标题字幕搜索。
-        """
-        async for event in SearchSubtitleOwner.async_search_subtitles_by_title_stream(
-            cast(SearchSubtitleOwner, self),
-            title=title,
-            page=page,
-            sites=sites,
-            cache_local=cache_local,
-        ):
-            yield event
-
-    async def async_search_subtitles_by_id(
-        self,
-        media_source: MediaSource,
-        media_id: str,
-        mtype: Optional[MediaType] = None,
-        season: Optional[int] = None,
-        episode: Optional[int] = None,
-        sites: Optional[list[int]] = None,
-        cache_local: bool = False,
-    ) -> list[SubtitleInfo]:
-        """
-        通过稳定 Facade 执行异步精确字幕搜索。
-        """
-        return await SearchSubtitleOwner.async_search_subtitles_by_id(
-            cast(SearchSubtitleOwner, self),
-            media_source=media_source,
-            media_id=media_id,
-            mtype=mtype,
-            season=season,
-            episode=episode,
-            sites=sites,
-            cache_local=cache_local,
-        )
-
-    async def async_search_subtitles_by_id_stream(
-        self,
-        media_source: MediaSource,
-        media_id: str,
-        mtype: Optional[MediaType] = None,
-        season: Optional[int] = None,
-        episode: Optional[int] = None,
-        sites: Optional[list[int]] = None,
-        cache_local: bool = False,
-    ) -> AsyncIterator[dict[str, Any]]:
-        """
-        通过稳定 Facade 流式执行精确字幕搜索。
-        """
-        async for event in SearchSubtitleOwner.async_search_subtitles_by_id_stream(
-            cast(SearchSubtitleOwner, self),
-            media_source=media_source,
-            media_id=media_id,
-            mtype=mtype,
-            season=season,
-            episode=episode,
-            sites=sites,
-            cache_local=cache_local,
-        ):
-            yield event
 
     async def async_search_by_id(
         self,
@@ -495,15 +395,6 @@ class SearchChain(ChainBase):
             candidate_filter=candidate_filter,
         ):
             yield event
-    _build_subtitle_season_episodes = staticmethod(SearchSubtitleOwner._build_subtitle_season_episodes)
-    _build_subtitle_torrent = staticmethod(SearchSubtitleOwner._build_subtitle_torrent)
-    _build_subtitle_names = staticmethod(SearchSubtitleOwner._build_subtitle_names)
-    _build_subtitle_meta = staticmethod(SearchSubtitleOwner._build_subtitle_meta)
-    _match_subtitle_episode = staticmethod(SearchSubtitleOwner._match_subtitle_episode)
-    _parse_subtitle_result = SearchSubtitleOwner._parse_subtitle_result
-    _remove_duplicate_subtitles = staticmethod(SearchSubtitleOwner._remove_duplicate_subtitles)
-    _async_search_subtitles_for_media = SearchSubtitleOwner._async_search_subtitles_for_media
-    _async_search_subtitles_for_media_stream = SearchSubtitleOwner._async_search_subtitles_for_media_stream
     _SearchChain__search_all_sites = SearchProviderOwner._search_all_sites
     _selected_site_ids = staticmethod(SearchProviderOwner._selected_site_ids)
     _select_indexers = staticmethod(SearchProviderOwner._select_indexers)
@@ -516,12 +407,9 @@ class SearchChain(ChainBase):
     _iter_provider_batches = SearchProviderOwner._iter_provider_batches
     _iter_provider_events = SearchProviderOwner._iter_provider_events
     _iter_torrent_events = SearchProviderOwner._iter_torrent_events
-    _iter_subtitle_events = SearchProviderOwner._iter_subtitle_events
     _iter_site_page_results = SearchPaginationOwner._iter_site_page_results
     _SearchChain__async_search_all_sites = SearchProviderOwner._async_search_all_sites
     _SearchChain__async_search_all_sites_stream = SearchProviderOwner._async_search_all_sites_stream
-    _async_search_subtitles_all_sites = SearchProviderOwner._async_search_subtitles_all_sites
-    _async_search_subtitles_all_sites_stream = SearchProviderOwner._async_search_subtitles_all_sites_stream
 
     @eventmanager.register(EventType.SiteDeleted)
     @_public_handler

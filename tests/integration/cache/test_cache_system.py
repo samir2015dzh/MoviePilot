@@ -159,13 +159,11 @@ def test_init_modules_does_not_clear_package_tool_cache(monkeypatch):
 
     monkeypatch.setattr(modules_initializer, "clear_package_tool_cache", fail_if_called)
     monkeypatch.setattr(modules_initializer, "init_managed_resources", lambda: None)
-    monkeypatch.setattr(modules_initializer, "configure_doh_composition", lambda: None)
     monkeypatch.setattr(modules_initializer, "SitesHelper", lambda: None)
     monkeypatch.setattr(modules_initializer, "update_resources", lambda: None)
     monkeypatch.setattr(modules_initializer, "user_auth", lambda: None)
     monkeypatch.setattr(modules_initializer, "ModuleManager", lambda: None)
     monkeypatch.setattr(modules_initializer.EventManager, "start", lambda self: None)
-    monkeypatch.setattr(modules_initializer.MoviePilotServerHelper, "async_init_plugin_report", AsyncMock())
     monkeypatch.setattr(modules_initializer.MoviePilotServerHelper, "get_user_uuid", lambda: None)
     start_mcp_tools = Mock()
     monkeypatch.setattr(modules_initializer, "start_mcp_tools", start_mcp_tools)

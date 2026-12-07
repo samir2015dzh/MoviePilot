@@ -4,7 +4,7 @@
 
 import pytest
 
-from app.foundation.size import format_size
+from app.foundation.size import format_compact_size, format_size, parse_size
 
 
 @pytest.mark.parametrize(
@@ -25,3 +25,35 @@ def test_format_size_uses_full_units_with_two_decimals(size_bytes, expected) -> 
     空值显示 0 B，字节保持整数，更大单位保留两位小数且不超过 PB。
     """
     assert format_size(size_bytes) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (2048, 2048),
+        (1.5, 2),
+        ("not-a-size", 0),
+        ("1.5 PB", round(1.5 * 1024 ** 5)),
+        ("2 KiB", 2048),
+    ],
+)
+def test_parse_size_accepts_numbers_and_binary_units(text, expected) -> None:
+    """
+    数字输入按文本解析，PB 与 KiB 等单位按二进制倍数换算，无法解析时返回 0。
+    """
+    assert parse_size(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("size", "expected"),
+    [
+        ("1.2.3", ""),
+        ("1.5G", "1.5G"),
+        ("abc", "abcB"),
+    ],
+)
+def test_format_compact_size_keeps_unit_text_and_rejects_bad_numbers(size, expected) -> None:
+    """
+    多小数点数字返回空字符串，已带单位文本原样保留，其余文本补 B。
+    """
+    assert format_compact_size(size) == expected

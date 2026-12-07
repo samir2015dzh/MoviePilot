@@ -9,26 +9,8 @@ from unittest.mock import Mock
 import pytest
 
 from app.application.rss import RssHelper
-from app.domain.context import Context, TorrentInfo
-from app.modules.indexer import IndexerModule
 from app.modules.indexer.spider.hddolby import HddolbySpider
-from app.modules.subtitle import SubtitleModule
 from app.modules.themoviedb.cache import TmdbCache
-
-
-@pytest.mark.parametrize("context", [Context(), Context(torrent_info=TorrentInfo(site=1)), Context(torrent_info=TorrentInfo(site=2))])
-def test_indexer_incomplete_subtitle_metadata_does_not_request(context, monkeypatch):
-    """
-    缺少资源、域名或详情页时，索引字幕入口不访问爬虫。
-    """
-    query = SimpleNamespace(get_sync=Mock(side_effect=[SimpleNamespace(domain=None)] if context.torrent_info and context.torrent_info.site == 1 else [SimpleNamespace(domain="https://site.test")]))
-    monkeypatch.setattr("app.modules.indexer.get_configured_site_query_service", Mock(return_value=query))
-    helper = SimpleNamespace(get_indexer=Mock(return_value={"parser": "mTorrent"}))
-    monkeypatch.setattr("app.modules.indexer.SitesHelper", Mock(return_value=helper))
-    spider = Mock(side_effect=AssertionError("详情信息缺失不能查询字幕"))
-    monkeypatch.setattr("app.modules.indexer.MTorrentSpider", spider)
-    assert object.__new__(IndexerModule).site_subtitle_links(context) is None
-    spider.assert_not_called()
 
 
 def test_hddolby_unconfigured_search_does_not_open_connection(monkeypatch):
@@ -42,22 +24,6 @@ def test_hddolby_unconfigured_search_does_not_open_connection(monkeypatch):
     assert spider.search("Demo") == (True, [])
     assert asyncio.run(spider.async_search("Demo")) == (True, [])
     request.assert_not_called()
-
-
-def test_subtitle_page_without_site_domain_still_handles_empty_page(monkeypatch):
-    """
-    有详情地址但无域名的站点可沿用页面查询，空页面返回空结果而非解析错误。
-    """
-    query = SimpleNamespace(get_sync=Mock(return_value=SimpleNamespace(domain=None)))
-    monkeypatch.setattr("app.modules.subtitle.get_configured_site_query_service", Mock(return_value=query))
-    helper = Mock(side_effect=AssertionError("未配置域名不能查询站点索引"))
-    monkeypatch.setattr("app.modules.subtitle.SitesHelper", helper)
-    request = SimpleNamespace(get_res=Mock(return_value=SimpleNamespace(status_code=200, text="")))
-    monkeypatch.setattr("app.modules.subtitle.RequestUtils", Mock(return_value=request))
-    context = Context(torrent_info=TorrentInfo(site=1, page_url="https://site.test/details/1"))
-    assert object.__new__(SubtitleModule).site_subtitle_links(context) == []
-    request.get_res.assert_called_once_with("https://site.test/details/1")
-    helper.assert_not_called()
 
 
 def test_rss_link_without_site_module_is_a_readable_error(monkeypatch):

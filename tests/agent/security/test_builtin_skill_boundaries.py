@@ -113,14 +113,10 @@ def test_modified_builtin_skills_have_incremented_versions() -> None:
     expected_versions = {
         "command-dispatch": "3",
         "database-operation": "26",
-        "feedback-issue": "13",
-        "moviepilot-api": "92",
-        "moviepilot-update": "9",
+        "moviepilot-api": "93",
         "organize-files": "8",
         "transfer-failed-retry": "9",
-        "generate-identifiers": "5",
-        "create-moviepilot-plugin": "11",
-        "publish-moviepilot-plugin": "7",
+        "generate-identifiers": "6",
         "downloader-operation": "4",
         "mediaserver-operation": "8",
     }
@@ -137,7 +133,20 @@ def test_retired_moviepilot_cli_skill_is_removed() -> None:
     """
     assert not (SKILLS_ROOT / "moviepilot-cli" / "SKILL.md").exists()
     assert not (SKILLS_ROOT / "moviepilot-api" / "scripts" / "mp-api.py").exists()
-    assert not (SKILLS_ROOT / "moviepilot-update" / "scripts" / "mp-update.py").exists()
+
+
+def test_upstream_facing_skills_are_removed() -> None:
+    """
+    面向上游仓库的反馈、提交、插件创建发布与更新技能已退役，不得恢复。
+    """
+    for skill_name in (
+        "feedback-issue",
+        "submit-pull-request",
+        "publish-moviepilot-plugin",
+        "create-moviepilot-plugin",
+        "moviepilot-update",
+    ):
+        assert not (SKILLS_ROOT / skill_name).exists(), skill_name
 
 
 def test_api_collection_counts_must_use_gateway_metadata_before_database() -> None:
@@ -192,12 +201,6 @@ def test_api_and_database_skills_declare_final_boundaries() -> None:
     assert "moviepilot tool" in api_content
     assert "second Models document" in api_content
 
-    update_content = _read_skill("moviepilot-update")
-    assert "allowed-tools: moviepilot_api" in update_content
-    assert "system.update.install" in update_content
-    assert "mp-api.py" not in update_content
-    assert "mp-update.py" not in update_content
-
     assert "direct SQL boundary" in db_content
     assert "Use this skill as the final fallback" in db_content
     assert "INSERT" in db_content
@@ -250,7 +253,6 @@ def test_refactored_agent_skills_use_english_guidance() -> None:
         "downloader-operation",
         "mediaserver-operation",
         "database-operation",
-        "moviepilot-update",
     ):
         content = _read_skill(skill_name)
         guidance = content

@@ -15,7 +15,7 @@ from app.modules.douban.apiv2 import DoubanApi
     [
         ("movie_detail", {"subject_id": "123"}, "get"),
         ("search", {"keyword": "离线测试", "ts": "20261017"}, "get"),
-        ("movie_interests", {"subject_id": "123", "ts": "20261017"}, "get"),
+        ("movie_photos", {"subject_id": "123", "ts": "20261017"}, "get"),
         ("imdbid", {"imdbid": "tt123", "ts": "20261017"}, "post"),
     ],
 )

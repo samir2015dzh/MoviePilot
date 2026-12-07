@@ -162,8 +162,8 @@ Identity scope: `public`; required role: `user`.
 Purpose: 读取选定元数据来源中指定人物的作品。
 Identity scope: `public`; required role: `user`.
 - `response`: `data` remains a list and `collection.result_count` reports the returned items. `collection.total_count` is omitted because this endpoint or its upstream source does not expose a total.
-- `path_params`: `person_id*` (integer): 元数据来源分配的人物标识。; `source*` (string(douban,tmdb,bangumi,anilist)): 人物标识所属的元数据来源。
-- `query`: `count` (integer; default `20`; minimum `1`; maximum `50`): Bangumi 和 AniList 使用的每页条数；其他来源忽略此值。; `page` (integer; default `1`; minimum `1`): 从 1 开始的结果页码。
+- `path_params`: `person_id*` (integer): 元数据来源分配的人物标识。; `source*` (string(douban,tmdb)): 人物标识所属的元数据来源。
+- `query`: `page` (integer; default `1`; minimum `1`): 从 1 开始的结果页码。
 - `body`: none
 
 ### `media.person.search`

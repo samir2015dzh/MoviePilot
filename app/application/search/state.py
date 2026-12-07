@@ -66,7 +66,6 @@ class SearchStateService:
         async_load_cache: Callable[[str], Awaitable[Any]],
         params_key: str,
         result_key: str,
-        subtitle_result_key: str,
     ) -> None:
         """
         保存缓存端口和兼容缓存键。
@@ -77,7 +76,6 @@ class SearchStateService:
         self._async_load_cache = async_load_cache
         self._params_key = params_key
         self._result_key = result_key
-        self._subtitle_result_key = subtitle_result_key
 
     @staticmethod
     def build_params(
@@ -174,12 +172,6 @@ class SearchStateService:
         """
         return await self._async_load_cache(self._result_key)
 
-    async def async_load_subtitle_results(self) -> Any:
-        """
-        异步读取最后一次字幕搜索结果。
-        """
-        return await self._async_load_cache(self._subtitle_result_key)
-
     def save_results(self, results: Any) -> None:
         """
         同步保存最后一次资源搜索结果。
@@ -191,9 +183,3 @@ class SearchStateService:
         异步保存最后一次资源搜索结果。
         """
         await self._async_save_cache(results, self._result_key)
-
-    async def async_save_subtitle_results(self, results: Any) -> None:
-        """
-        异步保存最后一次字幕搜索结果。
-        """
-        await self._async_save_cache(results, self._subtitle_result_key)
