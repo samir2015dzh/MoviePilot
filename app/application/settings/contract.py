@@ -522,8 +522,6 @@ def _runtime_dependencies(key: str) -> tuple[str, ...]:
         return ("DB_TYPE",)
     if key.startswith("CACHE_REDIS_"):
         return ("CACHE_BACKEND_TYPE",)
-    if key in {"DOH_DOMAINS", "DOH_RESOLVERS"}:
-        return ("DOH_ENABLE",)
     if key in {"BANGUMI_API_DOMAIN", "BANGUMI_IMAGE_DOMAIN"}:
         return ("BANGUMI_PROXY_ENABLE",)
     return ()

@@ -3,33 +3,13 @@
 """
 
 import asyncio
-import json
-from unittest.mock import AsyncMock, MagicMock, Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app.adapters.network import doh
 from app.adapters.system.fsproxy import FileSystemProxy
 from app.chain.anilist import AniListChain
 from app.modules.bangumi import BangumiModule
-
-
-@pytest.mark.parametrize(("answer", "expected"), [
-    (None, None), ([], None), ([None], None), ([{"type": 1, "data": 123}], None),
-    ([{"data": "203.0.113.7"}], None),
-    ([{"type": 1, "data": "203.0.113.7"}], "203.0.113.7"),
-])
-def test_doh_json_only_accepts_text_address(answer, expected, monkeypatch):
-    """
-    DNS JSON 缺少答案、没有 A 记录或返回错误类型时视为未解析，合法 A 记录地址原样返回。
-    """
-    response = MagicMock(status=200)
-    response.read.return_value = json.dumps({"Answer": answer}).encode()
-    response.__enter__.return_value = response
-    request = Mock(return_value=response)
-    monkeypatch.setattr(doh.urllib.request, "urlopen", request)
-    assert doh.doh_query_json("resolver.test", "example.test") == expected
-    assert request.call_count == 1
 
 
 @pytest.mark.parametrize("operation", ["request", "stream", "read"])

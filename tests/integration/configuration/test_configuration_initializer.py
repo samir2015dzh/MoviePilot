@@ -85,11 +85,6 @@ def _isolate_startup_failure_cleanup(monkeypatch) -> None:
     monkeypatch.setattr(modules_initializer, "get_cache_composition", lambda: composition)
     monkeypatch.setattr(
         modules_initializer,
-        "stop_doh_composition",
-        MagicMock(return_value=True),
-    )
-    monkeypatch.setattr(
-        modules_initializer,
         "close_image_proxy_block_log_coalescer",
         AsyncMock(return_value=True),
     )

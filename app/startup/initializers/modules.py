@@ -88,10 +88,7 @@ from app.startup.composition.enrichment import (
 )
 from app.startup.composition.network import (
     configure_application_network_ports,
-    configure_doh_composition,
-    get_existing_doh_composition,
     reset_application_network_ports,
-    stop_doh_composition,
 )
 from app.startup.composition.outbox import build_outbox_dispatcher, reset_outbox_services
 from app.startup.composition.resource import (
@@ -321,9 +318,6 @@ def get_config_reload_handler_providers(
         TransferChain: TransferChain.get_existing_instance,
         Monitor: Monitor.get_existing_instance,
     }
-    doh_helper = get_existing_doh_composition()
-    if doh_helper is not None:
-        providers[type(doh_helper)] = get_existing_doh_composition
     plugin_manager = get_existing_plugin_manager()
     if plugin_manager is not None:
         providers[type(plugin_manager)] = get_existing_plugin_manager
@@ -336,7 +330,6 @@ def configure_config_reload_event_handler_resolver() -> None:
     """
     providers = get_config_reload_handler_providers()
     runtime_providers = (
-        get_existing_doh_composition,
         get_existing_plugin_manager,
     )
 
@@ -597,11 +590,6 @@ async def stop_modules() -> bool:
     await run_step("浏览器会话", close_browser_sessions, offload=True)
     await run_step("托管资源", stop_managed_resources)
     await run_step(
-        "DoH服务",
-        stop_doh_composition,
-        offload=True,
-    )
-    await run_step(
         "线程池",
         lambda: _call_existing_singleton(ThreadHelper, "shutdown"),
         offload=True,
@@ -708,8 +696,6 @@ async def _initialize_modules() -> HostRuntime:
     )
     # 认证访问层不反向依赖数据库实现，由启动组合层注入载荷提供器。
     configure_security_access()
-    # 初始化加密 DNS 解析能力。
-    configure_doh_composition()
     # 站点管理
     sites_helper = SitesHelper()
     # 启动器已在进程拉起前应用待安装资源；这里仅注册当前版本读取器。

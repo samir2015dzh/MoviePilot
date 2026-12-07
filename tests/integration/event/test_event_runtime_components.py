@@ -396,15 +396,9 @@ def test_all_unmanaged_config_reload_classes_have_explicit_providers(
     manager = object.__new__(PluginManager)
     plugin_singleton_key = (PluginManager, (), frozenset())
     monkeypatch.setitem(Singleton._instances, plugin_singleton_key, manager)
-    doh_helper = object.__new__(
-        __import__("app.adapters.network.doh", fromlist=["DohHelper"]).DohHelper
-    )
-    doh_singleton_key = (type(doh_helper), (), frozenset())
-    monkeypatch.setitem(Singleton._instances, doh_singleton_key, doh_helper)
     providers = get_config_reload_handler_providers()
 
     assert {owner.__name__ for owner in providers} == {
-        "DohHelper",
         "Monitor",
         "PluginManager",
         "SystemHelper",

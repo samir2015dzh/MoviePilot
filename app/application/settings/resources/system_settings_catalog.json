@@ -421,21 +421,6 @@
       "group": "application",
       "source_file": "app/runtime/config.py"
     },
-    "DOH_DOMAINS": {
-      "description": "使用 DOH 解析的域名列表",
-      "group": "network",
-      "source_file": "app/runtime/config.py"
-    },
-    "DOH_ENABLE": {
-      "description": "是否启用DOH解析域名",
-      "group": "network",
-      "source_file": "app/runtime/config.py"
-    },
-    "DOH_RESOLVERS": {
-      "description": "DOH 解析服务器列表",
-      "group": "network",
-      "source_file": "app/runtime/config.py"
-    },
     "DOWNLOAD_SUBTITLE": {
       "description": "下载站点字幕",
       "group": "downloads",

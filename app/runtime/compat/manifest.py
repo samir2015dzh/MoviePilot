@@ -476,10 +476,6 @@ MODULE_ALIASES: Dict[str, ModuleAlias] = {
         target="app.adapters.system.display", replacement="app.adapters.system.display",
         introduced="v3.0.0", owner="adapters",
     ),
-    "app.helper.doh": ModuleAlias(
-        target="app.adapters.network.doh", replacement="app.adapters.network.doh",
-        introduced="v3.0.0", owner="adapters",
-    ),
     "app.helper.downloader": ModuleAlias(
         target="app.application.downloader", replacement="app.sdk.services",
         introduced="v3.0.0", owner="application",

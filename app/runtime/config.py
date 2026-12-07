@@ -289,16 +289,6 @@ class ConfigModel(BaseModel):
 
     # 网络代理配置
     PROXY_HOST: Optional[str] = Field(default=None, description='网络代理服务器地址')
-    DOH_ENABLE: bool = Field(default=False, description='是否启用DOH解析域名')
-    DOH_DOMAINS: str = Field(default="api.themoviedb.org,"
-            "api.tmdb.org,"
-            "webservice.fanart.tv,"
-            "api.github.com,"
-            "github.com,"
-            "raw.githubusercontent.com,"
-            "codeload.github.com,"
-            "api.telegram.org", description='使用 DOH 解析的域名列表')
-    DOH_RESOLVERS: str = Field(default="1.0.0.1,1.1.1.1,9.9.9.9,149.112.112.112", description='DOH 解析服务器列表')
 
     # 媒体元数据配置
     MODULE_ENABLE: Dict[str, bool] = Field(default_factory=dict, description='无独立配置项的内置模块开关；未列出的模块默认开启。')

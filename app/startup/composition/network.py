@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any, Callable, Optional, Union, cast
 from urllib.parse import urljoin, urlsplit
 
-from app.adapters.network.doh import DohHelper
 from app.adapters.network.http import AsyncRequestUtils, RequestUtils
 from app.adapters.network.ip import IpUtils
 from app.adapters.system.host import SystemUtils
@@ -590,27 +589,3 @@ def reset_chain_network_composition() -> None:
     reset_system_ports()
     reset_scraping_http_port()
     reset_download_ports()
-
-
-def configure_doh_composition() -> None:
-    """
-    由组合根物化进程唯一的 DoH 技术 Adapter。
-    """
-    DohHelper()
-
-
-def get_existing_doh_composition() -> object | None:
-    """
-    返回已由组合根物化的 DoH Adapter，不触发资源创建。
-    """
-    return cast(Optional[DohHelper], DohHelper.get_existing_instance())
-
-
-def stop_doh_composition() -> bool:
-    """
-    关闭已存在的 DoH Adapter，停机阶段不得反向物化实例。
-    """
-    helper = DohHelper.get_existing_instance()
-    if helper is None:
-        return True
-    return helper.shutdown() is not False
