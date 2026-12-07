@@ -290,7 +290,6 @@ class SchedulerRuntimeConfig:
     :param data_cleanup_enable: 是否启用数据表定时清理
     :param sitedata_refresh_interval: 站点数据刷新间隔（小时）
     :param memory_gc_interval: 主动内存回收时间间隔（分钟），0为不启用
-    :param usage_statistic_share: 安装版本统计上报
     :param site_link: 通知中跳转站点管理页面的地址，未配置域名时可为 None
     :param auto_update_resource: 后台检查站点资源包，确认后由启动器在进程拉起前应用
     :param cookiecloud_configured: CookieCloud 服务地址与凭据是否已具备同步条件
@@ -310,7 +309,6 @@ class SchedulerRuntimeConfig:
     data_cleanup_enable: bool
     sitedata_refresh_interval: Any
     memory_gc_interval: Any
-    usage_statistic_share: bool
     site_link: str | None
     auto_update_resource: bool = True
     cookiecloud_configured: bool = False

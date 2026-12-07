@@ -223,7 +223,6 @@ def build_scheduler_runtime_config(settings: Settings) -> SchedulerRuntimeConfig
         data_cleanup_enable=settings.DATA_CLEANUP_ENABLE,
         sitedata_refresh_interval=settings.SITEDATA_REFRESH_INTERVAL,
         memory_gc_interval=settings.MEMORY_GC_INTERVAL,
-        usage_statistic_share=settings.USAGE_STATISTIC_SHARE,
         site_link=settings.MP_DOMAIN("#/site"),
         auto_update_resource=settings.AUTO_UPDATE_RESOURCE,
     )

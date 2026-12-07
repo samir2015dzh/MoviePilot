@@ -155,7 +155,7 @@ async def test_settings_update_rejects_managed_and_internal_generic_writes(monke
         )
     with pytest.raises(ValueError, match="内部状态"):
         await service.update(
-            setting_key=SystemConfigKey.PluginInstallReport.value,
+            setting_key=SystemConfigKey.MediaRecognizeShareCount.value,
             value={},
         )
     runtime.update.assert_not_called()

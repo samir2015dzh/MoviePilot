@@ -411,8 +411,6 @@ class SystemConfigKey(Enum):
     NotificationClearBefore = "NotificationClearBefore"
     # 刮削开关设置
     ScrapingSwitchs = "ScrapingSwitchs"
-    # 插件安装统计
-    PluginInstallReport = "PluginInstallReport"
     # 共享媒体识别成功次数
     MediaRecognizeShareCount = "MediaRecognizeShareCount"
     # 多媒体自动分类策略及其有界历史

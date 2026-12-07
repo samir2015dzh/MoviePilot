@@ -67,7 +67,6 @@ def _config(**changes) -> SchedulerRuntimeConfig:
         data_cleanup_enable=False,
         sitedata_refresh_interval=None,
         memory_gc_interval=None,
-        usage_statistic_share=False,
         site_link=None,
         auto_update_resource=False,
     )

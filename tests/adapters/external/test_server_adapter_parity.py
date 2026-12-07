@@ -40,121 +40,14 @@ def _settings(monkeypatch, **values) -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("enabled", "user_uid", "status_code", "expected"),
-    [
-        (False, "uid-1", 200, False),
-        (True, "", 200, False),
-        (True, "uid-1", 500, False),
-        (True, "uid-1", 200, True),
-    ],
-)
-async def test_usage_report_sync_async_share_preflight_and_result_mapping(
-    monkeypatch,
-    enabled: bool,
-    user_uid: str,
-    status_code: int,
-    expected: bool,
-) -> None:
-    """
-    版本统计开关、实例身份和成功状态必须由同一计划解释。
-    """
-    payload = {"user_uid": user_uid, "backend_version": "3.0.0"}
-    response = _response(status_code, {})
-    _settings(monkeypatch, USAGE_STATISTIC_SHARE=enabled)
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "build_usage_payload",
-        Mock(return_value=payload),
-    )
-    sync_request = Mock(return_value=response)
-    async_request = AsyncMock(return_value=response)
-    monkeypatch.setattr(MoviePilotServerHelper, "usage_report", sync_request)
-    monkeypatch.setattr(MoviePilotServerHelper, "async_usage_report", async_request)
-
-    sync_result = MoviePilotServerHelper.report_usage()
-    async_result = await MoviePilotServerHelper.async_report_usage()
-
-    assert sync_result == async_result == expected
-    if enabled and user_uid:
-        sync_request.assert_called_once_with(payload)
-        async_request.assert_awaited_once_with(payload)
-    else:
-        sync_request.assert_not_called()
-        async_request.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_usage_report_sync_async_map_transport_failure_identically(
-    monkeypatch,
-) -> None:
-    """
-    版本统计同步异步传输异常都必须映射为上报失败。
-    """
-    _settings(monkeypatch, USAGE_STATISTIC_SHARE=True)
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "build_usage_payload",
-        Mock(return_value={"user_uid": "uid-1"}),
-    )
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "usage_report",
-        Mock(side_effect=RuntimeError("offline")),
-    )
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "async_usage_report",
-        AsyncMock(side_effect=RuntimeError("offline")),
-    )
-
-    assert MoviePilotServerHelper.report_usage() is False
-    assert await MoviePilotServerHelper.async_report_usage() is False
-
-
-@pytest.mark.asyncio
-async def test_plugin_install_sync_async_share_payload_and_result(monkeypatch) -> None:
-    """
-    插件安装统计同步异步入口必须使用同一脱敏载荷和成功分类。
-    """
-    response = _response(200, {})
-    _settings(monkeypatch, PLUGIN_STATISTIC_SHARE=True)
-    sync_request = Mock(return_value=response)
-    async_request = AsyncMock(return_value=response)
-    monkeypatch.setattr(MoviePilotServerHelper, "plugin_install", sync_request)
-    monkeypatch.setattr(
-        MoviePilotServerHelper,
-        "async_plugin_install",
-        async_request,
-    )
-
-    sync_result = MoviePilotServerHelper.install_plugin_reg(
-        "DemoPlugin",
-        "local://DemoPlugin?version=v3",
-    )
-    async_result = await MoviePilotServerHelper.async_install_plugin_reg(
-        "DemoPlugin",
-        "local://DemoPlugin?version=v3",
-    )
-
-    expected_payload = {
-        "plugin_id": "DemoPlugin",
-        "repo_url": "local://DemoPlugin?version=v3",
-    }
-    assert sync_result == async_result is True
-    sync_request.assert_called_once_with("DemoPlugin", expected_payload)
-    async_request.assert_awaited_once_with("DemoPlugin", expected_payload)
-
-
-@pytest.mark.asyncio
 async def test_plugin_statistic_sync_async_share_response_classification(
     monkeypatch,
 ) -> None:
     """
-    插件统计同步异步入口必须共享功能开关和对象响应分类。
+    插件统计同步异步入口必须共享对象响应分类，读取不受本机上报开关限制。
     """
     response = _response(200, {"DemoPlugin": 3})
-    _settings(monkeypatch, PLUGIN_STATISTIC_SHARE=True)
+    _settings(monkeypatch)
     sync_request = Mock(return_value=response)
     async_request = AsyncMock(return_value=response)
     monkeypatch.setattr(MoviePilotServerHelper, "plugin_statistic", sync_request)

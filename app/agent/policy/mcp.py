@@ -195,7 +195,6 @@ OPERATION_DESCRIPTIONS = {
     "transfer.target_path": "根据给定源存储项目解析已配置的整理目标。",
     "config.user.get": "读取当前用户功能开关、运行时能力和实际权限。",
     "config.public.get": "按精确键读取一个明确公开的系统设置项。",
-    "system.usage.statistics": "读取当前用户可访问的安装版本和运行使用报告。",
     "plugin.folders.get": "读取管理员完整插件文件夹分组配置。",
     "plugin.folders.update": "替换管理员完整插件文件夹分组配置。",
     "plugin.folder.create": "创建一个命名插件文件夹。",

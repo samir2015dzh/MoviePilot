@@ -274,7 +274,7 @@ class _ConfigurationEventAdapter(ConfigurationEventPort):
 
 class _ServerInfoAdapter(ServerInfoPort):
     """
-    适配 MoviePilot Server 的实例身份与统计接口。
+    适配 MoviePilot Server 的实例身份接口。
     """
 
     async def user_global(self) -> dict[str, Any]:
@@ -282,12 +282,6 @@ class _ServerInfoAdapter(ServerInfoPort):
         返回当前安装实例的用户 UUID。
         """
         return {"USER_UNIQUE_ID": MoviePilotServerHelper.get_user_uuid()}
-
-    async def usage(self) -> dict[str, Any]:
-        """
-        读取安装版本统计。
-        """
-        return await MoviePilotServerHelper.async_get_usage_statistic()
 
 
 class _ReleaseCatalogAdapter(ReleaseCatalogPort):

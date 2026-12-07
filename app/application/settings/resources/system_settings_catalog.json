@@ -681,11 +681,6 @@
       "group": "plugins",
       "source_file": "app/runtime/config.py"
     },
-    "PLUGIN_STATISTIC_SHARE": {
-      "description": "插件安装数据共享",
-      "group": "plugins",
-      "source_file": "app/runtime/config.py"
-    },
     "PORT": {
       "description": "API监听端口",
       "group": "application",
@@ -951,11 +946,6 @@
       "group": "application",
       "source_file": "app/runtime/config.py"
     },
-    "USAGE_STATISTIC_SHARE": {
-      "description": "安装版本统计上报",
-      "group": "plugins",
-      "source_file": "app/runtime/config.py"
-    },
     "WRITE_TIMEOUT": {
       "description": "日志写入等待超时时间，单位秒",
       "group": "logging",
@@ -1076,11 +1066,6 @@
     "PluginFolders": {
       "description": "插件文件夹分组配置",
       "enum_name": "PluginFolders",
-      "source_file": "app/schemas/types.py"
-    },
-    "PluginInstallReport": {
-      "description": "插件安装统计",
-      "enum_name": "PluginInstallReport",
       "source_file": "app/schemas/types.py"
     },
     "PluginInstances": {

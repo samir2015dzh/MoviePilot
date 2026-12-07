@@ -636,7 +636,6 @@ def configure_plugin_services() -> None:
             cache_scope=lambda: (
                 get_runtime_setting("MP_SERVER_HOST"),
                 MoviePilotServerHelper.get_user_uid(),
-                bool(get_runtime_setting("PLUGIN_STATISTIC_SHARE")),
             ),
         )
     )
@@ -711,12 +710,6 @@ def configure_plugin_services() -> None:
         host_enabled_restorer=restore_host_enabled,
         plugin_ids_provider=plugin_manager.get_plugin_ids,
         packages=cast(PluginPackageTransactionPort, package_manager),
-        install_reporter=lambda plugin_id, repo_url: (
-            MoviePilotServerHelper.async_install_plugin_reg(
-                plugin_id=plugin_id,
-                repo_url=repo_url,
-            )
-        ),
         target_reloader=reload_plugin_tree,
         rollback_reloader=reload_plugin_tree,
         registration_refresher=refresh_plugin_registrations,

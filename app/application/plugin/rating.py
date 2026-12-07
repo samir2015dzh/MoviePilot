@@ -41,7 +41,7 @@ class PluginRatingService:
         """
         保存安装状态读取和远程评分窄端口，创建当前 lifespan 的有界缓存。
 
-        :param cache_scope: 当前中心端、实例身份和统计开关组成的缓存隔离标识
+        :param cache_scope: 当前中心端与实例身份组成的缓存隔离标识
         """
         self._installed_plugins = installed_plugins
         self._statistic = statistic

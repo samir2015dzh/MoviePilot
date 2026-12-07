@@ -5,16 +5,12 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import patch
 
 import pytest
 
 from app.adapters.external import server as server_module
-from app.adapters.external.server import (
-    MoviePilotServerHelper,
-    configure_server_application_services,
-)
-from app.application.server.report import ServerReportService
+from app.adapters.external.server import MoviePilotServerHelper
 
 
 @contextmanager
@@ -37,17 +33,6 @@ def _configure_server_services() -> None:
     清理安装用户 ID 缓存，避免不同用例之间互相影响。
     """
     MoviePilotServerHelper._user_uid = None
-    configure_server_application_services(
-        report_service=ServerReportService(
-            config_reader=Mock(return_value=None),
-            config_writer=Mock(),
-            installed_plugins_provider=Mock(return_value=[]),
-            plugin_report_sender=Mock(),
-            async_plugin_report_sender=AsyncMock(),
-            async_config_writer=AsyncMock(),
-            repo_url_sanitizer=MoviePilotServerHelper.sanitize_plugin_repo_url,
-        ),
-    )
 
 
 def test_server_request_adds_user_uid_header():

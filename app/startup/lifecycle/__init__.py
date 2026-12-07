@@ -16,7 +16,6 @@ from app.startup.initializers.cache import configure_cache_dependencies
 # 缓存装饰器会在业务模块导入时创建后端，必须先完成适配器装配。
 configure_cache_dependencies()
 
-from app.adapters.external.server import MoviePilotServerHelper
 from app.adapters.network.http import (
     aclose_shared_async_transports,
     configure_default_user_agent,
@@ -112,8 +111,6 @@ async def init_extra() -> None:
     SystemHelper().set_system_modified()
     # 重启完成
     SystemChain().restart_finish()
-    # 上报当前安装版本
-    await MoviePilotServerHelper.async_report_usage()
 
 
 def _log_runtime_gil_status() -> None:

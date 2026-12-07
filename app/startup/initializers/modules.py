@@ -108,7 +108,6 @@ from app.startup.composition.security import (
     reset_security_access,
     reset_security_services,
 )
-from app.startup.composition.server import configure_server_services, reset_server_services
 from app.startup.initializers.agent import reset_mcp_tools, start_mcp_tools
 from app.startup.initializers.resources import (
     init_managed_resources,
@@ -218,7 +217,6 @@ def _module_provider_reset_steps() -> tuple[tuple[str, Callable[[], object]], ..
         ("MCP 工具服务", reset_mcp_tools),
         ("传输重试配置", reset_transfer_retry_config),
         ("Outbox 服务", reset_outbox_services),
-        ("中心服务", reset_server_services),
         ("运行时数据 Provider", reset_runtime_data_providers),
         ("HostRuntime 投影", reset_runtime),
         ("数据库服务", reset_database_services),
@@ -673,7 +671,6 @@ async def _initialize_modules() -> HostRuntime:
     publish_database_services(database_services)
     publish_runtime(runtime_composition)
     configure_runtime_data_providers()
-    configure_server_services()
     configure_outbox_dispatcher(build_outbox_dispatcher, submit=ThreadHelper().submit)
     configure_transfer_retry_config(
         lambda: TransferRetryConfig(
@@ -714,8 +711,7 @@ async def _initialize_modules() -> HostRuntime:
     ModuleManager()
     # 启动事件消费
     EventManager().start()
-    # 初始化共享服务端状态
-    await MoviePilotServerHelper.async_init_plugin_report()
+    # 记录共享服务端使用的实例身份
     MoviePilotServerHelper.get_user_uuid()
     # 启动前端服务
     start_frontend()

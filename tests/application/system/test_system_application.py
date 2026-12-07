@@ -51,7 +51,6 @@ def _build_service() -> tuple[SystemService, SimpleNamespace]:
     events.publish = AsyncMock()
     server = Mock()
     server.user_global = AsyncMock(return_value={"level": 2})
-    server.usage = AsyncMock(return_value={"count": 3})
     releases = Mock()
     releases.list = AsyncMock(return_value=[{"tag_name": "v3.1.0"}])
     features = Mock()
@@ -115,7 +114,6 @@ async def test_system_service_delegates_read_only_queries() -> None:
     assert list(await service.follow_log("app.log", 20, disconnected)) == ["tail"]
     assert await service.collect_logs("app") == [LogFileData("app.log", b"log")]
     assert await service.user_global() == {"level": 2}
-    assert await service.usage() == {"count": 3}
     assert await service.releases() == [{"tag_name": "v3.1.0"}]
     assert service.runtime_features() == {"rust": True}
     assert service.resource_update_status().updates[0].state == "idle"

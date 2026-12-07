@@ -634,21 +634,6 @@ async def get_env_setting(
     return _SchemaResponse(success=True, data=info)
 
 
-@router.get(
-    "/usage/statistic",
-    summary="查询安装版本统计报表",
-    response_model=_SchemaResponse[_SchemaJsonObject],
-)
-async def usage_statistic(
-    _: ApiPrincipal = Depends(get_current_active_user_async),
-    runtime: HostRuntime = Depends(get_host_runtime),
-) -> _SchemaResponse[dict[str, Any]]:
-    """
-    查询安装版本统计报表
-    """
-    return _SchemaResponse(success=True, data=await runtime.system.usage())
-
-
 @router.get("/ping", summary="服务存活检测", response_model=_SchemaResponse[None])
 async def ping(_: ApiPrincipal = Depends(get_current_active_user_async)) -> _SchemaResponse[None]:
     """

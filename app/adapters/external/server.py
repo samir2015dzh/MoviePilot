@@ -1,16 +1,14 @@
 """
-封装 MoviePilot 中心服务请求、响应解析，以及插件统计、使用统计与识别结果共享的上报入口。
+封装 MoviePilot 中心服务请求、响应解析，以及插件安装统计与评分读取、识别结果共享入口。
 """
 
 import json
 import math
-import platform
 import re
 import threading
 import time
 from collections import OrderedDict
 from typing import (
-    TYPE_CHECKING,
     Any,
     Callable,
     Dict,
@@ -20,7 +18,7 @@ from typing import (
     Tuple,
     TypeVar,
 )
-from urllib.parse import parse_qs, quote, urlparse, urlsplit
+from urllib.parse import quote, urlparse
 
 from httpx2 import Response as AsyncResponse
 from requests import Response
@@ -33,17 +31,11 @@ from app.runtime.cache import cached
 from app.runtime.log import logger
 from app.runtime.observability import observe_compat_facade
 from app.runtime.settings import get_runtime_setting
-from app.runtime.version import get_app_version, get_frontend_version
 from app.schemas.media import resolve_media_identity
 from app.schemas.types import (
     MediaType,
-    SystemConfigKey,
     media_type_to_agent,
 )
-
-if TYPE_CHECKING:
-    from app.application.server.report import ServerReportService
-
 
 # 中心服务适配器只通过 runtime 读取端口消费组合根的最新配置。
 
@@ -87,28 +79,6 @@ def _response_mapping(response: Response | AsyncResponse) -> dict[str, Any]:
     return payload
 
 
-_server_report_service: ServerReportService | None = None
-
-
-def configure_server_application_services(
-        *,
-        report_service: ServerReportService,
-) -> None:
-    """
-    由启动组合根注入插件存量上报应用服务。
-    """
-    global _server_report_service
-    _server_report_service = report_service
-
-
-def reset_server_application_services() -> None:
-    """
-    清除当前应用生命周期的中心服务插件上报用例。
-    """
-    global _server_report_service
-    _server_report_service = None
-
-
 @observe_compat_facade("MoviePilotServerHelper")
 class MoviePilotServerHelper:
     """
@@ -118,13 +88,9 @@ class MoviePilotServerHelper:
     """
 
     USER_UID_HEADER = "X-MoviePilot-User-Uid"
-    _USAGE_REPORT_PATH = "/usage/report"
-    _USAGE_STATISTIC_PATH = "/usage/statistic"
-    _PLUGIN_INSTALL_PATH = "/plugin/install"
     _PLUGIN_RATING_PATH = "/plugin/rating"
     _PLUGIN_STATISTIC_PATH = "/plugin/statistic"
     _RECOGNIZE_SHARE_PATH = "/recognize/share"
-    _LOCAL_REPO_PREFIX = "local://"
     # 共享识别上报进程内 LRU 去重缓存上限与 24 小时有效期（秒）。
     _RECOGNIZE_REPORT_CACHE_MAXSIZE = 4096
     _RECOGNIZE_REPORT_CACHE_TTL = 86400.0
@@ -139,15 +105,6 @@ class MoviePilotServerHelper:
     _recognize_report_cache: OrderedDict[tuple[Any, ...], float] = OrderedDict()
     _recognize_report_backoff_until: float = 0.0
     _user_uid: Optional[str] = None
-
-    @classmethod
-    def _report_service(cls) -> ServerReportService:
-        """
-        返回启动组合根注入的存量上报应用服务。
-        """
-        if _server_report_service is None:
-            raise RuntimeError("中心服务上报用例尚未由启动组合根装配")
-        return _server_report_service
 
     @classmethod
     def get_user_uid(cls) -> Optional[str]:
@@ -220,105 +177,6 @@ class MoviePilotServerHelper:
             logger.info(f"当前用户UUID: {user_uid}")
         return user_uid or ""
 
-    @classmethod
-    def build_usage_payload(cls) -> Dict[str, Any]:
-        """
-        构建安装版本统计上报载荷。
-        """
-        return {
-            "user_uid": cls.get_user_uid(),
-            "backend_version": get_app_version(),
-            "frontend_version": get_frontend_version(),
-            "version_flag": get_runtime_setting('VERSION_FLAG'),
-            "platform": f"{platform.system()} {platform.release()}".strip(),
-            "arch": SystemUtils.cpu_arch(),
-        }
-
-    @classmethod
-    def report_usage(cls) -> bool:
-        """
-        上报当前安装实例的版本统计。
-        """
-        payload = cls._build_usage_report_plan()
-        if not payload:
-            return False
-        try:
-            return cls._response_succeeded(cls.usage_report(payload))
-        except Exception as err:
-            logger.debug(f"上报安装版本统计失败：{str(err)}")
-            return False
-
-    @classmethod
-    async def async_report_usage(cls) -> bool:
-        """
-        异步上报当前安装实例的版本统计。
-        """
-        payload = cls._build_usage_report_plan()
-        if not payload:
-            return False
-        try:
-            return cls._response_succeeded(await cls.async_usage_report(payload))
-        except Exception as err:
-            logger.debug(f"上报安装版本统计失败：{str(err)}")
-            return False
-
-    @classmethod
-    def _build_usage_report_plan(cls) -> Optional[Dict[str, Any]]:
-        """
-        在统计已启用且实例身份有效时生成版本统计载荷。
-        """
-        if not get_runtime_setting('USAGE_STATISTIC_SHARE'):
-            return None
-        payload = cls.build_usage_payload()
-        return payload if payload.get("user_uid") else None
-
-    @classmethod
-    async def async_get_usage_statistic(cls) -> Dict[str, Any]:
-        """
-        异步获取安装版本统计报表。
-        """
-        if not get_runtime_setting('USAGE_STATISTIC_SHARE'):
-            return {}
-        try:
-            return cls._handle_mapping_response(await cls.async_usage_statistic())
-        except Exception as err:
-            logger.debug(f"异步获取安装版本统计报表失败：{str(err)}")
-        return {}
-
-    @classmethod
-    def init_plugin_report(cls) -> None:
-        """
-        初始化插件安装统计上报状态。
-        """
-        cls._report_service().init_report(
-            enabled=get_runtime_setting('PLUGIN_STATISTIC_SHARE'),
-            state_key=SystemConfigKey.PluginInstallReport,
-            reporter=cls.install_plugin_report,
-        )
-
-    @classmethod
-    async def async_init_plugin_report(cls) -> None:
-        """
-        异步初始化插件统计标记。
-        """
-        await cls._report_service().async_init_report(
-            enabled=get_runtime_setting('PLUGIN_STATISTIC_SHARE'),
-            state_key=SystemConfigKey.PluginInstallReport,
-            reporter=cls.async_install_plugin_report,
-        )
-
-    @staticmethod
-    def _handle_list_response(res: Response | AsyncResponse | None) -> List[dict[str, Any]]:
-        """
-        处理服务端返回的列表响应。
-        """
-        if res is not None and res.status_code == 200:
-            payload: object = res.json()
-            if not isinstance(payload, list) or not all(isinstance(item, dict) for item in payload):
-                raise ValueError("中心服务响应不是 JSON 对象列表")
-            return payload
-        return []
-
     @staticmethod
     def _handle_mapping_response(res: Response | AsyncResponse | None) -> Dict[str, Any]:
         """
@@ -334,34 +192,6 @@ class MoviePilotServerHelper:
         把同步与异步传输响应统一映射为服务端成功状态。
         """
         return bool(res is not None and res.status_code == 200)
-
-    @classmethod
-    def usage_report(cls, payload: Dict[str, Any]) -> Optional[Response]:
-        """
-        上报安装版本统计。
-        """
-        return cls._post_json(cls._server_url(cls._USAGE_REPORT_PATH), payload, timeout=5)
-
-    @classmethod
-    async def async_usage_report(cls, payload: Dict[str, Any]) -> Optional[AsyncResponse]:
-        """
-        异步上报安装版本统计。
-        """
-        return await cls._async_post_json(cls._server_url(cls._USAGE_REPORT_PATH), payload, timeout=5)
-
-    @classmethod
-    def usage_statistic(cls) -> Optional[Response]:
-        """
-        获取安装版本统计报表。
-        """
-        return cls._get(cls._server_url(cls._USAGE_STATISTIC_PATH), timeout=10)
-
-    @classmethod
-    async def async_usage_statistic(cls) -> Optional[AsyncResponse]:
-        """
-        异步获取安装版本统计报表。
-        """
-        return await cls._async_get(cls._server_url(cls._USAGE_STATISTIC_PATH), timeout=10)
 
     @classmethod
     def plugin_statistic(cls) -> Optional[Response]:
@@ -411,49 +241,11 @@ class MoviePilotServerHelper:
         )
 
     @classmethod
-    def plugin_install(cls, plugin_id: str, payload: Dict[str, Any]) -> Optional[Response]:
-        """
-        上报单个插件安装统计。
-        """
-        return cls._post_json(f"{cls._server_url(cls._PLUGIN_INSTALL_PATH)}/{plugin_id}", payload, timeout=5)
-
-    @classmethod
-    async def async_plugin_install(cls, plugin_id: str, payload: Dict[str, Any]) -> Optional[AsyncResponse]:
-        """
-        异步上报单个插件安装统计。
-        """
-        return await cls._async_post_json(
-            f"{cls._server_url(cls._PLUGIN_INSTALL_PATH)}/{plugin_id}",
-            payload,
-            timeout=5,
-        )
-
-    @classmethod
-    def plugin_install_report(cls, plugins: List[Dict[str, Any]]) -> Optional[Response]:
-        """
-        批量上报插件安装统计。
-        """
-        return cls._post_json(cls._server_url(cls._PLUGIN_INSTALL_PATH), {"plugins": plugins}, timeout=5)
-
-    @classmethod
-    async def async_plugin_install_report(cls, plugins: List[Dict[str, Any]]) -> Optional[AsyncResponse]:
-        """
-        异步批量上报插件安装统计。
-        """
-        return await cls._async_post_json(
-            cls._server_url(cls._PLUGIN_INSTALL_PATH),
-            {"plugins": plugins},
-            timeout=5,
-        )
-
-    @classmethod
     @_cached_server_result(maxsize=1, ttl=1800)
     def get_plugin_statistic(cls) -> Dict[str, Any]:
         """
         获取插件安装统计。
         """
-        if not get_runtime_setting('PLUGIN_STATISTIC_SHARE'):
-            return {}
         return cls._handle_mapping_response(cls.plugin_statistic())
 
     @classmethod
@@ -461,8 +253,6 @@ class MoviePilotServerHelper:
         """
         异步获取插件安装统计。
         """
-        if not get_runtime_setting('PLUGIN_STATISTIC_SHARE'):
-            return {}
         return cls._handle_mapping_response(await cls.async_plugin_statistic())
 
     @classmethod
@@ -519,64 +309,6 @@ class MoviePilotServerHelper:
         except Exception as err:
             logger.debug(f"提交插件 {plugin_id} 评分失败：{str(err)}")
         return None
-
-    @classmethod
-    def install_plugin_reg(cls, plugin_id: str, repo_url: Optional[str] = None) -> bool:
-        """
-        上报单个插件安装统计。
-        """
-        payload = cls._build_plugin_install_plan(plugin_id, repo_url)
-        if not payload:
-            return False
-        return cls._response_succeeded(cls.plugin_install(plugin_id, payload))
-
-    @classmethod
-    async def async_install_plugin_reg(cls, plugin_id: str, repo_url: Optional[str] = None) -> bool:
-        """
-        异步上报单个插件安装统计。
-        """
-        payload = cls._build_plugin_install_plan(plugin_id, repo_url)
-        if not payload:
-            return False
-        return cls._response_succeeded(
-            await cls.async_plugin_install(plugin_id, payload)
-        )
-
-    @classmethod
-    def _build_plugin_install_plan(
-            cls,
-            plugin_id: str,
-            repo_url: Optional[str],
-    ) -> Optional[Dict[str, Any]]:
-        """
-        在插件统计已启用且插件身份有效时生成单次安装上报载荷。
-        """
-        if not get_runtime_setting('PLUGIN_STATISTIC_SHARE') or not plugin_id:
-            return None
-        return {
-            "plugin_id": plugin_id,
-            "repo_url": cls.sanitize_plugin_repo_url(repo_url),
-        }
-
-    @classmethod
-    def install_plugin_report(cls, items: Optional[List[Tuple[str, Optional[str]]]] = None) -> bool:
-        """
-        批量上报存量插件安装统计。
-        """
-        return cls._report_service().report_plugins(
-            enabled=get_runtime_setting('PLUGIN_STATISTIC_SHARE'),
-            items=items,
-        )
-
-    @classmethod
-    async def async_install_plugin_report(cls, items: Optional[List[Tuple[str, Optional[str]]]] = None) -> bool:
-        """
-        异步批量上报存量插件安装统计。
-        """
-        return await cls._report_service().async_report_plugins(
-            enabled=get_runtime_setting('PLUGIN_STATISTIC_SHARE'),
-            items=items,
-        )
 
     @classmethod
     def recognize_share_url(cls) -> Optional[str]:
@@ -973,25 +705,6 @@ class MoviePilotServerHelper:
         }
 
     @classmethod
-    def sanitize_plugin_repo_url(cls, repo_url: Optional[str]) -> Optional[str]:
-        """
-        统计上报前脱敏插件仓库地址。
-        """
-        if not repo_url:
-            return repo_url
-        if not repo_url.startswith(cls._LOCAL_REPO_PREFIX):
-            return repo_url
-
-        plugin_id = cls._parse_local_repo_plugin_id(repo_url)
-        if not plugin_id:
-            return cls._LOCAL_REPO_PREFIX.rstrip("/")
-
-        return cls._make_local_repo_url(
-            plugin_id=plugin_id,
-            package_version=cls._parse_local_repo_package_version(repo_url),
-        )
-
-    @classmethod
     def _normalize_media_type(cls, media_type: Optional[object]) -> Optional[str]:
         """
         统一媒体类型，兼容枚举、中文值和 agent 风格字符串。
@@ -1202,45 +915,6 @@ class MoviePilotServerHelper:
             return str(payload.get("message") or "")
         except (json.JSONDecodeError, ValueError, AttributeError):
             return ""
-
-    @classmethod
-    def _parse_local_repo_plugin_id(cls, repo_url: str) -> Optional[str]:
-        """
-        从本地插件来源标识中解析插件 ID。
-        """
-        try:
-            parts = urlsplit(repo_url)
-            plugin_id = parts.netloc or parts.path.strip("/")
-        except Exception:
-            plugin_id = repo_url[len(cls._LOCAL_REPO_PREFIX):].split("?", 1)[0].strip("/")
-        return plugin_id or None
-
-    @staticmethod
-    def _parse_local_repo_package_version(repo_url: str) -> Optional[str]:
-        """
-        从本地插件来源标识中解析 package 版本。
-        """
-        try:
-            values = parse_qs(urlsplit(repo_url).query).get("version")
-            if not values:
-                return None
-            return values[0]
-        except Exception:
-            return None
-
-    @classmethod
-    def _make_local_repo_url(
-            cls,
-            plugin_id: str,
-            package_version: Optional[str] = None,
-    ) -> str:
-        """
-        生成脱敏后的本地插件来源标识。
-        """
-        repo_url = f"{cls._LOCAL_REPO_PREFIX}{quote(plugin_id, safe='')}"
-        if package_version:
-            repo_url = f"{repo_url}?version={quote(package_version, safe='')}"
-        return repo_url
 
     @classmethod
     def _has_header(cls, headers: dict[str, Any], name: str) -> bool:

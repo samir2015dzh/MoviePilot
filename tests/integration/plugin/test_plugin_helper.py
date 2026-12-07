@@ -326,28 +326,6 @@ class TestPluginHelper:
     覆盖插件目录、安装流程和依赖运行环境的宿主合同。
     """
 
-    def test_sanitize_plugin_repo_url_keeps_remote_url(self):
-        """
-        插件安装统计脱敏保留远端仓库地址。
-        """
-        try:
-            from app.adapters.external.server import MoviePilotServerHelper
-        except ModuleNotFoundError as exc:
-            pytest.skip(f"missing dependency: {exc}")
-        repo_url = "https://github.com/InfinityPacer/MoviePilot-Plugins"
-        assert repo_url == MoviePilotServerHelper.sanitize_plugin_repo_url(repo_url)
-
-    def test_sanitize_plugin_repo_url_strips_local_path(self):
-        """
-        插件安装统计脱敏移除本地仓库绝对路径。
-        """
-        try:
-            from app.adapters.external.server import MoviePilotServerHelper
-        except ModuleNotFoundError as exc:
-            pytest.skip(f"missing dependency: {exc}")
-        repo_url = "local://TestPlugin?path=/Users/InfinityPacer/GitHub/MoviePilot/MoviePilot-Plugins&version=v2"
-        assert "local://TestPlugin?version=v2" == MoviePilotServerHelper.sanitize_plugin_repo_url(repo_url)
-
     def test_append_cache_buster_only_during_fresh_context(self):
         """
         插件库强制刷新时远端索引 URL 也要变化，避免命中镜像或代理缓存。

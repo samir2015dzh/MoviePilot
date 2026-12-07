@@ -460,9 +460,6 @@ SYSTEMCONFIG_CONTRACTS: dict[SystemConfigKey, _SystemConfigContract] = {
         Optional[dict[str, ScrapingPolicyValue]],
         operations=_OBJECT_OPERATIONS,
     ),
-    SystemConfigKey.PluginInstallReport: _internal_contract(
-        "telemetry", Optional[dict[str, JsonData]]
-    ),
     SystemConfigKey.MediaRecognizeShareCount: _internal_contract(
         "telemetry", Optional[int]
     ),

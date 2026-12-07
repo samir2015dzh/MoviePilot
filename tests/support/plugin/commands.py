@@ -235,7 +235,6 @@ def _command(
     package_commit=None,
     payload_receipt=None,
     native_dependency_changes=None,
-    reporter=None,
     target_reloader=None,
     rollback_reloader=None,
     registration_refresher=None,
@@ -275,13 +274,6 @@ def _command(
         calls.append("receipt")
         return RECEIPT
 
-    async def default_reporter(_plugin_id: str, _repo_url: str | None):
-        """
-        表示远程安装上报成功。
-        """
-        calls.append("report")
-        return True
-
     packages = SimpleNamespace(
         async_checkpoint=checkpointer or default_checkpoint,
         async_install=installer or default_installer,
@@ -303,7 +295,6 @@ def _command(
         host_enabled_restorer=AsyncMock(),
         plugin_ids_provider=lambda: plugin_ids or [],
         packages=packages,
-        install_reporter=reporter or default_reporter,
         target_reloader=target_reloader
         or AsyncMock(return_value=PluginRuntimeStatus.ACTIVE),
         rollback_reloader=rollback_reloader or AsyncMock(return_value=PluginRuntimeStatus.ACTIVE),

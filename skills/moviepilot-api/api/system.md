@@ -109,14 +109,6 @@ Identity scope: `admin`; required role: `system_admin`.
 - `query`: none
 - `body`: none
 
-### `system.usage.statistics`
-`GET /api/v1/system/usage/statistic`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
-Purpose: 读取当前用户可访问的安装版本和运行使用报告。
-Identity scope: `bound_user`; required role: `user`.
-- `path_params`: none
-- `query`: none
-- `body`: none
-
 ### `system.versions`
 `GET /api/v1/system/versions`; policy effect: `safe_read`; MCP tool: `moviepilot_api_read`.
 Purpose: 列出 GitHub 中可用的 MoviePilot 发布版本。

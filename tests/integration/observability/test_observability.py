@@ -222,9 +222,9 @@ def test_legacy_facades_record_public_and_private_hits() -> None:
     assert PluginHelper.is_local_repo_url("local://example")
     assert PluginManager._normalize_plugin_label("example") == "example"
     assert MoviePilotServerHelper._has_header({}, "X-Test") is False
-    assert inspect.iscoroutinefunction(MoviePilotServerHelper.async_usage_report)
-    assert str(inspect.signature(MoviePilotServerHelper.async_usage_report)) == (
-        "(payload: Dict[str, Any]) -> httpx2.Response | None"
+    assert inspect.iscoroutinefunction(MoviePilotServerHelper.async_rate_plugin)
+    assert str(inspect.signature(MoviePilotServerHelper.async_rate_plugin)) == (
+        "(plugin_id: str, rating: float) -> httpx2.Response | None"
     )
 
     hits = [

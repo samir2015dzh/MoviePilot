@@ -558,8 +558,6 @@ class ConfigModel(BaseModel):
         default="https://github.com/jxxghp/MoviePilot-Plugins",
         description='插件市场仓库地址，多个地址使用,分隔，地址以/结尾',
     )
-    PLUGIN_STATISTIC_SHARE: bool = Field(default=True, description='插件安装数据共享')
-    USAGE_STATISTIC_SHARE: bool = Field(default=True, description='安装版本统计上报')
     PLUGIN_AUTO_RELOAD: bool = Field(default=False, description='是否开启插件热加载')
     PLUGIN_INSTALL_FROM_RELEASE: bool = Field(
         default=True,

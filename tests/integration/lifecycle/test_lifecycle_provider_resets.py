@@ -10,12 +10,6 @@ from typing import Any
 import pytest
 from fastapi import HTTPException
 
-from app.adapters.external import server as server_module
-from app.adapters.external.server import (
-    MoviePilotServerHelper,
-    configure_server_application_services,
-    reset_server_application_services,
-)
 from app.adapters.web.security import access as access_module
 from app.adapters.web.security.access import (
     reset_superuser_token_payload_provider,
@@ -264,32 +258,6 @@ def test_security_access_reset_replaces_identity_provider() -> None:
             reset_superuser_token_payload_provider()
         else:
             set_superuser_token_payload_provider(previous)
-
-
-def test_server_service_reset_contract() -> None:
-    """
-    中心服务插件上报用例撤销后稳定失败，重新装配后使用新实例。
-    """
-    previous = server_module._server_report_service
-    first = object()
-    second = object()
-    try:
-        configure_server_application_services(report_service=first)
-        assert MoviePilotServerHelper._report_service() is first
-
-        reset_server_application_services()
-        reset_server_application_services()
-        with pytest.raises(RuntimeError):
-            MoviePilotServerHelper._report_service()
-
-        configure_server_application_services(report_service=second)
-        assert MoviePilotServerHelper._report_service() is second
-        assert MoviePilotServerHelper._report_service() is not first
-    finally:
-        if previous is None:
-            reset_server_application_services()
-        else:
-            configure_server_application_services(report_service=previous)
 
 
 def test_existing_network_port_resets_are_reused() -> None:
