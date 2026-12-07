@@ -91,7 +91,7 @@ def upgrade() -> None:
         _NOTIFICATIONS_KEY: _scrub_channels,
     }
     rows = bind.execute(
-        sa.text(f"SELECT id, key, value FROM {_SYSTEMCONFIG_TABLE} WHERE key IN :keys").bindparams(
+        sa.text(f"SELECT id, key, CAST(value AS TEXT) AS value FROM {_SYSTEMCONFIG_TABLE} WHERE key IN :keys").bindparams(
             sa.bindparam("keys", expanding=True)
         ),
         {"keys": list(scrubbers)},

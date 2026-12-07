@@ -97,7 +97,7 @@ def _scrub_user_permissions() -> None:
     if _USER_TABLE not in _table_names():
         return
     bind = op.get_bind()
-    rows = bind.execute(sa.text(f'SELECT id, permissions FROM "{_USER_TABLE}"')).mappings().all()
+    rows = bind.execute(sa.text(f'SELECT id, CAST(permissions AS TEXT) AS permissions FROM "{_USER_TABLE}"')).mappings().all()
     # 按 JSON 类型绑定，PostgreSQL 的 JSON 列不接受隐式文本转换。
     update = sa.text(f'UPDATE "{_USER_TABLE}" SET permissions = :value WHERE id = :id').bindparams(
         sa.bindparam("value", type_=sa.JSON())

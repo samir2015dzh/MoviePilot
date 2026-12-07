@@ -85,7 +85,7 @@ def _scrub_user_permissions() -> None:
     if _USER_TABLE not in _table_names():
         return
     bind = op.get_bind()
-    rows = bind.execute(sa.text(f'SELECT id, permissions FROM "{_USER_TABLE}"')).mappings().all()
+    rows = bind.execute(sa.text(f'SELECT id, CAST(permissions AS TEXT) AS permissions FROM "{_USER_TABLE}"')).mappings().all()
     update = sa.text(f'UPDATE "{_USER_TABLE}" SET permissions = :value WHERE id = :id').bindparams(
         sa.bindparam("value", type_=sa.JSON())
     )
@@ -182,7 +182,7 @@ def _scrub_user_configs() -> None:
     )
     rows = bind.execute(
         sa.text(
-            f"SELECT id, key, value FROM {_USERCONFIG_TABLE}"
+            f"SELECT id, key, CAST(value AS TEXT) AS value FROM {_USERCONFIG_TABLE}"
             " WHERE key IN (:enable_key, :order_key) OR key LIKE :layout_prefix"
         ),
         {

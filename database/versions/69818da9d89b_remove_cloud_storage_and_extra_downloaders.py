@@ -91,7 +91,7 @@ def _scrub_systemconfig() -> None:
         _STORAGES_KEY: _REMOVED_STORAGE_TYPES,
     }
     rows = bind.execute(
-        sa.text(f"SELECT id, key, value FROM {_SYSTEMCONFIG_TABLE} WHERE key IN :keys").bindparams(
+        sa.text(f"SELECT id, key, CAST(value AS TEXT) AS value FROM {_SYSTEMCONFIG_TABLE} WHERE key IN :keys").bindparams(
             sa.bindparam("keys", expanding=True)
         ),
         {"keys": list(removed_by_key)},
@@ -130,7 +130,7 @@ def _scrub_user_permissions() -> None:
     if _USER_TABLE not in _table_names():
         return
     bind = op.get_bind()
-    rows = bind.execute(sa.text(f'SELECT id, permissions FROM "{_USER_TABLE}"')).mappings().all()
+    rows = bind.execute(sa.text(f'SELECT id, CAST(permissions AS TEXT) AS permissions FROM "{_USER_TABLE}"')).mappings().all()
     update = sa.text(f'UPDATE "{_USER_TABLE}" SET permissions = :value WHERE id = :id').bindparams(
         sa.bindparam("value", type_=sa.JSON())
     )
