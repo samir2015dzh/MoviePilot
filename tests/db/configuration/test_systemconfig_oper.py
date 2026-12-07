@@ -100,7 +100,6 @@ def test_load_snapshot_repairs_malformed_json_row():
     """
     key = _unique_key()
     session = MagicMock()
-    session.get_bind.return_value.dialect.name = "postgresql"
     result = MagicMock()
     result.mappings.return_value = [
         {"id": 98, "key": key, "value": "not-json"},
@@ -123,7 +122,6 @@ def test_load_snapshot_preserves_postgresql_json_string_scalar():
     """
     key = _unique_key()
     session = MagicMock()
-    session.get_bind.return_value.dialect.name = "postgresql"
     result = MagicMock()
     result.mappings.return_value = [
         {"id": 99, "key": key, "value": json.dumps(".agent-assistant-fab{color:red}")}

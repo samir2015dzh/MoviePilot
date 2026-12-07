@@ -9,7 +9,6 @@ from uuid import uuid4
 
 from sqlalchemy import and_, case, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -48,10 +47,6 @@ class SubscriptionSearchOper(DbOper):
         """
         if not isinstance(self._db, Session):
             raise RuntimeError("订阅搜索入队需要调用方提供同步 Session")
-        dialect = self._db.get_bind().dialect.name
-        if dialect not in {"postgresql", "sqlite"}:
-            raise RuntimeError(f"订阅搜索入队不支持数据库方言：{dialect}")
-        insert = pg_insert if dialect == "postgresql" else sqlite_insert
         now = utc_now_text()
         self._finish_expired_cancellations(now)
         batch = SubscriptionSearchBatch(
@@ -75,7 +70,7 @@ class SubscriptionSearchOper(DbOper):
             )
             initial_phase = "scheduled" if source == "new" and available_at > now else "queued"
             task_id = uuid4().hex
-            statement = insert(SubscriptionSearchTask).values(
+            statement = pg_insert(SubscriptionSearchTask).values(
                 task_id=task_id,
                 batch_id=batch.batch_id,
                 subscription_id=subscription_id,

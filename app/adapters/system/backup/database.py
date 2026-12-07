@@ -1,5 +1,5 @@
 """
-基于活动 SQLAlchemy 引擎的 SQLite 与 PostgreSQL 备份实现。
+基于活动 SQLAlchemy 引擎的 PostgreSQL 备份实现。
 """
 
 from __future__ import annotations
@@ -7,9 +7,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
-import sqlite3
 import subprocess
-from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Literal, Mapping, Protocol, Sequence
@@ -85,10 +83,10 @@ def verify_database_backup(
     """
     在不连接活动数据库的前提下校验受管备份文件。
 
-    SQLite 运行完整性检查；PostgreSQL 只读取归档目录，不进行恢复演练。
+    只读取 PostgreSQL 归档目录，不进行恢复演练。
 
     :param artifact: 待检查的备份文件路径
-    :param db_type: 数据库类型，只接受 sqlite 或 postgresql
+    :param db_type: 数据库类型，只接受 postgresql
     :param runner: 可替换的 PostgreSQL 客户端命令执行器
     :param tool_resolver: 按名称定位数据库客户端可执行文件的回调
     :param pg_restore: PostgreSQL 归档读取工具名称或路径
@@ -96,19 +94,6 @@ def verify_database_backup(
     :raises ValueError: 数据库类型不支持
     :raises RuntimeError: PostgreSQL 客户端工具不可用
     """
-    if db_type == "sqlite":
-        method = "PRAGMA integrity_check"
-        try:
-            # 正式备份不会再变化，immutable 可避免只读校验创建 WAL 旁路文件。
-            uri = f"{artifact.resolve().as_uri()}?mode=ro&immutable=1"
-            with closing(sqlite3.connect(uri, uri=True)) as connection:
-                rows = connection.execute("PRAGMA integrity_check").fetchall()
-        except sqlite3.Error as error:
-            return DatabaseBackupCheck(False, method, str(error))
-        valid = bool(rows) and all(row[0] == "ok" for row in rows)
-        detail = None if valid else "; ".join(str(row[0]) for row in rows)
-        return DatabaseBackupCheck(valid, method, detail)
-
     if db_type == "postgresql":
         method = "pg_restore --list"
         executable = _require_tool(pg_restore, tool_resolver)
@@ -158,58 +143,6 @@ def _postgres_environment(
     if sslmode:
         environment["PGSSLMODE"] = sslmode
     return environment
-
-
-class SQLiteBackupBackend:
-    """
-    使用 SQLite 在线备份 API 管理活动文件数据库。
-    """
-
-    db_type = "sqlite"
-    suffix = ".db"
-
-    def __init__(self, engine: Engine) -> None:
-        """
-        绑定活动 SQLite 文件路径，拒绝无法生成文件快照的内存数据库。
-        """
-        self._engine = engine
-        database = engine.url.database
-        if not database or database == ":memory:":
-            raise ValueError("SQLite 内存数据库不支持文件备份")
-        self._database = Path(database)
-
-    def create(self, destination: Path) -> None:
-        """
-        从活动引擎指向的 SQLite 文件创建一致快照。
-        """
-        source = self._engine.raw_connection()
-        try:
-            with closing(sqlite3.connect(destination)) as target:
-                source.driver_connection.backup(target)
-                target.commit()
-        finally:
-            source.close()
-
-    def verify(self, artifact: Path) -> DatabaseBackupCheck:
-        """
-        通过 SQLite integrity_check 校验备份内容。
-        """
-        return verify_database_backup(artifact, db_type=self.db_type)
-
-    def restore(self, artifact: Path) -> None:
-        """
-        在 CLI 离线进程中原子替换活动 SQLite 文件。
-        """
-        temporary = self._database.with_name(f".{self._database.name}.restore")
-        self._engine.dispose()
-        try:
-            shutil.copy2(artifact, temporary)
-            temporary.chmod(0o600)
-            self._database.with_name(f"{self._database.name}-wal").unlink(missing_ok=True)
-            self._database.with_name(f"{self._database.name}-shm").unlink(missing_ok=True)
-            os.replace(temporary, self._database)
-        finally:
-            temporary.unlink(missing_ok=True)
 
 
 class PostgreSQLBackupBackend:

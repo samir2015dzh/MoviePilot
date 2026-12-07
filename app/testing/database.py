@@ -163,7 +163,6 @@ def configure_process_database() -> str:
     os.environ["DB_POSTGRESQL_DATABASE"] = name
     os.environ["DB_POSTGRESQL_USERNAME"] = url.username or ""
     os.environ["DB_POSTGRESQL_PASSWORD"] = url.password or ""
-    os.environ["DB_TYPE"] = "postgresql"
     _process_database = name
     atexit.register(_drop_created_databases)
     return name

@@ -9,7 +9,6 @@ import sqlalchemy as sa
 from alembic import op
 
 from app.runtime.log import logger
-from app.runtime.config import settings
 
 # Alembic 使用以下标识连接迁移版本链。
 revision = 'a946dae52526'
@@ -24,7 +23,7 @@ def upgrade() -> None:
     """
     connection = op.get_bind()
 
-    if settings.DB_TYPE.lower() == "postgresql":
+    if op.get_bind().dialect.name == "postgresql":
         migrate_postgresql_userid(connection)
 
 

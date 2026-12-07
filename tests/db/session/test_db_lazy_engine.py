@@ -1,9 +1,8 @@
 """
 引擎的惰性创建。
 
-此前引擎在 import 期创建：`import app.db` 就会按 settings 连库、建出 user.db、SQLite
-还会去设一次 WAL——仅仅把这个包 import 进来就有副作用，且违反了「隔离 CONFIG_DIR 必须
-早于它」时不会报错，只会静默写进真实的 user.db。
+此前引擎在 import 期创建：`import app.db` 就会按 settings 连库——仅仅把这个包 import
+进来就有副作用，且违反了「隔离配置必须早于它」时不会报错，只会静默连到真实的库。
 
 惰性化消掉的是这个副作用（排序约束本身仍在，见 engine 模块注释），代价是引入了新的
 正确性问题：首次访问的并发。这个项目有上百个
@@ -94,7 +93,7 @@ def test_bootstrap_atexit_cleanup_does_not_create_an_engine():
 
     `isolate_config_dir` 注册的 atexit 回调原本写作 `app.db.Engine.dispose()`——`Engine`
     是惰性解析的属性，取它本身就会**创建**引擎。于是一个只 import 过 `app.db` 的进程会在
-    解释器关停时凭空连一次库、SQLite 还要再设一遍 journal mode，全部只为随后把它 dispose。
+    解释器关停时凭空连一次库，只为随后把它 dispose。
 
     必须用子进程，且断言的是「连库的副作用没有发生」而不是引擎槽位：回调在解释器关停期
     才执行，那时已经没有任何代码能跑断言了，能留下的证据只有 stdout。

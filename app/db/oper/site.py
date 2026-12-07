@@ -9,7 +9,6 @@ from sqlalchemy import delete as sqlalchemy_delete
 from sqlalchemy import false, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
-from sqlalchemy.sql.dml import Update
 from sqlalchemy.sql.elements import TextClause
 
 from app.db.base import DbOper, execute_dml
@@ -121,21 +120,15 @@ def _latest_userdata_join(statement: Any, subquery: Any) -> Any:
     )
 
 
-def _site_domain_lock(dialect: str) -> TextClause | Update:
+def _site_domain_lock() -> TextClause:
     """
     在数据库事务中锁住站点域名准入，兼容空表及已有重复历史记录。
 
-    SQLite的零行UPDATE仍获取数据库写锁；PostgreSQL表锁覆盖空表与并发插入。
-    不持有进程锁，不提交事务，锁由调用方UoW提交或回滚时释放。
+    表锁覆盖空表与并发插入。不持有进程锁，不提交事务，锁由调用方UoW提交或回滚时释放。
 
-    :param dialect: 当前会话绑定的SQLAlchemy方言名称
     :return: 获取事务写入准入的语句
     """
-    if dialect == "postgresql":
-        return text("LOCK TABLE site IN SHARE ROW EXCLUSIVE MODE")
-    if dialect == "sqlite":
-        return update(Site).where(Site.id == -1).values(id=Site.id)
-    raise RuntimeError("站点域名并发准入不支持当前数据库方言")
+    return text("LOCK TABLE site IN SHARE ROW EXCLUSIVE MODE")
 
 
 def _check_site_domain(session: Session, domain: Optional[str], site_id: Optional[int] = None) -> None:
@@ -149,7 +142,7 @@ def _check_site_domain(session: Session, domain: Optional[str], site_id: Optiona
     """
     if domain is None:
         return
-    session.execute(_site_domain_lock(session.get_bind().dialect.name))
+    session.execute(_site_domain_lock())
     statement = select(Site.id).where(Site.domain == domain)
     if site_id is not None:
         statement = statement.where(Site.id != site_id)
@@ -170,7 +163,7 @@ async def _async_check_site_domain(
     """
     if domain is None:
         return
-    await session.execute(_site_domain_lock(session.get_bind().dialect.name))
+    await session.execute(_site_domain_lock())
     statement = select(Site.id).where(Site.domain == domain)
     if site_id is not None:
         statement = statement.where(Site.id != site_id)

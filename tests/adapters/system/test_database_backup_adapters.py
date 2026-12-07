@@ -1,10 +1,9 @@
 """
-验证 SQLite 与 PostgreSQL 备份后端的快照、恢复和离线校验。
+验证 PostgreSQL 备份后端的快照、恢复和离线校验。
 """
 
 from __future__ import annotations
 
-import sqlite3
 import subprocess
 from contextlib import closing
 from pathlib import Path
@@ -13,69 +12,23 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 
 from app.adapters.system.backup.database import (
     PostgreSQLBackupBackend,
-    SQLiteBackupBackend,
     verify_database_backup,
 )
 
 
-def test_sqlite_backup_includes_committed_wal_data(tmp_path: Path) -> None:
+def test_offline_verify_rejects_non_postgresql_backups(tmp_path: Path) -> None:
     """
-    SQLite 备份应包含已提交到 WAL 的数据。
+    早期版本留下的 SQLite 备份不再支持校验，按不支持的类型明确拒绝。
     """
-    source = tmp_path / "user.db"
-    with sqlite3.connect(source) as connection:
-        connection.execute("PRAGMA journal_mode=WAL")
-        connection.execute("CREATE TABLE entries (value TEXT NOT NULL)")
-        connection.execute("INSERT INTO entries VALUES ('from-wal')")
+    artifact = tmp_path / "moviepilot_sqlite_20250101_000000.db"
+    artifact.write_bytes(b"SQLite format 3\x00")
 
-    engine = create_engine(f"sqlite:///{source}")
-    backend = SQLiteBackupBackend(engine)
-    artifact = tmp_path / "backup.db"
-
-    backend.create(artifact)
-
-    assert backend.verify(artifact).valid is True
-    with sqlite3.connect(artifact) as connection:
-        assert connection.execute("SELECT value FROM entries").fetchone() == ("from-wal",)
-    engine.dispose()
-
-
-def test_sqlite_backup_can_be_verified_without_active_engine(tmp_path: Path) -> None:
-    """
-    Doctor 等离线入口不应为校验备份而构造活动数据库引擎。
-    """
-    artifact = tmp_path / "backup.db"
-    with sqlite3.connect(artifact) as connection:
-        connection.execute("CREATE TABLE entries (value TEXT NOT NULL)")
-
-    assert verify_database_backup(artifact, db_type="sqlite").valid is True
-
-
-def test_sqlite_restore_replaces_database_and_removes_old_wal_files(tmp_path: Path) -> None:
-    """
-    恢复 SQLite 备份时替换数据库，并移除旧 WAL 与共享内存文件。
-    """
-    source = tmp_path / "user.db"
-    backup = tmp_path / "backup.db"
-    for path, value in ((source, "old"), (backup, "restored")):
-        with sqlite3.connect(path) as connection:
-            connection.execute("CREATE TABLE entries (value TEXT NOT NULL)")
-            connection.execute("INSERT INTO entries VALUES (?)", (value,))
-    source.with_name("user.db-wal").write_bytes(b"old wal")
-    source.with_name("user.db-shm").write_bytes(b"old shm")
-
-    backend = SQLiteBackupBackend(create_engine(f"sqlite:///{source}"))
-    backend.restore(backup)
-
-    with sqlite3.connect(source) as connection:
-        assert connection.execute("SELECT value FROM entries").fetchone() == ("restored",)
-    assert not source.with_name("user.db-wal").exists()
-    assert not source.with_name("user.db-shm").exists()
+    with pytest.raises(ValueError, match="不支持的数据库备份类型"):
+        verify_database_backup(artifact, db_type="sqlite")
 
 
 class _Runner:

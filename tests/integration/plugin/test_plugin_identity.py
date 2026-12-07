@@ -430,7 +430,7 @@ def test_plugin_identity_rejects_values_longer_than_database_columns(
     message,
 ) -> None:
     """
-    SQLite 与 PostgreSQL 必须在进入持久化前共享相同长度边界。
+    身份字段必须在进入持久化前就按列长度边界校验。
     """
     with pytest.raises(ValueError, match=message):
         replace(_identity(), **{field_name: value})

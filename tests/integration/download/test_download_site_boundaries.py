@@ -321,7 +321,7 @@ def test_f068_sync_domain_update_cannot_collide(tmp_path):
                 SiteOper(db=session).update(2, {'domain': 'a.invalid'})
             session.rollback()
             assert session.get(Site, 2).domain == 'b.invalid'
-        assert str(_site_domain_lock('postgresql')) == 'LOCK TABLE site IN SHARE ROW EXCLUSIVE MODE'
+        assert str(_site_domain_lock()) == 'LOCK TABLE site IN SHARE ROW EXCLUSIVE MODE'
     finally:
         engine.dispose()
 

@@ -27,26 +27,17 @@ def run_migrations_offline() -> None:
     """
     按连接地址生成迁移 SQL，不建立数据库连接。
 
-    配置字面量参数，并为 SQLite 启用批量表结构迁移；迁移中的执行语句输出到脚本。
+    配置字面量参数，迁移中的执行语句输出到脚本。
     依赖实时反射或数据读取的历史迁移不能仅靠离线模式执行。
     """
     url = config.get_main_option("sqlalchemy.url")
 
-    if url and "postgresql" in url:
-        context.configure(
-            url=url,
-            target_metadata=target_metadata,
-            literal_binds=True,
-            dialect_opts={"paramstyle": "named"},
-        )
-    else:
-        context.configure(
-            url=url,
-            target_metadata=target_metadata,
-            literal_binds=True,
-            dialect_opts={"paramstyle": "named"},
-            render_as_batch=True
-        )
+    context.configure(
+        url=url,
+        target_metadata=target_metadata,
+        literal_binds=True,
+        dialect_opts={"paramstyle": "named"},
+    )
 
     with context.begin_transaction():
         context.run_migrations()
@@ -56,7 +47,7 @@ def run_migrations_online() -> None:
     """
     建立独占连接并在迁移事务中执行版本链。
 
-    使用无连接池引擎，连接在上下文退出时关闭；SQLite 使用批量表结构迁移。
+    使用无连接池引擎，连接在上下文退出时关闭。
     """
     connectable = engine_from_config(
         config.get_section(config.config_ini_section),
@@ -65,19 +56,10 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        url = config.get_main_option("sqlalchemy.url")
-
-        if url and "postgresql" in url:
-            context.configure(
-                connection=connection,
-                target_metadata=target_metadata
-            )
-        else:
-            context.configure(
-                connection=connection,
-                target_metadata=target_metadata,
-                render_as_batch=True
-            )
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata
+        )
 
         with context.begin_transaction():
             context.run_migrations()

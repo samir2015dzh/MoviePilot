@@ -64,15 +64,13 @@ class DatabaseGovernance:
         health: DatabaseHealthService,
         cleanup: DataCleanupService,
         backup: DatabaseBackupService,
-        plugin_backup: Callable[[], None] | None = None,
     ) -> None:
         """
-        组合已装配的探测、清理和备份用例，保留可选插件备份回调。
+        组合已装配的探测、清理和备份用例。
         """
         self._health = health
         self._cleanup = cleanup
         self._backup = backup
-        self._plugin_backup = plugin_backup
 
     def test(self) -> Optional[str]:
         """
@@ -96,12 +94,9 @@ class DatabaseGovernance:
 
     def create_backup(self) -> BackupArtifact:
         """
-        创建宿主数据库备份，并在可用时创建插件 SQLite 备份。
+        创建宿主数据库备份；插件数据位于同库的专属 schema，随宿主归档一并备份。
         """
-        artifact = self._backup.create()
-        if self._plugin_backup is not None:
-            self._plugin_backup()
-        return artifact
+        return self._backup.create()
 
     def list_backups(self) -> tuple[BackupArtifact, ...]:
         """

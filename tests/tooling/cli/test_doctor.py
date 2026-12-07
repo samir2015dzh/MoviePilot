@@ -1,10 +1,9 @@
 """
-验证本地诊断报告格式、数据库损坏与备份可用性判定、日志凭据遮盖。
+验证本地诊断报告格式、数据库配置与备份可用性判定、日志凭据遮盖。
 """
 
 from __future__ import annotations
 
-import sqlite3
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
@@ -42,44 +41,62 @@ def test_doctor_report_has_stable_json_shape(tmp_path, monkeypatch):
     assert any(item["id"] == "runtime.paths" for item in payload["findings"])
 
 
-def test_doctor_reports_valid_backup_when_sqlite_database_is_corrupt(
+def _fake_backup_check(valid_names: set[str]):
+    """
+    构造离线备份校验替身：只有列出的文件名视为可用归档。
+    """
+
+    def verify(path, *, db_type):
+        """
+        按文件名返回固定校验结论，不调用 pg_restore。
+        """
+        assert db_type == "postgresql"
+        valid = path.name in valid_names
+        return SimpleNamespace(
+            valid=valid,
+            method="pg_restore --list",
+            detail=None if valid else "pg_restore 退出码 1",
+        )
+
+    return verify
+
+
+def test_doctor_reports_valid_backup_and_restore_command(
     tmp_path,
     monkeypatch,
 ):
     """
-    主数据库损坏时 Doctor 仍应离线校验备份并给出还原命令。
+    Doctor 离线校验 PostgreSQL 备份，并给出最新可用备份的还原命令。
     """
     monkeypatch.setattr(settings, "CONFIG_DIR", str(tmp_path))
-    monkeypatch.setattr(settings, "DB_TYPE", "sqlite")
-    (tmp_path / "user.db").write_bytes(b"not a sqlite database")
     backup_dir = settings.DATABASE_BACKUP_PATH
     backup_dir.mkdir(parents=True)
-    backup = backup_dir / "moviepilot_v3.0.0_sqlite_20260822_030000.db"
-    with sqlite3.connect(backup) as connection:
-        connection.execute("CREATE TABLE entries (value TEXT NOT NULL)")
-    (backup_dir / "moviepilot_v3.0.0_sqlite_20260822_040000.db").write_bytes(b"invalid newer backup")
+    valid = "moviepilot_v3.0.0_postgresql_20260822_030000.dump"
+    (backup_dir / valid).write_bytes(b"PGDMP")
+    (backup_dir / "moviepilot_v3.0.0_postgresql_20260822_040000.dump").write_bytes(b"invalid newer backup")
+    monkeypatch.setattr(checks, "verify_database_backup", _fake_backup_check({valid}))
 
     runner = DoctorRunner()
     checks._check_database(runner)
 
-    assert runner.report.find("database.sqlite_open_failed") is not None
+    assert runner.report.find("database.postgresql_config") is not None
     finding = runner.report.find("database.backup_recovery")
     assert finding is not None
     assert finding.status == DoctorFindingStatus.Ok
+    assert finding.context["db_type"] == "postgresql"
     assert finding.context["backups"][0]["valid"] is False
     assert finding.context["backups"][1]["valid"] is True
     assert finding.context["restore_command"] == (
-        "moviepilot database restore moviepilot_v3.0.0_sqlite_20260822_030000.db --confirm"
+        f"moviepilot database restore {valid} --confirm"
     )
     assert finding.context["restore_command"] in finding.recommendation
 
 
-def test_doctor_distinguishes_missing_and_mismatched_backups(tmp_path, monkeypatch):
+def test_doctor_distinguishes_missing_and_legacy_sqlite_backups(tmp_path, monkeypatch):
     """
-    无备份与仅存在其他数据库类型备份应生成不同诊断结论。
+    无备份与仅存在早期 SQLite 备份应生成不同诊断结论，SQLite 备份不参与校验。
     """
     monkeypatch.setattr(settings, "CONFIG_DIR", str(tmp_path))
-    monkeypatch.setattr(settings, "DB_TYPE", "sqlite")
     runner = DoctorRunner()
     checks._check_database_backups(runner)
     missing = runner.report.find("database.backup_recovery")
@@ -88,13 +105,15 @@ def test_doctor_distinguishes_missing_and_mismatched_backups(tmp_path, monkeypat
 
     backup_dir = settings.DATABASE_BACKUP_PATH
     backup_dir.mkdir(parents=True)
-    (backup_dir / "moviepilot_v3.0.0_postgresql_20260822_030000.dump").write_bytes(b"PGDMP")
+    (backup_dir / "moviepilot_v2.9.0_sqlite_20260822_030000.db").write_bytes(b"SQLite format 3")
+    monkeypatch.setattr(checks, "verify_database_backup", _fake_backup_check(set()))
     runner = DoctorRunner()
     checks._check_database_backups(runner)
     mismatched = runner.report.find("database.backup_recovery")
     assert mismatched is not None
     assert mismatched.status == DoctorFindingStatus.Degraded
-    assert mismatched.context["mismatched"] == ["moviepilot_v3.0.0_postgresql_20260822_030000.dump"]
+    assert mismatched.context["mismatched"] == ["moviepilot_v2.9.0_sqlite_20260822_030000.db"]
+    assert "无法还原到 PostgreSQL" in mismatched.recommendation
 
 
 def test_doctor_reports_invalid_backup_without_modifying_it(tmp_path, monkeypatch):
@@ -102,12 +121,12 @@ def test_doctor_reports_invalid_backup_without_modifying_it(tmp_path, monkeypatc
     Doctor --fix 也只校验备份，不覆盖或删除无效文件。
     """
     monkeypatch.setattr(settings, "CONFIG_DIR", str(tmp_path))
-    monkeypatch.setattr(settings, "DB_TYPE", "sqlite")
     backup_dir = settings.DATABASE_BACKUP_PATH
     backup_dir.mkdir(parents=True)
-    backup = backup_dir / "moviepilot_v3.0.0_sqlite_20260822_030000.db"
-    original = b"invalid sqlite backup"
+    backup = backup_dir / "moviepilot_v3.0.0_postgresql_20260822_030000.dump"
+    original = b"invalid postgresql backup"
     backup.write_bytes(original)
+    monkeypatch.setattr(checks, "verify_database_backup", _fake_backup_check(set()))
 
     runner = DoctorRunner(fix=True)
     checks._check_database_backups(runner)
@@ -129,7 +148,6 @@ def test_doctor_exposes_missing_pg_restore_in_text_finding(tmp_path, monkeypatch
         raise RuntimeError("未找到 pg_restore，请安装 PostgreSQL client 并加入 PATH")
 
     monkeypatch.setattr(settings, "CONFIG_DIR", str(tmp_path))
-    monkeypatch.setattr(settings, "DB_TYPE", "postgresql")
     backup_dir = settings.DATABASE_BACKUP_PATH
     backup_dir.mkdir(parents=True)
     (backup_dir / "moviepilot_v3.0.0_postgresql_20260822_030000.dump").write_bytes(b"PGDMP")

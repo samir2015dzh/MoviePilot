@@ -38,8 +38,8 @@ class _Check:
 
 
 class _Backend:
-    db_type = "sqlite"
-    suffix = ".db"
+    db_type = "postgresql"
+    suffix = ".dump"
 
     def __init__(self, *, valid: bool = True) -> None:
         self.valid = valid
@@ -142,7 +142,7 @@ def test_create_publishes_one_readable_private_file(tmp_path: Path) -> None:
     """
     artifact = _service(tmp_path).create()
 
-    assert artifact.name == f"moviepilot_{APP_VERSION}_sqlite_20260819_134526.db"
+    assert artifact.name == f"moviepilot_{APP_VERSION}_postgresql_20260819_134526.dump"
     assert artifact.path.read_bytes() == b"database snapshot"
     assert stat.S_IMODE(tmp_path.stat().st_mode) == 0o700
     assert stat.S_IMODE(artifact.path.stat().st_mode) == 0o600
@@ -190,8 +190,8 @@ def test_same_second_backups_receive_short_sequence_suffix(tmp_path: Path) -> No
     first = service.create()
     second = service.create()
 
-    assert first.name == f"moviepilot_{APP_VERSION}_sqlite_20260819_134526.db"
-    assert second.name == f"moviepilot_{APP_VERSION}_sqlite_20260819_134526_1.db"
+    assert first.name == f"moviepilot_{APP_VERSION}_postgresql_20260819_134526.dump"
+    assert second.name == f"moviepilot_{APP_VERSION}_postgresql_20260819_134526_1.dump"
 
 
 def test_backup_name_uses_application_release_version(
@@ -206,7 +206,7 @@ def test_backup_name_uses_application_release_version(
         lambda: "v4.2.1",
     )
 
-    assert _service(tmp_path).create().name == "moviepilot_v4.2.1_sqlite_20260819_134526.db"
+    assert _service(tmp_path).create().name == "moviepilot_v4.2.1_postgresql_20260819_134526.dump"
 
 
 def test_backup_name_uses_plugin_target_and_version(tmp_path: Path) -> None:
@@ -224,7 +224,7 @@ def test_backup_name_uses_plugin_target_and_version(tmp_path: Path) -> None:
 
     artifact = service.create()
 
-    assert artifact.name == "DemoPlugin_v1.2.3_sqlite_20260819_134526.db"
+    assert artifact.name == "DemoPlugin_v1.2.3_postgresql_20260819_134526.dump"
     assert artifact.target == "DemoPlugin"
 
 
@@ -245,7 +245,7 @@ def test_plugin_backup_without_version_uses_target_without_version_segment(
 
     artifact = service.create()
 
-    assert artifact.name == "DemoPlugin_sqlite_20260819_134526.db"
+    assert artifact.name == "DemoPlugin_postgresql_20260819_134526.dump"
     assert artifact.target == "DemoPlugin"
     assert BackupFiles.target(artifact.name) == "DemoPlugin"
 
@@ -282,12 +282,29 @@ def test_legacy_backup_name_remains_managed(tmp_path: Path) -> None:
     """
     升级前生成的无代际前缀备份仍可列出、校验和删除。
     """
-    legacy = tmp_path / "sqlite_20260818_030000.db"
+    legacy = tmp_path / "postgresql_20260818_030000.dump"
     legacy.write_bytes(b"database snapshot")
     service = _service(tmp_path)
 
     assert [item.name for item in service.list()] == [legacy.name]
     assert service.verify(legacy.name).valid is True
+    service.delete(legacy.name)
+    assert legacy.exists() is False
+
+
+def test_sqlite_backup_from_earlier_versions_is_listed_but_never_restored(tmp_path: Path) -> None:
+    """
+    早期 SQLite 部署留下的备份仍可列出和删除，但校验与还原按类型不一致拒绝。
+    """
+    legacy = tmp_path / "moviepilot_v2.9.0_sqlite_20260818_030000.db"
+    legacy.write_bytes(b"database snapshot")
+    service = _service(tmp_path)
+
+    assert [(item.name, item.db_type) for item in service.list()] == [(legacy.name, "sqlite")]
+    with pytest.raises(ValueError, match="备份类型 sqlite 与当前数据库类型 postgresql 不一致"):
+        service.verify(legacy.name)
+    with pytest.raises(ValueError, match="不一致"):
+        service.restore(legacy.name)
     service.delete(legacy.name)
     assert legacy.exists() is False
 
@@ -322,7 +339,7 @@ def test_restore_requires_matching_database_type(tmp_path: Path) -> None:
     assert restored.name == artifact.name
     assert backend.restored == artifact.path
 
-    postgres = tmp_path / "moviepilot_v3.0.0_postgresql_20260819_134526.dump"
-    postgres.write_bytes(b"database snapshot")
+    legacy = tmp_path / "moviepilot_v3.0.0_sqlite_20260819_134526.db"
+    legacy.write_bytes(b"database snapshot")
     with pytest.raises(ValueError, match="当前数据库类型"):
-        service.restore(postgres.name)
+        service.restore(legacy.name)

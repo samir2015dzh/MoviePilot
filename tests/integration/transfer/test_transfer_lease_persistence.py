@@ -5,8 +5,10 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+from json import JSONDecodeError
 from threading import Barrier, Lock
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 from sqlalchemy import select, text
@@ -593,6 +595,58 @@ def test_projection_diagnostic_database_failure_propagates(
             limit=1,
             lease_seconds=60,
         )
+
+
+def test_claim_task_wraps_driver_json_decode_failure(
+        repository_factory,
+        monkeypatch,
+) -> None:
+    """
+    驱动解码持久 JSON 失败时归类为投影损坏，并回滚本次领取，不留下租约。
+    """
+    repository = repository_factory()
+    admitted = _admit(repository, "/downloads/driver-json.mkv")
+
+    def undecodable(self, *, task_id):
+        raise JSONDecodeError("Expecting value", "not-json", 0)
+
+    monkeypatch.setattr(TransferPendingOper, "get_by_task_id", undecodable)
+
+    with pytest.raises(TransferAdmissionProjectionError, match="持久 JSON 无法解码"):
+        repository.claim_task(
+            task_id=admitted.task_id,
+            owner_id="recovery-worker",
+            lease_seconds=60,
+        )
+    monkeypatch.undo()
+    # 直接检查测试数据库中的租约，确认领取已随异常回滚。
+    with repository._session_factory() as session:  # noqa: SLF001
+        lease_token = session.execute(
+            text("SELECT lease_token FROM transferpending WHERE task_id = :task_id"),
+            {"task_id": admitted.task_id},
+        ).scalar_one()
+    assert lease_token is None
+
+
+def test_execution_running_cas_requires_complete_lease_and_plan() -> None:
+    """
+    租约、冻结计划或时间缺失时不发起 CAS 更新，直接视为未命中。
+    """
+    session = MagicMock()
+
+    updated = TransferPending.stage_execution_running(
+        session,
+        task_id="task",
+        lease_token="",
+        admission_state="planned",
+        checkpoint_version=1,
+        checkpoint_payload={"plan": True},
+        now_utc="2026-01-01T00:00:00Z",
+        updated_at="2026-01-01 08:00:00",
+    )
+
+    assert updated == 0
+    session.execute.assert_not_called()
 
 
 def test_claim_task_wraps_persisted_json_decode_failure(

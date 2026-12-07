@@ -2,7 +2,7 @@
 数据库会话与异步连接池。
 
 NullPool 之所以曾被硬编码，是因为它「永不复用」从而「永不跨事件循环」——asyncpg 的
-Connection 与 aiosqlite 的线程都绑定在创建它的循环上。但它同时移除了唯一的背压：
+Connection 绑定在创建它的循环上。但它同时移除了唯一的背压：
 每个异步会话独占一条物理连接且无上限。
 
 这里按事件循环缓存带池引擎：常驻主循环走连接池（有上限、可复用），其余循环回退
@@ -21,8 +21,8 @@ from sqlalchemy.orm import Session, scoped_session, sessionmaker
 
 import app.db.engine as engine_module
 from app.db.engine import (
+    _DATABASE_BACKEND_LABEL,
     _async_pool_enabled,
-    _database_backend_label,
     _get_database_engine,
     get_engine,
     get_global_async_engine,
@@ -133,12 +133,11 @@ def ScopedSession() -> Session:  # noqa: N802
 
 # 异步引擎的按事件循环池化
 # NullPool 之所以被选用，是因为它「永不复用」从而「永不跨事件循环」——asyncpg 的
-# Connection 与 aiosqlite 的线程都绑定在创建它的循环上，跨循环复用会抛出
+# Connection 绑定在创建它的循环上，跨循环复用会抛出
 # "Task got Future attached to a different loop"。
 #
 # 但它同时也移除了唯一的背压：每个异步会话独占一条物理连接且无上限。调度器以上百个
-# 线程向主循环投递协程，突发并发会直接顶穿 PostgreSQL 的 max_connections；SQLite 侧
-# 则表现为 WAL 写争用与反复 checkpoint 造成的长时间卡顿。
+# 线程向主循环投递协程，突发并发会直接顶穿 PostgreSQL 的 max_connections。
 #
 # 这里按事件循环缓存带池引擎：常驻主循环走连接池（有上限、可复用），其余循环回退
 # 全局 NullPool 引擎以保持跨循环安全，并由 _fallback_slots 为其补上背压。
@@ -223,7 +222,7 @@ async def _acquire_fallback_slot() -> None:
                 outcome = "timeout"
                 record_metric(
                     "db.pool.timeout",
-                    backend=_database_backend_label(),
+                    backend=_DATABASE_BACKEND_LABEL,
                 )
                 raise TimeoutError(
                     f"异步数据库连接配额已耗尽（上限 {get_runtime_setting('DB_ASYNC_FALLBACK_LIMIT')}），"
@@ -234,7 +233,7 @@ async def _acquire_fallback_slot() -> None:
         record_metric(
             "db.pool.wait",
             time.monotonic() - started_at,
-            backend=_database_backend_label(),
+            backend=_DATABASE_BACKEND_LABEL,
             outcome=outcome,
         )
 

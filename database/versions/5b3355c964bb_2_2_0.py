@@ -9,7 +9,6 @@ import sqlalchemy as sa
 from alembic import op
 
 from app.runtime.log import logger
-from app.runtime.config import settings
 
 # Alembic 使用以下标识连接迁移版本链。
 revision = '5b3355c964bb'
@@ -25,7 +24,7 @@ def upgrade() -> None:
     """
     在 PostgreSQL 上将历史整数主键的自增机制修复为 Identity。
     """
-    if settings.DB_TYPE.lower() == "postgresql":
+    if op.get_bind().dialect.name == "postgresql":
         # 将SQLite的Sequence转换为PostgreSQL的Identity
         fix_postgresql_sequences()
 

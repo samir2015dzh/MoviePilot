@@ -10,7 +10,6 @@ import os
 import platform
 import re
 import socket
-import sqlite3
 import sys
 from collections import deque
 from datetime import datetime, timedelta
@@ -833,63 +832,6 @@ def _check_dependencies(runner: DoctorRunnerProtocol) -> None:
     )
 
 
-def _check_sqlite_database(runner: DoctorRunnerProtocol) -> None:
-    """
-    以只读连接执行 SQLite 完整性检查，不创建、修复或删除数据库。
-    """
-    db_file = get_runtime_setting('CONFIG_PATH') / "user.db"
-    if not db_file.exists():
-        runner.add(
-            finding_id="database.sqlite_missing",
-            severity=DoctorSeverity.Warn,
-            status=DoctorFindingStatus.Degraded,
-            title="SQLite 数据库文件不存在",
-            detail=f"未找到 {db_file}。",
-            recommendation="首次启动会自动初始化数据库；如不是首次安装，请确认 CONFIG_DIR 是否指向正确目录。",
-            context={"database": str(db_file)},
-        )
-        return
-    try:
-        connection = sqlite3.connect(f"file:{db_file}?mode=ro", uri=True, timeout=3)
-        try:
-            result = connection.execute("PRAGMA integrity_check").fetchone()
-        finally:
-            connection.close()
-    except sqlite3.Error as err:
-        runner.add(
-            finding_id="database.sqlite_open_failed",
-            severity=DoctorSeverity.Error,
-            status=DoctorFindingStatus.Failed,
-            title="SQLite 数据库无法打开",
-            detail=str(err),
-            recommendation="确认配置目录权限和磁盘状态；不要直接删除数据库，必要时先备份再处理。",
-            context={"database": str(db_file)},
-        )
-        return
-
-    if not result or result[0] != "ok":
-        runner.add(
-            finding_id="database.sqlite_integrity_failed",
-            severity=DoctorSeverity.Error,
-            status=DoctorFindingStatus.Failed,
-            title="SQLite 完整性检查失败",
-            detail=str(result[0] if result else "无检查结果"),
-            recommendation="先备份 user.db，再根据 SQLite integrity_check 输出处理或恢复备份。",
-            context={"database": str(db_file)},
-        )
-        return
-
-    runner.add(
-        finding_id="database.sqlite",
-        severity=DoctorSeverity.Info,
-        status=DoctorFindingStatus.Ok,
-        title="SQLite 数据库可读",
-        detail=f"{db_file} 可打开且 integrity_check 返回 ok。",
-        recommendation="无需处理。",
-        context={"database": str(db_file)},
-    )
-
-
 def _check_postgresql_database(runner: DoctorRunnerProtocol) -> None:
     """
     检查 PostgreSQL 必需配置，仅在深度模式下探测 TCP 端口。
@@ -948,20 +890,17 @@ def _check_postgresql_database(runner: DoctorRunnerProtocol) -> None:
 
 def _check_database(runner: DoctorRunnerProtocol) -> None:
     """
-    按当前数据库类型执行检查，再离线校验受管备份，不进行还原。
+    检查 PostgreSQL 配置，再离线校验受管备份，不进行还原。
     """
-    if get_runtime_setting('DB_TYPE').lower() == "postgresql":
-        _check_postgresql_database(runner)
-    else:
-        _check_sqlite_database(runner)
+    _check_postgresql_database(runner)
     _check_database_backups(runner)
 
 
 def _check_database_backups(runner: DoctorRunnerProtocol) -> None:
     """
-    列举并离线校验与当前数据库类型匹配的受管备份。
+    列举并离线校验 PostgreSQL 受管备份；早期版本留下的 SQLite 备份只列出、不校验。
     """
-    db_type = "postgresql" if get_runtime_setting('DB_TYPE').lower() == "postgresql" else "sqlite"
+    db_type = "postgresql"
     try:
         paths = BackupFiles(get_runtime_setting('DATABASE_BACKUP_PATH')).list()
     except OSError as error:
@@ -998,7 +937,7 @@ def _check_database_backups(runner: DoctorRunnerProtocol) -> None:
             status=DoctorFindingStatus.Degraded,
             title="没有匹配当前数据库类型的备份",
             detail=f"当前数据库类型为 {db_type}，仅找到其他类型备份：{', '.join(mismatched)}。",
-            recommendation="确认数据库类型配置，或执行 `moviepilot database backup` 创建当前类型备份。",
+            recommendation="其他类型备份无法还原到 PostgreSQL，请执行 `moviepilot database backup` 创建当前类型备份。",
             affects_report_status=False,
             context={"db_type": db_type, "backups": [], "mismatched": mismatched},
         )

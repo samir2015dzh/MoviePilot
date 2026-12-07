@@ -44,7 +44,7 @@ from app.schemas.types import (
     NotificationChannel,
 )
 
-# 数据库瞬时不可用（如 SQLite 锁）时的进程内兜底存储，确保同进程后续轮次仍能拦住替代版本。
+# 数据库瞬时不可用（如连接中断或锁超时）时的进程内兜底存储，确保同进程后续轮次仍能拦住替代版本。
 _FALLBACK_PENDING_LOCK = threading.RLock()
 _FALLBACK_PENDING_RECORDS: dict[str, DownloadPendingSnapshot] = {}
 

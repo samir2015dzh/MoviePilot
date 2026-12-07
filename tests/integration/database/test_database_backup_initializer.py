@@ -10,20 +10,19 @@ from app.application.database import get_database_governance
 from app.startup.composition import database as startup_database
 
 
-def test_builder_uses_cached_engine_as_database_fact_source(monkeypatch) -> None:
+def test_builder_binds_postgresql_backup_to_the_cached_engine(monkeypatch) -> None:
     """
-    服务装配以现有引擎的数据库类型为准，不使用不一致的配置值。
+    备份后端绑定现有的缓存同步引擎，不另建连接。
     """
-    engine = SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
-    backend = Mock(db_type="sqlite", suffix=".db")
-    sqlite_backend = Mock(return_value=backend)
+    engine = SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+    backend = Mock(db_type="postgresql", suffix=".dump")
+    postgresql_backend = Mock(return_value=backend)
     monkeypatch.setattr(startup_database, "get_engine", lambda: engine)
-    monkeypatch.setattr(startup_database, "SQLiteBackupBackend", sqlite_backend)
-    monkeypatch.setattr(startup_database.settings, "DB_TYPE", "postgresql")
+    monkeypatch.setattr(startup_database, "PostgreSQLBackupBackend", postgresql_backend)
 
     startup_database.build_database_governance()
 
-    sqlite_backend.assert_called_once_with(engine)
+    postgresql_backend.assert_called_once_with(engine)
 
 
 def test_backup_policy_reads_current_path_and_retention(tmp_path: Path, monkeypatch) -> None:

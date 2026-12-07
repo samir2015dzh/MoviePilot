@@ -387,7 +387,7 @@ class DatabaseBackupVerificationData(BaseModel):
 
     # 是否通过当前数据库类型的内容校验
     valid: bool = Field(description="最近一次校验是否有效")
-    # SQLite integrity_check 或 PostgreSQL 归档目录校验
+    # PostgreSQL 归档目录校验
     method: str = Field(description="处理方式")
 
 

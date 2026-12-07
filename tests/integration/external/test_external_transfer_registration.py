@@ -626,21 +626,6 @@ def test_registration_mcp_route_is_admin_idempotent_private_write():
     assert spec.required_role == PrincipalRole.SYSTEM_ADMIN
 
 
-def test_registration_atomic_insert_rejects_unknown_dialect(monkeypatch, registration_store):
-    """
-    未明确支持的数据库不能退化为先查后插或替换写入。
-    """
-    from app.db.oper.transferhistory import TransferHistoryOper
-
-    sessions, _ = registration_store
-    with sessions() as session:
-        monkeypatch.setattr(session.get_bind().dialect, "name", "unsupported")
-        with pytest.raises(RuntimeError, match="不支持原子"):
-            TransferHistoryOper(session).stage_insert_if_source_absent({
-                "src": "/a.mkv", "src_storage": "local",
-            })
-
-
 @pytest.mark.parametrize("provide_async_session", [False, True])
 def test_registration_stage_requires_explicit_sync_session(provide_async_session, monkeypatch):
     """

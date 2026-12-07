@@ -6,7 +6,6 @@ from typing import Any, Optional, Union
 
 from sqlalchemy import Executable, delete
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
@@ -63,10 +62,9 @@ class PluginDataOper(DbOper):
         session: Union[Session, AsyncSession], plugin_id: str, key: str, value: Any,
     ) -> Executable:
         """
-        为受支持的SQLite或PostgreSQL生成同一唯一键的原子写入语句。
+        生成同一唯一键的原子写入语句。
         """
-        insert = pg_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert
-        statement = insert(PluginData).values(plugin_id=plugin_id, key=key, value=value)
+        statement = pg_insert(PluginData).values(plugin_id=plugin_id, key=key, value=value)
         return statement.on_conflict_do_update(
             index_elements=[PluginData.plugin_id, PluginData.key],
             set_={"value": statement.excluded.value},

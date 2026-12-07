@@ -17,7 +17,7 @@
 ``_normalize_year`` 后按落库值断言的用例全部照过）。所以这两类契约必须在
 SQL 语句执行之前的绑定参数上断言，见 ``payloads`` 夹具。
 夹具监听 SQLAlchemy 的 before_execute，覆盖同步、异步实际插入路径，
-同时保留真实写入，避免 SQLite 参数适配替实现完成强转。
+同时保留真实写入，避免驱动参数适配替实现完成强转。
 
 同步与异步两条链路是两份逐字复制的实现，任何一条改了另一条没跟上都属于
 真实缺陷，故每个字段契约都在两条链路上各断言一次。
@@ -98,7 +98,7 @@ def payloads():
     """
     记录真实插入语句在数据库驱动强转之前的绑定值，并保持实际事务提交。
 
-    SQLite 读回的类型无法证明实现已为 PostgreSQL 归一参数，因此检查
+    读回的类型无法证明实现已在建模前归一参数，因此检查
     SQLAlchemy before_execute 提供的语句，而不是替换订阅 ORM 模型。
     """
     recorded: list = []
@@ -217,8 +217,8 @@ def test_add_converts_boolean_flags_to_integers(db, payloads, is_async):
     历史兼容的布尔开关建模前必须转成整型。
 
     PostgreSQL 的整型列拒收布尔值，不转会让新增订阅在 PG 上直接抛类型错误。
-    断言落在建模入参上而非落库值：SQLite 会替我们把 True 存成 1，
-    按落库值断言的话删掉转换也照样通过。
+    断言落在建模入参上而非落库值：宽松的驱动适配会替我们把 True 存成 1，
+    按落库值断言的话删掉转换也可能照样通过。
     """
     oper = SubscribeOper()
     media_id = _media_id(f"flags-{is_async}")
@@ -267,7 +267,7 @@ def test_add_converts_numeric_year_to_string(db, payloads, is_async):
     识别链路的年份可能是数字，而 year 列是字符串，建模前必须转换。
 
     不转在 PostgreSQL 上直接抛类型错误。同样只能在建模入参上验证：
-    SQLite 的 TEXT 亲和会把整数 2003 自动存成 '2003'，读回来看不出差别。
+    宽松的类型适配会把整数 2003 自动存成 '2003'，读回来看不出差别。
     """
     oper = SubscribeOper()
     media_id = _media_id(f"year-{is_async}")

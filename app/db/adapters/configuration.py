@@ -8,7 +8,7 @@ import copy
 from collections.abc import Callable
 from typing import Optional, Union
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
@@ -51,9 +51,6 @@ class SessionSystemConfigurationRepository:
         同步锁定配置行并返回独立值副本。
         """
         session = self._sync_session()
-        if session.get_bind().dialect.name == "sqlite":
-            session.execute(update(SystemConfig).where(SystemConfig.key == key.value)
-                            .values(id=SystemConfig.id).execution_options(synchronize_session=False))
         record = session.execute(
             select(SystemConfig)
             .where(SystemConfig.key == key.value)
@@ -67,9 +64,6 @@ class SessionSystemConfigurationRepository:
         异步锁定配置行并返回独立值副本。
         """
         session = self._async_session()
-        if session.get_bind().dialect.name == "sqlite":
-            await session.execute(update(SystemConfig).where(SystemConfig.key == key.value)
-                                  .values(id=SystemConfig.id).execution_options(synchronize_session=False))
         result = await session.execute(
             select(SystemConfig)
             .where(SystemConfig.key == key.value)

@@ -39,7 +39,7 @@ flowchart LR
         Meta["元数据源<br/>TMDB / Douban / Fanart"]
     end
 
-    DB[("PostgreSQL / SQLite<br/>+ Alembic 迁移")]
+    DB[("PostgreSQL<br/>+ Alembic 迁移")]
 
     Web -->|HTTP| API
     Msg -->|Webhook / 轮询| Core
@@ -452,7 +452,7 @@ flowchart LR
     Port -->|运行时实现| Adapter["db/adapters<br/>Session / UoW 作用域"]
     Adapter --> Oper["db/oper<br/>查询 / stage / flush"]
     Oper --> Models["db/models<br/>显式 Session"]
-    Models --> DB[("PostgreSQL / SQLite")]
+    Models --> DB[("PostgreSQL")]
     Command -.决定提交边界.-> Adapter
     Adapter --> UoW["db/uow.py<br/>commit / rollback"]
     UoW --> DB
@@ -808,7 +808,7 @@ flowchart LR
 | 指标 | 当前值 |
 |---|---:|
 | Python 模块 | 894 |
-| 内部导入边 | 7,442 |
+| 内部导入边 | 7,431 |
 | 非平凡 SCC | 1（27 个模块的 TMDB vendor 精确 containment） |
 | Application / Chain 具体 Adapter 直连 | 0 / 0 |
 | Direct egress | 21（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |

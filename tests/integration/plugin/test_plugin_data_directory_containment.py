@@ -17,7 +17,6 @@ import pytest
 
 import app.db.plugin.registry as registry_module
 import app.runtime.extensions.plugin.datadir as datadir_module
-from app.db.plugin.locator import DATABASE_FILENAME, sqlite_database_path
 from app.runtime.extensions.plugin.datadir import (
     remove_plugin_data_directory,
     resolve_plugin_data_directory,
@@ -56,7 +55,7 @@ def fixture_config_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path
     protected.mkdir()
     (protected / "keep.txt").write_text("must survive", encoding="utf-8")
     (config_root / "user.db").write_text("must survive", encoding="utf-8")
-    (config_root / DATABASE_FILENAME).write_text("must survive", encoding="utf-8")
+    (config_root / "plugin.db").write_text("must survive", encoding="utf-8")
     monkeypatch.setattr(
         datadir_module,
         "get_runtime_setting",
@@ -72,7 +71,7 @@ def _sentinels_intact(config_root: Path) -> bool:
     return (
         (config_root / "protected" / "keep.txt").is_file()
         and (config_root / "user.db").is_file()
-        and (config_root / DATABASE_FILENAME).is_file()
+        and (config_root / "plugin.db").is_file()
     )
 
 
@@ -188,44 +187,19 @@ def test_directory_removal_refuses_to_follow_a_symlink_out_of_the_root(
 
 
 # --------------------------------------------------------------------------- #
-# 自有数据库文件定位与销毁
+# 自有数据库销毁
 # --------------------------------------------------------------------------- #
-
-
-@pytest.mark.parametrize("plugin_id", TRAVERSAL_IDS)
-def test_database_path_rejects_escaping_ids(plugin_id: str) -> None:
-    """
-    库文件路径同样按统一入口解析；销毁会 unlink 它，越界即拒。
-    """
-    with pytest.raises(ValueError):
-        sqlite_database_path(plugin_id)
-
-
-def test_database_path_stays_inside_the_plugin_directory(config_root: Path) -> None:
-    """
-    合法标识下库文件仍落在该插件自己的数据目录里。
-    """
-    assert sqlite_database_path("DemoPlugin") == (
-        config_root / "plugins" / "DemoPlugin" / DATABASE_FILENAME
-    )
 
 
 def test_destroying_a_database_with_an_escaping_id_unlinks_nothing(
     config_root: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
-    销毁入口拿到越界标识时什么都不删，只留一条日志。
+    销毁入口拿到越界标识时不触碰任何文件：插件数据只在专属 schema 里。
 
     这条路径在 ``GET /plugin/reset/{plugin_id}`` 上是可达的：重置按 ``force`` 删数据，
-    不检查插件是否存在，``..`` 会把库文件路径解析到配置根下的同名文件上。
+    不检查插件是否存在；``..`` 只会被归一成一个带哈希的 schema 名。
     """
-    monkeypatch.setattr(
-        registry_module,
-        "get_runtime_setting",
-        lambda key, default=None: "sqlite" if key == "DB_TYPE" else default,
-    )
-
     registry_module.destroy_database("..")
 
     assert _sentinels_intact(config_root)

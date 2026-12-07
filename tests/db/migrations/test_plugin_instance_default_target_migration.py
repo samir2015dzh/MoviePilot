@@ -11,7 +11,7 @@ import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 
 from app.db.models.plugininstance import PluginInstance
@@ -168,12 +168,11 @@ def test_default_target_migration_index_rejects_a_second_default_target(monkeypa
             )
 
 
-def test_default_target_index_is_partial_in_both_dialects() -> None:
+def test_default_target_index_is_partial() -> None:
     """
-    模型（``create_all`` 路径）建出的索引在两种方言下都必须带谓词。
+    模型（``create_all`` 路径）建出的索引必须带谓词。
 
-    本仓测试库是 SQLite，PostgreSQL 分支只能靠编译期 DDL 证明：谓词整个丢失会
-    退化成「每个源插件只能有一行实例」，把插件分身整个锁死。
+    谓词整个丢失会退化成「每个源插件只能有一行实例」，把插件分身整个锁死。
     """
     index = next(
         item for item in PluginInstance.__table__.indexes
@@ -181,10 +180,6 @@ def test_default_target_index_is_partial_in_both_dialects() -> None:
     )
     ddl = sa.schema.CreateIndex(index)
 
-    assert str(ddl.compile(dialect=sqlite.dialect())).strip() == (
-        "CREATE UNIQUE INDEX ux_plugininstance_default_target "
-        "ON plugininstance (source_plugin_id) WHERE is_default_target IS 1"
-    )
     assert str(ddl.compile(dialect=postgresql.dialect())).strip() == (
         "CREATE UNIQUE INDEX ux_plugininstance_default_target "
         "ON plugininstance (source_plugin_id) WHERE is_default_target IS true"

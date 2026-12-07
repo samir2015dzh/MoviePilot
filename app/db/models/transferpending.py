@@ -424,8 +424,8 @@ class TransferPending(Base):
         """
         仅以有效租约和完整冻结计划把任务推进或保持为 running。
 
-        PostgreSQL 的 JSON 类型不支持直接等值比较，计划匹配条件会在该方言下
-        临时转换为 JSONB，避免执行 CAS 时触发数据库操作符错误。
+        PostgreSQL 的 JSON 类型不支持直接等值比较，计划匹配条件转换为 JSONB，
+        避免执行 CAS 时触发数据库操作符错误。
         """
         if not all((
                 task_id,
@@ -437,10 +437,7 @@ class TransferPending(Base):
                 updated_at,
         )):
             return 0
-        checkpoint_payload_match = cls._checkpoint_payload_match(
-            db,
-            checkpoint_payload,
-        )
+        checkpoint_payload_match = cls._checkpoint_payload_match(checkpoint_payload)
         return execute_dml(
             db,
             update(cls)
@@ -468,18 +465,15 @@ class TransferPending(Base):
     @classmethod
     def _checkpoint_payload_match(
             cls,
-            db: Session,
             checkpoint_payload: dict[str, Any],
     ) -> ColumnElement[bool]:
         """
-        构造跨数据库的冻结计划匹配条件。
+        构造冻结计划匹配条件：PostgreSQL 的 JSON 类型不支持等值比较，两侧转换为 JSONB。
         """
-        if db.get_bind(mapper=cls).dialect.name == "postgresql":
-            return sql_cast(cls.checkpoint_payload, JSONB) == sql_cast(
-                checkpoint_payload,
-                JSONB,
-            )
-        return cls.checkpoint_payload == checkpoint_payload
+        return sql_cast(cls.checkpoint_payload, JSONB) == sql_cast(
+            checkpoint_payload,
+            JSONB,
+        )
 
     @classmethod
     def defer_execution(

@@ -12,7 +12,6 @@ import math
 import platform
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from collections import Counter
@@ -24,6 +23,7 @@ from typing import Any, Optional
 from unittest.mock import patch
 
 from sqlalchemy import create_engine, select, update
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -100,6 +100,9 @@ from app.schemas.mediaserver import NotExistMediaInfo  # noqa: E402
 
 # 直接执行脚本时需先把仓库根目录加入导入路径。
 from app.schemas.types import MediaSource, MediaType  # noqa: E402
+
+# 直接执行脚本时需先把仓库根目录加入导入路径。
+from app.testing.database import create_database, database_url, drop_database  # noqa: E402
 
 
 @dataclass(frozen=True, slots=True)
@@ -1153,14 +1156,25 @@ def _run_match_execution_case(case: ScaleCase) -> dict[str, Any]:
     }
 
 
-def _run_durable_governance(case: ScaleCase, workdir: Path) -> dict[str, Any]:
+def _run_durable_governance(case: ScaleCase) -> dict[str, Any]:
     """
-    验证持久队列、站点预算、恢复、取消与订阅级准入。
+    在独立的临时 PostgreSQL 库上验证持久队列、站点预算、恢复、取消与订阅级准入。
+
+    临时库建在 ``MOVIEPILOT_TEST_PG_URL`` 指向的实例上，结束后删除。
     """
-    engine = create_engine(
-        f"sqlite:///{workdir / (case.name + '.db')}",
-        connect_args={"check_same_thread": False},
-    )
+    database = create_database("scale")
+    engine = create_engine(database_url(database))
+    try:
+        return _measure_durable_governance(case, engine)
+    finally:
+        engine.dispose()
+        drop_database(database)
+
+
+def _measure_durable_governance(case: ScaleCase, engine: Engine) -> dict[str, Any]:
+    """
+    在已就绪的空库上建表，并测量持久治理各项指标。
+    """
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     search = TransactionalSubscriptionSearchRepository(factory)
@@ -1331,7 +1345,7 @@ def run_acceptance() -> dict[str, Any]:
     """
     运行中、大两档固定矩阵，核对匹配集合、并发限制和持久化恢复。
 
-    外部服务使用固定边界，数据库只使用临时目录内的 SQLite；
+    外部服务使用固定边界，数据库只使用测试 PostgreSQL 上的临时库；
     结果衡量本地执行治理，不代表生产网络时延。
 
     :return: 包含采样环境、各场景指标、逐项门禁和总体通过标记的报告
@@ -1342,11 +1356,7 @@ def run_acceptance() -> dict[str, Any]:
     )
     match_cases = [_run_match_case(case) for case in cases]
     match_execution_cases = [_run_match_execution_case(case) for case in cases]
-    with tempfile.TemporaryDirectory(prefix="subscription-governance-") as directory:
-        durable_cases = [
-            _run_durable_governance(case, Path(directory))
-            for case in cases
-        ]
+    durable_cases = [_run_durable_governance(case) for case in cases]
 
     gates = {
         "match_sets_equal": all(case["match_sets_equal"] for case in match_cases),
@@ -1439,7 +1449,7 @@ def run_acceptance() -> dict[str, Any]:
         "environment": {
             "python": platform.python_version(),
             "platform": platform.platform(),
-            "database": "SQLite isolated temporary files",
+            "database": "PostgreSQL isolated temporary databases",
             "external_requests": 0,
             "external_downloads": 0,
         },
@@ -1465,7 +1475,7 @@ def run_acceptance() -> dict[str, Any]:
                 "torrent_attribute_filter",
                 "download_preparation",
             ],
-            "latency_scope": "in-process Match and isolated SQLite queue work",
+            "latency_scope": "in-process Match and isolated PostgreSQL queue work",
             "production_network_slo": False,
         },
         "match_cases": match_cases,
@@ -1483,7 +1493,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
             "运行 100/10/1000 与 200/20/1200 两档离线订阅治理验收；"
-            "结果仅代表固定输入下的本地 Match、下载选择和隔离 SQLite，"
+            "结果仅代表固定输入下的本地 Match、下载选择和隔离 PostgreSQL 临时库，"
             "不代表生产网络 SLO。"
         )
     )

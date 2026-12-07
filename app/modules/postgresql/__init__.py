@@ -6,7 +6,6 @@ from typing import Optional, Tuple
 
 from app.application.database import get_database_governance
 from app.modules import _ModuleBase
-from app.runtime.settings import get_runtime_setting
 from app.schemas.types import ModuleType, OtherModulesType
 
 
@@ -65,10 +64,8 @@ class PostgreSQLModule(_ModuleBase):
         """
         检查部署配置选中的 PostgreSQL 数据库。
 
-        :return: 连接结果和错误说明；部署未使用 PostgreSQL 时返回 None
+        :return: 连接结果和错误说明
         """
-        if get_runtime_setting('DB_TYPE') != "postgresql":
-            return None
         error = get_database_governance().test()
         if error:
             return False, f"PostgreSQL连接失败：{error}"

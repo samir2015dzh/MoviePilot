@@ -7,12 +7,11 @@ DbOper 是各业务 Oper 的基类，持有一个可注入的会话。
 from collections.abc import Awaitable, Callable
 from typing import Any, List, Optional, Self, TypeVar, Union, cast
 
-from sqlalchemy import CursorResult, Executable, Identity, Integer, Sequence, and_, delete, inspect, select
+from sqlalchemy import CursorResult, Executable, Identity, Integer, and_, delete, inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
 
 from app.db.uow import run_async_transaction, run_sync_transaction
-from app.runtime.settings import get_runtime_setting
 
 T = TypeVar("T")
 
@@ -40,14 +39,9 @@ def execute_dml(db: Session, statement: Executable,
 
 def get_id_column() -> Mapped[int]:
     """
-    根据数据库类型返回合适的ID列定义
+    返回主键 ID 列定义：PostgreSQL 标识列，由数据库自动分配序号。
     """
-    if get_runtime_setting('DB_TYPE').lower() == "postgresql":
-        # PostgreSQL使用SERIAL类型，让数据库自动处理序列
-        return mapped_column(Integer, Identity(start=1, cycle=True), primary_key=True)
-    else:
-        # SQLite使用Sequence
-        return mapped_column(Integer, Sequence('id'), primary_key=True)
+    return mapped_column(Integer, Identity(start=1, cycle=True), primary_key=True)
 
 
 class Base(DeclarativeBase):  # type: ignore[misc]  # SQLAlchemy 无 py.typed 基类
