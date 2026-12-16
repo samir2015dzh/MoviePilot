@@ -16,12 +16,15 @@ ROOT = Path(__file__).resolve().parents[3]
 DOCKERFILE = ROOT / "docker" / "Dockerfile"
 RELEASE_WORKFLOW = ROOT / ".github" / "workflows" / "build-v3.yml"
 BETA_WORKFLOW = ROOT / ".github" / "workflows" / "beta.yml"
-PR_AGENT_WORKFLOW = ROOT / ".github" / "workflows" / "pr-agent.yml"
-CODEX_WORKFLOWS = (
+# 本 fork 不用的上游专用工作流：Codex 自动化、PR-Agent、Issue 管理与官方插件仓观察。
+UPSTREAM_ONLY_WORKFLOWS = (
     "moviepilot-codex-events.yml",
     "moviepilot-codex-ci.yml",
     "moviepilot-codex-run.yml",
     "moviepilot-codex-fix.yml",
+    "pr-agent.yml",
+    "issues.yml",
+    "architecture-observe.yml",
 )
 WORKFLOW_ROOT = ROOT / ".github" / "workflows"
 
@@ -29,7 +32,6 @@ ALLOWED_ACTION_REFS = {
     "actions/checkout@v7",
     "actions/setup-python@v7",
     "actions/github-script@v9",
-    "actions/stale@v11",
     "astral-sh/setup-uv@v10.0.1",
     "docker/metadata-action@v6",
     "docker/setup-qemu-action@v4",
@@ -38,7 +40,6 @@ ALLOWED_ACTION_REFS = {
     "docker/login-action@v4",
     "actions/upload-artifact@v7",
     "actions/download-artifact@v8",
-    "docker://ghcr.io/infinitypacer/pr-review-runner:latest",
 }
 
 
@@ -272,15 +273,11 @@ def test_all_workflows_are_valid_yaml() -> None:
         assert isinstance(workflow.get("jobs"), dict), workflow_path
 
 
-def test_pr_agent_stays_manual_and_codex_automation_is_absent() -> None:
+def test_upstream_only_workflows_are_absent() -> None:
     """
-    本 fork 不使用 Codex 自动化：旧 PR-Agent 仅保留手工入口，上游继承的 Codex 工作流不得回流。
+    本 fork 不使用上游专用工作流：Codex、PR-Agent、Issue 管理与官方插件仓观察都不得回流。
     """
-    legacy_workflow = _load_workflow(PR_AGENT_WORKFLOW)
-    assert set(legacy_workflow["on"]) == {"workflow_dispatch"}
-
-    workflows = ROOT / ".github" / "workflows"
-    assert [name for name in CODEX_WORKFLOWS if (workflows / name).exists()] == []
+    assert [name for name in UPSTREAM_ONLY_WORKFLOWS if (WORKFLOW_ROOT / name).exists()] == []
 
 
 def test_release_uses_github_cli_for_tag_and_release_lifecycle() -> None:
@@ -506,7 +503,12 @@ def test_release_publishes_version_and_latest_tags_for_both_image_variants() -> 
     standard_images = indexed["Docker Meta"]["with"]["images"]
     assert "${{ secrets.DOCKER_USERNAME }}/moviepilot" in standard_images
     assert "${{ secrets.DOCKER_USERNAME }}/moviepilot-v3" in standard_images
-    assert "ghcr.io/${{ github.repository }}" in standard_images
+
+    for workflow_path in (RELEASE_WORKFLOW, BETA_WORKFLOW):
+        text = workflow_path.read_text(encoding="utf-8")
+        # 镜像只推 Docker Hub（所有者 2026-12-16 裁定），不登录、不推送 GHCR。
+        assert "ghcr.io" not in text, workflow_path
+        assert "packages: write" not in text, workflow_path
 
 
 def test_beta_applies_the_same_variant_publish_contract() -> None:

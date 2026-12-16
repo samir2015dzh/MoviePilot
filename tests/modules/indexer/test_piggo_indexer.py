@@ -631,3 +631,52 @@ def test_ambiguous_visible_section_is_not_excluded_by_media_filter(boundary):
     failed, result = piggo.PiggoSpider(INDEXER).search("name", MediaType.MOVIE)
     assert not failed and result[0]["category"] == MediaType.MOVIE.value
     assert boundary.request.post_res.call_args.kwargs["json"] == {"page": 1, "per_page": 100, "q": "name"}
+
+
+def _music_catalog():
+    """
+    在电影、剧集分区之外加一个音乐分区；本版本没有音乐功能。
+    """
+    catalog = deepcopy(CATALOG)
+    catalog["sections"].append({"id": 77, "name": "音乐"})
+    catalog["categories"].append({"id": 707, "section_id": 77, "name": "无损"})
+    return catalog
+
+
+def test_music_section_does_not_block_media_filter(boundary):
+    """
+    音乐分区不算「未能判型」，影视搜索仍按电影分区过滤。
+    """
+    boundary.request.post_res.side_effect = [_response(_music_catalog()), _response(_list([]))]
+    assert piggo.PiggoSpider(INDEXER).search("name", MediaType.MOVIE)[0] is False
+    assert boundary.request.post_res.call_args.kwargs["json"] == {
+        "page": 1, "per_page": 100, "q": "name", "section_id": 11,
+    }
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.asyncio
+async def test_music_section_results_are_dropped(boundary, asynchronous):
+    """
+    未指定分类时，音乐分区的资源不出现在搜索结果里；页事实仍按过滤前计数。
+    """
+    music = dict(ITEM, id=90001, name="Some Album FLAC", section_id=77, category_ids=[707], media={})
+    responses = [_response(_music_catalog()), _response(_list([ITEM, music]))]
+    request = boundary.async_request if asynchronous else boundary.request
+    request.post_res.side_effect = responses
+    spider = piggo.PiggoSpider(INDEXER)
+    with capture_site_search_observation() as observation:
+        failed, results = (await spider.async_search(None) if asynchronous else spider.search(None))
+    assert not failed
+    assert [item["title"] for item in results] == [ITEM["name"]]
+    assert observation.raw_count == 2
+
+
+def test_explicit_category_keeps_music_section_results(boundary):
+    """
+    调用方显式指定分类时按其分类原样返回。
+    """
+    music = dict(ITEM, id=90001, name="Some Album FLAC", section_id=77, category_ids=[707], media={})
+    boundary.request.post_res.side_effect = [_response(_music_catalog()), _response(_list([music]))]
+    failed, results = piggo.PiggoSpider(INDEXER).search(None, cat="707")
+    assert not failed and [item["title"] for item in results] == ["Some Album FLAC"]

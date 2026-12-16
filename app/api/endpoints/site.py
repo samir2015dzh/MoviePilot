@@ -36,7 +36,7 @@ from app.application.plugin.runtime import get_plugin_manager
 from app.application.scheduling import get_scheduler
 from app.application.site.auth import normalize_site_auth_params
 from app.application.site.mutation import SiteMutationCommand
-from app.application.site.protocol import site_domain
+from app.application.site.protocol import is_music_only_indexer, site_domain
 from app.application.site.query import SiteQueryService
 
 # 站点目录由外部资源加载，静态检查无法解析其动态导出。
@@ -119,6 +119,8 @@ def _indexer_supports_media_type(indexer: dict[str, Any], media_type: MediaType)
     :param media_type: 待搜索的媒体类型
     :return: 是否应在该媒体类型的站点选择列表中显示
     """
+    if is_music_only_indexer(indexer):
+        return False
     declared_media_type = indexer.get("media_type")
     site_media_type: Optional[MediaType]
     if isinstance(declared_media_type, MediaType):

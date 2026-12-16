@@ -4,6 +4,7 @@
 启动组合根把端口接到宿主模块调度器；领域规则只处理通用事实，不反向调用此端口。
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Optional, Protocol
 
@@ -140,6 +141,24 @@ def torrent_resource_identity(torrent: TorrentInfo) -> Optional[tuple[str, str]]
     :return: 站点及稳定资源标识；无法确定时为 None
     """
     return get_site_protocol_port().torrent_resource_identity(torrent)
+
+
+def is_music_only_indexer(indexer: Mapping[str, object]) -> bool:
+    """
+    判断站点资源是否只提供音乐分类；本版本没有音乐功能，这类站点不参与搜索和订阅刷新。
+
+    资源包声明 ``media_type: music``，或分类配置里只有音乐分组、没有电影和电视剧分组时，视为纯音乐站点。
+
+    :param indexer: 站点资源包中的索引配置
+    :return: 是否为纯音乐站点；没有分类声明的通用站点返回 False
+    """
+    declared = indexer.get("media_type")
+    if isinstance(declared, str) and declared.strip().lower() == "music":
+        return True
+    categories = indexer.get("category")
+    if not isinstance(categories, Mapping):
+        return False
+    return bool(categories.get("music")) and not categories.get("movie") and not categories.get("tv")
 
 
 def is_expiring_download_url(url: Optional[str]) -> bool:
