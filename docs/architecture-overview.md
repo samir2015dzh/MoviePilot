@@ -808,7 +808,7 @@ flowchart LR
 | 指标 | 当前值 |
 |---|---:|
 | Python 模块 | 894 |
-| 内部导入边 | 7,431 |
+| 内部导入边 | 7,432 |
 | 非平凡 SCC | 1（27 个模块的 TMDB vendor 精确 containment） |
 | Application / Chain 具体 Adapter 直连 | 0 / 0 |
 | Direct egress | 21（精确 policy 准入，Application / Chain 均为 0；本知识 Adapter 仍复用宿主 HTTP 层） |

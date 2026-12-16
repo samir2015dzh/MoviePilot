@@ -27,7 +27,11 @@ API_URL = "https://api.piggo.me/v1/api"
 TOKEN_REQUIRED = "请在猪猪网页端「实验室」生成长期存取令牌，并填入站点 API Key 或 Token"
 
 # 分类 ID 可跨分区复用；标签字典按实际分区保存，0 表示不限定分区的全站字典。
-_Catalog: TypeAlias = tuple[dict[int, MediaType], dict[tuple[int, int], MediaType], dict[int, dict[int, str]]]
+# 第四项是音乐分区 ID：本版本没有音乐功能，这些分区的资源不参与搜索。
+_Catalog: TypeAlias = tuple[
+    dict[int, MediaType], dict[tuple[int, int], MediaType], dict[int, dict[int, str]], frozenset[int]
+]
+_MUSIC_LABELS = ("音乐", "音樂", "music")
 
 
 def access_token(apikey: Optional[str], token: Optional[str]) -> str:
@@ -347,13 +351,24 @@ class PiggoSpider:
                 return media_type
         return MediaType.UNKNOWN
 
+    @staticmethod
+    def _is_music_name(name: str) -> bool:
+        """
+        根据分区名称判断是否为音乐分区。
+
+        :param name: 当前可见的分区名称
+        :return: 名称含音乐字样时为 True
+        """
+        name = name.casefold()
+        return any(label in name for label in _MUSIC_LABELS)
+
     @classmethod
     def _parse_catalog(cls, data: dict[str, Any]) -> _Catalog:
         """
         校验并转换当前账号可见目录，不使用旧版固定分类 ID。
 
         :param data: 正式 catalog 响应的 sections 和 categories
-        :return: 分区类型、分类成员关系及按分区隔离的标签字典；字典不包含账号或令牌
+        :return: 分区类型、分类成员关系、按分区隔离的标签字典及音乐分区 ID；字典不包含账号或令牌
         :raises ValueError: 目录缺字段、整数无效、重复成员关系或分类引用未知分区
         """
         sections, categories = data.get("sections"), data.get("categories")
@@ -361,12 +376,15 @@ class PiggoSpider:
             raise ValueError("猪猪目录响应结构无效")
         section_map: dict[int, MediaType] = {}
         category_map: dict[tuple[int, int], MediaType] = {}
+        music_sections: set[int] = set()
         try:
             for section in sections:
                 section_id = integer(section["id"], minimum=1)
                 if section_id in section_map or not isinstance(section["name"], str):
                     raise ValueError("猪猪分区数据无效")
                 section_map[section_id] = cls._name_media_type(section["name"])
+                if cls._is_music_name(section["name"]):
+                    music_sections.add(section_id)
             for category in categories:
                 category_id = integer(category["id"], minimum=1)
                 section_id = integer(category["section_id"], minimum=1)
@@ -377,7 +395,7 @@ class PiggoSpider:
                 category_map[membership] = media_type if media_type != MediaType.UNKNOWN else section_map[section_id]
         except (KeyError, TypeError, ValueError) as err:
             raise ValueError("猪猪目录响应结构无效") from err
-        return section_map, category_map, {0: cls._parse_tags(data.get("tags", []))}
+        return section_map, category_map, {0: cls._parse_tags(data.get("tags", []))}, frozenset(music_sections)
 
     def _load_catalog(self) -> _Catalog:
         """
@@ -429,9 +447,10 @@ class PiggoSpider:
             return params
         if mtype is None or mtype == MediaType.UNKNOWN:
             return params
-        sections, categories, _tags = catalog
-        # 纪录片、动漫、少儿等分区可同时含电影和剧集，未能判型时不排除这些可见资源。
-        if MediaType.UNKNOWN in sections.values():
+        sections, categories, _tags, music_sections = catalog
+        # 纪录片、动漫、少儿等分区可同时含电影和剧集，未能判型时不排除这些可见资源；音乐分区不参与判断。
+        if any(media_type == MediaType.UNKNOWN for section_id, media_type in sections.items()
+               if section_id not in music_sections):
             return params
         matched = {section_id for section_id, media_type in sections.items() if media_type == mtype}
         if len(matched) == 1:
@@ -459,7 +478,7 @@ class PiggoSpider:
         media_type = {"movie": MediaType.MOVIE, "tv": MediaType.TV}.get(str(media.get("tmdb_kind") or ""))
         if media_type is not None:
             return media_type
-        sections, categories, _tags = catalog
+        sections, categories, _tags, _music_sections = catalog
         category_ids = item.get("category_ids", [])
         if not isinstance(category_ids, list):
             raise ValueError("猪猪种子分类数据无效")
@@ -580,6 +599,27 @@ class PiggoSpider:
             raise ValueError("猪猪种子列表响应结构无效") from err
         return torrents
 
+    @staticmethod
+    def _drop_music(torrents: list[dict[str, Any]], data: dict[str, Any], catalog: _Catalog,
+                    cat: Optional[str]) -> list[dict[str, Any]]:
+        """
+        去掉音乐分区的资源；显式指定分类时按调用方分类原样返回。
+
+        :param torrents: 与 ``data["items"]`` 一一对应的标准种子字段
+        :param data: 已通过校验的列表响应
+        :param catalog: 当前账号可见目录
+        :param cat: 调用方显式指定的分类 ID
+        :return: 过滤后的种子列表，保持原顺序
+        """
+        music_sections = catalog[3]
+        if cat or not music_sections:
+            return torrents
+        return [
+            torrent
+            for torrent, item in zip(torrents, data["items"], strict=True)
+            if integer(item.get("section_id", 0)) not in music_sections
+        ]
+
     def search(self, keyword: Optional[str], mtype: Optional[MediaType] = None, cat: Optional[str] = None,
                page: Optional[int] = 0) -> tuple[bool, list[dict[str, Any]]]:
         """
@@ -606,7 +646,7 @@ class PiggoSpider:
                 catalog[2][section_id] = self._parse_tags(tags.get("tags", []))
             self._apply_tag_labels(torrents, data, catalog)
             report_site_search_page(raw_count=len(torrents), has_more=has_more)
-            return False, torrents
+            return False, self._drop_music(torrents, data, catalog, cat)
         except ValueError as err:
             self.error_detail = str(err)
             logger.warning(f"{self._name} 搜索失败：{self.error_detail}")
@@ -638,7 +678,7 @@ class PiggoSpider:
                 catalog[2][section_id] = self._parse_tags(tags.get("tags", []))
             self._apply_tag_labels(torrents, data, catalog)
             report_site_search_page(raw_count=len(torrents), has_more=has_more)
-            return False, torrents
+            return False, self._drop_music(torrents, data, catalog, cat)
         except ValueError as err:
             self.error_detail = str(err)
             logger.warning(f"{self._name} 搜索失败：{self.error_detail}")

@@ -18,6 +18,7 @@ from app.application.site.observation import (
 )
 
 # 站点资源包在启动时加载，静态检查环境可能无法解析其实现。
+from app.application.site.protocol import is_music_only_indexer
 from app.application.site.sites import SitesHelper  # pylint: disable=import-error,no-name-in-module
 from app.application.site.throttle import site_request_cooldown
 from app.application.subscription.activity import current_activity_run
@@ -240,12 +241,13 @@ class _SearchProviderSyncOwner(_SearchOwnerBase):
         selected_sites: List[int],
     ) -> List[SiteIndexer]:
         """
-        按启用 ID 和能力筛选 indexer，保持目录顺序。
+        按启用 ID 和能力筛选 indexer，保持目录顺序；纯音乐站点不参与搜索。
         """
         return [
             indexer
             for indexer in indexers
-            if not selected_sites or indexer.get("id") in selected_sites
+            if (not selected_sites or indexer.get("id") in selected_sites)
+            and not is_music_only_indexer(indexer)
         ]
 
     def _sync_indexers(

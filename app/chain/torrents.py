@@ -12,7 +12,7 @@ from app.application.configuration import (
 )
 from app.application.rss import RssHelper, RssLinkResult, ensure_site_rss
 from app.application.site.observation import capture_site_search_observation
-from app.application.site.protocol import site_domain, torrent_resource_identity
+from app.application.site.protocol import is_music_only_indexer, site_domain, torrent_resource_identity
 
 # 站点资源包在启动时加载，静态检查环境可能无法解析其实现。
 from app.application.site.sites import SitesHelper  # pylint: disable=import-error,no-name-in-module
@@ -533,11 +533,14 @@ class TorrentsChain(ChainBase):
     @staticmethod
     def refresh_indexers(sites: Optional[List[int]]) -> list[dict[str, Any]]:
         """
-        解析刷新入口共享的有效站点范围，空列表保留默认站点兼容语义。
+        解析刷新入口共享的有效站点范围，空列表保留默认站点兼容语义；纯音乐站点不参与刷新。
         """
         if not sites:
             sites = get_configured_system_config().get(SystemConfigKey.RssSites) or []
-        return [indexer for indexer in SitesHelper().get_indexers() if not sites or indexer.get("id") in sites]
+        return [
+            indexer for indexer in SitesHelper().get_indexers()
+            if (not sites or indexer.get("id") in sites) and not is_music_only_indexer(indexer)
+        ]
 
     @staticmethod
     def _ensure_context_compatibility(

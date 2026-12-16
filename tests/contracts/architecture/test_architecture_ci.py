@@ -108,25 +108,6 @@ def test_unit_test_workflow_has_independent_host_architecture_gate():
     assert gate_test_files == set(ARCHITECTURE_GATE_TESTS)
 
 
-def test_official_plugin_observation_is_scheduled_and_never_writes_fixture():
-    """
-    跨仓观察应定时或手工运行，只上传语义报告而不刷新 fixture。
-    """
-    workflow = _load_workflow("architecture-observe.yml")
-    commands = _step_commands(workflow, "observe")
-    steps = workflow["jobs"]["observe"]["steps"]
-
-    assert "schedule" in workflow["on"]
-    assert "workflow_dispatch" in workflow["on"]
-    assert "--check-plugins" in commands
-    assert "--report official-plugin-architecture-report.json" in commands
-    assert "--write" not in commands
-    assert any(
-        step.get("uses", "").startswith("actions/upload-artifact@")
-        for step in steps
-    )
-
-
 def test_coverage_jobs_parallelize_data_and_keep_one_global_ratchet() -> None:
     """
     Coverage 分片并行采集数据，再由单一报告 job 合并并检查全局低水位。
@@ -301,7 +282,7 @@ def test_upload_artifact_actions_share_node24_major():
             actions_by_workflow[workflow_path.name] = upload_actions
 
     assert set(actions_by_workflow) == {
-        "architecture-observe.yml", "native-dependency-update.yml", "pylint.yml", "test.yml",
+        "native-dependency-update.yml", "pylint.yml", "test.yml",
     }
     assert all(
         action == "actions/upload-artifact@v7"

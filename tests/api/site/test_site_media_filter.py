@@ -9,7 +9,10 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import HTTPException
 
+import app.chain.search.provider as search_provider
+import app.chain.torrents as torrents_chain
 from app.api.endpoints import site as site_endpoint
+from app.application.site.protocol import is_music_only_indexer
 from app.schemas.types import MediaType
 
 
@@ -21,6 +24,11 @@ from app.schemas.types import MediaType
         ({"category": {"movie": [{"id": "1"}]}}, MediaType.TV, False),
         ({"category": {"movie": [{"id": "1"}]}}, MediaType.MOVIE, True),
         ({"category": {}}, MediaType.MOVIE, True),
+        ({"media_type": "music"}, MediaType.MOVIE, False),
+        ({"media_type": "music"}, MediaType.TV, False),
+        ({"category": {"music": [{"id": "3"}]}}, MediaType.MOVIE, False),
+        ({"category": {"music": [{"id": "3"}]}}, MediaType.TV, False),
+        ({"category": {"movie": [{"id": "1"}], "music": [{"id": "3"}]}}, MediaType.MOVIE, True),
     ],
 )
 def test_indexer_supports_requested_media_type(indexer, media_type, expected):
@@ -132,3 +140,52 @@ def test_site_mapping_uses_async_query_port():
         "two.example": "Two",
     }
     query.list_ordered.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("indexer", "expected"),
+    [
+        ({"media_type": "music"}, True),
+        ({"media_type": " Music "}, True),
+        ({"category": {"music": [{"id": "3"}]}}, True),
+        ({"category": {"music": [{"id": "3"}], "movie": []}}, True),
+        ({"category": {"movie": [{"id": "1"}], "music": [{"id": "3"}]}}, False),
+        ({"category": {"tv": [{"id": "2"}], "music": [{"id": "3"}]}}, False),
+        ({"category": {}}, False),
+        ({"category": {"music": []}}, False),
+        ({"media_type": "movie"}, False),
+        ({}, False),
+    ],
+)
+def test_is_music_only_indexer(indexer, expected):
+    """
+    资源包声明音乐类型或只有音乐分组的站点才算纯音乐站点；混合站点和通用站点不受影响。
+    """
+    assert is_music_only_indexer(indexer) is expected
+
+
+INDEXERS = [
+    {"id": 1, "category": {"movie": [{"id": "1"}]}},
+    {"id": 2, "media_type": "music"},
+    {"id": 3, "category": {"music": [{"id": "3"}]}},
+    {"id": 4, "category": {}},
+]
+
+
+def test_search_skips_music_only_indexers():
+    """
+    搜索的站点集合不包含纯音乐站点，指定站点时也一样。
+    """
+    select = search_provider._SearchProviderSyncOwner._select_indexers
+    assert [item["id"] for item in select(INDEXERS, [])] == [1, 4]
+    assert [item["id"] for item in select(INDEXERS, [2, 3, 4])] == [4]
+
+
+def test_refresh_skips_music_only_indexers(monkeypatch):
+    """
+    订阅刷新的站点集合不包含纯音乐站点。
+    """
+    monkeypatch.setattr(torrents_chain, "SitesHelper", lambda: SimpleNamespace(get_indexers=lambda: INDEXERS))
+    assert [item["id"] for item in torrents_chain.TorrentsChain.refresh_indexers([1, 2, 3])] == [1]
+    monkeypatch.setattr(torrents_chain, "get_configured_system_config", lambda: {})
+    assert [item["id"] for item in torrents_chain.TorrentsChain.refresh_indexers(None)] == [1, 4]
